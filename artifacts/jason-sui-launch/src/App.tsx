@@ -231,18 +231,18 @@ function Home() {
       <section id="thesis" className="section-wrap scroll-mt-24 py-24 sm:py-32">
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
           <div>
-            <p className="mono text-[10px] text-[#ff6955]">01 / Investor thesis</p>
-            <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#74d5e8]">CASE FILE,</span><br />PLAIN &amp; SIMPLE.</h2>
+             <p className="mono text-[10px] text-[#ff6955]">01 / Enter the open world</p>
+             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">WELCOME<br /><span className="text-[#74d5e8]">TO THE</span><br />JASON WORLD.</h2>
           </div>
           <div className="max-w-[620px]">
-            <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">Attention is the entry point. Transparency is the moat.</p>
-            <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">JASON is an entertainment-first community token preparing for a public, visible launch on SuiPump. The thesis is participation in an open launch with clear evidence—not a promise of returns.</p>
+             <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">GTA energy. Sui speed. A game-ready NFT with a reason to play.</p>
+             <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">$JASON brings open-world chaos, crew culture, and on-chain ownership to Sui. The JASON NFT is the game credential: a Sui-verified pass for Q5 missions, holder progression, and game-linked rewards — built to move the community from watching the story to playing a part in it.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {[
-                ['Launch venue', 'SuiPump portfolio', '#74d5e8'],
-                ['Mechanism', 'Bonding curve', '#ff6955'],
-                ['Current stage', 'Pre-launch', '#ddff3f'],
-                ['Source of truth', '@jason_sui__ on X', '#f5efd9'],
+                 ['The world', 'GTA-style open-world energy', '#74d5e8'],
+                 ['The key', 'Sui-verified JASON NFT', '#ff6955'],
+                 ['The mission', 'Token-gated Q5 gameplay', '#ddff3f'],
+                 ['The reward', 'Game-linked on-chain utility', '#f5efd9'],
               ].map(([label, value, color]) => (
                 <div key={label} className="border border-white/15 bg-[#0d1c2b] p-5">
                   <span className="mono text-[9px]" style={{ color }}>{label}</span>
@@ -251,8 +251,8 @@ function Home() {
               ))}
             </div>
             <div className="mt-7 flex flex-wrap gap-3">
-              <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('suipump_click')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Open SuiPump <ArrowUpRight size={14} /></a>
-              <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Verify on X <ArrowUpRight size={14} /></a>
+               <a href="#nft" className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Explore NFT utility <ArrowDownRight size={14} /></a>
+               <a href="#story" className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Meet the driver <ArrowDownRight size={14} /></a>
             </div>
           </div>
         </div>
@@ -347,8 +347,8 @@ function Home() {
               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">02 / Play</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Enter token-gated Q5 missions and build crew status.</p></div>
               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">03 / Claim</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Claim game-linked rewards and access through transparent Sui transactions.</p></div>
             </div>
-            <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-disclaimer">
-              Launch timing, final benefits, mechanics, eligibility, and activation details will be announced before launch. The planned utility loop is simple: verify ownership on Sui, play eligible Q5 missions, and claim game-linked rewards through the connected wallet.
+            <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-utility">
+              Here&apos;s the utility: the JASON NFT becomes a verifiable Sui game credential. Connect the wallet that holds it, let Q5 verify ownership on-chain, and unlock holder missions, crew progression, and game-linked rewards. Mission access, status upgrades, and reward claims stay tied to the same wallet, making the NFT an active key to the game layer — not a static collectible. Launch timing, exact benefits, mechanics, eligibility, and activation details will be announced before launch.
             </div>
             <a href="#crew" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
               Get on the signal <ArrowDownRight size={17} />
