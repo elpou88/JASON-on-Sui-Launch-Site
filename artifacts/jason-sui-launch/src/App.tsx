@@ -34,7 +34,7 @@ const roadmapItems = [
   {
     date: 'AUG 27, 2026',
     phase: 'Launch readiness',
-    milestone: 'Finalize tokenomics, launch parameters, and contributor disclosure.',
+    milestone: 'Finalize launch parameters and contributor disclosure.',
     evidence: 'Investor brief + X announcement',
   },
   {
@@ -183,13 +183,13 @@ function Home() {
           <div className="relative z-10 max-w-[720px]">
             <div className="reveal flex items-center gap-3 text-[#ddff3f]">
               <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-              <span className="mono text-[10px]">Sui chain / dispatch 001</span>
+              <span className="mono text-[10px]">Open-world energy / Sui chain / dispatch 001</span>
             </div>
             <h1 className="hero-title display reveal reveal-delay-1 mt-6 max-w-[760px] text-[#f5efd9]">
-              THE SUI<br /><span className="text-[#ddff3f]">DRIVER</span><br />JUST PULLED UP.
+              THE GTA-STYLE<br /><span className="text-[#ddff3f]">ENERGY</span><br />JUST WENT ON-CHAIN.
             </h1>
              <p className="reveal reveal-delay-2 mt-7 max-w-[560px] text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
-               The Jason trend is loading. Follow the signal, explore the NFT utility, and get on the road before the next wave hits Sui.
+               GTA-style street energy meets on-chain ownership as $JASON brings the open-world mindset to Sui. The JASON NFT is more than a collectible — it is being built as a game-connected utility pass for future missions, access, and the next layer of the experience.
             </p>
             <div className="reveal reveal-delay-3 mt-9 flex flex-wrap items-center gap-3">
                <a href="#brief" onClick={() => trackConversion('investor_brief_view')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
@@ -317,78 +317,15 @@ function Home() {
         </div>
       </section>
 
-      <section id="tokenomics" className="scroll-mt-24 border-b border-white/10 bg-[#06101a] py-20 sm:py-28">
-        <div className="section-wrap">
-          <div className="mb-10 max-w-2xl">
-            <p className="mono text-[10px] text-[#ddff3f]">03 / Tokenomics before hype</p>
-            <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">MAKE THE<br /><span className="text-[#ddff3f]">NUMBERS</span><br />VISIBLE.</h2>
-            <p className="mt-6 text-sm leading-relaxed text-[#9eadaf]">The final supply, launch parameters, allocation policy, and post-curve liquidity details will be published before launch. No private numbers are being implied here.</p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            {[
-              ['Supply & allocation', 'Published before launch', 'No hidden supply or allocation claims.'],
-              ['Bonding curve', 'SuiPump launch mechanics', 'Launch details link directly to the venue.'],
-              ['Treasury & liquidity', 'Disclosed with evidence', 'Wallets and post-launch policy are published when live.'],
-            ].map(([title, value, copy], index) => (
-              <div key={title} className="border border-white/15 bg-[#0d1c2b] p-6" data-testid={`card-tokenomics-${index}`}>
-                <span className="mono text-[9px] text-[#67c7ff]">{title}</span>
-                <p className="mt-5 text-xl text-[#f5efd9]">{value}</p>
-                <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="utility" className="utility-section scroll-mt-24 relative overflow-hidden border-b border-white/10 py-24 sm:py-32">
-        <div className="utility-grid absolute inset-0 -z-10 opacity-50" />
-        <div className="utility-bloom utility-bloom-pink absolute -right-32 top-20 -z-10 h-80 w-80 rounded-full" />
-        <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
-        <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
-          <div>
-             <p className="mono text-[10px] text-[#ff2dbd]">04 / Launch venue</p>
-             <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">PUBLIC<br /><span className="text-[#ff2dbd]">LAUNCH.</span><br /><span className="text-[#67c7ff]">VISIBLE<br />DATA.</span></h2>
-             <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Target: Aug 28, 2026 / SuiPump bonding curve</span></div>
-          </div>
-          <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
-            <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
-              <div className="flex items-center gap-4">
-                <div className="utility-mini-logo h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[#ff2dbd]/70">
-                  <img src={jasonLogo} alt="JASON utility pass mark" className="h-full w-full object-cover" data-testid="img-utility-logo" />
-                </div>
-                <div>
-                   <span className="mono block text-[9px] text-[#67c7ff]">JASON / SUIPUMP</span>
-                   <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Public launch target</span>
-                </div>
-              </div>
-              <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS 01</span>
-            </div>
-             <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE JASON LAUNCH IS PREPARING TO HIT SUIPUMP&apos;S BONDING CURVE.</p>
-             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The launch venue is public, the status is pre-launch, and the evidence trail is designed to get more complete as the token goes live. Follow the official X account for the final launch post.</p>
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
-               <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Venue</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">SuiPump portfolio and bonding curve.</p></div>
-               <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-upcoming"><span className="mono text-[9px] text-[#67c7ff]">After launch</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Contract, pool, and holder evidence.</p></div>
-               <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-tba"><span className="mono text-[9px] text-[#f7f8ff]">Verified source</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Official X announcement and links.</p></div>
-            </div>
-            <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-utility-disclaimer">
-               Launch target: August 28, 2026. Final supply, timing, contract, eligibility, and post-curve liquidity details will be announced through the official channels. No specific returns, rewards, or price outcomes are promised.
-            </div>
-             <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('utility_suipump_click')} className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-utility-join">
-               View SuiPump venue <ArrowUpRight size={17} />
-            </a>
-          </div>
-        </div>
-      </section>
-
       <section id="nft" className="utility-section scroll-mt-24 relative overflow-hidden border-b border-white/10 py-24 sm:py-32">
         <div className="utility-grid absolute inset-0 -z-10 opacity-50" />
         <div className="utility-bloom utility-bloom-pink absolute -right-32 top-20 -z-10 h-80 w-80 rounded-full" />
         <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
         <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
           <div>
-            <p className="mono text-[10px] text-[#ff2dbd]">05 / Coming in 7 days / Q5</p>
-            <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">A KEY FOR<br />WHAT&apos;S NEXT.</span></h2>
-            <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Coming in 7 days / game-linked utility pass</span></div>
+             <p className="mono text-[10px] text-[#ff2dbd]">03 / Coming in 7 days / Q5</p>
+            <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">YOUR KEY<br />TO Q5.</span></h2>
+            <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Coming in 7 days / Sui-powered game utility</span></div>
           </div>
           <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
             <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
@@ -403,15 +340,15 @@ function Home() {
               </div>
               <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS 01</span>
             </div>
-            <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE JASON NFT IS COMING IN 7 DAYS TO CONNECT THE CREW TO THE GAME.</p>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">A game-linked utility pass for Q5, coming in 7 days to carry the crew from street culture into the game layer. The point is utility, not a profile picture.</p>
+            <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">HOLD THE PASS. ENTER THE WORLD. EARN YOUR PLACE IN THE CREW.</p>
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The JASON NFT is being built as a Sui-powered access pass for Q5. Connect your wallet, verify ownership, enter token-gated missions, and unlock game-linked rewards and access as the world expands.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Coming in 7 days</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A game-linked pass for the crew.</p></div>
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Upcoming</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A bridge between the signal and Q5.</p></div>
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">TBA</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Details stay locked until announced.</p></div>
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">01 / Verify</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect a Sui wallet and prove you hold the pass.</p></div>
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">02 / Play</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Enter token-gated Q5 missions and build crew status.</p></div>
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">03 / Claim</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Claim game-linked rewards and access through transparent Sui transactions.</p></div>
             </div>
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-disclaimer">
-              Launch timing, final benefits, mechanics, eligibility, and activation details will be announced before launch. No specific rewards or game mechanics are being promised here.
+              Launch timing, final benefits, mechanics, eligibility, and activation details will be announced before launch. The planned utility loop is simple: verify ownership on Sui, play eligible Q5 missions, and claim game-linked rewards through the connected wallet.
             </div>
             <a href="#crew" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
               Get on the signal <ArrowDownRight size={17} />
