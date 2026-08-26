@@ -1,0 +1,1 @@
+- [Railway monorepo deployment](railway-workspace.md) — Railway may detect each workspace package as a separate service; use one root deployment definition for a single app.
