@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Copy, Disc3, FileText, Menu, Radio, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Check, Copy, Disc3, FileText, Menu, Radio, Share2, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -13,42 +13,27 @@ const queryClient = new QueryClient();
 const navItems = [
   { label: 'The story', href: '#story' },
   { label: 'Jason file', href: '#file' },
-  { label: 'Launch', href: '#launch' },
+  { label: 'NFT utility', href: '#utility' },
   { label: 'Crew', href: '#crew' },
 ];
 
-function Countdown() {
-  const target = new Date('2026-08-27T20:00:00-04:00').getTime();
-  const calculate = () => {
-    const difference = Math.max(0, target - Date.now());
-    return {
-      days: Math.floor(difference / 86400000),
-      hours: Math.floor((difference / 3600000) % 24),
-      minutes: Math.floor((difference / 60000) % 60),
-      seconds: Math.floor((difference / 1000) % 60),
-    };
-  };
-  const [time, setTime] = useState(calculate);
-  useEffect(() => {
-    const timer = window.setInterval(() => setTime(calculate()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const units = [
-    ['days', time.days],
-    ['hours', time.hours],
-    ['minutes', time.minutes],
-    ['seconds', time.seconds],
-  ] as const;
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="countdown-launch">
-      {units.map(([label, value]) => (
-        <div key={label} className="count-box px-4 py-4 sm:px-5 sm:py-5">
-          <strong className="display block text-5xl leading-none text-[#f5efd9] sm:text-6xl" data-testid={`countdown-${label}`}>{String(value).padStart(2, '0')}</strong>
-          <span className="mono mt-2 block text-[9px] text-[#74d5e8]">{label}</span>
-        </div>
-      ))}
-    </div>
-  );
+const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is on the Sui chain.';
+
+async function copyText(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return true;
+  }
+  const textArea = document.createElement('textarea');
+  textArea.value = value;
+  textArea.setAttribute('readonly', '');
+  textArea.style.position = 'fixed';
+  textArea.style.opacity = '0';
+  document.body.appendChild(textArea);
+  textArea.select();
+  const copied = document.execCommand('copy');
+  document.body.removeChild(textArea);
+  return copied;
 }
 
 function Nav() {
@@ -85,15 +70,49 @@ function Nav() {
 
 function Home() {
   const [copyNotice, setCopyNotice] = useState('');
+  const [shareNotice, setShareNotice] = useState('');
   const copyContract = async () => {
     const contract = 'TBA';
     if (contract === 'TBA') {
-      setCopyNotice('Contract is still TBA — check back on launch night.');
+      setCopyNotice('Contract is still TBA — check back when it is officially announced.');
       window.setTimeout(() => setCopyNotice(''), 4200);
       return;
     }
     await navigator.clipboard.writeText(contract);
     setCopyNotice('Contract copied.');
+  };
+  const copyLaunchLine = async () => {
+    try {
+      const copied = await copyText(launchTransmission);
+      setShareNotice(copied ? 'Launch line copied. Send it into the group chat.' : 'Copy was blocked — select the line above to share it.');
+    } catch {
+      setShareNotice('Copy was blocked — select the line above to share it.');
+    }
+    window.setTimeout(() => setShareNotice(''), 4800);
+  };
+  const shareSignal = async () => {
+    const shareData = {
+      title: '$JASON on Sui',
+      text: launchTransmission,
+      url: window.location.href,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        setShareNotice('Signal shared. Jason is on the move.');
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          setShareNotice('Share cancelled. The signal is still live.');
+        } else {
+          await copyLaunchLine();
+          return;
+        }
+      }
+    } else {
+      await copyLaunchLine();
+      return;
+    }
+    window.setTimeout(() => setShareNotice(''), 4800);
   };
 
   return (
@@ -117,8 +136,8 @@ function Home() {
               From Vice City to the Sui chain. No permission. No brakes. Just JASON.
             </p>
             <div className="reveal reveal-delay-3 mt-9 flex flex-wrap items-center gap-3">
-              <a href="#launch" className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-launch">
-                Enter launch night <ArrowDownRight size={17} />
+              <a href="#utility" className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
+                See the utility <ArrowDownRight size={17} />
               </a>
               <a href="#story" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
                 Meet Jason <ChevronDown size={16} />
@@ -188,7 +207,7 @@ function Home() {
           <div>
             <p className="mono text-[10px] text-[#74d5e8]">02 / Evidence locker</p>
             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#ff6955]">JASON</span><br />FILE.</h2>
-            <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Everything you need to know. Nothing made up. The blanks stay blank until launch night.</p>
+            <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Everything you need to know. Nothing made up. The blanks stay blank until the driver says go.</p>
             <div className="stamp mt-10 inline-block px-4 py-3 text-center"><span className="display text-3xl leading-none">CLASSIFIED</span><span className="mono block text-[8px]">SUI COMMUNITY ARCHIVE</span></div>
           </div>
           <div className="border border-white/15 bg-[#0d1c2b] p-5 sm:p-8">
@@ -201,7 +220,7 @@ function Home() {
             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Supply</span><strong className="text-sm text-[#f5efd9]">TBA</strong></div>
             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Liquidity</span><strong className="text-sm text-[#f5efd9]">TBA</strong></div>
             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Contract</span><strong className="text-sm text-[#f5efd9]">TBA</strong></div>
-            <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Launch</span><strong className="text-sm text-[#ff6955]">27.08.26 / TBA</strong></div>
+            <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Status</span><strong className="text-sm text-[#ff6955]">Details TBA</strong></div>
             <button type="button" onClick={copyContract} className="outline-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-copy-contract">
               <Copy size={15} /> Copy contract address
             </button>
@@ -210,31 +229,49 @@ function Home() {
         </div>
       </section>
 
-      <section id="launch" className="scroll-mt-24 relative overflow-hidden py-24 sm:py-32">
-        <div className="absolute right-[-8%] top-[12%] -z-0 h-64 w-64 rounded-full border border-[#ff6955]/25 sm:h-96 sm:w-96" />
-        <div className="absolute left-[-7%] bottom-[-12%] -z-0 h-72 w-72 rounded-full border border-[#ddff3f]/20 sm:h-[28rem] sm:w-[28rem]" />
-        <div className="section-wrap relative z-10">
-          <div className="max-w-3xl">
-            <p className="mono text-[10px] text-[#ff6955]">03 / Launch night</p>
-            <h2 className="display mt-4 text-8xl leading-[.8] text-[#f5efd9] sm:text-[10rem]">JASON'S<br /><span className="text-[#ddff3f]">COMING.</span></h2>
-            <div className="mt-9 flex items-center gap-3"><span className="status-dot h-2 w-2 rounded-full bg-[#ff6955]" /><span className="mono text-[10px] text-[#ffb0a4]">Mark the date. Tell the group chat.</span></div>
+      <section id="utility" className="utility-section scroll-mt-24 relative overflow-hidden border-b border-white/10 py-24 sm:py-32">
+        <div className="utility-grid absolute inset-0 -z-10 opacity-50" />
+        <div className="utility-bloom utility-bloom-pink absolute -right-32 top-20 -z-10 h-80 w-80 rounded-full" />
+        <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
+        <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
+          <div>
+            <p className="mono text-[10px] text-[#ff2dbd]">03 / Planned utility / Q5</p>
+            <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">A KEY FOR<br />WHAT'S NEXT.</span></h2>
+            <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Planned game-linked utility pass</span></div>
           </div>
-          <div className="mt-14 grid gap-8 lg:grid-cols-[1.2fr_.8fr] lg:items-end">
-            <div>
-              <p className="display mb-5 text-5xl text-[#74d5e8] sm:text-6xl">27.08.26</p>
-              <Countdown />
+          <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
+            <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
+              <div className="flex items-center gap-4">
+                <div className="utility-mini-logo h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[#ff2dbd]/70">
+                  <img src={jasonLogo} alt="JASON utility pass mark" className="h-full w-full object-cover" data-testid="img-utility-logo" />
+                </div>
+                <div>
+                  <span className="mono block text-[9px] text-[#67c7ff]">JASON NFT / Q5</span>
+                  <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Planned / upcoming</span>
+                </div>
+              </div>
+              <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS 01</span>
             </div>
-            <div className="border-l-2 border-[#ddff3f] pl-6 text-sm leading-relaxed text-[#a9b4b4]">
-              <p className="text-lg text-[#f5efd9]">JASON DOESN'T CHASE TRENDS.<br /><span className="text-[#ddff3f]">JASON IS THE TREND.</span></p>
-              <p className="mt-5">The route is set. The details unlock when the driver pulls up.</p>
+            <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE JASON NFT IS PLANNED TO CONNECT THE CREW TO THE GAME.</p>
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">A future-facing utility pass for Q5 — built to carry the crew from street culture into the game layer when the time is right. The point is utility, not a profile picture.</p>
+            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-planned"><span className="mono text-[9px] text-[#ff2dbd]">Planned</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A game-linked pass for the crew.</p></div>
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Upcoming</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A bridge between the signal and Q5.</p></div>
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-tba"><span className="mono text-[9px] text-[#f7f8ff]">TBA</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Details stay locked until announced.</p></div>
             </div>
+            <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-utility-disclaimer">
+              Final benefits, mechanics, eligibility, and timing will be announced before any mint or activation. No confirmed mint date, rewards, or game mechanics are being promised here.
+            </div>
+            <a href="#crew" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-utility-join">
+              Get on the signal <ArrowDownRight size={17} />
+            </a>
           </div>
         </div>
       </section>
 
       <section className="border-y border-white/10 bg-[#0a1724] py-20 sm:py-24">
         <div className="section-wrap">
-          <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">04 / Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions / 04</span></div>
+          <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">03 / Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions / 04</span></div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ['WANTED', 'for excessive chart presence.', '#ff2dbd'],
@@ -248,6 +285,41 @@ function Home() {
                 <div className="mt-6 h-1 w-12" style={{ backgroundColor: color }} />
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="signal" className="signal-section scroll-mt-24 border-b border-white/10 py-20 sm:py-28">
+        <div className="section-wrap">
+          <div className="grid gap-9 lg:grid-cols-[.7fr_1.3fr] lg:items-center lg:gap-20">
+            <div>
+              <p className="mono text-[10px] text-[#67c7ff]">05 / Open transmission</p>
+              <h2 className="display mt-3 text-7xl leading-[.8] text-[#f7f8ff] sm:text-8xl">SHARE<br /><span className="text-[#ff2dbd]">THE SIGNAL.</span></h2>
+              <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9fa9c5]">One line for the timeline. One tap for the group chat. Make some noise before the driver pulls up.</p>
+            </div>
+            <div className="signal-panel relative overflow-hidden border border-[#ff2dbd]/50 bg-[#0b1230] p-5 sm:p-8">
+              <div className="signal-scan absolute inset-y-0 left-0 w-1/3 bg-[#67c7ff]/[.06]" />
+              <div className="relative z-10">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="flex items-center gap-2"><span className="status-dot h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[9px] text-[#ff2dbd]">Live transmission / ready to send</span></span>
+                  <span className="mono text-[9px] text-[#5f6d96]">TX-ON-SUI</span>
+                </div>
+                <button type="button" onClick={copyLaunchLine} className="signal-line mt-8 flex w-full items-start justify-between gap-6 text-left" data-testid="button-copy-launch-line" aria-label="Copy launch line">
+                  <span className="display text-4xl leading-[.92] text-[#f7f8ff] sm:text-6xl">THE SUI DRIVER<br /><span className="text-[#67c7ff]">JUST PULLED UP.</span></span>
+                  <Copy className="mt-1 shrink-0 text-[#ff2dbd]" size={20} />
+                </button>
+                <p className="mt-4 max-w-xl text-xs leading-relaxed text-[#8e9aba]">$JASON is on the Sui chain. The signal is live.</p>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <button type="button" onClick={shareSignal} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-share-signal">
+                    Share the signal <Share2 size={16} />
+                  </button>
+                  <button type="button" onClick={copyLaunchLine} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-copy-line">
+                    Copy launch line <Copy size={15} />
+                  </button>
+                </div>
+                {shareNotice && <p className="mt-4 flex items-center gap-2 text-xs text-[#67c7ff]" role="status" data-testid="status-share-signal"><Check size={14} />{shareNotice}</p>}
+              </div>
+            </div>
           </div>
         </div>
       </section>
