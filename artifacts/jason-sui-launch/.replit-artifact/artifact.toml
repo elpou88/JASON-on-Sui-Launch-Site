@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "JASON on Sui"
+description = "A high-impact launch site for the unofficial $JASON meme project on Sui, with an original neon Vice City-inspired visual world, token details, launch countdown, and community calls to action."
+version = "1.0.0"
+id = "artifacts/jason-sui-launch"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23705
+
+[services.development]
+run = "pnpm --filter @workspace/jason-sui-launch run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/jason-sui-launch", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/jason-sui-launch/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23705"
+BASE_PATH = "/"
