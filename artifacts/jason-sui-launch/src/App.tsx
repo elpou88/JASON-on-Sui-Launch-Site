@@ -51,6 +51,12 @@ const roadmapItems = [
   },
   {
     date: 'SEP 5, 2026',
+    phase: 'NFT utility',
+    milestone: 'Release the Q5-linked JASON NFT utility layer after the token launch.',
+    evidence: 'Official X announcement + utility details',
+  },
+  {
+    date: 'SEP 12, 2026',
     phase: 'Growth report',
     milestone: 'Publish the first traction report and next utility milestone.',
     evidence: 'Public metrics + product update',
@@ -183,7 +189,7 @@ function Home() {
               THE SUI<br /><span className="text-[#ddff3f]">DRIVER</span><br />JUST PULLED UP.
             </h1>
              <p className="reveal reveal-delay-2 mt-7 max-w-[560px] text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
-               An independent community token preparing for a public launch on SuiPump&apos;s bonding curve. Review the launch data, evidence, and risks before you participate.
+               The Jason trend is loading. Follow the signal, explore the NFT utility, and get on the road before the next wave hits Sui.
             </p>
             <div className="reveal reveal-delay-3 mt-9 flex flex-wrap items-center gap-3">
                <a href="#brief" onClick={() => trackConversion('investor_brief_view')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
