@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Check, Copy, Disc3, FileText, Menu, Radio, Share2, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Check, Copy, Disc3, FileText, Menu, Radio, Send, Share2, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -347,6 +347,30 @@ function Home() {
       <footer className="border-t border-white/10 bg-[#06101a] py-6">
         <div className="section-wrap flex flex-col items-center justify-between gap-4 sm:flex-row">
           <span className="display text-2xl text-[#f5efd9]">$JASON <span className="text-[#ddff3f]">/</span> NO BRAKES</span>
+          <div className="flex items-center gap-4" aria-label="Social links">
+            <a
+              href="https://t.me/jason_sui_2026"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]"
+              aria-label="Join Jason on Telegram"
+              data-testid="link-social-telegram"
+            >
+              <Send size={14} />
+              <span className="mono text-[9px]">Telegram</span>
+            </a>
+            <a
+              href="https://x.com/jason_sui__"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]"
+              aria-label="Follow Jason on X"
+              data-testid="link-social-x"
+            >
+              <X size={14} />
+              <span className="mono text-[9px]">X</span>
+            </a>
+          </div>
           <span className="mono text-[9px] text-[#536b70]">Built for the passenger seat.</span>
           <a href="#top" className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]" data-testid="link-footer-top"><span className="mono text-[9px]">Back up</span><ArrowUpRight size={14} /></a>
         </div>
