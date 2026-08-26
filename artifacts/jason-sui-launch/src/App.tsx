@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Check, Copy, Disc3, FileText, Menu, Radio, Send, Share2, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Check, Copy, Disc3, Download, FileText, Menu, Radio, Send, Share2, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -11,13 +11,60 @@ import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 const queryClient = new QueryClient();
 
 const navItems = [
-  { label: 'The story', href: '#story' },
-  { label: 'Jason file', href: '#file' },
-  { label: 'NFT utility', href: '#utility' },
+  { label: 'The thesis', href: '#thesis' },
+  { label: 'Investor brief', href: '#brief' },
+  { label: 'Launch plan', href: '#roadmap' },
   { label: 'Crew', href: '#crew' },
 ];
 
 const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is on the Sui chain.';
+const suiPumpUrl = 'https://suipump.org/portfolio';
+const xUrl = 'https://x.com/jason_sui__';
+const telegramUrl = 'https://t.me/jason_sui_2026';
+const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
+
+const roadmapItems = [
+  {
+    date: 'AUG 26, 2026',
+    phase: 'Pre-launch',
+    milestone: 'Publish the investor brief, verified links, and risk disclosures.',
+    evidence: 'This page + official X',
+  },
+  {
+    date: 'AUG 27, 2026',
+    phase: 'Launch readiness',
+    milestone: 'Finalize tokenomics, launch parameters, and contributor disclosure.',
+    evidence: 'Investor brief + X announcement',
+  },
+  {
+    date: 'AUG 28, 2026',
+    phase: 'Launch target',
+    milestone: 'Launch $JASON on the SuiPump bonding curve.',
+    evidence: 'SuiPump profile + Sui Explorer',
+  },
+  {
+    date: 'AUG 29, 2026',
+    phase: 'Verification',
+    milestone: 'Publish the contract, pool/liquidity evidence, treasury policy, and review status.',
+    evidence: 'Explorer + official documentation',
+  },
+  {
+    date: 'SEP 5, 2026',
+    phase: 'Growth report',
+    milestone: 'Publish the first traction report and next utility milestone.',
+    evidence: 'Public metrics + product update',
+  },
+];
+
+function trackConversion(event: string) {
+  const params = new URLSearchParams(window.location.search);
+  const campaign = params.get('utm_campaign') || params.get('campaign') || 'direct';
+  window.dispatchEvent(new CustomEvent('jason:conversion', { detail: { event, campaign } }));
+  const analyticsWindow = window as Window & {
+    gtag?: (...args: unknown[]) => void;
+  };
+  analyticsWindow.gtag?.('event', event, { page_location: window.location.href, campaign });
+}
 
 async function copyText(value: string) {
   if (navigator.clipboard?.writeText) {
@@ -49,8 +96,8 @@ function Nav() {
         <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
           {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
         </nav>
-        <a href="#crew" className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
-          Join the crew <ArrowUpRight size={14} />
+         <a href="#brief" onClick={() => trackConversion('investor_brief_view_nav')} className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
+           Open investor brief <ArrowUpRight size={14} />
         </a>
         <button type="button" className="border border-white/20 p-2 text-[#f5efd9] md:hidden" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} data-testid="button-mobile-menu">
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
@@ -60,7 +107,7 @@ function Nav() {
         <nav className="mobile-menu section-wrap border-t border-white/10 py-5 md:hidden" aria-label="Mobile navigation">
           <div className="flex flex-col gap-5">
             {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
-            <a href="#crew" onClick={closeMenu} className="lime-button flex w-fit items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-mobile-join">Join the crew <ArrowUpRight size={14} /></a>
+             <a href="#brief" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="lime-button flex w-fit items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
           </div>
         </nav>
       )}
@@ -69,18 +116,7 @@ function Nav() {
 }
 
 function Home() {
-  const [copyNotice, setCopyNotice] = useState('');
   const [shareNotice, setShareNotice] = useState('');
-  const copyContract = async () => {
-    const contract = 'TBA';
-    if (contract === 'TBA') {
-      setCopyNotice('Contract is still TBA — check back when it is officially announced.');
-      window.setTimeout(() => setCopyNotice(''), 4200);
-      return;
-    }
-    await navigator.clipboard.writeText(contract);
-    setCopyNotice('Contract copied.');
-  };
   const copyLaunchLine = async () => {
     try {
       const copied = await copyText(launchTransmission);
@@ -114,10 +150,23 @@ function Home() {
     }
     window.setTimeout(() => setShareNotice(''), 4800);
   };
+  const xShareUrl = `https://x.com/intent/post?text=${encodeURIComponent(launchTransmission)}&url=${encodeURIComponent(window.location.href)}`;
+  const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(launchTransmission)}`;
+  const campaign = new URLSearchParams(window.location.search).get('campaign') || new URLSearchParams(window.location.search).get('utm_campaign');
+  const campaignNotice = campaign === 'investors' || campaign === 'investor'
+    ? 'Investor dispatch / diligence path selected'
+    : campaign === 'community'
+      ? 'Crew dispatch / community path selected'
+      : null;
 
   return (
-    <main className="jason-page min-h-[100dvh]">
+    <main className="jason-page min-h-[100dvh]" data-campaign={campaign || 'direct'}>
       <Nav />
+      {campaignNotice && (
+        <div className="fixed inset-x-0 top-[74px] z-20 border-b border-[#67c7ff]/25 bg-[#0b1230]/95 px-4 py-2 text-center backdrop-blur-md">
+          <span className="mono text-[9px] text-[#67c7ff]">{campaignNotice} / <a href="#brief" onClick={() => trackConversion('campaign_brief_view')} className="text-[#ddff3f] underline-offset-4 hover:underline">open investor brief</a></span>
+        </div>
+      )}
 
       <section className="relative isolate min-h-[780px] overflow-hidden pt-[74px]" id="top">
         <div className="grid-paper absolute inset-0 -z-10 opacity-30" />
@@ -132,15 +181,15 @@ function Home() {
             <h1 className="hero-title display reveal reveal-delay-1 mt-6 max-w-[760px] text-[#f5efd9]">
               THE SUI<br /><span className="text-[#ddff3f]">DRIVER</span><br />JUST PULLED UP.
             </h1>
-            <p className="reveal reveal-delay-2 mt-7 max-w-[500px] text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
-              From Vice City to the Sui chain. No permission. No brakes. Just JASON.
+             <p className="reveal reveal-delay-2 mt-7 max-w-[560px] text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
+               An independent community token preparing for a public launch on SuiPump&apos;s bonding curve. Review the launch data, evidence, and risks before you participate.
             </p>
             <div className="reveal reveal-delay-3 mt-9 flex flex-wrap items-center gap-3">
-              <a href="#utility" className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
-                See the utility <ArrowDownRight size={17} />
+               <a href="#brief" onClick={() => trackConversion('investor_brief_view')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
+                 Review the investor brief <ArrowDownRight size={17} />
               </a>
-              <a href="#story" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
-                Meet Jason <ChevronDown size={16} />
+               <a href="#roadmap" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
+                 Open the launch plan <ChevronDown size={16} />
               </a>
             </div>
           </div>
@@ -160,8 +209,8 @@ function Home() {
         <div className="road-light absolute bottom-[38px] left-0 h-[3px] w-1/3 bg-[#ddff3f]/70 blur-[1px]" />
         <div className="absolute bottom-0 left-0 right-0 h-[76px] border-t border-white/10 bg-[#091723]/80">
           <div className="section-wrap flex h-full items-center justify-between gap-5">
-            <span className="mono text-[9px] text-[#73878b]">Independent community meme project</span>
-            <span className="hidden text-right text-[10px] text-[#73878b] sm:block">Late night / Florida / Sui</span>
+             <span className="mono text-[9px] text-[#73878b]">Pre-launch / SuiPump bonding curve</span>
+             <span className="hidden text-right text-[10px] text-[#73878b] sm:block">Independent community project / 2026</span>
           </div>
         </div>
       </section>
@@ -172,7 +221,37 @@ function Home() {
         </div>
       </div>
 
-      <section id="story" className="section-wrap scroll-mt-24 py-24 sm:py-32">
+      <section id="thesis" className="section-wrap scroll-mt-24 py-24 sm:py-32">
+        <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
+          <div>
+            <p className="mono text-[10px] text-[#ff6955]">01 / Investor thesis</p>
+            <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#74d5e8]">CASE FILE,</span><br />PLAIN &amp; SIMPLE.</h2>
+          </div>
+          <div className="max-w-[620px]">
+            <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">Attention is the entry point. Transparency is the moat.</p>
+            <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">JASON is an entertainment-first community token preparing for a public, visible launch on SuiPump. The thesis is participation in an open launch with clear evidence—not a promise of returns.</p>
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              {[
+                ['Launch venue', 'SuiPump portfolio', '#74d5e8'],
+                ['Mechanism', 'Bonding curve', '#ff6955'],
+                ['Current stage', 'Pre-launch', '#ddff3f'],
+                ['Source of truth', '@jason_sui__ on X', '#f5efd9'],
+              ].map(([label, value, color]) => (
+                <div key={label} className="border border-white/15 bg-[#0d1c2b] p-5">
+                  <span className="mono text-[9px]" style={{ color }}>{label}</span>
+                  <p className="mt-3 text-lg font-semibold text-[#f5efd9]">{value}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('suipump_click')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Open SuiPump <ArrowUpRight size={14} /></a>
+              <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Verify on X <ArrowUpRight size={14} /></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="story" className="section-wrap scroll-mt-24 border-t border-white/10 py-24 sm:py-28">
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
           <div>
             <p className="mono text-[10px] text-[#ff6955]">01 / The driver</p>
@@ -207,7 +286,7 @@ function Home() {
           <div>
             <p className="mono text-[10px] text-[#74d5e8]">02 / Evidence locker</p>
             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#ff6955]">JASON</span><br />FILE.</h2>
-            <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Everything you need to know. Nothing made up. The blanks stay blank until the driver says go.</p>
+             <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Pre-launch facts, publishing commitments, and direct links to the evidence. Anything not live yet is labeled clearly.</p>
             <div className="stamp mt-10 inline-block px-4 py-3 text-center"><span className="display text-3xl leading-none">CLASSIFIED</span><span className="mono block text-[8px]">SUI COMMUNITY ARCHIVE</span></div>
           </div>
           <div className="border border-white/15 bg-[#0d1c2b] p-5 sm:p-8">
@@ -217,14 +296,39 @@ function Home() {
             </div>
             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Ticker</span><strong className="text-sm text-[#ddff3f]">$JASON</strong></div>
             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Network</span><strong className="text-sm text-[#74d5e8]">Sui</strong></div>
-            <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Supply</span><strong className="text-sm text-[#f5efd9]">TBA</strong></div>
-            <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Liquidity</span><strong className="text-sm text-[#f5efd9]">TBA</strong></div>
-            <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Contract</span><strong className="text-sm text-[#f5efd9]">TBA</strong></div>
-            <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Status</span><strong className="text-sm text-[#ff6955]">Details TBA</strong></div>
-            <button type="button" onClick={copyContract} className="outline-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-copy-contract">
-              <Copy size={15} /> Copy contract address
-            </button>
-            {copyNotice && <p className="mt-3 text-center text-xs text-[#ddff3f]" role="status" data-testid="status-contract">{copyNotice}</p>}
+             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Supply</span><strong className="text-right text-sm text-[#f5efd9]">Published before launch</strong></div>
+             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Liquidity</span><strong className="text-right text-sm text-[#74d5e8]">SuiPump bonding curve</strong></div>
+             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Contract</span><strong className="text-right text-sm text-[#f5efd9]">Published after launch</strong></div>
+             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Treasury</span><strong className="text-right text-sm text-[#f5efd9]">Policy published before launch</strong></div>
+             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Review status</span><strong className="text-right text-sm text-[#ff6955]">Posted before launch</strong></div>
+             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Status</span><strong className="text-right text-sm text-[#ddff3f]">Pre-launch / target Aug 28</strong></div>
+             <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('file_suipump_click')} className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-sui-pump">
+               View launch venue <ArrowUpRight size={15} />
+             </a>
+             <p className="mt-3 text-center text-xs text-[#73878b]" data-testid="status-contract">The contract address will appear here and on the official X account once deployed.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="tokenomics" className="scroll-mt-24 border-b border-white/10 bg-[#06101a] py-20 sm:py-28">
+        <div className="section-wrap">
+          <div className="mb-10 max-w-2xl">
+            <p className="mono text-[10px] text-[#ddff3f]">03 / Tokenomics before hype</p>
+            <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">MAKE THE<br /><span className="text-[#ddff3f]">NUMBERS</span><br />VISIBLE.</h2>
+            <p className="mt-6 text-sm leading-relaxed text-[#9eadaf]">The final supply, launch parameters, allocation policy, and post-curve liquidity details will be published before launch. No private numbers are being implied here.</p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {[
+              ['Supply & allocation', 'Published before launch', 'No hidden supply or allocation claims.'],
+              ['Bonding curve', 'SuiPump launch mechanics', 'Launch details link directly to the venue.'],
+              ['Treasury & liquidity', 'Disclosed with evidence', 'Wallets and post-launch policy are published when live.'],
+            ].map(([title, value, copy], index) => (
+              <div key={title} className="border border-white/15 bg-[#0d1c2b] p-6" data-testid={`card-tokenomics-${index}`}>
+                <span className="mono text-[9px] text-[#67c7ff]">{title}</span>
+                <p className="mt-5 text-xl text-[#f5efd9]">{value}</p>
+                <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -235,9 +339,9 @@ function Home() {
         <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
         <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
           <div>
-            <p className="mono text-[10px] text-[#ff2dbd]">03 / Coming in 7 days / Q5</p>
-            <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">A KEY FOR<br />WHAT'S NEXT.</span></h2>
-            <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Coming in 7 days / game-linked utility pass</span></div>
+             <p className="mono text-[10px] text-[#ff2dbd]">04 / Launch venue</p>
+             <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">PUBLIC<br /><span className="text-[#ff2dbd]">LAUNCH.</span><br /><span className="text-[#67c7ff]">VISIBLE<br />DATA.</span></h2>
+             <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Target: Aug 28, 2026 / SuiPump bonding curve</span></div>
           </div>
           <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
             <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
@@ -246,32 +350,84 @@ function Home() {
                   <img src={jasonLogo} alt="JASON utility pass mark" className="h-full w-full object-cover" data-testid="img-utility-logo" />
                 </div>
                 <div>
-                  <span className="mono block text-[9px] text-[#67c7ff]">JASON NFT / Q5</span>
-                  <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Coming in 7 days</span>
+                   <span className="mono block text-[9px] text-[#67c7ff]">JASON / SUIPUMP</span>
+                   <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Public launch target</span>
                 </div>
               </div>
               <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS 01</span>
             </div>
-            <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE JASON NFT IS COMING IN 7 DAYS TO CONNECT THE CREW TO THE GAME.</p>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">A game-linked utility pass for Q5, coming in 7 days to carry the crew from street culture into the game layer. The point is utility, not a profile picture.</p>
+             <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE JASON LAUNCH IS PREPARING TO HIT SUIPUMP&apos;S BONDING CURVE.</p>
+             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The launch venue is public, the status is pre-launch, and the evidence trail is designed to get more complete as the token goes live. Follow the official X account for the final launch post.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Coming in 7 days</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A game-linked pass for the crew.</p></div>
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Upcoming</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A bridge between the signal and Q5.</p></div>
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-tba"><span className="mono text-[9px] text-[#f7f8ff]">TBA</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Details stay locked until announced.</p></div>
+               <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Venue</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">SuiPump portfolio and bonding curve.</p></div>
+               <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-upcoming"><span className="mono text-[9px] text-[#67c7ff]">After launch</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Contract, pool, and holder evidence.</p></div>
+               <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-tba"><span className="mono text-[9px] text-[#f7f8ff]">Verified source</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Official X announcement and links.</p></div>
             </div>
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-utility-disclaimer">
-              Launch target: coming in 7 days. Final benefits, mechanics, eligibility, and activation details will be announced before launch. No specific rewards or game mechanics are being promised here.
+               Launch target: August 28, 2026. Final supply, timing, contract, eligibility, and post-curve liquidity details will be announced through the official channels. No specific returns, rewards, or price outcomes are promised.
             </div>
-            <a href="#crew" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-utility-join">
-              Get on the signal <ArrowDownRight size={17} />
+             <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('utility_suipump_click')} className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-utility-join">
+               View SuiPump venue <ArrowUpRight size={17} />
             </a>
+          </div>
+        </div>
+      </section>
+
+      <section id="roadmap" className="scroll-mt-24 border-b border-white/10 py-24 sm:py-32">
+        <div className="section-wrap">
+          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+            <div>
+              <p className="mono text-[10px] text-[#67c7ff]">05 / Dated launch plan</p>
+              <h2 className="display mt-3 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">NO MYSTERY<br /><span className="text-[#67c7ff]">MILESTONES.</span></h2>
+            </div>
+            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">These are target dates for the launch sequence. The official X account is the source of truth if timing changes.</p>
+          </div>
+          <div className="mt-12 border-y border-white/15">
+            {roadmapItems.map((item) => (
+              <div key={item.phase} className="grid gap-5 border-b border-white/10 py-6 last:border-b-0 md:grid-cols-[150px_170px_1fr_220px] md:items-start md:gap-8">
+                <span className="mono text-[10px] text-[#ddff3f]">{item.date}</span>
+                <span className="mono text-[10px] text-[#ff6955]">{item.phase}</span>
+                <p className="text-base text-[#f5efd9]">{item.milestone}</p>
+                <p className="text-xs leading-relaxed text-[#73878b]"><span className="mono text-[8px] text-[#67c7ff]">Evidence</span><br />{item.evidence}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="traction" className="scroll-mt-24 border-b border-white/10 bg-[#0a1724] py-20 sm:py-28">
+        <div className="section-wrap">
+          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+            <div>
+              <p className="mono text-[10px] text-[#ddff3f]">06 / Proof &amp; traction</p>
+              <h2 className="display mt-3 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">SHOW THE<br /><span className="text-[#ddff3f]">RECEIPTS.</span></h2>
+            </div>
+            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">No invented numbers. These evidence lanes become live as the SuiPump launch happens.</p>
+          </div>
+          <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['Community', 'Live after launch', 'X and Telegram reach, engagement, and growth.'],
+              ['On-chain', 'Live after launch', 'Holders, transfers, and verified contract activity.'],
+              ['Market', 'Live after launch', 'SuiPump pool, volume, and liquidity evidence.'],
+              ['Investor interest', 'Tracked from launch', 'Brief downloads, source campaigns, and inbound interest.'],
+            ].map(([title, value, copy], index) => (
+              <div key={title} className="border border-white/15 bg-[#0d1c2b] p-5" data-testid={`card-traction-${index}`}>
+                <span className="mono text-[9px] text-[#67c7ff]">{title}</span>
+                <p className="mt-5 text-xl text-[#f5efd9]">{value}</p>
+                <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click_traction')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Verify community updates <ArrowUpRight size={14} /></a>
+            <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('suipump_click_traction')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Verify market data <ArrowUpRight size={14} /></a>
           </div>
         </div>
       </section>
 
       <section className="border-y border-white/10 bg-[#0a1724] py-20 sm:py-24">
         <div className="section-wrap">
-          <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">03 / Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions / 04</span></div>
+             <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">07 / Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions / 04</span></div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ['WANTED', 'for excessive chart presence.', '#ff2dbd'],
@@ -293,7 +449,7 @@ function Home() {
         <div className="section-wrap">
           <div className="grid gap-9 lg:grid-cols-[.7fr_1.3fr] lg:items-center lg:gap-20">
             <div>
-              <p className="mono text-[10px] text-[#67c7ff]">05 / Open transmission</p>
+               <p className="mono text-[10px] text-[#67c7ff]">08 / Open transmission</p>
               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f7f8ff] sm:text-8xl">SHARE<br /><span className="text-[#ff2dbd]">THE SIGNAL.</span></h2>
               <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9fa9c5]">One line for the timeline. One tap for the group chat. Make some noise before the driver pulls up.</p>
             </div>
@@ -324,14 +480,89 @@ function Home() {
         </div>
       </section>
 
+      <section id="governance" className="scroll-mt-24 border-b border-white/10 bg-[#06101a] py-24 sm:py-32">
+        <div className="section-wrap">
+          <div className="grid gap-12 lg:grid-cols-[.7fr_1.3fr] lg:items-start lg:gap-20">
+            <div>
+              <p className="mono text-[10px] text-[#ff6955]">09 / Contributors &amp; governance</p>
+              <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">WHO IS<br /><span className="text-[#ff6955]">DRIVING?</span></h2>
+              <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">JASON is an independent community project. Contributor disclosures and treasury policy belong in the launch record, not in vague promises.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                ['Contributors', 'Independent / community-led', 'Named contributor information is published in the official launch materials.'],
+                ['Treasury', 'Policy before launch', 'Wallets, controls, and any allocation policy are disclosed before funds move.'],
+                ['Review', 'Status before launch', 'Audit or contract-review claims only appear with a public source.'],
+              ].map(([title, value, copy], index) => (
+                <div key={title} className="border border-white/15 bg-[#0d1c2b] p-6" data-testid={`card-governance-${index}`}>
+                  <span className="mono text-[9px] text-[#67c7ff]">{title}</span>
+                  <p className="mt-5 text-xl text-[#f5efd9]">{value}</p>
+                  <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="risks" className="scroll-mt-24 border-b border-white/10 py-24 sm:py-32">
+        <div className="section-wrap grid gap-12 lg:grid-cols-[.85fr_1.15fr] lg:gap-24">
+          <div>
+            <p className="mono text-[10px] text-[#ddff3f]">10 / Risks &amp; documentation</p>
+            <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">READ THE<br /><span className="text-[#ddff3f]">FINE PRINT.</span></h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[
+              ['Market risk', 'Crypto assets can be extremely volatile. There is no guarantee of liquidity, demand, or price.'],
+              ['Launch risk', 'The target date, bonding-curve parameters, and availability may change before the official announcement.'],
+              ['Contract risk', 'Only use the contract address published through the official X account and linked explorer.'],
+              ['Information risk', 'Do your own research. Treat unofficial screenshots, DMs, and promises as potential scams.'],
+            ].map(([title, copy]) => (
+              <div key={title} className="border-l-2 border-[#ff6955] bg-[#0d1c2b] p-5">
+                <strong className="block text-sm text-[#f5efd9]">{title}</strong>
+                <p className="mt-3 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
+              </div>
+            ))}
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+              <a href={briefUrl} download onClick={() => trackConversion('investor_brief_download')} className="lime-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-brief"><Download size={15} /> Download investor brief</a>
+              <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click_risks')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Official X <ArrowUpRight size={14} /></a>
+              <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('suipump_click_risks')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">SuiPump <ArrowUpRight size={14} /></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="brief" className="scroll-mt-24 border-b border-white/10 bg-[#0a1724] py-24 sm:py-32">
+        <div className="section-wrap">
+          <div className="mx-auto max-w-4xl border border-[#67c7ff]/30 bg-[#0d1c2b] p-6 sm:p-10">
+            <div className="flex flex-col justify-between gap-5 border-b border-white/10 pb-7 sm:flex-row sm:items-start">
+              <div>
+                <p className="mono text-[10px] text-[#67c7ff]">11 / Investor brief</p>
+                <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE DATA<br /><span className="text-[#67c7ff]">ROOM STARTS</span><br />HERE.</h2>
+              </div>
+              <span className="stamp inline-block self-start px-4 py-3 text-center"><span className="display text-2xl leading-none">PRE-LAUNCH</span><span className="mono block text-[8px]">AUG 2026</span></span>
+            </div>
+            <div className="mt-8 grid gap-5 md:grid-cols-3">
+              <div><span className="mono text-[9px] text-[#ddff3f]">Thesis</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">Public, transparent SuiPump bonding-curve launch.</p></div>
+              <div><span className="mono text-[9px] text-[#ddff3f]">Evidence</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">Live contract, pool, treasury, and review links after launch.</p></div>
+              <div><span className="mono text-[9px] text-[#ddff3f]">Updates</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">Official X account is the source of truth for timing.</p></div>
+            </div>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href={briefUrl} download onClick={() => trackConversion('investor_brief_download_card')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]"><Download size={16} /> Download the brief</a>
+              <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click_brief')} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]">Follow launch updates <ArrowUpRight size={16} /></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="crew" className="scroll-mt-24 relative py-24 sm:py-32">
         <div className="section-wrap">
           <div className="mx-auto max-w-3xl text-center">
             <Sparkles className="mx-auto text-[#ddff3f]" size={24} />
             <h2 className="display mt-5 text-7xl leading-[.82] text-[#f5efd9] sm:text-9xl">WELCOME TO<br /><span className="text-[#ddff3f]">THE JASON CREW.</span></h2>
-            <p className="mx-auto mt-7 max-w-lg text-sm leading-relaxed text-[#9eadaf]">No roadmap cosplay. No promises dressed as facts. Just a community, a character, and one very loud arrival on Sui.</p>
+             <p className="mx-auto mt-7 max-w-lg text-sm leading-relaxed text-[#9eadaf]">No roadmap cosplay. No promises dressed as facts. Just a community, a character, and a public launch sequence you can verify.</p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
-              <a href="#file" className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-file">Read the file <FileText size={16} /></a>
+               <a href="#brief" onClick={() => trackConversion('investor_brief_view_crew')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-file">Read the brief <FileText size={16} /></a>
               <a href="#top" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-top">Back to the top <ArrowUpRight size={16} /></a>
             </div>
           </div>
@@ -339,7 +570,7 @@ function Home() {
           <div className="mt-7 grid gap-7 text-xs text-[#73878b] md:grid-cols-[1fr_auto_1fr] md:items-end">
             <p className="max-w-sm leading-relaxed"><ShieldAlert className="mb-3 text-[#ff6955]" size={19} /><strong className="block font-semibold text-[#c5cdca]">Independent / unofficial community project.</strong> Not affiliated with any game studio, publisher, or existing fictional character franchise.</p>
             <p className="mono text-[9px] text-[#ddff3f] md:text-center">SUI / 2026 / JASON</p>
-            <p className="max-w-sm leading-relaxed md:text-right"><strong className="block font-semibold text-[#c5cdca]">Speculative crypto warning.</strong> $JASON is a meme project. Do your own research. Never risk what you cannot afford to lose.</p>
+             <p className="max-w-sm leading-relaxed md:text-right"><strong className="block font-semibold text-[#c5cdca]">Speculative crypto warning.</strong> $JASON is a pre-launch community project. Do your own research. Never risk what you cannot afford to lose.</p>
           </div>
         </div>
       </section>
@@ -349,7 +580,7 @@ function Home() {
           <span className="display text-2xl text-[#f5efd9]">$JASON <span className="text-[#ddff3f]">/</span> NO BRAKES</span>
           <div className="flex items-center gap-4" aria-label="Social links">
             <a
-              href="https://t.me/jason_sui_2026"
+               href={telegramUrl}
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]"
@@ -360,7 +591,7 @@ function Home() {
               <span className="mono text-[9px]">Telegram</span>
             </a>
             <a
-              href="https://x.com/jason_sui__"
+               href={xUrl}
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]"
@@ -371,7 +602,11 @@ function Home() {
               <span className="mono text-[9px]">X</span>
             </a>
           </div>
-          <span className="mono text-[9px] text-[#536b70]">Built for the passenger seat.</span>
+           <div className="flex items-center gap-3">
+             <a href={xShareUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('share_x')} className="text-[#74d5e8] transition-colors hover:text-[#ddff3f]" aria-label="Share Jason on X"><span className="mono text-[9px]">Share on X</span></a>
+             <a href={telegramShareUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('share_telegram')} className="text-[#74d5e8] transition-colors hover:text-[#ddff3f]" aria-label="Share Jason on Telegram"><span className="mono text-[9px]">Share on Telegram</span></a>
+           </div>
+           <span className="mono text-[9px] text-[#536b70]">Built for the passenger seat.</span>
           <a href="#top" className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]" data-testid="link-footer-top"><span className="mono text-[9px]">Back up</span><ArrowUpRight size={14} /></a>
         </div>
       </footer>
