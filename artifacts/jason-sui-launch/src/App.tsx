@@ -14,6 +14,7 @@ const navItems = [
   { label: 'The thesis', href: '#thesis' },
   { label: 'Investor brief', href: '#brief' },
   { label: 'Launch plan', href: '#roadmap' },
+  { label: 'NFT utility', href: '#nft' },
   { label: 'Crew', href: '#crew' },
 ];
 
@@ -373,11 +374,51 @@ function Home() {
         </div>
       </section>
 
+      <section id="nft" className="utility-section scroll-mt-24 relative overflow-hidden border-b border-white/10 py-24 sm:py-32">
+        <div className="utility-grid absolute inset-0 -z-10 opacity-50" />
+        <div className="utility-bloom utility-bloom-pink absolute -right-32 top-20 -z-10 h-80 w-80 rounded-full" />
+        <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
+        <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
+          <div>
+            <p className="mono text-[10px] text-[#ff2dbd]">05 / Coming in 7 days / Q5</p>
+            <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">A KEY FOR<br />WHAT&apos;S NEXT.</span></h2>
+            <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Coming in 7 days / game-linked utility pass</span></div>
+          </div>
+          <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
+            <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
+              <div className="flex items-center gap-4">
+                <div className="utility-mini-logo h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[#ff2dbd]/70">
+                  <img src={jasonLogo} alt="JASON NFT utility pass mark" className="h-full w-full object-cover" data-testid="img-nft-logo" />
+                </div>
+                <div>
+                  <span className="mono block text-[9px] text-[#67c7ff]">JASON NFT / Q5</span>
+                  <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Coming in 7 days</span>
+                </div>
+              </div>
+              <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS 01</span>
+            </div>
+            <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE JASON NFT IS COMING IN 7 DAYS TO CONNECT THE CREW TO THE GAME.</p>
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">A game-linked utility pass for Q5, coming in 7 days to carry the crew from street culture into the game layer. The point is utility, not a profile picture.</p>
+            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Coming in 7 days</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A game-linked pass for the crew.</p></div>
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Upcoming</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A bridge between the signal and Q5.</p></div>
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">TBA</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Details stay locked until announced.</p></div>
+            </div>
+            <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-disclaimer">
+              Launch timing, final benefits, mechanics, eligibility, and activation details will be announced before launch. No specific rewards or game mechanics are being promised here.
+            </div>
+            <a href="#crew" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
+              Get on the signal <ArrowDownRight size={17} />
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section id="roadmap" className="scroll-mt-24 border-b border-white/10 py-24 sm:py-32">
         <div className="section-wrap">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
             <div>
-              <p className="mono text-[10px] text-[#67c7ff]">05 / Dated launch plan</p>
+              <p className="mono text-[10px] text-[#67c7ff]">06 / Dated launch plan</p>
               <h2 className="display mt-3 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">NO MYSTERY<br /><span className="text-[#67c7ff]">MILESTONES.</span></h2>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">These are target dates for the launch sequence. The official X account is the source of truth if timing changes.</p>
@@ -399,7 +440,7 @@ function Home() {
         <div className="section-wrap">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
             <div>
-              <p className="mono text-[10px] text-[#ddff3f]">06 / Proof &amp; traction</p>
+              <p className="mono text-[10px] text-[#ddff3f]">07 / Proof &amp; traction</p>
               <h2 className="display mt-3 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">SHOW THE<br /><span className="text-[#ddff3f]">RECEIPTS.</span></h2>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">No invented numbers. These evidence lanes become live as the SuiPump launch happens.</p>
@@ -427,7 +468,7 @@ function Home() {
 
       <section className="border-y border-white/10 bg-[#0a1724] py-20 sm:py-24">
         <div className="section-wrap">
-             <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">07 / Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions / 04</span></div>
+             <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">08 / Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions / 04</span></div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ['WANTED', 'for excessive chart presence.', '#ff2dbd'],
@@ -449,7 +490,7 @@ function Home() {
         <div className="section-wrap">
           <div className="grid gap-9 lg:grid-cols-[.7fr_1.3fr] lg:items-center lg:gap-20">
             <div>
-               <p className="mono text-[10px] text-[#67c7ff]">08 / Open transmission</p>
+               <p className="mono text-[10px] text-[#67c7ff]">09 / Open transmission</p>
               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f7f8ff] sm:text-8xl">SHARE<br /><span className="text-[#ff2dbd]">THE SIGNAL.</span></h2>
               <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9fa9c5]">One line for the timeline. One tap for the group chat. Make some noise before the driver pulls up.</p>
             </div>
@@ -484,7 +525,7 @@ function Home() {
         <div className="section-wrap">
           <div className="grid gap-12 lg:grid-cols-[.7fr_1.3fr] lg:items-start lg:gap-20">
             <div>
-              <p className="mono text-[10px] text-[#ff6955]">09 / Contributors &amp; governance</p>
+              <p className="mono text-[10px] text-[#ff6955]">10 / Contributors &amp; governance</p>
               <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">WHO IS<br /><span className="text-[#ff6955]">DRIVING?</span></h2>
               <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">JASON is an independent community project. Contributor disclosures and treasury policy belong in the launch record, not in vague promises.</p>
             </div>
@@ -508,7 +549,7 @@ function Home() {
       <section id="risks" className="scroll-mt-24 border-b border-white/10 py-24 sm:py-32">
         <div className="section-wrap grid gap-12 lg:grid-cols-[.85fr_1.15fr] lg:gap-24">
           <div>
-            <p className="mono text-[10px] text-[#ddff3f]">10 / Risks &amp; documentation</p>
+            <p className="mono text-[10px] text-[#ddff3f]">11 / Risks &amp; documentation</p>
             <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">READ THE<br /><span className="text-[#ddff3f]">FINE PRINT.</span></h2>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -537,7 +578,7 @@ function Home() {
           <div className="mx-auto max-w-4xl border border-[#67c7ff]/30 bg-[#0d1c2b] p-6 sm:p-10">
             <div className="flex flex-col justify-between gap-5 border-b border-white/10 pb-7 sm:flex-row sm:items-start">
               <div>
-                <p className="mono text-[10px] text-[#67c7ff]">11 / Investor brief</p>
+                <p className="mono text-[10px] text-[#67c7ff]">12 / Investor brief</p>
                 <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE DATA<br /><span className="text-[#67c7ff]">ROOM STARTS</span><br />HERE.</h2>
               </div>
               <span className="stamp inline-block self-start px-4 py-3 text-center"><span className="display text-2xl leading-none">PRE-LAUNCH</span><span className="mono block text-[8px]">AUG 2026</span></span>
