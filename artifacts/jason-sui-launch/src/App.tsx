@@ -235,9 +235,9 @@ function Home() {
         <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
         <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
           <div>
-            <p className="mono text-[10px] text-[#ff2dbd]">03 / Planned utility / Q5</p>
+            <p className="mono text-[10px] text-[#ff2dbd]">03 / Coming in 7 days / Q5</p>
             <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">A KEY FOR<br />WHAT'S NEXT.</span></h2>
-            <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Planned game-linked utility pass</span></div>
+            <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Coming in 7 days / game-linked utility pass</span></div>
           </div>
           <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
             <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
@@ -247,20 +247,20 @@ function Home() {
                 </div>
                 <div>
                   <span className="mono block text-[9px] text-[#67c7ff]">JASON NFT / Q5</span>
-                  <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Planned / upcoming</span>
+                  <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Coming in 7 days</span>
                 </div>
               </div>
               <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS 01</span>
             </div>
-            <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE JASON NFT IS PLANNED TO CONNECT THE CREW TO THE GAME.</p>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">A future-facing utility pass for Q5 — built to carry the crew from street culture into the game layer when the time is right. The point is utility, not a profile picture.</p>
+            <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE JASON NFT IS COMING IN 7 DAYS TO CONNECT THE CREW TO THE GAME.</p>
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">A game-linked utility pass for Q5, coming in 7 days to carry the crew from street culture into the game layer. The point is utility, not a profile picture.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-planned"><span className="mono text-[9px] text-[#ff2dbd]">Planned</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A game-linked pass for the crew.</p></div>
+              <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Coming in 7 days</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A game-linked pass for the crew.</p></div>
               <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Upcoming</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">A bridge between the signal and Q5.</p></div>
               <div className="utility-detail border border-white/10 p-4" data-testid="card-utility-tba"><span className="mono text-[9px] text-[#f7f8ff]">TBA</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Details stay locked until announced.</p></div>
             </div>
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-utility-disclaimer">
-              Final benefits, mechanics, eligibility, and timing will be announced before any mint or activation. No confirmed mint date, rewards, or game mechanics are being promised here.
+              Launch target: coming in 7 days. Final benefits, mechanics, eligibility, and activation details will be announced before launch. No specific rewards or game mechanics are being promised here.
             </div>
             <a href="#crew" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-utility-join">
               Get on the signal <ArrowDownRight size={17} />
