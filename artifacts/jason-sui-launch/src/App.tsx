@@ -348,10 +348,10 @@ function Home() {
               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">03 / Claim</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Claim game-linked rewards and access through transparent Sui transactions.</p></div>
             </div>
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-utility">
-              Here&apos;s the utility: the JASON NFT becomes a verifiable Sui game credential. Connect the wallet that holds it, let Q5 verify ownership on-chain, and unlock holder missions, crew progression, and game-linked rewards. Mission access, status upgrades, and reward claims stay tied to the same wallet, making the NFT an active key to the game layer — not a static collectible. Launch timing, exact benefits, mechanics, eligibility, and activation details will be announced before launch.
+              Ownership is the key: Q5 verifies the connected Sui wallet, unlocks the holder game layer, and routes eligible mission rewards back to that same wallet. The full utility playbook — benefits, mechanics, eligibility, and activation — is detailed at the bottom of this page.
             </div>
-            <a href="#crew" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
-              Get on the signal <ArrowDownRight size={17} />
+            <a href="#utility-details" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
+              See the utility playbook <ArrowDownRight size={17} />
             </a>
           </div>
         </div>
@@ -558,6 +558,38 @@ function Home() {
           </div>
         </div>
       </section>
+
+       <section id="utility-details" className="scroll-mt-24 border-y border-white/10 bg-[#0a1724] py-24 sm:py-32">
+         <div className="section-wrap">
+           <div className="grid gap-12 lg:grid-cols-[.72fr_1.28fr] lg:items-start lg:gap-20">
+             <div>
+               <p className="mono text-[10px] text-[#ff2dbd]">13 / NFT utility playbook</p>
+               <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">GAME KEY</span><br />EXPLAINED.</h2>
+             </div>
+             <div>
+               <p className="max-w-2xl text-2xl leading-tight text-[#f5efd9] sm:text-4xl">Own the pass. Prove it on Sui. Play the mission. Claim what you unlock.</p>
+               <p className="mt-6 max-w-2xl text-sm leading-relaxed text-[#9eadaf]">The JASON NFT is designed to connect ownership with the Q5 game layer. Sui handles the verifiable wallet credential; Q5 handles the mission experience; the holder stays in control of the wallet and the assets attached to it.</p>
+             </div>
+           </div>
+           <div className="mt-12 grid gap-3 md:grid-cols-2">
+             {[
+               ['01 / Benefits', 'What holders get', 'NFT-gated access to Q5 missions, holder-only game content, crew progression, and eligible game-linked rewards. Your NFT is the pass that unlocks the holder layer instead of sitting as a static profile image.'],
+               ['02 / Mechanics', 'How Sui connects to the game', 'Connect a Sui wallet and sign a verification message. Q5 checks the JASON NFT object on-chain, unlocks the correct missions, and records eligible completions against the connected player account. Rewards and access claims are delivered back through that wallet.'],
+               ['03 / Eligibility', 'Who can use the utility', 'Any wallet holding an eligible JASON NFT can enter the holder layer after verification. The wallet must remain connected for access and claims; transfers update eligibility because the NFT itself is the game credential.'],
+               ['04 / Activation', 'How to start playing', 'Connect the Sui wallet that holds your JASON NFT, sign the ownership check, link or create your Q5 player profile, and enter the unlocked mission hub. Complete an eligible mission, then claim the resulting reward or access item from the same wallet.'],
+             ].map(([label, title, copy], index) => (
+               <div key={label} className="border border-white/15 bg-[#0d1c2b] p-6 sm:p-7" data-testid={`card-utility-detail-${index}`}>
+                 <span className="mono text-[9px] text-[#ff2dbd]">{label}</span>
+                 <h3 className="mt-5 text-2xl text-[#f5efd9]">{title}</h3>
+                 <p className="mt-4 text-sm leading-relaxed text-[#a8b2d0]">{copy}</p>
+               </div>
+             ))}
+           </div>
+           <div className="mt-7 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.06] p-5 text-sm leading-relaxed text-[#d8daeb]" data-testid="utility-details-note">
+             <strong className="text-[#ddff3f]">Sui is the ownership layer.</strong> The NFT stays verifiable and portable on-chain, while the game turns that ownership into missions, progression, access, and rewards. Final collection addresses and live activation links will be added to the official channels when the utility goes live.
+           </div>
+         </div>
+       </section>
 
       <footer className="border-t border-white/10 bg-[#06101a] py-6">
         <div className="section-wrap flex flex-col items-center justify-between gap-4 sm:flex-row">
