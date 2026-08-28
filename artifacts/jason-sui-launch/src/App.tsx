@@ -63,7 +63,23 @@ const communityMissionItems = [
     color: '#ff2dbd',
   },
 ];
-const missionBoard = [
+type Mission = {
+  id: string;
+  category: string;
+  status: 'OPEN' | 'SOON';
+  title: string;
+  description: string;
+  objective: string;
+  requirements: string[];
+  reward: string;
+  access: string;
+  difficulty: string;
+  due: string;
+  color: string;
+  icon: string;
+};
+
+const missionBoard: Mission[] = [
   {
     id: 'meme-run',
     category: 'Meme contest',
@@ -72,7 +88,7 @@ const missionBoard = [
     description: 'Create an original $JASON meme that captures the driver, the crew, or the chaos of the open world.',
     objective: 'Make one original meme and publish it with #JASON and #Sui.',
     requirements: ['Original work only', 'Tag the official account', 'Keep it safe for work'],
-    reward: 'Crew feature + mission badge',
+    reward: '1,000 $JASON + crew feature',
     access: 'Open to everyone',
     difficulty: 'Easy run',
     due: 'Rolling drop',
@@ -87,7 +103,7 @@ const missionBoard = [
     description: 'Turn the JASON case file into a wanted poster, cover art, short video, or street-style transmission.',
     objective: 'Create a visual piece that makes someone want to join the crew.',
     requirements: ['Use the JASON identity', 'Post publicly', 'Share the proof link'],
-    reward: 'Featured creator spotlight',
+    reward: '2,500 $JASON + creator spotlight',
     access: 'Open to everyone',
     difficulty: 'Medium run',
     due: 'Rolling drop',
@@ -102,7 +118,7 @@ const missionBoard = [
     description: 'Introduce three real people to the official community and help them find the verified token page and channels.',
     objective: 'Grow the crew with context, not spam. Explain what JASON is and where the official information lives.',
     requirements: ['No spam or mass DMs', 'Share official links only', 'Tell us what you improved'],
-    reward: 'Crew role consideration',
+    reward: '5,000 $JASON + crew role consideration',
     access: 'Open to everyone',
     difficulty: 'Crew run',
     due: 'Rolling drop',
@@ -117,7 +133,7 @@ const missionBoard = [
     description: 'Find a real-world location, phrase, sound, or visual that feels like it belongs in the JASON open world.',
     objective: 'Submit one location or creative reference that can inspire a future mission.',
     requirements: ['Explain the connection', 'Submit one photo, sketch, or note', 'Respect privacy and local rules'],
-    reward: 'Mission board credit',
+    reward: '1,500 $JASON + mission board credit',
     access: 'Open to everyone',
     difficulty: 'Scout run',
     due: 'Rolling drop',
@@ -153,6 +169,53 @@ const missionBoard = [
     due: 'Activation pending',
     color: '#74d5e8',
     icon: 'wallet',
+  },
+];
+const gameMissionBoard: Mission[] = [
+  {
+    id: 'game-first-ride',
+    category: 'Game missions',
+    status: 'OPEN',
+    title: 'First Ride: Lose the Heat',
+    description: 'Load into the new GTA-style mission, complete the getaway, and show the crew you can keep the car moving when the city gets loud.',
+    objective: 'Finish the First Ride mission and submit a gameplay clip or end-screen screenshot with your player name visible.',
+    requirements: ['Complete the mission in-game', 'Submit a clip or end-screen screenshot', 'Use the same wallet for your reward claim'],
+    reward: '25,000 $JASON',
+    access: 'Open to all players',
+    difficulty: 'Medium run',
+    due: 'Season 01 / live',
+    color: '#ddff3f',
+    icon: 'game',
+  },
+  {
+    id: 'game-clean-escape',
+    category: 'Game missions',
+    status: 'OPEN',
+    title: 'Clean Escape',
+    description: 'Run the new mission without getting caught. Fast decisions, clean driving, and a screenshot that proves the job is done.',
+    objective: 'Complete the mission under the target time shown in the mission brief and submit your final result screen.',
+    requirements: ['Beat the published target time', 'Submit an unedited result screen', 'Link your verified Sui wallet'],
+    reward: '50,000 $JASON',
+    access: 'Open to all players',
+    difficulty: 'Hard run',
+    due: 'Season 01 / live',
+    color: '#67c7ff',
+    icon: 'game',
+  },
+  {
+    id: 'game-crew-run',
+    category: 'Game missions',
+    status: 'OPEN',
+    title: 'Crew Run: Three Seats',
+    description: 'Bring three players into one coordinated run. The city is more fun when the passenger seat is full.',
+    objective: 'Complete the new GTA-style mission as a three-player crew and submit one clip showing the squad finish.',
+    requirements: ['Finish as a three-player crew', 'List all three player names', 'One wallet per eligible reward claim'],
+    reward: '15,000 $JASON each',
+    access: 'Open to all players',
+    difficulty: 'Crew run',
+    due: 'Season 01 / live',
+    color: '#ff2dbd',
+    icon: 'crew',
   },
 ];
 const missionFilters = ['All', 'Meme contest', 'Street missions', 'Crew challenges', 'NFT missions'];
@@ -792,6 +855,27 @@ function MissionIcon({ type }: { type: string }) {
   return <Trophy size={18} />;
 }
 
+type SuiWalletAccount = { address: string };
+type SuiWallet = {
+  name?: string;
+  accounts?: SuiWalletAccount[];
+  connect?: () => Promise<{ accounts?: SuiWalletAccount[] } | void>;
+  features?: Record<string, { connect?: () => Promise<{ accounts?: SuiWalletAccount[] } | void> } | undefined>;
+};
+
+function findSuiWallet() {
+  const browser = window as Window & {
+    sui?: SuiWallet;
+    navigator: Navigator & { wallets?: { get?: () => SuiWallet[] } };
+  };
+  const standardWallets = browser.navigator.wallets?.get?.() || [];
+  return standardWallets.find((wallet) => wallet.name?.toLowerCase().includes('sui')) || browser.sui;
+}
+
+function shortenAddress(address: string) {
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
 function MissionHQ() {
   useEffect(() => {
     const previousTitle = document.title;
@@ -811,10 +895,38 @@ function MissionHQ() {
     }
   });
   const [missionNotice, setMissionNotice] = useState('');
-  const openMissions = missionBoard.filter((mission) => mission.status === 'OPEN').length;
+  const [walletAddress, setWalletAddress] = useState('');
+  const [walletName, setWalletName] = useState('');
+  const [walletNotice, setWalletNotice] = useState('');
+  const openCommunityMissions = missionBoard.filter((mission) => mission.status === 'OPEN').length;
+  const openGameMissions = gameMissionBoard.filter((mission) => mission.status === 'OPEN').length;
   const visibleMissions = activeFilter === 'All'
     ? missionBoard
     : missionBoard.filter((mission) => mission.category === activeFilter);
+
+  const connectWallet = async () => {
+    setWalletNotice('');
+    const wallet = findSuiWallet();
+    if (!wallet) {
+      setWalletNotice('No Sui wallet found. Install a Sui-compatible wallet, then try again.');
+      return;
+    }
+    try {
+      const standardConnect = wallet.features?.['standard:connect']?.connect;
+      const result = standardConnect ? await standardConnect() : await wallet.connect?.();
+      const account = result?.accounts?.[0] || wallet.accounts?.[0];
+      if (!account?.address) {
+        setWalletNotice('Wallet opened, but no account was shared. Approve access in your wallet and try again.');
+        return;
+      }
+      setWalletAddress(account.address);
+      setWalletName(wallet.name || 'Sui wallet');
+      setWalletNotice('Wallet connected. Eligible rewards route to this address after review.');
+      trackConversion('mission_wallet_connected');
+    } catch {
+      setWalletNotice('Wallet connection was cancelled. No transaction was sent.');
+    }
+  };
 
   const startMission = (missionId: string) => {
     setStartedMissions((current) => {
@@ -834,6 +946,30 @@ function MissionHQ() {
     } catch {
       setMissionNotice('Copy was blocked. Select the brief manually.');
     }
+  };
+
+  const renderMissionCard = (mission: Mission) => {
+    const started = startedMissions.includes(mission.id);
+    return (
+      <article key={mission.id} className={`mission-card flex flex-col border bg-[#0b1230] p-5 ${mission.status === 'SOON' ? 'border-white/10 opacity-80' : 'border-white/15'}`} data-testid={`card-mission-${mission.id}`}>
+        <div className="flex items-start justify-between gap-4">
+          <span className="grid h-10 w-10 place-items-center border border-white/15 bg-white/[.03]" style={{ color: mission.color }}><MissionIcon type={mission.icon} /></span>
+          <span className="mono text-[9px]" style={{ color: mission.status === 'OPEN' ? '#ddff3f' : '#73878b' }}>{mission.status === 'OPEN' ? 'OPEN RUN' : 'LOCKED / SOON'}</span>
+        </div>
+        <span className="mono mt-7 text-[9px]" style={{ color: mission.color }}>{mission.category}</span>
+        <h3 className="mt-3 text-2xl leading-tight text-[#f7f8ff]">{mission.title}</h3>
+        <p className="mt-4 min-h-[88px] text-sm leading-relaxed text-[#a8b2d0]">{mission.description}</p>
+        <div className="mt-6 grid grid-cols-2 gap-3 border-y border-white/10 py-4">
+          <div><span className="mono text-[8px] text-[#73878b]">Reward</span><p className="mt-1 text-xs font-semibold text-[#ddff3f]">{mission.reward}</p></div>
+          <div><span className="mono text-[8px] text-[#73878b]">Difficulty</span><p className="mt-1 text-xs text-[#f7f8ff]">{mission.difficulty}</p></div>
+        </div>
+        <div className="mt-auto pt-5">
+          <button type="button" onClick={() => { setSelectedMission(mission); setMissionNotice(''); }} className="outline-button flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.13em]" data-testid={`button-open-mission-${mission.id}`}>
+            {mission.status === 'OPEN' ? (started ? 'Mission started' : 'Open mission brief') : 'View activation plan'} <ArrowUpRight size={14} />
+          </button>
+        </div>
+      </article>
+    );
   };
 
   return (
@@ -873,26 +1009,26 @@ function MissionHQ() {
             <div className="mission-pass-glow absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[#ff2dbd]/25 blur-3xl" />
             <div className="relative">
               <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
-                <div>
-                  <span className="mono block text-[9px] text-[#67c7ff]">NFT GATE / FUTURE ACCESS</span>
-                  <h2 className="display mt-3 text-5xl leading-none text-[#f7f8ff]">ENTER THE<br /><span className="text-[#ff2dbd]">JASON CREW.</span></h2>
-                </div>
-                <LockKeyhole className="text-[#ddff3f]" size={23} />
+                 <div>
+                   <span className="mono block text-[9px] text-[#ddff3f]">COMMUNITY GATE / LIVE NOW</span>
+                   <h2 className="display mt-3 text-5xl leading-none text-[#f7f8ff]">THE CREW<br /><span className="text-[#ddff3f]">IS ACTIVE.</span></h2>
+                 </div>
+                 <Users className="text-[#ddff3f]" size={23} />
               </div>
               <div className="mt-7 grid grid-cols-2 gap-3">
                 <div className="border border-white/10 bg-white/[.03] p-4">
-                  <span className="mono text-[9px] text-[#ddff3f]">Open runs</span>
-                  <p className="display mt-2 text-4xl text-[#f7f8ff]">{openMissions}</p>
+                   <span className="mono text-[9px] text-[#ddff3f]">Community live</span>
+                   <p className="display mt-2 text-4xl text-[#f7f8ff]">{openCommunityMissions}</p>
                 </div>
                 <div className="border border-white/10 bg-white/[.03] p-4">
-                  <span className="mono text-[9px] text-[#ff2dbd]">NFT lane</span>
-                  <p className="display mt-2 text-4xl text-[#f7f8ff]">SOON</p>
+                   <span className="mono text-[9px] text-[#67c7ff]">Game missions</span>
+                   <p className="display mt-2 text-4xl text-[#f7f8ff]">{openGameMissions}</p>
                 </div>
               </div>
-              <p className="mt-6 text-sm leading-relaxed text-[#a8b2d0]">Open missions are for the whole community. When the NFT layer activates, eligible holders will verify a Sui wallet to unlock holder-only missions and game-connected content.</p>
+               <p className="mt-6 text-sm leading-relaxed text-[#a8b2d0]">Community runs and the new GTA-style game lane are open. Start free, complete the brief, then submit proof. $JASON rewards are paid to a verified Sui wallet after review.</p>
               <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5">
-                <span className="mono text-[9px] text-[#73878b]">PASS 01 / Q5 LAYER</span>
-                <span className="mono text-[9px] text-[#ddff3f]">ACCESS PENDING</span>
+                 <span className="mono text-[9px] text-[#73878b]">COMMUNITY / SEASON 01</span>
+                 <span className="mono text-[9px] text-[#ddff3f]">ACTIVATED</span>
               </div>
             </div>
           </div>
@@ -912,7 +1048,7 @@ function MissionHQ() {
               <p className="mono text-[10px] text-[#67c7ff]">01 / Public mission board</p>
               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">PICK YOUR<br /><span className="text-[#67c7ff]">NEXT RUN.</span></h2>
             </div>
-            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Start with an open mission today. NFT missions stay locked until the official holder layer is activated.</p>
+             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">The community lane is activated. No NFT or wallet is needed to start; connect a Sui wallet only when you are ready to receive a reviewed $JASON reward.</p>
           </div>
 
           <div className="mt-9 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Mission categories">
@@ -931,33 +1067,77 @@ function MissionHQ() {
             ))}
           </div>
 
-          <div className="mt-7 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {visibleMissions.map((mission) => {
-              const started = startedMissions.includes(mission.id);
-              return (
-                <article key={mission.id} className={`mission-card flex flex-col border bg-[#0b1230] p-5 ${mission.status === 'SOON' ? 'border-white/10 opacity-80' : 'border-white/15'}`} data-testid={`card-mission-${mission.id}`}>
-                  <div className="flex items-start justify-between gap-4">
-                    <span className="grid h-10 w-10 place-items-center border border-white/15 bg-white/[.03]" style={{ color: mission.color }}><MissionIcon type={mission.icon} /></span>
-                    <span className="mono text-[9px]" style={{ color: mission.status === 'OPEN' ? '#ddff3f' : '#73878b' }}>{mission.status === 'OPEN' ? 'OPEN RUN' : 'LOCKED / SOON'}</span>
-                  </div>
-                  <span className="mono mt-7 text-[9px]" style={{ color: mission.color }}>{mission.category}</span>
-                  <h3 className="mt-3 text-2xl leading-tight text-[#f7f8ff]">{mission.title}</h3>
-                  <p className="mt-4 min-h-[88px] text-sm leading-relaxed text-[#a8b2d0]">{mission.description}</p>
-                  <div className="mt-6 grid grid-cols-2 gap-3 border-y border-white/10 py-4">
-                    <div><span className="mono text-[8px] text-[#73878b]">Access</span><p className="mt-1 text-xs text-[#f7f8ff]">{mission.access}</p></div>
-                    <div><span className="mono text-[8px] text-[#73878b]">Difficulty</span><p className="mt-1 text-xs text-[#f7f8ff]">{mission.difficulty}</p></div>
-                  </div>
-                  <div className="mt-auto pt-5">
-                    <button type="button" onClick={() => { setSelectedMission(mission); setMissionNotice(''); }} className="outline-button flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.13em]" data-testid={`button-open-mission-${mission.id}`}>
-                      {mission.status === 'OPEN' ? (started ? 'Mission started' : 'Open mission brief') : 'View activation plan'} <ArrowUpRight size={14} />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+           <div className="mt-7 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+             {visibleMissions.map(renderMissionCard)}
+           </div>
+           <div className="mt-8 grid gap-3 border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-5 sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-5">
+             <span className="grid h-11 w-11 place-items-center rounded-full border border-[#ddff3f]/50 text-[#ddff3f]"><Check size={20} /></span>
+             <div>
+               <p className="mono text-[9px] text-[#ddff3f]">COMMUNITY LANE / ACTIVATED</p>
+               <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">Choose any OPEN RUN, start it, complete the brief, and submit proof. Everyone can participate today.</p>
+             </div>
+             <a href="#game-missions" className="outline-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.13em]">Play for $JASON <ArrowDownRight size={14} /></a>
+           </div>
         </div>
       </section>
+
+       <section id="game-missions" className="scroll-mt-24 border-b border-white/10 bg-[#06101a] py-20 sm:py-28">
+         <div className="section-wrap">
+           <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
+             <div>
+               <div className="flex items-center gap-3">
+                 <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
+                 <p className="mono text-[10px] text-[#ddff3f]">02 / Actual game missions / LIVE</p>
+               </div>
+               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">PLAY THE<br /><span className="text-[#ddff3f]">NEW GAME.</span><br />EARN $JASON.</h2>
+             </div>
+             <p className="max-w-lg text-sm leading-relaxed text-[#9eadaf]">These are the runs you complete inside the new GTA-style game mission. Start here, finish the objective, send gameplay proof, and receive the published $JASON reward in your connected Sui wallet after review.</p>
+           </div>
+
+           <div className="mt-10 grid gap-3 border border-[#67c7ff]/35 bg-[#0b1230] p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
+             <div className="flex items-start gap-4">
+               <span className="grid h-11 w-11 shrink-0 place-items-center border border-[#67c7ff]/50 text-[#67c7ff]"><Gamepad2 size={20} /></span>
+               <div>
+                 <p className="mono text-[9px] text-[#67c7ff]">GAMEPLAY REWARD RAIL</p>
+                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d8daeb]">No wallet is needed to press start. Connect one before submitting proof so the reviewed reward has a clear destination.</p>
+               </div>
+             </div>
+             {walletAddress ? (
+               <div className="border border-[#ddff3f]/40 bg-[#ddff3f]/[.06] px-4 py-3 text-left sm:text-right" data-testid="status-wallet-connected">
+                 <span className="mono block text-[8px] text-[#ddff3f]">{walletName} / READY FOR REWARDS</span>
+                 <span className="mt-1 block text-xs text-[#f7f8ff]">{shortenAddress(walletAddress)}</span>
+               </div>
+             ) : (
+               <button type="button" onClick={connectWallet} className="lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-connect-wallet">
+                 Connect Sui wallet <ArrowUpRight size={14} />
+               </button>
+             )}
+           </div>
+           {walletNotice && <p className="mt-4 text-xs text-[#67c7ff]" role="status" data-testid="status-wallet-notice">{walletNotice}</p>}
+
+           <div className="mt-7 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+             {gameMissionBoard.map(renderMissionCard)}
+           </div>
+
+           <div className="mt-10 grid gap-3 md:grid-cols-3">
+             {[
+               ['01 / PLAY', 'Finish the game mission', 'Open the new GTA-style mission and complete the exact objective in the brief.'],
+               ['02 / PROVE', 'Send clean gameplay proof', 'Submit a clip or final result screenshot with your player name and mission result visible.'],
+               ['03 / CLAIM', 'Get paid in $JASON', 'After review, eligible rewards are sent to the verified Sui wallet you submitted.'],
+             ].map(([label, title, copy]) => (
+               <div key={label} className="border border-white/15 bg-[#0b1230] p-5" data-testid={`card-game-step-${label.slice(0, 2)}`}>
+                 <span className="mono text-[9px] text-[#ddff3f]">{label}</span>
+                 <h3 className="mt-4 text-xl text-[#f7f8ff]">{title}</h3>
+                 <p className="mt-3 text-sm leading-relaxed text-[#a8b2d0]">{copy}</p>
+               </div>
+             ))}
+           </div>
+
+           <div className="mt-7 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-5 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-game-reward-disclosure">
+             <strong className="text-[#ff6955]">Reward disclosure.</strong> $JASON rewards are published per mission and are subject to proof review, duplicate-entry checks, and the final on-chain payout contract. This page does not request seed phrases, private keys, or a transfer from you. If a live claim contract is not published, do not approve a transaction.
+           </div>
+         </div>
+       </section>
 
       <section id="how-it-works" className="scroll-mt-24 border-b border-white/10 bg-[#080d24] py-20 sm:py-28">
         <div className="section-wrap">
@@ -1043,6 +1223,18 @@ function MissionHQ() {
               <span className="mono text-[9px] text-[#67c7ff]">Mission rules</span>
               <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[#a8b2d0]">{selectedMission.requirements.map((requirement) => <li key={requirement} className="flex gap-2"><Check className="mt-0.5 shrink-0 text-[#ddff3f]" size={15} />{requirement}</li>)}</ul>
             </div>
+             {selectedMission.category === 'Game missions' && (
+               <div className="mt-6 border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-5" data-testid="panel-game-mission-claim">
+                 <div className="flex items-start gap-3">
+                   <Gamepad2 className="mt-0.5 shrink-0 text-[#ddff3f]" size={18} />
+                   <div>
+                     <span className="mono text-[9px] text-[#ddff3f]">GAME RUN / REWARD ROUTE</span>
+                     <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">Finish the mission in the game, save your result, and submit the proof. {walletAddress ? `Your verified wallet ${shortenAddress(walletAddress)} is ready for a reviewed payout.` : 'Connect a Sui wallet before submitting so the crew knows where to send an eligible payout.'}</p>
+                   </div>
+                 </div>
+                 {!walletAddress && <button type="button" onClick={connectWallet} className="outline-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-connect-wallet-modal">Connect wallet for rewards <ArrowUpRight size={14} /></button>}
+               </div>
+             )}
             {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This mission will open after the official NFT/game activation announcement.</p>}
             {missionNotice && <p className="mt-5 text-xs text-[#ddff3f]" role="status">{missionNotice}</p>}
             <div className="mt-7 flex flex-wrap gap-3">
@@ -1050,7 +1242,7 @@ function MissionHQ() {
               <button type="button" onClick={copyMissionBrief} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]"><Copy size={14} /> Copy brief</button>
               <a href={telegramUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('mission_submit_telegram')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Submit through Telegram <ArrowUpRight size={14} /></a>
             </div>
-            <p className="mt-5 text-[11px] leading-relaxed text-[#73878b]">Complete the run first, then submit your proof through the official channel. Never send wallet credentials or private keys to anyone.</p>
+             <p className="mt-5 text-[11px] leading-relaxed text-[#73878b]">Complete the run first, then submit your proof through the official channel. Never send wallet credentials or private keys to anyone. A real payout will only come from a published on-chain reward contract.</p>
           </div>
         </div>
       )}

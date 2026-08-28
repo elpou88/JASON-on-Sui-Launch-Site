@@ -1,9 +1,11 @@
-# [Project name]
+# $JASON Mission Control
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+An unofficial Sui community mission hub where contributors can start public crew runs and follow game-connected $JASON reward missions.
 
 ## Run & Operate
 
+- `pnpm install --frozen-lockfile` — install the workspace dependencies
+- `pnpm --filter @workspace/jason-sui-launch run dev` — run the mission control web app (requires `PORT` and `BASE_PATH`)
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
@@ -22,23 +24,35 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/jason-sui-launch/src/App.tsx` — home page, mission control route, mission data, wallet detection, and participation UI
+- `artifacts/jason-sui-launch/src/index.css` — visual system and responsive layout styles
+- `artifacts/jason-sui-launch/.replit-artifact/artifact.toml` — web artifact metadata and production settings
+- `artifacts/jason-sui-launch/public/jason-investor-brief.html` — downloadable investor brief
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Keep the imported React/Vite structure and use the existing `/missions` route rather than introducing a second app.
+- Community missions are open without wallet gating; a Sui wallet is only needed when a participant is ready to receive an eligible reward.
+- The browser supports an injected Sui wallet connection when available, but the UI does not fabricate an on-chain payout without a published reward contract.
+- Mission progress is stored locally for the current browser until a server-side mission registry and payout contract are added.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Public Mission Control page with an activated community lane and startable open runs
+- Separate GTA-style game mission lane with explicit $JASON reward amounts
+- Mission briefs with objectives, requirements, difficulty, timing, proof instructions, and reward routing
+- Optional injected Sui wallet connection for reward destination verification
+- Investor-facing launch, token, NFT utility, and risk information on the home route
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Keep the experience easy to understand for new community participants.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- The Vite config requires `PORT` and `BASE_PATH`; the managed Replit workflow supplies them.
+- No live game backend, proof review service, or reward contract is present in the imported project yet; do not describe local mission progress as on-chain settlement.
+- Never ask participants for seed phrases or private keys.
 
 ## Pointers
 
