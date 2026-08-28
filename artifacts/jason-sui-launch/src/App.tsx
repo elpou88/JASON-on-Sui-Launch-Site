@@ -364,12 +364,20 @@ function MemeLab() {
   const [notice, setNotice] = useState('');
 
   const activeArtwork = generatedArtwork || artworkDeck[artworkIndex];
+  const clearGeneratedArtwork = () => {
+    setGeneratedArtwork((current) => {
+      if (current?.image.startsWith('blob:')) {
+        URL.revokeObjectURL(current.image);
+      }
+      return null;
+    });
+  };
   const showNotice = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(''), 4200);
   };
   const cycleArtwork = (direction: 1 | -1) => {
-    setGeneratedArtwork(null);
+    clearGeneratedArtwork();
     setArtworkIndex((current) => (current + direction + artworkDeck.length) % artworkDeck.length);
   };
   const randomCaption = () => {
@@ -380,7 +388,7 @@ function MemeLab() {
     showNotice('Fresh transmission loaded.');
   };
   const randomArtwork = () => {
-    setGeneratedArtwork(null);
+    clearGeneratedArtwork();
     setArtworkIndex((current) => {
       const next = (current + 1 + Math.floor(Math.random() * (artworkDeck.length - 1))) % artworkDeck.length;
       return next;
@@ -390,14 +398,14 @@ function MemeLab() {
   const generateRandomMeme = () => {
     const nextCaption = memeCaptions[Math.floor(Math.random() * memeCaptions.length)] || memeCaptions[0];
     const nextArtwork = Math.floor(Math.random() * artworkDeck.length);
-    setGeneratedArtwork(null);
+    clearGeneratedArtwork();
     setTopText(nextCaption.top);
     setBottomText(nextCaption.bottom);
     setArtworkIndex(nextArtwork);
     trackConversion('meme_generate');
     showNotice('Fresh meme generated.');
   };
-  const generateScene = () => {
+  const generateScene = async () => {
     const prepared = prepareScenePrompt(scenePrompt);
     if (!prepared.prompt) {
       showNotice('Describe a scene first — darts, driving, running, or anything open-world.');
@@ -411,18 +419,40 @@ function MemeLab() {
       'high-detail 3D game render, neon street lighting, dramatic action, square meme-ready framing',
       'no logos, no readable text, no watermark, safe for work',
     ].join(', ');
-    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?model=flux&width=1024&height=1024&nologo=true&enhance=true&seed=${Math.floor(Math.random() * 1000000)}`;
 
     setIsGenerating(true);
-    setGeneratedArtwork({
-      title: 'New scene',
-      label: '05 / NEW TRANSMISSION',
-      className: 'meme-art-generated',
-      note: prepared.wasSanitized ? 'A safe alternative was used.' : prepared.prompt,
-      image: imageUrl,
-    });
-    trackConversion('meme_scene_generate');
+    clearGeneratedArtwork();
     showNotice(prepared.wasSanitized ? 'That prompt was changed to a non-explicit scene.' : 'Generating your open-world scene…');
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/generate-image`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, width: 1024, height: 1024 }),
+      });
+      if (!response.ok) {
+        let message = 'The image service could not generate that scene.';
+        try {
+          const error = (await response.json()) as { error?: string };
+          if (error.error) message = error.error;
+        } catch {
+          // Keep the user-facing fallback when the upstream response is not JSON.
+        }
+        throw new Error(message);
+      }
+
+      const imageUrl = URL.createObjectURL(await response.blob());
+      setGeneratedArtwork({
+        title: 'New scene',
+        label: '05 / NEW TRANSMISSION',
+        className: 'meme-art-generated',
+        note: prepared.wasSanitized ? 'A safe alternative was used.' : prepared.prompt,
+        image: imageUrl,
+      });
+      trackConversion('meme_scene_generate');
+    } catch (error) {
+      setIsGenerating(false);
+      showNotice(error instanceof Error ? error.message : 'The image service is unavailable. Try again.');
+    }
   };
   const copyMemeText = async () => {
     try {
@@ -554,7 +584,7 @@ function MemeLab() {
                 <button type="button" onClick={() => cycleArtwork(-1)} className="meme-icon-button" aria-label="Previous Jason artwork" data-testid="button-previous-meme-artwork"><ChevronLeft size={17} /></button>
                 <div className="flex items-center gap-1.5 px-1" aria-label="Artwork selector">
                   {artworkDeck.map((artwork, index) => (
-                   <button type="button" key={artwork.title} onClick={() => { setGeneratedArtwork(null); setArtworkIndex(index); }} className={`meme-dot ${!generatedArtwork && index === artworkIndex ? 'meme-dot-active' : ''}`} aria-label={`Use ${artwork.title} artwork`} data-testid={`button-meme-artwork-${index}`} />
+                   <button type="button" key={artwork.title} onClick={() => { clearGeneratedArtwork(); setArtworkIndex(index); }} className={`meme-dot ${!generatedArtwork && index === artworkIndex ? 'meme-dot-active' : ''}`} aria-label={`Use ${artwork.title} artwork`} data-testid={`button-meme-artwork-${index}`} />
                   ))}
                 </div>
                 <button type="button" onClick={() => cycleArtwork(1)} className="meme-icon-button" aria-label="Next Jason artwork" data-testid="button-next-meme-artwork"><ChevronRight size={17} /></button>
@@ -614,7 +644,7 @@ function MemeLab() {
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {artworkDeck.map((artwork, index) => (
-                   <button type="button" key={artwork.title} onClick={() => { setGeneratedArtwork(null); setArtworkIndex(index); }} className={`meme-art-choice ${!generatedArtwork && index === artworkIndex ? 'meme-art-choice-active' : ''}`} data-testid={`button-artwork-choice-${index}`}>
+                   <button type="button" key={artwork.title} onClick={() => { clearGeneratedArtwork(); setArtworkIndex(index); }} className={`meme-art-choice ${!generatedArtwork && index === artworkIndex ? 'meme-art-choice-active' : ''}`} data-testid={`button-artwork-choice-${index}`}>
                     <span className="mono text-[8px]">{String(index + 1).padStart(2, '0')}</span>
                     <span className="mt-2 block text-left text-xs">{artwork.title}</span>
                   </button>
