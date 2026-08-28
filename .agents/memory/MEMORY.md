@@ -1,2 +1,3 @@
 - [Railway monorepo deployment](railway-workspace.md) — Railway may detect each workspace package as a separate service; use one root deployment definition for a single app.
 - [Live site verification](live-site-verification.md) — Public bundle checks confirm section changes when SPA hash screenshots stay at the hero.
+- [Pollinations image generation](pollinations-image-generation.md) — Legacy public image generation works for prototypes but is rate-limited; current unified API requires authentication.

@@ -234,6 +234,7 @@
 .meme-art-night .meme-stage-image { filter: saturate(1.18) contrast(1.08); transform: scale(1.05) rotate(-1deg); }
 .meme-art-case .meme-stage-image { filter: saturate(.58) contrast(1.24) sepia(.12); transform: scale(1.11) rotate(1.1deg); }
 .meme-art-signal .meme-stage-image { filter: saturate(1.36) hue-rotate(-12deg) contrast(1.04); transform: scale(1.08) translateX(1%); }
+.meme-art-generated .meme-stage-image { filter: saturate(1.16) contrast(1.1); transform: scale(1.02); }
 .meme-stage::after {
   content: "";
   position: absolute;
