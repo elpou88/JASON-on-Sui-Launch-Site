@@ -13,6 +13,7 @@ const queryClient = new QueryClient();
 const navItems = [
   { label: 'The thesis', href: '#thesis' },
   { label: 'Investor brief', href: '#brief' },
+  { label: 'Missions', href: '#missions' },
   { label: 'Launch plan', href: '#roadmap' },
   { label: 'NFT utility', href: '#nft' },
   { label: 'Crew', href: '#crew' },
@@ -31,6 +32,38 @@ const marketSnapshot = {
   target: '9.00k SUI',
   venue: 'Cetus',
 };
+const communityMissionItems = [
+  {
+    label: '01 / Find your crew',
+    title: 'Join the open world',
+    copy: 'The community starts in public channels: share ideas, create art, help new members verify the official links, and take part in open crew challenges. You do not need an NFT to be part of the community.',
+    color: '#74d5e8',
+  },
+  {
+    label: '02 / Take a mission',
+    title: 'Choose your run',
+    copy: 'Missions can be creative, social, or game-connected: build a poster, complete a community challenge, discover a location, or help move the story forward. Each mission will publish its rules, deadline, and eligibility before it starts.',
+    color: '#ff6955',
+  },
+  {
+    label: '03 / Prove the run',
+    title: 'Submit your evidence',
+    copy: 'Complete the mission, then submit the requested proof through the official channel. A community review process checks entries against the published rules instead of relying on private DMs or vague claims.',
+    color: '#ddff3f',
+  },
+  {
+    label: '04 / Build your rep',
+    title: 'Earn crew status',
+    copy: 'Consistent contributors build a visible reputation through roles, badges, shout-outs, and access to new community drops. Progress is about participation and contribution—not promising a token price or financial return.',
+    color: '#67c7ff',
+  },
+  {
+    label: '05 / Unlock the game layer',
+    title: 'NFT holders go deeper',
+    copy: 'When the Q5 utility layer is activated, eligible JASON NFT holders can connect a Sui wallet, verify ownership, and access holder-only missions or game-linked content. Final benefits will be published before activation.',
+    color: '#ff2dbd',
+  },
+];
 const xUrl = 'https://x.com/jason_sui__';
 const telegramUrl = 'https://t.me/jason_sui_2026';
 const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
@@ -252,7 +285,7 @@ function Home() {
               {[
                  ['The world', 'GTA-style open-world energy', '#74d5e8'],
                  ['The key', 'Sui-verified JASON NFT', '#ff6955'],
-                 ['The mission', 'Token-gated Q5 gameplay', '#ddff3f'],
+                  ['The mission', 'Community missions in a new open world', '#ddff3f'],
                  ['The reward', 'Game-linked on-chain utility', '#f5efd9'],
               ].map(([label, value, color]) => (
                 <div key={label} className="border border-white/15 bg-[#0d1c2b] p-5">
@@ -367,6 +400,33 @@ function Home() {
           </div>
         </div>
       </section>
+
+       <section id="missions" className="scroll-mt-24 border-b border-white/10 bg-[#06101a] py-24 sm:py-32">
+         <div className="section-wrap">
+           <div className="grid gap-12 lg:grid-cols-[.72fr_1.28fr] lg:items-end lg:gap-20">
+             <div>
+               <p className="mono text-[10px] text-[#74d5e8]">04 / Community mission loop</p>
+               <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">BUILD THE<br /><span className="text-[#74d5e8]">CREW.</span><br />RUN THE CITY.</h2>
+             </div>
+             <div>
+               <p className="max-w-2xl text-2xl leading-tight text-[#f5efd9] sm:text-4xl">A new open-world community where every mission gives the crew another reason to show up.</p>
+               <p className="mt-6 max-w-2xl text-sm leading-relaxed text-[#9eadaf]">The community grows through participation, not empty hype. Open challenges bring everyone in; the future NFT holder layer adds wallet-verified missions and game-connected access when it is activated.</p>
+             </div>
+           </div>
+           <div className="mt-12 grid gap-3 md:grid-cols-2">
+             {communityMissionItems.map((item) => (
+               <div key={item.label} className="border border-white/15 bg-[#0b1230] p-6 sm:p-7" data-testid={`card-community-mission-${item.label.slice(0, 2)}`}>
+                 <span className="mono text-[9px]" style={{ color: item.color }}>{item.label}</span>
+                 <h3 className="mt-5 text-2xl text-[#f5efd9]">{item.title}</h3>
+                 <p className="mt-4 text-sm leading-relaxed text-[#a8b2d0]">{item.copy}</p>
+               </div>
+             ))}
+           </div>
+           <div className="mt-7 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.06] p-5 text-sm leading-relaxed text-[#d8daeb]" data-testid="community-missions-note">
+             <strong className="text-[#ddff3f]">The promise:</strong> clear rules, public announcements, visible contribution, and official verification. Any rewards, access, or on-chain claims will be described before a mission begins—never promised through a private message.
+           </div>
+         </div>
+       </section>
 
       <section id="roadmap" className="scroll-mt-24 border-b border-white/10 py-24 sm:py-32">
         <div className="section-wrap">
