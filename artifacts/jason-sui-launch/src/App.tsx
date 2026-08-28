@@ -18,8 +18,19 @@ const navItems = [
   { label: 'Crew', href: '#crew' },
 ];
 
-const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is on the Sui chain.';
-const suiPumpUrl = 'https://suipump.org/portfolio';
+const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is live on the SuiPump bonding curve.';
+const suiPumpUrl = 'https://suipump.org/token/0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
+const tokenAddress = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
+const marketSnapshot = {
+  price: '$0.000008',
+  marketCap: '$8.2k',
+  volume: '$7.3k',
+  tradeHistory: '182 trades',
+  curveProgress: '30.5%',
+  raised: '2.75k SUI',
+  target: '9.00k SUI',
+  venue: 'Cetus',
+};
 const xUrl = 'https://x.com/jason_sui__';
 const telegramUrl = 'https://t.me/jason_sui_2026';
 const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
@@ -39,15 +50,15 @@ const roadmapItems = [
   },
   {
     date: 'AUG 28, 2026',
-    phase: 'Launch target',
+    phase: 'Market live',
     milestone: 'Launch $JASON on the SuiPump bonding curve.',
-    evidence: 'SuiPump profile + Sui Explorer',
+    evidence: 'Live SuiPump token page',
   },
   {
     date: 'AUG 29, 2026',
     phase: 'Verification',
-    milestone: 'Publish the contract, pool/liquidity evidence, treasury policy, and review status.',
-    evidence: 'Explorer + official documentation',
+    milestone: 'Keep the live token page and market evidence easy to verify.',
+    evidence: 'SuiPump + official X',
   },
   {
     date: 'SEP 5, 2026',
@@ -183,13 +194,13 @@ function Home() {
           <div className="relative z-10 max-w-[720px]">
             <div className="reveal flex items-center gap-3 text-[#ddff3f]">
               <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-              <span className="mono text-[10px]">Open-world energy / Sui chain / dispatch 001</span>
+               <span className="mono text-[10px]">Open-world energy / Sui chain / market live</span>
             </div>
             <h1 className="hero-title display reveal reveal-delay-1 mt-6 max-w-[760px] text-[#f5efd9]">
               THE GTA-STYLE<br /><span className="text-[#ddff3f]">ENERGY</span><br />JUST WENT ON-CHAIN.
             </h1>
              <p className="reveal reveal-delay-2 mt-7 max-w-[560px] text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
-               GTA-style street energy meets on-chain ownership as $JASON brings the open-world mindset to Sui. The JASON NFT is more than a collectible — it is being built as a game-connected utility pass for future missions, access, and the next layer of the experience.
+               GTA-style street energy meets on-chain ownership as $JASON brings the open-world mindset to Sui. The token is live on SuiPump, while the JASON NFT is being built as a game-connected utility pass for future missions, access, and the next layer of the experience.
             </p>
             <div className="reveal reveal-delay-3 mt-9 flex flex-wrap items-center gap-3">
                <a href="#brief" onClick={() => trackConversion('investor_brief_view')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
@@ -216,7 +227,7 @@ function Home() {
         <div className="road-light absolute bottom-[38px] left-0 h-[3px] w-1/3 bg-[#ddff3f]/70 blur-[1px]" />
         <div className="absolute bottom-0 left-0 right-0 h-[76px] border-t border-white/10 bg-[#091723]/80">
           <div className="section-wrap flex h-full items-center justify-between gap-5">
-             <span className="mono text-[9px] text-[#73878b]">Pre-launch / SuiPump bonding curve</span>
+              <span className="mono text-[9px] text-[#73878b]">Live / SuiPump bonding curve / {marketSnapshot.curveProgress} progress</span>
              <span className="hidden text-right text-[10px] text-[#73878b] sm:block">Independent community project / 2026</span>
           </div>
         </div>
@@ -293,7 +304,7 @@ function Home() {
           <div>
             <p className="mono text-[10px] text-[#74d5e8]">02 / Evidence locker</p>
             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#ff6955]">JASON</span><br />FILE.</h2>
-             <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Pre-launch facts, publishing commitments, and direct links to the evidence. Anything not live yet is labeled clearly.</p>
+              <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Live market facts, publishing commitments, and direct links to the evidence. Anything not published yet is labeled clearly.</p>
             <div className="stamp mt-10 inline-block px-4 py-3 text-center"><span className="display text-3xl leading-none">CLASSIFIED</span><span className="mono block text-[8px]">SUI COMMUNITY ARCHIVE</span></div>
           </div>
           <div className="border border-white/15 bg-[#0d1c2b] p-5 sm:p-8">
@@ -304,15 +315,15 @@ function Home() {
             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Ticker</span><strong className="text-sm text-[#ddff3f]">$JASON</strong></div>
             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Network</span><strong className="text-sm text-[#74d5e8]">Sui</strong></div>
              <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Supply</span><strong className="text-right text-sm text-[#f5efd9]">Published before launch</strong></div>
-             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Liquidity</span><strong className="text-right text-sm text-[#74d5e8]">SuiPump bonding curve</strong></div>
-             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Contract</span><strong className="text-right text-sm text-[#f5efd9]">Published after launch</strong></div>
-             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Treasury</span><strong className="text-right text-sm text-[#f5efd9]">Policy published before launch</strong></div>
-             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Review status</span><strong className="text-right text-sm text-[#ff6955]">Posted before launch</strong></div>
-             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Status</span><strong className="text-right text-sm text-[#ddff3f]">Pre-launch / target Aug 28</strong></div>
+              <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Liquidity</span><strong className="text-right text-sm text-[#74d5e8]">{marketSnapshot.venue} · {marketSnapshot.raised} raised</strong></div>
+              <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Token page</span><strong className="max-w-[250px] break-all text-right text-sm text-[#f5efd9]" title={tokenAddress}>{tokenAddress.slice(0, 8)}...{tokenAddress.slice(-6)}</strong></div>
+              <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Treasury</span><strong className="text-right text-sm text-[#f5efd9]">Not published on SuiPump</strong></div>
+              <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Review status</span><strong className="text-right text-sm text-[#ff6955]">No public review listed</strong></div>
+              <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Status</span><strong className="text-right text-sm text-[#ddff3f]">LIVE / {marketSnapshot.curveProgress} curve progress</strong></div>
              <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('file_suipump_click')} className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-sui-pump">
                View launch venue <ArrowUpRight size={15} />
              </a>
-             <p className="mt-3 text-center text-xs text-[#73878b]" data-testid="status-contract">The contract address will appear here and on the official X account once deployed.</p>
+              <p className="mt-3 text-center text-xs text-[#73878b]" data-testid="status-contract">Snapshot source: the live SuiPump token page. Verify the full token identifier there before trading.</p>
           </div>
         </div>
       </section>
@@ -364,7 +375,7 @@ function Home() {
               <p className="mono text-[10px] text-[#67c7ff]">06 / Dated launch plan</p>
               <h2 className="display mt-3 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">NO MYSTERY<br /><span className="text-[#67c7ff]">MILESTONES.</span></h2>
             </div>
-            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">These are target dates for the launch sequence. The official X account is the source of truth if timing changes.</p>
+            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">The token launch is live. The official X account remains the source of truth for future timing and utility releases.</p>
           </div>
           <div className="mt-12 border-y border-white/15">
             {roadmapItems.map((item) => (
@@ -386,14 +397,14 @@ function Home() {
               <p className="mono text-[10px] text-[#ddff3f]">07 / Proof &amp; traction</p>
               <h2 className="display mt-3 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">SHOW THE<br /><span className="text-[#ddff3f]">RECEIPTS.</span></h2>
             </div>
-            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">No invented numbers. These evidence lanes become live as the SuiPump launch happens.</p>
+             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">A live snapshot from the supplied SuiPump token page. Use the source link below for the latest values.</p>
           </div>
           <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ['Community', 'Live after launch', 'X and Telegram reach, engagement, and growth.'],
-              ['On-chain', 'Live after launch', 'Holders, transfers, and verified contract activity.'],
-              ['Market', 'Live after launch', 'SuiPump pool, volume, and liquidity evidence.'],
-              ['Investor interest', 'Tracked from launch', 'Brief downloads, source campaigns, and inbound interest.'],
+              ['Price', marketSnapshot.price, 'Current token price shown on the SuiPump token page.'],
+              ['Market cap', marketSnapshot.marketCap, 'Current market cap shown on the live market page.'],
+              ['Volume', marketSnapshot.volume, 'Reported token volume on the supplied SuiPump page.'],
+              ['Curve', `${marketSnapshot.curveProgress} / ${marketSnapshot.target}`, `${marketSnapshot.raised} raised · graduates to ${marketSnapshot.venue}.`],
             ].map(([title, value, copy], index) => (
               <div key={title} className="border border-white/15 bg-[#0d1c2b] p-5" data-testid={`card-traction-${index}`}>
                 <span className="mono text-[9px] text-[#67c7ff]">{title}</span>
@@ -401,6 +412,23 @@ function Home() {
                 <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
               </div>
             ))}
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="border border-white/15 bg-[#0d1c2b] p-5">
+              <span className="mono text-[9px] text-[#67c7ff]">Trade history</span>
+              <p className="mt-5 text-xl text-[#f5efd9]">{marketSnapshot.tradeHistory}</p>
+              <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">Token-level trade history currently listed by SuiPump.</p>
+            </div>
+            <div className="border border-[#ddff3f]/40 bg-[#ddff3f]/[.04] p-5">
+              <div className="flex items-center justify-between gap-4">
+                <span className="mono text-[9px] text-[#ddff3f]">Bonding curve progress</span>
+                <span className="mono text-[9px] text-[#f5efd9]">{marketSnapshot.curveProgress}</span>
+              </div>
+              <div className="mt-5 h-2 overflow-hidden bg-white/10" aria-label={`${marketSnapshot.curveProgress} bonding curve progress`}>
+                <div className="h-full bg-[#ddff3f]" style={{ width: marketSnapshot.curveProgress }} />
+              </div>
+              <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{marketSnapshot.raised} of {marketSnapshot.target} target.</p>
+            </div>
           </div>
           <div className="mt-7 flex flex-wrap gap-3">
             <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click_traction')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Verify community updates <ArrowUpRight size={14} /></a>
@@ -521,14 +549,14 @@ function Home() {
           <div className="mx-auto max-w-4xl border border-[#67c7ff]/30 bg-[#0d1c2b] p-6 sm:p-10">
             <div className="flex flex-col justify-between gap-5 border-b border-white/10 pb-7 sm:flex-row sm:items-start">
               <div>
-                <p className="mono text-[10px] text-[#67c7ff]">12 / Investor brief</p>
+             <p className="mono text-[10px] text-[#67c7ff]">12 / Live investor brief</p>
                 <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE DATA<br /><span className="text-[#67c7ff]">ROOM STARTS</span><br />HERE.</h2>
               </div>
-              <span className="stamp inline-block self-start px-4 py-3 text-center"><span className="display text-2xl leading-none">PRE-LAUNCH</span><span className="mono block text-[8px]">AUG 2026</span></span>
+               <span className="stamp inline-block self-start px-4 py-3 text-center"><span className="display text-2xl leading-none">MARKET LIVE</span><span className="mono block text-[8px]">AUG 2026</span></span>
             </div>
             <div className="mt-8 grid gap-5 md:grid-cols-3">
-              <div><span className="mono text-[9px] text-[#ddff3f]">Thesis</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">Public, transparent SuiPump bonding-curve launch.</p></div>
-              <div><span className="mono text-[9px] text-[#ddff3f]">Evidence</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">Live contract, pool, treasury, and review links after launch.</p></div>
+               <div><span className="mono text-[9px] text-[#ddff3f]">Market</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">{marketSnapshot.price} price · {marketSnapshot.marketCap} mcap · {marketSnapshot.volume} volume.</p></div>
+               <div><span className="mono text-[9px] text-[#ddff3f]">Evidence</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">{marketSnapshot.curveProgress} bonding curve progress with {marketSnapshot.raised} raised toward {marketSnapshot.target}.</p></div>
               <div><span className="mono text-[9px] text-[#ddff3f]">Updates</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">Official X account is the source of truth for timing.</p></div>
             </div>
             <div className="mt-8 flex flex-wrap gap-3">
