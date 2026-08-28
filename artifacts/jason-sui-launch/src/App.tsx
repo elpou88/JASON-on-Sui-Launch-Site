@@ -1,7 +1,10 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, Send, Share2, ShieldAlert, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, ChevronLeft, ChevronRight, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, RefreshCw, Send, Share2, ShieldAlert, Shuffle, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
+import jasonNightDrive from '@assets/generated_images/jason-night-drive.png';
+import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
+import jasonCrewSignal from '@assets/generated_images/jason-crew-signal.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -12,6 +15,7 @@ const queryClient = new QueryClient();
 
 const navItems = [
   { label: 'The thesis', href: '#thesis' },
+  { label: 'Meme lab', href: '#meme-lab' },
   { label: 'Investor brief', href: '#brief' },
   { label: 'Launch plan', href: '#roadmap' },
   { label: 'NFT utility', href: '#nft' },
@@ -321,6 +325,224 @@ function Nav() {
   );
 }
 
+const memeCaptions = [
+  { top: 'WHEN THE CHART', bottom: 'SAYS SEND IT' },
+  { top: 'NO MAP. NO PLAN.', bottom: 'JUST SUI.' },
+  { top: 'POV: YOU SAID', bottom: 'ONE MORE RUN' },
+  { top: 'THE PASSENGER SEAT', bottom: 'HAS A NEW DRIVER' },
+  { top: 'BONDING CURVE?', bottom: 'BONDING TRIP.' },
+  { top: 'HEARD THE SIGNAL.', bottom: 'TOOK THE EXIT.' },
+];
+
+const artworkDeck = [
+  { title: 'Night drive', label: '01 / NIGHT SHIFT', className: 'meme-art-night', note: 'Neon, no headlights.', image: jasonNightDrive },
+  { title: 'Case file', label: '02 / EVIDENCE LOCKER', className: 'meme-art-case', note: 'Archive the evidence.', image: jasonCaseFile },
+  { title: 'Crew signal', label: '03 / CREW FREQUENCY', className: 'meme-art-signal', note: 'Broadcast to the passengers.', image: jasonCrewSignal },
+  { title: 'Original mark', label: '04 / SOURCE FILE', className: 'meme-art-original', note: 'The passenger-seat legend.', image: jasonLogo },
+];
+
+function MemeLab() {
+  const [artworkIndex, setArtworkIndex] = useState(0);
+  const [topText, setTopText] = useState(memeCaptions[0].top);
+  const [bottomText, setBottomText] = useState(memeCaptions[0].bottom);
+  const [notice, setNotice] = useState('');
+
+  const activeArtwork = artworkDeck[artworkIndex];
+  const showNotice = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(''), 4200);
+  };
+  const cycleArtwork = (direction: 1 | -1) => {
+    setArtworkIndex((current) => (current + direction + artworkDeck.length) % artworkDeck.length);
+  };
+  const randomCaption = () => {
+    const available = memeCaptions.filter((caption) => caption.top !== topText || caption.bottom !== bottomText);
+    const next = available[Math.floor(Math.random() * available.length)] || memeCaptions[0];
+    setTopText(next.top);
+    setBottomText(next.bottom);
+    showNotice('Fresh transmission loaded.');
+  };
+  const randomArtwork = () => {
+    setArtworkIndex((current) => {
+      const next = (current + 1 + Math.floor(Math.random() * (artworkDeck.length - 1))) % artworkDeck.length;
+      return next;
+    });
+    showNotice('New frame acquired.');
+  };
+  const generateRandomMeme = () => {
+    const nextCaption = memeCaptions[Math.floor(Math.random() * memeCaptions.length)] || memeCaptions[0];
+    const nextArtwork = Math.floor(Math.random() * artworkDeck.length);
+    setTopText(nextCaption.top);
+    setBottomText(nextCaption.bottom);
+    setArtworkIndex(nextArtwork);
+    trackConversion('meme_generate');
+    showNotice('Fresh meme generated.');
+  };
+  const copyMemeText = async () => {
+    try {
+      const copied = await copyText(`${topText} / ${bottomText}`);
+      showNotice(copied ? 'Caption copied. Post it into the wild.' : 'Copy was blocked. Select the caption to copy it.');
+    } catch {
+      showNotice('Copy was blocked. Select the caption to copy it.');
+    }
+  };
+  const downloadMeme = () => {
+    const image = new window.Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 1200;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        showNotice('Export unavailable in this browser.');
+        return;
+      }
+      const imageScale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+      const imageWidth = image.naturalWidth * imageScale;
+      const imageHeight = image.naturalHeight * imageScale;
+      context.drawImage(image, (canvas.width - imageWidth) / 2, (canvas.height - imageHeight) / 2, imageWidth, imageHeight);
+      context.fillStyle = 'rgba(3, 5, 17, .34)';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.textAlign = 'center';
+      context.lineJoin = 'round';
+      context.font = '900 92px Impact, sans-serif';
+      const drawCaption = (text: string, y: number) => {
+        const words = text.toUpperCase().split(' ');
+        const lines: string[] = [];
+        let line = '';
+        words.forEach((word) => {
+          const candidate = line ? `${line} ${word}` : word;
+          if (context.measureText(candidate).width > 1040 && line) {
+            lines.push(line);
+            line = word;
+          } else {
+            line = candidate;
+          }
+        });
+        if (line) lines.push(line);
+        lines.slice(0, 2).forEach((captionLine, index) => {
+          const lineY = y + index * 96;
+          context.strokeStyle = '#050817';
+          context.lineWidth = 22;
+          context.strokeText(captionLine, 600, lineY);
+          context.fillStyle = '#f7f8ff';
+          context.fillText(captionLine, 600, lineY);
+        });
+      };
+      drawCaption(topText, 130);
+      drawCaption(bottomText, 1000 - (bottomText.length > 18 ? 150 : 70));
+      context.font = '700 24px monospace';
+      context.fillStyle = '#ddff3f';
+      context.textAlign = 'left';
+      context.fillText('$JASON / OPEN WORLD TRANSMISSION', 42, 1155);
+      const link = document.createElement('a');
+      link.download = 'jason-transmission.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showNotice('Meme exported. Keep the signal moving.');
+    };
+    image.onerror = () => showNotice('The frame could not be exported. Try again.');
+    image.src = activeArtwork.image;
+  };
+
+  return (
+    <section id="meme-lab" className="meme-lab scroll-mt-24 border-y border-white/10 py-20 sm:py-28" data-testid="section-meme-lab">
+      <div className="meme-lab-grid absolute inset-0 -z-10" />
+      <div className="section-wrap">
+        <div className="meme-lab-intro flex flex-col justify-between gap-8 border-b border-white/10 pb-10 lg:flex-row lg:items-end">
+          <div>
+            <div className="flex items-center gap-3 text-[#ddff3f]">
+              <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
+              <span className="mono text-[10px]">04 / Open-world meme transmission</span>
+            </div>
+            <h2 className="display mt-5 max-w-3xl text-7xl leading-[.78] text-[#f5efd9] sm:text-9xl">
+              MAKE THE<br /><span className="text-[#ff6955]">SIGNAL</span><br /><span className="text-[#74d5e8]">SHAREABLE.</span>
+            </h2>
+          </div>
+          <div className="max-w-sm lg:pb-1">
+            <p className="text-xl leading-tight text-[#f5efd9]">A tiny meme garage for the people who never take the sensible exit.</p>
+            <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">Pick a frame, throw a line over it, and leave the lab with something your crew will actually repost.</p>
+          </div>
+        </div>
+
+        <div className="mt-10 grid gap-8 lg:grid-cols-[1.08fr_.92fr] lg:items-start lg:gap-12">
+          <div className="meme-preview-shell">
+            <div className="meme-preview-meta flex items-center justify-between gap-4 border-b border-white/15 px-4 py-3 sm:px-5">
+              <span className="flex items-center gap-2"><Radio size={14} className="text-[#ddff3f]" /><span className="mono text-[9px] text-[#c7cbe1]">LIVE FRAME / {activeArtwork.label}</span></span>
+              <span className="mono text-[9px] text-[#73878b]">JASON_MEME_0{artworkIndex + 1}</span>
+            </div>
+            <div className={`meme-stage ${activeArtwork.className}`} data-testid="meme-live-preview">
+              <img src={activeArtwork.image} alt={`${activeArtwork.title} Jason artwork`} className="meme-stage-image" data-testid={`img-meme-artwork-${artworkIndex}`} />
+              <div className="meme-stage-vignette" />
+              <span className="meme-stage-corner meme-stage-corner-top">SUI / 2026</span>
+              <span className="meme-stage-corner meme-stage-corner-bottom">UNOFFICIAL COMMUNITY SIGNAL</span>
+              <div className="meme-caption meme-caption-top" data-testid="text-meme-top">{topText || 'TYPE YOUR LINE'}</div>
+              <div className="meme-caption meme-caption-bottom" data-testid="text-meme-bottom">{bottomText || 'THEN SEND IT'}</div>
+            </div>
+            <div className="flex flex-col gap-4 border-t border-white/15 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div>
+                <span className="mono text-[9px] text-[#ff6955]">{activeArtwork.label}</span>
+                <p className="mt-1 text-sm text-[#f5efd9]">{activeArtwork.title} <span className="text-[#73878b]">/ {activeArtwork.note}</span></p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => cycleArtwork(-1)} className="meme-icon-button" aria-label="Previous Jason artwork" data-testid="button-previous-meme-artwork"><ChevronLeft size={17} /></button>
+                <div className="flex items-center gap-1.5 px-1" aria-label="Artwork selector">
+                  {artworkDeck.map((artwork, index) => (
+                    <button type="button" key={artwork.title} onClick={() => setArtworkIndex(index)} className={`meme-dot ${index === artworkIndex ? 'meme-dot-active' : ''}`} aria-label={`Use ${artwork.title} artwork`} data-testid={`button-meme-artwork-${index}`} />
+                  ))}
+                </div>
+                <button type="button" onClick={() => cycleArtwork(1)} className="meme-icon-button" aria-label="Next Jason artwork" data-testid="button-next-meme-artwork"><ChevronRight size={17} /></button>
+              </div>
+            </div>
+          </div>
+
+          <div className="meme-controls border border-white/15 bg-[#0d1c2b] p-5 sm:p-7">
+            <div className="flex items-start justify-between gap-5">
+              <div>
+                <span className="mono text-[9px] text-[#74d5e8]">Transmission controls</span>
+                <h3 className="display mt-2 text-5xl leading-none text-[#f5efd9]">WRITE<br /><span className="text-[#ddff3f]">YOUR EXIT.</span></h3>
+              </div>
+              <span className="meme-control-number display text-4xl text-[#ff6955]">01</span>
+            </div>
+            <div className="mt-7 space-y-5">
+              <label className="block">
+                <span className="mono mb-2 block text-[9px] text-[#73878b]">Top line</span>
+                <input value={topText} onChange={(event) => setTopText(event.target.value)} maxLength={44} className="meme-input" placeholder="WHEN THE CHART" aria-label="Meme top text" data-testid="input-meme-top" />
+              </label>
+              <label className="block">
+                <span className="mono mb-2 block text-[9px] text-[#73878b]">Bottom line</span>
+                <input value={bottomText} onChange={(event) => setBottomText(event.target.value)} maxLength={44} className="meme-input" placeholder="SAYS SEND IT" aria-label="Meme bottom text" data-testid="input-meme-bottom" />
+              </label>
+            </div>
+            <button type="button" onClick={generateRandomMeme} className="lime-button mt-5 flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-generate-random-meme"><Sparkles size={15} /> Generate random meme</button>
+            <button type="button" onClick={randomCaption} className="meme-random-button mt-2 flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-random-caption"><Shuffle size={15} /> Random caption only</button>
+            <div className="mt-7 border-t border-white/10 pt-6">
+              <div className="flex items-center justify-between gap-4">
+                <span className="mono text-[9px] text-[#73878b]">Artwork deck</span>
+                <button type="button" onClick={randomArtwork} className="meme-text-button flex items-center gap-2 text-[10px] uppercase tracking-[.13em]" data-testid="button-random-artwork"><RefreshCw size={13} /> Shuffle frame</button>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {artworkDeck.map((artwork, index) => (
+                  <button type="button" key={artwork.title} onClick={() => setArtworkIndex(index)} className={`meme-art-choice ${index === artworkIndex ? 'meme-art-choice-active' : ''}`} data-testid={`button-artwork-choice-${index}`}>
+                    <span className="mono text-[8px]">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="mt-2 block text-left text-xs">{artwork.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-7 flex flex-wrap gap-2">
+              <button type="button" onClick={downloadMeme} className="lime-button inline-flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-meme"><Download size={15} /> Export PNG</button>
+              <button type="button" onClick={copyMemeText} className="outline-button inline-flex items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-copy-meme"><Copy size={15} /> Copy text</button>
+            </div>
+            {notice && <p className="mt-4 text-xs text-[#ddff3f]" role="status" data-testid="status-meme-lab">{notice}</p>}
+            <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">Built for original community edits. Keep it safe for work, tag the official account, and never use a meme to promise a token price.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Home() {
   const [shareNotice, setShareNotice] = useState('');
   const copyLaunchLine = async () => {
@@ -426,6 +648,8 @@ function Home() {
           {Array.from({ length: 8 }, (_, index) => <span key={index} className="display flex items-center gap-10 text-2xl"><span>BAD DECISIONS. FAST CARS. BIG CHARTS.</span><Zap size={17} fill="currentColor" /></span>)}
         </div>
       </div>
+
+      <MemeLab />
 
       <section id="thesis" className="section-wrap scroll-mt-24 py-24 sm:py-32">
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">

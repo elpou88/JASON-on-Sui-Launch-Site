@@ -182,6 +182,159 @@
 .mission-pass { box-shadow: 0 0 0 1px rgba(103,199,255,.12), 0 24px 80px rgba(255,45,189,.12); }
 .mission-card { transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease; }
 .mission-card:hover { transform: translateY(-5px); border-color: rgba(221,255,63,.6); box-shadow: 0 14px 38px rgba(77,120,255,.12); }
+.meme-lab {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 22%, rgba(255,45,189,.13), transparent 24rem),
+    radial-gradient(circle at 12% 84%, rgba(103,199,255,.11), transparent 25rem),
+    #070b20;
+}
+.meme-lab-grid {
+  background-image:
+    linear-gradient(rgba(103,199,255,.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103,199,255,.08) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, transparent, black 13%, black 87%, transparent);
+  pointer-events: none;
+}
+.meme-lab-intro { position: relative; }
+.meme-preview-shell {
+  border: 1px solid rgba(103,199,255,.32);
+  background: rgba(5,8,23,.76);
+  box-shadow: 0 22px 70px rgba(3,5,17,.32);
+}
+.meme-preview-meta { background: rgba(103,199,255,.04); }
+.meme-stage {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  isolation: isolate;
+  background: #050817;
+}
+.meme-stage-image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform .45s cubic-bezier(.2,.8,.2,1), filter .45s ease;
+}
+.meme-stage-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to bottom, rgba(5,8,23,.64), transparent 26%, transparent 64%, rgba(5,8,23,.78)),
+    radial-gradient(circle, transparent 45%, rgba(5,8,23,.48) 100%);
+  pointer-events: none;
+}
+.meme-art-night .meme-stage-image { filter: saturate(1.18) contrast(1.08); transform: scale(1.05) rotate(-1deg); }
+.meme-art-case .meme-stage-image { filter: saturate(.58) contrast(1.24) sepia(.12); transform: scale(1.11) rotate(1.1deg); }
+.meme-art-signal .meme-stage-image { filter: saturate(1.36) hue-rotate(-12deg) contrast(1.04); transform: scale(1.08) translateX(1%); }
+.meme-stage::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 1px solid rgba(247,248,255,.32);
+  pointer-events: none;
+}
+.meme-stage-corner {
+  position: absolute;
+  z-index: 2;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: rgba(247,248,255,.78);
+}
+.meme-stage-corner-top { top: 25px; left: 27px; }
+.meme-stage-corner-bottom { right: 27px; bottom: 25px; color: rgba(221,255,63,.9); }
+.meme-caption {
+  position: absolute;
+  z-index: 3;
+  left: 7%;
+  right: 7%;
+  color: #f7f8ff;
+  font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;
+  font-size: clamp(2.5rem, 6.8vw, 5.9rem);
+  font-weight: 900;
+  line-height: .88;
+  letter-spacing: .015em;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+  -webkit-text-stroke: clamp(1px, .18vw, 3px) #050817;
+  text-shadow: 3px 4px 0 #050817, 0 0 18px rgba(5,8,23,.28);
+}
+.meme-caption-top { top: 10%; }
+.meme-caption-bottom { bottom: 10%; }
+.meme-controls { box-shadow: inset 0 1px 0 rgba(103,199,255,.1); }
+.meme-control-number { font-family: 'Bebas Neue', Impact, sans-serif; opacity: .78; }
+.meme-input {
+  width: 100%;
+  border: 1px solid rgba(247,248,255,.18);
+  border-radius: 0;
+  background: rgba(5,8,23,.7);
+  padding: .82rem .9rem;
+  color: #f7f8ff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: .9rem;
+  outline: none;
+  transition: border-color .2s ease, background-color .2s ease;
+}
+.meme-input::placeholder { color: #73878b; }
+.meme-input:focus { border-color: #ddff3f; background: rgba(5,8,23,.92); box-shadow: 0 0 0 2px rgba(221,255,63,.1); }
+.meme-random-button {
+  border: 1px solid rgba(255,105,85,.52);
+  background: rgba(255,105,85,.08);
+  color: #ffb0a3;
+  transition: transform .2s ease, border-color .2s ease, background-color .2s ease, color .2s ease;
+}
+.meme-random-button:hover { transform: translateY(-2px); border-color: #ff6955; background: rgba(255,105,85,.16); color: #f7f8ff; }
+.meme-icon-button {
+  display: grid;
+  height: 32px;
+  width: 32px;
+  place-items: center;
+  border: 1px solid rgba(247,248,255,.22);
+  color: #f7f8ff;
+  transition: transform .2s ease, border-color .2s ease, color .2s ease;
+}
+.meme-icon-button:hover { transform: translateY(-2px); border-color: #ddff3f; color: #ddff3f; }
+.meme-dot {
+  height: 6px;
+  width: 6px;
+  border-radius: 999px;
+  background: #536b70;
+  transition: transform .2s ease, background-color .2s ease;
+}
+.meme-dot:hover { transform: scale(1.5); background: #f7f8ff; }
+.meme-dot-active { background: #ddff3f; transform: scale(1.45); }
+.meme-text-button { color: #74d5e8; transition: transform .2s ease, color .2s ease; }
+.meme-text-button:hover { transform: translateX(3px); color: #ddff3f; }
+.meme-art-choice {
+  min-height: 64px;
+  border: 1px solid rgba(247,248,255,.12);
+  background: rgba(5,8,23,.48);
+  padding: .7rem .75rem;
+  color: #9eadaf;
+  text-align: left;
+  transition: transform .2s ease, border-color .2s ease, background-color .2s ease, color .2s ease;
+}
+.meme-art-choice:hover { transform: translateY(-2px); border-color: rgba(103,199,255,.65); color: #f7f8ff; }
+.meme-art-choice-active { border-color: #ddff3f; background: rgba(221,255,63,.08); color: #f7f8ff; }
+.meme-art-choice .mono { color: #73878b; }
+.meme-art-choice-active .mono { color: #ddff3f; }
+@media (max-width: 767px) {
+  .meme-caption { font-size: clamp(2.2rem, 11vw, 4.2rem); }
+  .meme-stage-corner { font-size: 7px; }
+  .meme-stage-corner-top { top: 23px; left: 24px; }
+  .meme-stage-corner-bottom { right: 24px; bottom: 23px; }
+}
 @media (max-width: 767px) {
   .section-wrap { width: min(100% - 32px, 620px); }
   .hero-title { font-size: clamp(4.6rem, 23vw, 8rem); line-height: .79; }
