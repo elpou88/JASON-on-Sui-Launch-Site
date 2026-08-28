@@ -1,6 +1,6 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Check, Copy, Disc3, Download, FileText, Menu, Radio, Send, Share2, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, Send, Share2, ShieldAlert, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -13,7 +13,6 @@ const queryClient = new QueryClient();
 const navItems = [
   { label: 'The thesis', href: '#thesis' },
   { label: 'Investor brief', href: '#brief' },
-  { label: 'Missions', href: '#missions' },
   { label: 'Launch plan', href: '#roadmap' },
   { label: 'NFT utility', href: '#nft' },
   { label: 'Crew', href: '#crew' },
@@ -64,6 +63,99 @@ const communityMissionItems = [
     color: '#ff2dbd',
   },
 ];
+const missionBoard = [
+  {
+    id: 'meme-run',
+    category: 'Meme contest',
+    status: 'OPEN',
+    title: 'The Passenger Seat Meme Run',
+    description: 'Create an original $JASON meme that captures the driver, the crew, or the chaos of the open world.',
+    objective: 'Make one original meme and publish it with #JASON and #Sui.',
+    requirements: ['Original work only', 'Tag the official account', 'Keep it safe for work'],
+    reward: 'Crew feature + mission badge',
+    access: 'Open to everyone',
+    difficulty: 'Easy run',
+    due: 'Rolling drop',
+    color: '#ff2dbd',
+    icon: 'meme',
+  },
+  {
+    id: 'wanted-poster',
+    category: 'Street missions',
+    status: 'OPEN',
+    title: 'Wanted: The Sui Driver',
+    description: 'Turn the JASON case file into a wanted poster, cover art, short video, or street-style transmission.',
+    objective: 'Create a visual piece that makes someone want to join the crew.',
+    requirements: ['Use the JASON identity', 'Post publicly', 'Share the proof link'],
+    reward: 'Featured creator spotlight',
+    access: 'Open to everyone',
+    difficulty: 'Medium run',
+    due: 'Rolling drop',
+    color: '#67c7ff',
+    icon: 'street',
+  },
+  {
+    id: 'crew-signal',
+    category: 'Crew challenges',
+    status: 'OPEN',
+    title: 'Bring Three Passengers',
+    description: 'Introduce three real people to the official community and help them find the verified token page and channels.',
+    objective: 'Grow the crew with context, not spam. Explain what JASON is and where the official information lives.',
+    requirements: ['No spam or mass DMs', 'Share official links only', 'Tell us what you improved'],
+    reward: 'Crew role consideration',
+    access: 'Open to everyone',
+    difficulty: 'Crew run',
+    due: 'Rolling drop',
+    color: '#ddff3f',
+    icon: 'crew',
+  },
+  {
+    id: 'city-scout',
+    category: 'Street missions',
+    status: 'OPEN',
+    title: 'Scout the New City',
+    description: 'Find a real-world location, phrase, sound, or visual that feels like it belongs in the JASON open world.',
+    objective: 'Submit one location or creative reference that can inspire a future mission.',
+    requirements: ['Explain the connection', 'Submit one photo, sketch, or note', 'Respect privacy and local rules'],
+    reward: 'Mission board credit',
+    access: 'Open to everyone',
+    difficulty: 'Scout run',
+    due: 'Rolling drop',
+    color: '#ff6955',
+    icon: 'scout',
+  },
+  {
+    id: 'q5-recon',
+    category: 'NFT missions',
+    status: 'SOON',
+    title: 'Q5 Recon: Find the Route',
+    description: 'A holder-layer mission for the future game experience. Connect an eligible JASON NFT and follow the clues.',
+    objective: 'Complete a game-connected route and unlock the next piece of the story.',
+    requirements: ['Eligible JASON NFT', 'Verified Sui wallet', 'Official activation'],
+    reward: 'Future game-linked access',
+    access: 'NFT holders when activated',
+    difficulty: 'Locked run',
+    due: 'Activation pending',
+    color: '#ff2dbd',
+    icon: 'game',
+  },
+  {
+    id: 'holder-check',
+    category: 'NFT missions',
+    status: 'SOON',
+    title: 'Holder Checkpoint',
+    description: 'The first wallet-verification mission: prove you hold the pass and enter the holder layer.',
+    objective: 'Connect your wallet, sign the ownership check, and create your crew identity.',
+    requirements: ['Eligible JASON NFT', 'Sui wallet connection', 'Activation announcement'],
+    reward: 'Holder mission access',
+    access: 'NFT holders when activated',
+    difficulty: 'Locked run',
+    due: 'Activation pending',
+    color: '#74d5e8',
+    icon: 'wallet',
+  },
+];
+const missionFilters = ['All', 'Meme contest', 'Street missions', 'Crew challenges', 'NFT missions'];
 const xUrl = 'https://x.com/jason_sui__';
 const telegramUrl = 'https://t.me/jason_sui_2026';
 const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
@@ -401,33 +493,6 @@ function Home() {
         </div>
       </section>
 
-       <section id="missions" className="scroll-mt-24 border-b border-white/10 bg-[#06101a] py-24 sm:py-32">
-         <div className="section-wrap">
-           <div className="grid gap-12 lg:grid-cols-[.72fr_1.28fr] lg:items-end lg:gap-20">
-             <div>
-               <p className="mono text-[10px] text-[#74d5e8]">04 / Community mission loop</p>
-               <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">BUILD THE<br /><span className="text-[#74d5e8]">CREW.</span><br />RUN THE CITY.</h2>
-             </div>
-             <div>
-               <p className="max-w-2xl text-2xl leading-tight text-[#f5efd9] sm:text-4xl">A new open-world community where every mission gives the crew another reason to show up.</p>
-               <p className="mt-6 max-w-2xl text-sm leading-relaxed text-[#9eadaf]">The community grows through participation, not empty hype. Open challenges bring everyone in; the future NFT holder layer adds wallet-verified missions and game-connected access when it is activated.</p>
-             </div>
-           </div>
-           <div className="mt-12 grid gap-3 md:grid-cols-2">
-             {communityMissionItems.map((item) => (
-               <div key={item.label} className="border border-white/15 bg-[#0b1230] p-6 sm:p-7" data-testid={`card-community-mission-${item.label.slice(0, 2)}`}>
-                 <span className="mono text-[9px]" style={{ color: item.color }}>{item.label}</span>
-                 <h3 className="mt-5 text-2xl text-[#f5efd9]">{item.title}</h3>
-                 <p className="mt-4 text-sm leading-relaxed text-[#a8b2d0]">{item.copy}</p>
-               </div>
-             ))}
-           </div>
-           <div className="mt-7 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.06] p-5 text-sm leading-relaxed text-[#d8daeb]" data-testid="community-missions-note">
-             <strong className="text-[#ddff3f]">The promise:</strong> clear rules, public announcements, visible contribution, and official verification. Any rewards, access, or on-chain claims will be described before a mission begins—never promised through a private message.
-           </div>
-         </div>
-       </section>
-
       <section id="roadmap" className="scroll-mt-24 border-b border-white/10 py-24 sm:py-32">
         <div className="section-wrap">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
@@ -718,11 +783,287 @@ function Home() {
   );
 }
 
+function MissionIcon({ type }: { type: string }) {
+  if (type === 'meme') return <ImageIcon size={18} />;
+  if (type === 'crew') return <Users size={18} />;
+  if (type === 'game') return <Gamepad2 size={18} />;
+  if (type === 'wallet') return <LockKeyhole size={18} />;
+  if (type === 'scout') return <Radio size={18} />;
+  return <Trophy size={18} />;
+}
+
+function MissionHQ() {
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = 'Mission Control | $JASON on Sui';
+    return () => {
+      document.title = previousTitle;
+    };
+  }, []);
+
+  const [activeFilter, setActiveFilter] = useState('All');
+  const [selectedMission, setSelectedMission] = useState<(typeof missionBoard)[number] | null>(null);
+  const [startedMissions, setStartedMissions] = useState<string[]>(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem('jason-started-missions') || '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+  const [missionNotice, setMissionNotice] = useState('');
+  const openMissions = missionBoard.filter((mission) => mission.status === 'OPEN').length;
+  const visibleMissions = activeFilter === 'All'
+    ? missionBoard
+    : missionBoard.filter((mission) => mission.category === activeFilter);
+
+  const startMission = (missionId: string) => {
+    setStartedMissions((current) => {
+      if (current.includes(missionId)) return current;
+      const next = [...current, missionId];
+      window.localStorage.setItem('jason-started-missions', JSON.stringify(next));
+      return next;
+    });
+    setMissionNotice('Mission logged. Complete the run, then submit your proof through the official channel.');
+  };
+
+  const copyMissionBrief = async () => {
+    if (!selectedMission) return;
+    try {
+      const copied = await copyText(`${selectedMission.title}: ${selectedMission.objective}`);
+      setMissionNotice(copied ? 'Mission brief copied for the crew.' : 'Copy was blocked. Select the brief manually.');
+    } catch {
+      setMissionNotice('Copy was blocked. Select the brief manually.');
+    }
+  };
+
+  return (
+    <main className="missions-page min-h-[100dvh] bg-[#050817] text-[#f7f8ff]">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050817]/90 backdrop-blur-md">
+        <div className="section-wrap flex h-[74px] items-center justify-between gap-4">
+          <a href={import.meta.env.BASE_URL} className="group flex items-center gap-3" data-testid="link-mission-home">
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-[#ddff3f] text-[#ddff3f] transition-transform group-hover:rotate-[-18deg]"><CarFront size={18} strokeWidth={2.5} /></span>
+            <span className="display text-3xl tracking-wide text-[#f5efd9]">$JASON</span>
+          </a>
+          <div className="hidden items-center gap-3 sm:flex">
+            <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
+            <span className="mono text-[9px] text-[#73878b]">Mission control / public board</span>
+          </div>
+          <a href={telegramUrl} target="_blank" rel="noreferrer" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.14em]" data-testid="button-join-telegram">
+            Join the crew <ArrowUpRight size={14} />
+          </a>
+        </div>
+      </header>
+
+      <section className="relative isolate overflow-hidden border-b border-white/10 py-16 sm:py-24">
+        <div className="grid-paper absolute inset-0 -z-10 opacity-25" />
+        <div className="absolute left-[-12vw] top-24 -z-10 h-px w-[62vw] rotate-[-9deg] bg-[#ff6955]/45" />
+        <div className="absolute right-[-14vw] top-52 -z-10 h-px w-[56vw] rotate-[12deg] bg-[#67c7ff]/35" />
+        <div className="section-wrap grid gap-12 lg:grid-cols-[1fr_.86fr] lg:items-center lg:gap-20">
+          <div>
+            <p className="mono text-[10px] text-[#ddff3f]">JASON / COMMUNITY OPERATIONS / 001</p>
+            <h1 className="display mt-5 text-8xl leading-[.76] text-[#f5efd9] sm:text-[9.5rem]">MISSION<br /><span className="text-[#ff2dbd]">CONTROL.</span></h1>
+            <p className="mt-7 max-w-xl text-lg leading-relaxed text-[#a8b2d0]">This is where the crew turns the new open-world story into action. Pick a run, make something, bring in a passenger, and build a reputation that can carry into the future game layer.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#mission-board" className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-enter-board">Enter the mission board <ArrowDownRight size={17} /></a>
+              <a href="#how-it-works" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-how-it-works">How it works <ChevronDown size={16} /></a>
+            </div>
+          </div>
+
+          <div className="mission-pass relative overflow-hidden border border-[#67c7ff]/45 bg-[#0b1230] p-5 sm:p-7">
+            <div className="mission-pass-glow absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[#ff2dbd]/25 blur-3xl" />
+            <div className="relative">
+              <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
+                <div>
+                  <span className="mono block text-[9px] text-[#67c7ff]">NFT GATE / FUTURE ACCESS</span>
+                  <h2 className="display mt-3 text-5xl leading-none text-[#f7f8ff]">ENTER THE<br /><span className="text-[#ff2dbd]">JASON CREW.</span></h2>
+                </div>
+                <LockKeyhole className="text-[#ddff3f]" size={23} />
+              </div>
+              <div className="mt-7 grid grid-cols-2 gap-3">
+                <div className="border border-white/10 bg-white/[.03] p-4">
+                  <span className="mono text-[9px] text-[#ddff3f]">Open runs</span>
+                  <p className="display mt-2 text-4xl text-[#f7f8ff]">{openMissions}</p>
+                </div>
+                <div className="border border-white/10 bg-white/[.03] p-4">
+                  <span className="mono text-[9px] text-[#ff2dbd]">NFT lane</span>
+                  <p className="display mt-2 text-4xl text-[#f7f8ff]">SOON</p>
+                </div>
+              </div>
+              <p className="mt-6 text-sm leading-relaxed text-[#a8b2d0]">Open missions are for the whole community. When the NFT layer activates, eligible holders will verify a Sui wallet to unlock holder-only missions and game-connected content.</p>
+              <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5">
+                <span className="mono text-[9px] text-[#73878b]">PASS 01 / Q5 LAYER</span>
+                <span className="mono text-[9px] text-[#ddff3f]">ACCESS PENDING</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="overflow-hidden border-y border-white/10 bg-[#ddff3f] py-3 text-[#050817]" aria-label="Mission ticker">
+        <div className="ticker-track flex w-max items-center gap-10 whitespace-nowrap">
+          {Array.from({ length: 6 }, (_, index) => <span key={index} className="display flex items-center gap-10 text-2xl"><span>TAKE THE RUN. MAKE THE SIGNAL. BUILD THE CREW.</span><Zap size={17} fill="currentColor" /></span>)}
+        </div>
+      </div>
+
+      <section id="mission-board" className="scroll-mt-24 border-b border-white/10 py-20 sm:py-28">
+        <div className="section-wrap">
+          <div className="flex flex-col justify-between gap-7 sm:flex-row sm:items-end">
+            <div>
+              <p className="mono text-[10px] text-[#67c7ff]">01 / Public mission board</p>
+              <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">PICK YOUR<br /><span className="text-[#67c7ff]">NEXT RUN.</span></h2>
+            </div>
+            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Start with an open mission today. NFT missions stay locked until the official holder layer is activated.</p>
+          </div>
+
+          <div className="mt-9 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Mission categories">
+            {missionFilters.map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                role="tab"
+                aria-selected={activeFilter === filter}
+                onClick={() => setActiveFilter(filter)}
+                className={`whitespace-nowrap border px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.12em] transition-colors ${activeFilter === filter ? 'border-[#ddff3f] bg-[#ddff3f] text-[#050817]' : 'border-white/20 text-[#a8b2d0] hover:border-[#67c7ff] hover:text-[#67c7ff]'}`}
+                data-testid={`tab-mission-${filter.toLowerCase().replaceAll(' ', '-')}`}
+              >
+                {filter}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-7 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {visibleMissions.map((mission) => {
+              const started = startedMissions.includes(mission.id);
+              return (
+                <article key={mission.id} className={`mission-card flex flex-col border bg-[#0b1230] p-5 ${mission.status === 'SOON' ? 'border-white/10 opacity-80' : 'border-white/15'}`} data-testid={`card-mission-${mission.id}`}>
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="grid h-10 w-10 place-items-center border border-white/15 bg-white/[.03]" style={{ color: mission.color }}><MissionIcon type={mission.icon} /></span>
+                    <span className="mono text-[9px]" style={{ color: mission.status === 'OPEN' ? '#ddff3f' : '#73878b' }}>{mission.status === 'OPEN' ? 'OPEN RUN' : 'LOCKED / SOON'}</span>
+                  </div>
+                  <span className="mono mt-7 text-[9px]" style={{ color: mission.color }}>{mission.category}</span>
+                  <h3 className="mt-3 text-2xl leading-tight text-[#f7f8ff]">{mission.title}</h3>
+                  <p className="mt-4 min-h-[88px] text-sm leading-relaxed text-[#a8b2d0]">{mission.description}</p>
+                  <div className="mt-6 grid grid-cols-2 gap-3 border-y border-white/10 py-4">
+                    <div><span className="mono text-[8px] text-[#73878b]">Access</span><p className="mt-1 text-xs text-[#f7f8ff]">{mission.access}</p></div>
+                    <div><span className="mono text-[8px] text-[#73878b]">Difficulty</span><p className="mt-1 text-xs text-[#f7f8ff]">{mission.difficulty}</p></div>
+                  </div>
+                  <div className="mt-auto pt-5">
+                    <button type="button" onClick={() => { setSelectedMission(mission); setMissionNotice(''); }} className="outline-button flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.13em]" data-testid={`button-open-mission-${mission.id}`}>
+                      {mission.status === 'OPEN' ? (started ? 'Mission started' : 'Open mission brief') : 'View activation plan'} <ArrowUpRight size={14} />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section id="how-it-works" className="scroll-mt-24 border-b border-white/10 bg-[#080d24] py-20 sm:py-28">
+        <div className="section-wrap">
+          <div className="grid gap-12 lg:grid-cols-[.7fr_1.3fr] lg:gap-20">
+            <div>
+              <p className="mono text-[10px] text-[#ff2dbd]">02 / How the world moves</p>
+              <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">FROM<br /><span className="text-[#ff2dbd]">PASSENGER</span><br />TO PLAYER.</h2>
+            </div>
+            <div>
+              <p className="max-w-2xl text-2xl leading-tight text-[#f5efd9] sm:text-4xl">The community makes the signal. The missions turn it into a story.</p>
+              <div className="mt-9 grid gap-3 sm:grid-cols-2">
+                {communityMissionItems.map((item) => (
+                  <div key={item.label} className="border border-white/15 bg-[#0b1230] p-5">
+                    <span className="mono text-[9px]" style={{ color: item.color }}>{item.label}</span>
+                    <h3 className="mt-4 text-xl text-[#f7f8ff]">{item.title}</h3>
+                    <p className="mt-3 text-sm leading-relaxed text-[#a8b2d0]">{item.copy}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-white/10 py-20 sm:py-28">
+        <div className="section-wrap grid gap-8 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
+          <div>
+            <p className="mono text-[10px] text-[#ddff3f]">03 / Crew activity</p>
+            <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">KEEP THE<br /><span className="text-[#ddff3f]">CITY MOVING.</span></h2>
+            <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#9eadaf]">The board is built for repeatable community activity: weekly drops, creative contests, scouting runs, crew challenges, and a future holder layer tied to the game.</p>
+          </div>
+          <div className="border border-white/15 bg-[#0b1230] p-5 sm:p-7">
+            <div className="flex items-center justify-between border-b border-white/10 pb-5">
+              <span className="flex items-center gap-2"><span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" /><span className="mono text-[9px] text-[#ddff3f]">Board signals</span></span>
+              <span className="mono text-[9px] text-[#73878b]">START HERE</span>
+            </div>
+            <div className="divide-y divide-white/10">
+              {[
+                ['NOW', 'Meme contest', 'Make the driver impossible to ignore.'],
+                ['NEXT', 'Street art drop', 'Turn the case file into a city signal.'],
+                ['NEXT', 'Crew challenge', 'Bring people in with context, not spam.'],
+                ['LOCKED', 'NFT mission lane', 'Wallet-verified game access after activation.'],
+              ].map(([status, title, copy]) => (
+                <div key={title} className="flex gap-4 py-5">
+                  <span className={`mono w-12 shrink-0 text-[9px] ${status === 'NOW' ? 'text-[#ddff3f]' : status === 'LOCKED' ? 'text-[#73878b]' : 'text-[#67c7ff]'}`}>{status}</span>
+                  <div><p className="text-sm font-semibold text-[#f7f8ff]">{title}</p><p className="mt-1 text-xs leading-relaxed text-[#9eadaf]">{copy}</p></div>
+                </div>
+              ))}
+            </div>
+            <a href="#mission-board" className="lime-button mt-3 flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Choose a mission <ArrowDownRight size={15} /></a>
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-white/10 bg-[#030511] py-8">
+        <div className="section-wrap flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
+          <div><span className="display text-3xl text-[#f5efd9]">$JASON <span className="text-[#ddff3f]">/</span> MISSION CONTROL</span><p className="mono mt-2 text-[8px] text-[#73878b]">Independent community project / Sui chain</p></div>
+          <div className="flex flex-wrap gap-4">
+            <a href={telegramUrl} target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] hover:text-[#ddff3f]">Telegram</a>
+            <a href={xUrl} target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] hover:text-[#ddff3f]">Official X</a>
+            <a href={suiPumpUrl} target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] hover:text-[#ddff3f]">Token page</a>
+          </div>
+        </div>
+      </footer>
+
+      {selectedMission && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#030511]/85 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="mission-dialog-title">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto border border-[#67c7ff]/45 bg-[#0b1230] p-6 shadow-2xl shadow-[#ff2dbd]/10 sm:p-8">
+            <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
+              <div>
+                <span className="mono text-[9px]" style={{ color: selectedMission.color }}>{selectedMission.category} / {selectedMission.status}</span>
+                <h2 id="mission-dialog-title" className="display mt-3 text-5xl leading-none text-[#f7f8ff]">{selectedMission.title}</h2>
+              </div>
+              <button type="button" onClick={() => setSelectedMission(null)} className="border border-white/20 p-2 text-[#f7f8ff] hover:border-[#ddff3f] hover:text-[#ddff3f]" aria-label="Close mission brief"><X size={18} /></button>
+            </div>
+            <p className="mt-7 text-lg leading-relaxed text-[#f7f8ff]">{selectedMission.objective}</p>
+            <div className="mt-7 grid gap-3 sm:grid-cols-3">
+              <div className="border border-white/10 p-4"><span className="mono text-[8px] text-[#73878b]">Access</span><p className="mt-2 text-sm text-[#f7f8ff]">{selectedMission.access}</p></div>
+              <div className="border border-white/10 p-4"><span className="mono text-[8px] text-[#73878b]">Mission reward</span><p className="mt-2 text-sm text-[#f7f8ff]">{selectedMission.reward}</p></div>
+              <div className="border border-white/10 p-4"><span className="mono text-[8px] text-[#73878b]">Timing</span><p className="mt-2 text-sm text-[#f7f8ff]">{selectedMission.due}</p></div>
+            </div>
+            <div className="mt-7 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.06] p-5">
+              <span className="mono text-[9px] text-[#67c7ff]">Mission rules</span>
+              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[#a8b2d0]">{selectedMission.requirements.map((requirement) => <li key={requirement} className="flex gap-2"><Check className="mt-0.5 shrink-0 text-[#ddff3f]" size={15} />{requirement}</li>)}</ul>
+            </div>
+            {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This mission will open after the official NFT/game activation announcement.</p>}
+            {missionNotice && <p className="mt-5 text-xs text-[#ddff3f]" role="status">{missionNotice}</p>}
+            <div className="mt-7 flex flex-wrap gap-3">
+              {selectedMission.status === 'OPEN' && <button type="button" onClick={() => startMission(selectedMission.id)} className="lime-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">{startedMissions.includes(selectedMission.id) ? 'Mission started' : 'Start this mission'} <ArrowDownRight size={15} /></button>}
+              <button type="button" onClick={copyMissionBrief} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]"><Copy size={14} /> Copy brief</button>
+              <a href={telegramUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('mission_submit_telegram')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Submit through Telegram <ArrowUpRight size={14} /></a>
+            </div>
+            <p className="mt-5 text-[11px] leading-relaxed text-[#73878b]">Complete the run first, then submit your proof through the official channel. Never send wallet credentials or private keys to anyone.</p>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
 function Router() {
   return (
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/missions" component={MissionHQ} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>

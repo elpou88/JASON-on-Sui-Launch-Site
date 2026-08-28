@@ -178,6 +178,10 @@
 .signal-line:hover { transform: translateX(5px); }
 .signal-scan { animation: signal-scan 6s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes signal-scan { from { transform: translateX(-120%); } to { transform: translateX(380%); } }
+.missions-page { background: radial-gradient(circle at 78% 8%, rgba(77,120,255,.18), transparent 24rem), radial-gradient(circle at 12% 62%, rgba(255,45,189,.12), transparent 26rem), #050817; }
+.mission-pass { box-shadow: 0 0 0 1px rgba(103,199,255,.12), 0 24px 80px rgba(255,45,189,.12); }
+.mission-card { transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease; }
+.mission-card:hover { transform: translateY(-5px); border-color: rgba(221,255,63,.6); box-shadow: 0 14px 38px rgba(77,120,255,.12); }
 @media (max-width: 767px) {
   .section-wrap { width: min(100% - 32px, 620px); }
   .hero-title { font-size: clamp(4.6rem, 23vw, 8rem); line-height: .79; }
