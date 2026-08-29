@@ -14,11 +14,12 @@ import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 const queryClient = new QueryClient();
 
 const navItems = [
-  { label: 'The thesis', href: '#thesis' },
-  { label: 'Investor brief', href: '#brief' },
-  { label: 'Launch plan', href: '#roadmap' },
-  { label: 'NFT utility', href: '#nft' },
-  { label: 'Crew', href: '#crew' },
+  { label: 'World', href: '#world' },
+  { label: 'Characters', href: '#story' },
+  { label: 'Token', href: '#file' },
+  { label: 'News', href: '#news' },
+  { label: 'Community', href: '#crew' },
+  { label: 'Simulator', href: '#meme-lab' },
 ];
 
 const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is live on the SuiPump bonding curve.';
@@ -310,6 +311,54 @@ const roadmapItems = [
     milestone: 'Publish the first traction report and next utility milestone.',
     evidence: 'Public metrics + product update',
   },
+];
+
+const newsItems = [
+  {
+    id: 'market-live',
+    category: 'Launch',
+    date: 'AUG 28, 2026',
+    title: '$JASON is live on SuiPump',
+    excerpt: 'The Sui driver has left the garage. The live token page, current market snapshot, and full contract identifier are now collected in the Jason File.',
+    detail: 'Use the live venue as the source of truth for current values. Always verify the full identifier there before trading.',
+    color: '#ddff3f',
+  },
+  {
+    id: 'mission-control',
+    category: 'Community',
+    date: 'AUG 29, 2026',
+    title: 'Mission Control is open',
+    excerpt: 'The first community runs are ready: make a meme, bring a passenger, scout the city, or help a new contributor find the official links.',
+    detail: 'Community missions are open without a wallet. Wallet connection only becomes relevant when a reviewed reward or future holder lane requires it.',
+    color: '#67c7ff',
+  },
+  {
+    id: 'q5-briefing',
+    category: 'Game',
+    date: 'COMING SOON',
+    title: 'Q5 readiness briefing',
+    excerpt: 'The NFT and game lane is being prepared as a future access layer for holder missions, game-linked content, and crew progression.',
+    detail: 'This lane stays locked until the official activation announcement. No private keys, seed phrases, or advance transfers are ever required.',
+    color: '#ff2dbd',
+  },
+  {
+    id: 'crew-signal',
+    category: 'Community',
+    date: 'ALWAYS ON',
+    title: 'The crew signal stays public',
+    excerpt: 'Find the official channels, share the story with context, and keep copycats and vague promises out of the passenger seat.',
+    detail: 'The official X account and Telegram channel are the public update sources. If a message asks for credentials, treat it as a scam.',
+    color: '#f5efd9',
+  },
+];
+
+const worldDestinations = [
+  { label: 'Trailer', kicker: 'Start here', title: 'The signal', copy: 'See the world in one dispatch.', href: '#top', icon: Radio, color: '#ddff3f' },
+  { label: 'Characters', kicker: 'Meet the cast', title: 'The driver', copy: 'Get to know Jason and the crew.', href: '#story', icon: Users, color: '#67c7ff' },
+  { label: 'Token', kicker: 'Evidence locker', title: 'The Jason File', copy: 'Check the live Sui market facts.', href: '#file', icon: Disc3, color: '#ff2dbd' },
+  { label: 'News', kicker: 'Daily dispatch', title: 'The latest', copy: 'Catch up before the next run.', href: '#news', icon: FileText, color: '#f5efd9' },
+  { label: 'Community', kicker: 'Find your crew', title: 'Mission Control', copy: 'Pick a public run and join in.', href: missionUrl, icon: Sparkles, color: '#ddff3f' },
+  { label: 'Simulator', kicker: 'Make something', title: 'Meme Lab', copy: 'Build a transmission worth sharing.', href: '#meme-lab', icon: Gamepad2, color: '#67c7ff' },
 ];
 
 function trackConversion(event: string) {
@@ -712,6 +761,80 @@ function MemeLab() {
   );
 }
 
+function NewsFeed() {
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [selectedStory, setSelectedStory] = useState(newsItems[0].id);
+  const categories = ['All', 'Launch', 'Community', 'Game'];
+  const visibleNews = activeCategory === 'All'
+    ? newsItems
+    : newsItems.filter((item) => item.category === activeCategory);
+  const activeStory = newsItems.find((item) => item.id === selectedStory) || visibleNews[0];
+
+  return (
+    <section id="news" className="news-section scroll-mt-24 border-y border-white/10 py-20 sm:py-28" data-testid="section-news">
+      <div className="section-wrap">
+        <div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:items-end lg:gap-20">
+          <div>
+            <p className="mono text-[10px] text-[#67c7ff]">04 / Daily dispatch</p>
+            <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">LATEST.</span></h2>
+            <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">News from the driver’s seat: launches, crew activity, and future game updates. No rumors, no hidden DMs.</p>
+            <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label="News categories">
+              {categories.map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeCategory === category}
+                  onClick={() => {
+                    setActiveCategory(category);
+                    const firstStory = category === 'All' ? newsItems[0] : newsItems.find((item) => item.category === category);
+                    if (firstStory) setSelectedStory(firstStory.id);
+                  }}
+                  className={`border px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] transition-colors ${activeCategory === category ? 'border-[#67c7ff] bg-[#67c7ff] text-[#050817]' : 'border-white/20 text-[#a8b2d0] hover:border-[#67c7ff] hover:text-[#67c7ff]'}`}
+                  data-testid={`tab-news-${category.toLowerCase()}`}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="news-feature border border-[#67c7ff]/35 bg-[#0b1230] p-6 sm:p-8" aria-live="polite">
+            <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-5">
+              <span className="flex items-center gap-2"><span className="status-dot h-2 w-2 rounded-full" style={{ backgroundColor: activeStory?.color || '#67c7ff' }} /><span className="mono text-[9px]" style={{ color: activeStory?.color }}>{activeStory?.category} / FEATURED</span></span>
+              <span className="mono text-[9px] text-[#73878b]">{activeStory?.date}</span>
+            </div>
+            <h3 className="display mt-7 text-5xl leading-[.88] text-[#f7f8ff] sm:text-6xl">{activeStory?.title}</h3>
+            <p className="mt-5 text-base leading-relaxed text-[#d8daeb]">{activeStory?.excerpt}</p>
+            <div className="mt-6 border-l-2 p-4 text-sm leading-relaxed text-[#a8b2d0]" style={{ borderColor: activeStory?.color }}>{activeStory?.detail}</div>
+            <a href={activeStory?.category === 'Launch' ? '#file' : activeStory?.category === 'Community' ? missionUrl : activeStory?.category === 'Game' ? '#nft' : '#crew'} className="outline-button mt-7 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">
+              Open this lane <ArrowUpRight size={14} />
+            </a>
+          </div>
+        </div>
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {visibleNews.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelectedStory(item.id)}
+              className={`news-card text-left ${selectedStory === item.id ? 'news-card-active' : ''}`}
+              data-testid={`card-news-${item.id}`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="mono text-[8px]" style={{ color: item.color }}>{item.category}</span>
+                <ArrowUpRight size={14} style={{ color: item.color }} />
+              </div>
+              <span className="mono mt-5 block text-[8px] text-[#73878b]">{item.date}</span>
+              <h3 className="mt-3 text-lg leading-tight text-[#f7f8ff]">{item.title}</h3>
+              <p className="mt-4 line-clamp-3 text-xs leading-relaxed text-[#9eadaf]">{item.excerpt}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Home() {
   const [shareNotice, setShareNotice] = useState('');
   const copyLaunchLine = async () => {
@@ -773,23 +896,23 @@ function Home() {
           <div className="relative z-10 max-w-[720px]">
             <div className="reveal flex items-center gap-3 text-[#ddff3f]">
               <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-               <span className="mono text-[10px]">Open-world energy / Sui chain / market live</span>
+               <span className="mono text-[10px]">Open world / Sui chain / dispatch 001</span>
             </div>
             <h1 className="hero-title display reveal reveal-delay-1 mt-6 max-w-[760px] text-[#f5efd9]">
-              THE GTA-STYLE<br /><span className="text-[#ddff3f]">ENERGY</span><br />JUST WENT ON-CHAIN.
+               WELCOME TO<br /><span className="text-[#ddff3f]">JASON CITY.</span><br />THE DRIVER'S WORLD.
             </h1>
              <p className="reveal reveal-delay-2 mt-7 max-w-[560px] text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
-               GTA-style street energy meets on-chain ownership as $JASON brings the open-world mindset to Sui. The token is live on SuiPump, while the JASON NFT is being built as a game-connected utility pass for future missions, access, and the next layer of the experience.
+                GTA-style street energy meets Sui speed. Explore the story, check the live token facts, meet the crew, and take a mission when you’re ready.
             </p>
             <div className="reveal reveal-delay-3 mt-9 flex flex-wrap items-center gap-3">
                <a href={missionUrl} onClick={() => trackConversion('mission_control_view_home')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-mission-control">
-                  Open mission control <CarFront size={16} />
+                   Enter the world <ArrowDownRight size={16} />
                 </a>
                <a href="#brief" onClick={() => trackConversion('investor_brief_view')} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
-                  Review the investor brief <ArrowDownRight size={17} />
+                   View the token file <Disc3 size={17} />
                </a>
                <a href="#roadmap" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
-                 Open the launch plan <ChevronDown size={16} />
+                  Catch the latest <ChevronDown size={16} />
               </a>
             </div>
           </div>
@@ -820,6 +943,37 @@ function Home() {
           {Array.from({ length: 8 }, (_, index) => <span key={index} className="display flex items-center gap-10 text-2xl"><span>BAD DECISIONS. FAST CARS. BIG CHARTS.</span><Zap size={17} fill="currentColor" /></span>)}
         </div>
       </div>
+
+      <section id="world" className="world-map scroll-mt-24 border-b border-white/10 py-20 sm:py-24" data-testid="section-world-map">
+        <div className="section-wrap">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <p className="mono text-[10px] text-[#ff2dbd]">01 / Choose your destination</p>
+              <h2 className="display mt-3 text-6xl leading-[.82] text-[#f5efd9] sm:text-7xl">EXPLORE<br /><span className="text-[#ff2dbd]">JASON CITY.</span></h2>
+            </div>
+            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Six stops. One clear route into the $JASON world. Start with the trailer, then choose what you want to discover.</p>
+          </div>
+          <div className="destination-grid mt-10">
+            {worldDestinations.map((destination, index) => {
+              const Icon = destination.icon;
+              return (
+                <a key={destination.label} href={destination.href} className="destination-card" data-testid={`link-destination-${destination.label.toLowerCase()}`}>
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="destination-number" style={{ color: destination.color }}>{String(index + 1).padStart(2, '0')}</span>
+                    <Icon size={20} style={{ color: destination.color }} />
+                  </div>
+                  <span className="mono mt-10 block text-[9px]" style={{ color: destination.color }}>{destination.kicker}</span>
+                  <h3 className="display mt-2 text-4xl leading-none text-[#f7f8ff]">{destination.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-[#9eadaf]">{destination.copy}</p>
+                  <span className="destination-link mono mt-6 inline-flex items-center gap-2 text-[9px]" style={{ color: destination.color }}>Open {destination.label} <ArrowUpRight size={13} /></span>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <NewsFeed />
 
       <section id="thesis" className="section-wrap scroll-mt-24 py-24 sm:py-32">
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
