@@ -99,6 +99,21 @@ const missionBoard: Mission[] = [
     icon: 'meme',
   },
   {
+    id: 'referral-run',
+    category: 'Crew challenges',
+    status: 'OPEN',
+    title: 'Bring One Passenger',
+    description: 'Share your personal crew link with one new person and help them find the official $JASON story, token page, and community channels.',
+    objective: 'Bring one new passenger through your referral link, then submit both Sui wallet addresses as proof of the introduction.',
+    requirements: ['Connect a Sui wallet to create your link', 'New passenger must use a different wallet', 'Share official links only', 'Submit the referral proof packet through Telegram'],
+    reward: '3,000 $JASON + crew feature',
+    access: 'Open to everyone',
+    difficulty: 'Crew run',
+    due: 'Rolling drop',
+    color: '#ddff3f',
+    icon: 'crew',
+  },
+  {
     id: 'wanted-poster',
     category: 'Street missions',
     status: 'OPEN',
@@ -141,6 +156,36 @@ const missionBoard: Mission[] = [
     difficulty: 'Scout run',
     due: 'Rolling drop',
     color: '#ff6955',
+    icon: 'scout',
+  },
+  {
+    id: 'starter-pack',
+    category: 'Street missions',
+    status: 'OPEN',
+    title: 'Build the Starter Pack',
+    description: 'Make a simple, useful explainer that helps a new passenger understand what $JASON is, where the official links are, and how to avoid copycats.',
+    objective: 'Publish one original 3-slide graphic, short thread, or one-page guide that a new passenger can follow in under a minute.',
+    requirements: ['Use the current official links', 'Explain the project in your own words', 'Include a clear scam warning', 'Share the public proof link'],
+    reward: '2,000 $JASON + creator spotlight',
+    access: 'Open to everyone',
+    difficulty: 'Medium run',
+    due: 'Rolling drop',
+    color: '#74d5e8',
+    icon: 'street',
+  },
+  {
+    id: 'signal-check',
+    category: 'Crew challenges',
+    status: 'OPEN',
+    title: 'Run the Signal Check',
+    description: 'Help keep the community clean: check a public post, page, or profile against the official links and report a broken or impersonating source.',
+    objective: 'Submit one useful safety check or verified-links card that makes it easier for a new passenger to find the real channels.',
+    requirements: ['Check against the official X, Telegram, and token links', 'Do not accuse private individuals', 'Share the public proof link or screenshot', 'Keep the report factual'],
+    reward: '1,000 $JASON + scout credit',
+    access: 'Open to everyone',
+    difficulty: 'Scout run',
+    due: 'Rolling drop',
+    color: '#67c7ff',
     icon: 'scout',
   },
   {
@@ -225,6 +270,7 @@ const missionFilters = ['All', 'Meme contest', 'Street missions', 'Crew challeng
 const xUrl = 'https://x.com/jason_sui__';
 const telegramUrl = 'https://t.me/jason_sui_2026';
 const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
+const missionUrl = `${import.meta.env.BASE_URL}missions`;
 
 const roadmapItems = [
   {
@@ -304,6 +350,7 @@ function Nav() {
         </a>
         <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
           {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
+           <a href={missionUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-mission-control">Mission control</a>
         </nav>
          <a href="#brief" onClick={() => trackConversion('investor_brief_view_nav')} className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
            Open investor brief <ArrowUpRight size={14} />
@@ -736,6 +783,9 @@ function Home() {
                <a href="#brief" onClick={() => trackConversion('investor_brief_view')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
                  Review the investor brief <ArrowDownRight size={17} />
               </a>
+                <a href={missionUrl} onClick={() => trackConversion('mission_control_view_home')} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-mission-control">
+                  Open mission control <CarFront size={16} />
+                </a>
                <a href="#roadmap" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
                  Open the launch plan <ChevronDown size={16} />
               </a>
@@ -868,7 +918,7 @@ function Home() {
             <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">YOUR KEY<br />TO Q5.</span></h2>
             <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Coming in 7 days / Sui-powered game utility</span></div>
           </div>
-          <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
+             <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
             <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
               <div className="flex items-center gap-4">
                 <div className="utility-mini-logo h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[#ff2dbd]/70">
@@ -879,17 +929,17 @@ function Home() {
                   <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Coming in 7 days</span>
                 </div>
               </div>
-              <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS 01</span>
+                 <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS / 06 DAYS</span>
             </div>
-            <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">HOLD THE PASS. ENTER THE WORLD. EARN YOUR PLACE IN THE CREW.</p>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The JASON NFT is being built as a Sui-powered access pass for Q5. Connect your wallet, verify ownership, enter token-gated missions, and unlock game-linked rewards and access as the world expands.</p>
+             <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">GET THE PASS READY. THE GTA RELEASE IS SIX DAYS OUT.</p>
+             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The JASON NFT is not live yet. It is being prepared as the Sui-powered access pass for the GTA-connected mission layer. Community missions stay open now; NFT verification and holder access begin only when the official release activates.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">01 / Verify</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect a Sui wallet and prove you hold the pass.</p></div>
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">02 / Play</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Enter token-gated Q5 missions and build crew status.</p></div>
-              <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">03 / Claim</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Claim game-linked rewards and access through transparent Sui transactions.</p></div>
+               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">01 / Get ready</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Keep the official channels close. The pass activates with the GTA release.</p></div>
+               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">02 / Verify later</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect the Sui wallet that holds the pass after activation.</p></div>
+               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">03 / Enter Q5</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Unlock holder missions and game-linked access when the release is live.</p></div>
             </div>
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-utility">
-              Ownership is the key: Q5 verifies the connected Sui wallet, unlocks the holder game layer, and routes eligible mission rewards back to that same wallet. The full utility playbook — benefits, mechanics, eligibility, and activation — is detailed at the bottom of this page.
+               <strong className="text-[#ff2dbd]">Six-day readiness notice.</strong> The NFT lane is intentionally locked until the GTA-connected release. Do not send funds or approve a transaction for an NFT utility claim before the official activation announcement.
             </div>
             <a href="#utility-details" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
               See the utility playbook <ArrowDownRight size={17} />
