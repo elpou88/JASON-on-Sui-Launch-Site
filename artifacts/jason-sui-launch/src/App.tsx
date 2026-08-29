@@ -15,7 +15,6 @@ const queryClient = new QueryClient();
 
 const navItems = [
   { label: 'The thesis', href: '#thesis' },
-  { label: 'Meme lab', href: '#meme-lab' },
   { label: 'Investor brief', href: '#brief' },
   { label: 'Launch plan', href: '#roadmap' },
   { label: 'NFT utility', href: '#nft' },
@@ -769,8 +768,6 @@ function Home() {
           {Array.from({ length: 8 }, (_, index) => <span key={index} className="display flex items-center gap-10 text-2xl"><span>BAD DECISIONS. FAST CARS. BIG CHARTS.</span><Zap size={17} fill="currentColor" /></span>)}
         </div>
       </div>
-
-      <MemeLab />
 
       <section id="thesis" className="section-wrap scroll-mt-24 py-24 sm:py-32">
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
