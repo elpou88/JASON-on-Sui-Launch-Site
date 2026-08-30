@@ -810,8 +810,8 @@ function NewsFeed() {
           </div>
           <div className={`news-feature border border-[#67c7ff]/35 bg-[#0b1230] p-6 sm:p-8 ${activeStory?.id.startsWith('manual-') ? 'news-feature-manual' : ''}`} aria-live="polite">
             <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-5">
-              <span className="flex items-center gap-2"><span className="status-dot h-2 w-2 rounded-full" style={{ backgroundColor: activeStory?.color || '#67c7ff' }} /><span className="mono text-[9px]" style={{ color: activeStory?.color }}>{activeStory?.id.startsWith('manual-') ? 'MANUAL / LIVE' : `${activeStory?.category} / FEATURED`}</span></span>
-              <span className="mono text-[9px] text-[#73878b]">{activeStory?.id.startsWith('manual-') ? 'LIVE FROM DESK' : activeStory?.date}</span>
+              <span className="flex items-center gap-2"><span className="status-dot h-2 w-2 rounded-full" style={{ backgroundColor: activeStory?.color || '#67c7ff' }} />{!activeStory?.id.startsWith('manual-') && <span className="mono text-[9px]" style={{ color: activeStory?.color }}>{activeStory?.category} / FEATURED</span>}</span>
+              <span className="mono text-[9px] text-[#73878b]">{activeStory?.date}</span>
             </div>
             <h3 className="display mt-7 text-5xl leading-[.88] text-[#f7f8ff] sm:text-6xl">{activeStory?.title}</h3>
              {activeStory?.imageUrl && <img src={activeStory.imageUrl} alt="" className="news-feature-image mt-6 w-full" loading="lazy" />}
