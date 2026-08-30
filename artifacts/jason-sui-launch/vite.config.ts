@@ -153,7 +153,6 @@ async function getReplitNews() {
     readXForReplit('/2/tweets/search/recent', {
       query: '("$JASON" OR #JASON OR @jason_sui__) (GTA OR "Grand Theft Auto" OR "open world" OR Sui) -is:retweet -is:reply',
       max_results: '50',
-      sort_order: 'relevancy',
       'tweet.fields': 'created_at,public_metrics,author_id',
       expansions: 'author_id',
       'user.fields': 'name,username',
@@ -161,7 +160,6 @@ async function getReplitNews() {
   ]);
 
   const officialPosts = (Array.isArray(officialResponse.data) ? officialResponse.data : [])
-    .filter((post) => isJasonGtaPost(post.text))
     .sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''))
     .slice(0, 4)
     .map((post) => makeDevNewsItem(post, 'Official', officialUser.username));
@@ -210,22 +208,15 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
     'no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person',
   ].join(', ');
 
-  const model = payload.model === 'krea-2-turbo' ? 'krea-2-turbo' : 'pollinations';
-  if (model === 'krea-2-turbo') {
+  const useHostedImage = payload.model !== 'pollinations';
+  if (useHostedImage) {
     const token = process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN;
     if (!token) {
-      sendJson(response, 503, { error: 'Krea 2 Turbo needs a HUGGINGFACE_API_TOKEN on the server.' });
+      sendJson(response, 503, { error: 'Hosted image generation needs a HUGGINGFACE_API_TOKEN on the server.' });
       return;
     }
 
     const inferenceCandidates = [
-      {
-        endpoint: 'https://router.huggingface.co/hf-inference/models/krea/Krea-2-Turbo',
-        body: {
-          inputs: prompt,
-          parameters: { width: 1024, height: 1024, num_inference_steps: 8, guidance_scale: 0 },
-        },
-      },
       {
         endpoint: 'https://router.huggingface.co/fal-ai/fal-ai/flux/dev',
         body: {
@@ -247,7 +238,7 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
         },
       },
     ];
-    let lastError = 'Hosted Krea inference is not available.';
+    let lastError = 'Hosted Hugging Face image generation is not available.';
     for (const candidate of inferenceCandidates) {
       const { endpoint } = candidate;
       try {

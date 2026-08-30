@@ -495,7 +495,7 @@ function MemeLab() {
       const response = await fetch(`${import.meta.env.BASE_URL}api/generate-image`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, model: 'krea-2-turbo' }),
+        body: JSON.stringify({ prompt }),
       });
       if (!response.ok) {
         const errorPayload = await response.json().catch(() => ({})) as { error?: string; details?: string };
@@ -693,11 +693,8 @@ function NewsFeed() {
     setRefreshing(true);
     try {
       const response = await fetch(apiUrl, { cache: 'no-store' });
-      if (!response.ok) throw new Error('News feed unavailable');
-      const payload = await response.json() as { items?: NewsItem[]; lastUpdated?: string | null; error?: string; details?: string };
-      if (!response.ok) {
-        throw new Error(payload.details || payload.error || 'The X news feed is unavailable.');
-      }
+      const payload = await response.json().catch(() => ({})) as { items?: NewsItem[]; lastUpdated?: string | null; error?: string; details?: string };
+      if (!response.ok) throw new Error(payload.details || payload.error || 'The X news feed is unavailable.');
       if (Array.isArray(payload.items)) setItems(payload.items);
       setLastUpdated(payload.lastUpdated || new Date().toISOString());
       setFeedError('');
