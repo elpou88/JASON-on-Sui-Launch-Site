@@ -75,7 +75,8 @@ function formatNewsDate(createdAt) {
 async function readXForRailway(path, query) {
   const token = process.env.X_BEARER_TOKEN
     || process.env.TWITTER_BEARER_TOKEN
-    || process.env.X_API_BEARER_TOKEN;
+    || process.env.X_API_BEARER_TOKEN
+    || process.env.TWITTER_ACCESS_TOKEN;
   if (!token) {
     throw new Error("X_BEARER_TOKEN is not configured for Railway");
   }
@@ -84,7 +85,7 @@ async function readXForRailway(path, query) {
   const upstream = await fetch(`https://api.x.com${path}?${queryString}`, {
     headers: {
       Accept: "application/json",
-      Authorization: `Bearer ${token}`,
+      Authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}`,
     },
   });
   if (!upstream.ok) {
