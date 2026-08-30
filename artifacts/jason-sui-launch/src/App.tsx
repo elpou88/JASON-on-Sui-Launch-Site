@@ -479,14 +479,31 @@ function MemeLab() {
     setArtworkIndex(Math.floor(Math.random() * artworkDeck.length));
     showNotice('Artwork frame shuffled.');
   };
+  const describeSceneAction = (scene: string) => {
+    const cleanedScene = scene.replace(/^jason\s+/i, '').trim() || 'smoking outside a neon Vice City convenience store at night';
+    const lowerScene = cleanedScene.toLowerCase();
+    if (lowerScene.includes('football') || lowerScene.includes('soccer')) {
+      return 'Jason is actively playing football on a football pitch, dribbling a clearly visible black-and-white ball, with both legs, his feet, and the ball visible in a dynamic full-body sports action shot';
+    }
+    if (lowerScene.includes('bike') || lowerScene.includes('bicycle') || lowerScene.includes('cycling')) {
+      return 'Jason is actively riding a bicycle through Vice City, seated on the bike with both hands on the handlebars, wheels and the full bicycle clearly visible in a dynamic full-body action shot';
+    }
+    if (lowerScene.includes('smok')) {
+      return 'Jason is visibly smoking a cigarette, with the cigarette between his fingers and a clear plume of smoke, shown in a natural full-body scene';
+    }
+    return `Jason is clearly performing this requested action: ${cleanedScene}; show the body position, hands, props, and environment needed to make the action unmistakable`;
+  };
   const generateScene = async () => {
     if (isGenerating) return;
     const scene = scenePrompt.trim() || 'smoking outside a neon Vice City convenience store at night';
+    const actionDirection = describeSceneAction(scene);
     const prompt = [
       'Jason Duval from Rockstar Games Grand Theft Auto VI, the recognizable white male GTA VI protagonist',
-      'tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness',
-      scene,
-      'realistic cinematic open-world video game screenshot, natural pose, visible cigarette smoke',
+      'tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness, open white shirt, black shoulder holster',
+      actionDirection,
+      'the requested action is the main subject and must be unmistakable',
+      'authentic Grand Theft Auto VI open-world visual style in a detailed Vice City setting, neon Miami-inspired streets, palm trees, wet asphalt, colorful skyline, cars and coastal architecture clearly visible behind him',
+      'wide or medium-wide realistic cinematic in-game screenshot, full body or three-quarter body, visible environment, not a headshot or static portrait',
       'no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person',
     ].join(', ');
     setIsGenerating(true);

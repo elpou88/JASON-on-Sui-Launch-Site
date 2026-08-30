@@ -235,11 +235,22 @@ async function generateImage(request, response) {
     sendJson(response, 400, { error: "Please provide a scene description." });
     return;
   }
+  const cleanedPrompt = requestedPrompt.replace(/^jason\s+/i, "").trim() || "smoking outside a neon Vice City convenience store at night";
+  const lowerPrompt = cleanedPrompt.toLowerCase();
+  const actionDirection = lowerPrompt.includes("football") || lowerPrompt.includes("soccer")
+    ? "Jason is actively playing football on a football pitch, dribbling a clearly visible black-and-white ball, with both legs, his feet, and the ball visible in a dynamic full-body sports action shot"
+    : lowerPrompt.includes("bike") || lowerPrompt.includes("bicycle") || lowerPrompt.includes("cycling")
+      ? "Jason is actively riding a bicycle through Vice City, seated on the bike with both hands on the handlebars, wheels and the full bicycle clearly visible in a dynamic full-body action shot"
+      : lowerPrompt.includes("smok")
+        ? "Jason is visibly smoking a cigarette, with the cigarette between his fingers and a clear plume of smoke, shown in a natural full-body scene"
+        : `Jason is clearly performing this requested action: ${cleanedPrompt}; show the body position, hands, props, and environment needed to make the action unmistakable`;
   const prompt = [
     "Jason Duval from Rockstar Games' Grand Theft Auto VI, the recognizable white male GTA VI protagonist",
-    "tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness",
-    requestedPrompt,
-    "cinematic open-world video game screenshot, natural pose",
+    "tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness, open white shirt, black shoulder holster",
+    actionDirection,
+    "the requested action is the main subject and must be unmistakable",
+    "authentic Grand Theft Auto VI open-world visual style in a detailed Vice City setting, neon Miami-inspired streets, palm trees, wet asphalt, colorful skyline, cars and coastal architecture clearly visible behind him",
+    "wide or medium-wide realistic cinematic in-game screenshot, full body or three-quarter body, visible environment, not a headshot or static portrait",
     "no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person",
   ].join(", ");
 
@@ -335,11 +346,7 @@ async function generateImage(request, response) {
       }
     }
 
-    sendJson(response, 502, {
-      error: "Hosted image generation is not currently available.",
-      details: lastError,
-    });
-    return;
+    console.warn(`Hosted image generation unavailable; using free fallback: ${lastError}`);
   }
 
   const query = new URLSearchParams({
