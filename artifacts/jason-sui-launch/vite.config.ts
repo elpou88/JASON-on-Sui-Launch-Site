@@ -131,7 +131,17 @@ function makeDevNewsItem(post: XPost, category: DevNewsItem['category'], usernam
 async function readXForReplit(pathname: string, query: Record<string, string>) {
   const queryString = new URLSearchParams(query).toString();
   const response = await replitConnectors.proxy('x', `${pathname}?${queryString}`, { method: 'GET' });
-  if (!response.ok) throw new Error(`X API request failed with ${response.status}`);
+  if (!response.ok) {
+    const responseText = await response.text().catch(() => '');
+    let detail = '';
+    try {
+      const errorPayload = JSON.parse(responseText) as { detail?: string; title?: string; errors?: Array<{ message?: string }> };
+      detail = errorPayload.detail || errorPayload.title || errorPayload.errors?.[0]?.message || '';
+    } catch {
+      detail = '';
+    }
+    throw new Error(`X API request failed with ${response.status}${detail ? `: ${detail}` : ''}`);
+  }
   return response.json() as Promise<XResponse>;
 }
 
@@ -380,6 +390,7 @@ const xNewsDevApi: Plugin = {
         console.error('X news feed request failed', error);
         const body = JSON.stringify({
           error: 'The X news feed is temporarily unavailable.',
+          details: error instanceof Error ? error.message : 'Unknown X API error',
           items: replitNewsCache?.items || [],
           lastUpdated: replitNewsCache?.lastUpdated || null,
         });
