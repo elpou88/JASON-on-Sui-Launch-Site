@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
@@ -985,6 +985,31 @@ function AdminPage() {
     }
   };
 
+  const pasteImage = (event: ClipboardEvent<HTMLInputElement>) => {
+    const imageFile = Array.from(event.clipboardData.files).find((file) => file.type.startsWith('image/'));
+    if (!imageFile) return;
+    event.preventDefault();
+    setImagePreviewError(false);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const source = new Image();
+      source.onload = () => {
+        const maxDimension = 1400;
+        const scale = Math.min(1, maxDimension / Math.max(source.naturalWidth, source.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+        canvas.getContext('2d')?.drawImage(source, 0, 0, canvas.width, canvas.height);
+        setDraft((current) => ({ ...current, imageUrl: canvas.toDataURL('image/jpeg', 0.82) }));
+        setNotice('Image pasted and ready to publish.');
+      };
+      source.onerror = () => setError('That clipboard item could not be read as an image.');
+      source.src = String(reader.result);
+    };
+    reader.onerror = () => setError('That clipboard image could not be read.');
+    reader.readAsDataURL(imageFile);
+  };
+
   const logout = async () => {
     await fetch(`${adminApiUrl}/logout`, { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
     setIsLoggedIn(false);
@@ -1058,8 +1083,8 @@ function AdminPage() {
               <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-detail">Context note</label>
               <textarea id="admin-detail" value={draft.detail} onChange={(event) => setDraft({ ...draft, detail: event.target.value })} className="meme-input mt-2 min-h-24 resize-y" placeholder="Optional detail shown under the featured dispatch." maxLength={1000} data-testid="input-admin-detail" />
               <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-image-url">Manual image URL <span className="text-[#536b70]">/ optional</span></label>
-              <input id="admin-image-url" type="url" value={draft.imageUrl} onChange={(event) => { setImagePreviewError(false); setDraft({ ...draft, imageUrl: event.target.value }); }} className="meme-input mt-2" placeholder="https://.../image.jpg or a pbs.twimg.com link" data-testid="input-admin-image-url" />
-              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Paste the direct image URL here when the post link does not include media. Use the image file URL, not the X post URL.</p>
+              <input id="admin-image-url" type="text" inputMode="url" value={draft.imageUrl} onPaste={pasteImage} onChange={(event) => { setImagePreviewError(false); setDraft({ ...draft, imageUrl: event.target.value }); }} className="meme-input mt-2" placeholder="Paste an image or use https://.../image.jpg" data-testid="input-admin-image-url" />
+              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Paste a direct image URL, or copy an image and paste it here. The image will be resized and saved with this dispatch.</p>
               {draft.imageUrl && !imagePreviewError && (
                 <div className="mt-3 border border-white/10 bg-[#050817]/60 p-3">
                   <span className="mono text-[8px] text-[#67c7ff]">Manual image preview</span>
@@ -1070,6 +1095,7 @@ function AdminPage() {
               <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-source-url">X / Twitter post link <span className="text-[#536b70]">/ optional</span></label>
               <input id="admin-source-url" type="url" value={draft.sourceUrl} onChange={(event) => setDraft({ ...draft, sourceUrl: event.target.value })} className="meme-input mt-2" placeholder="https://x.com/account/status/... (optional)" data-testid="input-admin-source-url" />
               <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Paste a public post link to capture its text and image when available, or type the headline and post text yourself. A manual image URL overrides media pulled from X.</p>
+              {draft.sourceUrl && draft.imageUrl && <p className="mt-3 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.06] p-3 text-xs leading-relaxed text-[#ddff3f]" role="status" data-testid="status-admin-combined-media">Both are ready: this dispatch will publish the X post link and the image together in Latest.</p>}
               {error && <p className="mt-4 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-form-error">{error}</p>}
               {notice && <p className="mt-4 text-xs leading-relaxed text-[#ddff3f]" role="status" data-testid="status-admin-notice">{notice}</p>}
               <div className="mt-6 flex flex-wrap gap-2">

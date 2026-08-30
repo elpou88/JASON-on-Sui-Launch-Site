@@ -49,7 +49,7 @@ function readJson(request: IncomingMessage) {
     request.setEncoding('utf8');
     request.on('data', (chunk) => {
       body += chunk;
-      if (body.length > 16_000) {
+      if (body.length > 2_000_000) {
         reject(new Error('Request body is too large'));
         request.destroy();
       }
@@ -94,7 +94,9 @@ async function manualNewsFromPayload(payload: Record<string, unknown>, existing?
   const sourceUrl = textValue(input.sourceUrl);
   const typedImageUrl = textValue(input.imageUrl);
   if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) throw new Error('Source URL must start with http:// or https://.');
-  if (typedImageUrl && !/^https?:\/\//i.test(typedImageUrl)) throw new Error('Image URL must start with http:// or https://.');
+  const isPastedImage = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(typedImageUrl);
+  if (typedImageUrl && !/^https?:\/\//i.test(typedImageUrl) && !isPastedImage) throw new Error('Image URL must be a public http(s) link or a pasted image.');
+  if (isPastedImage && typedImageUrl.length > 1_800_000) throw new Error('Pasted image is too large. Copy a smaller image and try again.');
   const resolvedPost = sourceUrl && (!typedTitle || !typedExcerpt) ? await resolveTwitterPost(sourceUrl) : null;
   const title = typedTitle || resolvedPost?.title || '';
   const excerpt = typedExcerpt || resolvedPost?.text || '';
