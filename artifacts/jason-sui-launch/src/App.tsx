@@ -290,6 +290,38 @@ type NewsItem = {
   engagement?: number;
 };
 
+const newsUrlPattern = /((?:https?:\/\/|www\.)[^\s<]+|(?:x\.com|www\.x\.com|twitter\.com|www\.twitter\.com|pic\.twitter\.com)\/[^\s<]+)/gi;
+const newsUrlStartPattern = /^(?:https?:\/\/|www\.|x\.com\/|www\.x\.com\/|twitter\.com\/|www\.twitter\.com\/|pic\.twitter\.com\/)/i;
+
+function LinkedNewsText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(newsUrlPattern).map((part, index) => {
+        if (!part) return null;
+        if (!newsUrlStartPattern.test(part)) return <span key={`${part}-${index}`}>{part}</span>;
+        const trailingMatch = part.match(/[.,!?;:)\]}]+$/);
+        const trailing = trailingMatch?.[0] || '';
+        const linkText = trailing ? part.slice(0, -trailing.length) : part;
+        const href = /^https?:\/\//i.test(linkText) ? linkText : `https://${linkText}`;
+        return (
+          <span key={`${part}-${index}`}>
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="news-inline-link"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {linkText}
+            </a>
+            {trailing}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 type AdminDraft = {
   title: string;
   category: 'Official' | 'Community';
