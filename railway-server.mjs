@@ -27,6 +27,17 @@ const contentTypes = {
 
 const officialUsername = "jason_sui__";
 const xNewsCacheTtlMs = 6 * 60 * 60 * 1000;
+const xTokenEnvNames = [
+  "X_BEARER_TOKEN",
+  "TWITTER_BEARER_TOKEN",
+  "X_API_BEARER_TOKEN",
+  "TWITTER_ACCESS_TOKEN",
+  "X_ACCESS_TOKEN",
+  "TWITTER_API_BEARER_TOKEN",
+  "TWITTER_API_ACCESS_TOKEN",
+  "X_TOKEN",
+  "TWITTER_TOKEN",
+];
 let xNewsCache = null;
 
 function sendJson(response, statusCode, data) {
@@ -73,12 +84,11 @@ function formatNewsDate(createdAt) {
 }
 
 async function readXForRailway(path, query) {
-  const token = process.env.X_BEARER_TOKEN
-    || process.env.TWITTER_BEARER_TOKEN
-    || process.env.X_API_BEARER_TOKEN
-    || process.env.TWITTER_ACCESS_TOKEN;
+  const token = xTokenEnvNames
+    .map((name) => process.env[name]?.trim().replace(/^['"]|['"]$/g, ""))
+    .find(Boolean);
   if (!token) {
-    throw new Error("X_BEARER_TOKEN is not configured for Railway");
+    throw new Error(`No X bearer token found. Set one of: ${xTokenEnvNames.join(", ")}`);
   }
 
   const queryString = new URLSearchParams(query).toString();

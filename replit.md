@@ -51,7 +51,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 ## Gotchas
 
 - The Vite config requires `PORT` and `BASE_PATH`; the managed Replit workflow supplies them.
-- Railway uses the root `railway-server.mjs` for the site and `/api/news`; configure `X_BEARER_TOKEN` (or `TWITTER_ACCESS_TOKEN` when its value is the app Bearer Token) so the server can read the public Jason/GTA X feed.
+- Railway uses the root `railway-server.mjs` for the site and `/api/news`; configure an X bearer token under `X_BEARER_TOKEN`, `TWITTER_BEARER_TOKEN`, `X_API_BEARER_TOKEN`, `TWITTER_ACCESS_TOKEN`, or `X_ACCESS_TOKEN` (then redeploy so the server receives the variable).
 - Image generation tries hosted Hugging Face providers, then falls back to the no-key image route; `HUGGINGFACE_API_TOKEN` is required for the hosted attempt.
 - No live game backend, proof review service, or reward contract is present in the imported project yet; do not describe local mission progress as on-chain settlement.
 - Never ask participants for seed phrases or private keys.

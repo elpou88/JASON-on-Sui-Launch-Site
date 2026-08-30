@@ -38,31 +38,31 @@ const marketSnapshot = {
 };
 const communityMissionItems = [
   {
-    label: '01 / Find your crew',
+    label: 'Find your crew',
     title: 'Join the open world',
     copy: 'The community starts in public channels: share ideas, create art, help new members verify the official links, and take part in open crew challenges. You do not need an NFT to be part of the community.',
     color: '#74d5e8',
   },
   {
-    label: '02 / Take a mission',
+    label: 'Take a mission',
     title: 'Choose your run',
     copy: 'Missions can be creative, social, or game-connected: build a poster, complete a community challenge, discover a location, or help move the story forward. Each mission will publish its rules, deadline, and eligibility before it starts.',
     color: '#ff6955',
   },
   {
-    label: '03 / Prove the run',
+    label: 'Prove the run',
     title: 'Submit your evidence',
     copy: 'Complete the mission, then submit the requested proof through the official channel. A community review process checks entries against the published rules instead of relying on private DMs or vague claims.',
     color: '#ddff3f',
   },
   {
-    label: '04 / Build your rep',
+    label: 'Build your rep',
     title: 'Earn crew status',
     copy: 'Consistent contributors build a visible reputation through roles, badges, shout-outs, and access to new community drops. Progress is about participation and contribution—not promising a token price or financial return.',
     color: '#67c7ff',
   },
   {
-    label: '05 / Unlock the game layer',
+    label: 'Unlock the game layer',
     title: 'NFT holders go deeper',
     copy: 'When the Q5 utility layer is activated, eligible JASON NFT holders can connect a Sui wallet, verify ownership, and access holder-only missions or game-linked content. Final benefits will be published before activation.',
     color: '#ff2dbd',
@@ -388,42 +388,42 @@ const artworkDeck: MemeArtwork[] = [
 ];
 
 const storyBeginnings = [
-  'At 2:17 a.m., Jason parked beneath the pink glow of the Vice City overpass.',
-  'Jason found a dusty payphone ringing behind a closed Little Haiti laundromat.',
-  'The rain had just started when Jason pulled the car into the last open gas station.',
-  'Jason noticed a hand-drawn arrow taped to the windshield before sunrise.',
-  'A stranger left Jason a small silver key at the back of the night market.',
-  'Jason was halfway across the bridge when every radio in the car went silent.',
-  'Outside the club, Jason spotted his own car idling with nobody behind the wheel.',
-  'Jason took the long route home and saw a green flare burning by the marina.',
-  'The crew texted Jason one sentence: “Do not trust the next turn.”',
-  'Jason opened the glove box and found a photograph dated ten years in the future.',
+  'At 2:17 a.m., Jason parked beneath the pink glow of the Vice City overpass and checked the Sui wallet on his burner phone.',
+  'Jason found a dusty payphone ringing behind a closed Little Haiti laundromat; the caller ID was a SuiNS name nobody had registered.',
+  'The rain had just started when Jason pulled into the last open gas station and saw a Move object glowing in the puddle.',
+  'Jason noticed a hand-drawn route taped to the windshield, marked with three validator icons and one warning: do not bridge alone.',
+  'A stranger left Jason a silver key at the night market, along with a hardware wallet sealed in a fake candy wrapper.',
+  'Jason was halfway across the bridge when every radio in the car went silent and his wallet flashed a new object from an unknown sender.',
+  'Outside the club, Jason spotted his own car idling with nobody behind the wheel and a DeepBook order ticking down on the dashboard.',
+  'Jason took the long route home and saw a green flare burning by the marina, the exact color of the crew’s encrypted Sui signal.',
+  'The crew texted Jason one sentence: “Do not trust the next turn.” Then a zkLogin alert appeared from a phone he had never used.',
+  'Jason opened the glove box and found a photograph dated ten years in the future, stamped with a Walrus archive reference.',
  ];
 
 const storyMiddles = [
-  'He followed the clue through neon streets while a motorcycle kept exactly three car lengths behind him.',
-  'Inside was a map of the city with one location circled in blue ink and three exits crossed out.',
-  'The message pointed toward an empty warehouse, but the lights inside were already moving.',
-  'He called the crew, but the only answer was the sound of a lighter clicking twice.',
-  'A small boat waited at the dock with the engine warm and a single envelope on the seat.',
-  'He recognized the handwriting immediately: it belonged to someone who had disappeared after the last run.',
-  'The street cameras turned toward him one by one, as if the whole city had started watching.',
-  'The clue made no sense until Jason noticed the same symbol scratched into the curb beside him.',
-  'He had five minutes to decide whether the signal was a trap or the cleanest lead they had ever seen.',
-  'The crew arrived from three different directions, each carrying a different version of the same story.',
+  'He followed the clue through neon streets while a motorcycle kept exactly three car lengths behind him and a fresh Sui transaction followed every turn.',
+  'Inside was a map of the city with one location circled in blue ink, three exits crossed out, and a Move call that would expire before sunrise.',
+  'The message pointed toward an empty warehouse, but the lights inside were already moving; someone was indexing the crew’s stolen objects in real time.',
+  'He called the crew, but the only answer was a lighter clicking twice and a voice telling him to verify the collection before signing anything.',
+  'A small boat waited at the dock with the engine warm and a single envelope on the seat, its contents backed up to a Walrus blob nobody could delete.',
+  'He recognized the handwriting immediately: it belonged to someone who disappeared after the last run and left behind a wallet full of impossible provenance.',
+  'The street cameras turned toward him one by one as a validator outage made the whole city feel half a second behind reality.',
+  'The clue made no sense until Jason noticed the same SuiNS symbol scratched into the curb beside him, pointing toward a hidden Cetus liquidity route.',
+  'He had five minutes to decide whether the signal was a trap or the cleanest lead they had ever seen; the crew’s multisig was already waiting for one final approval.',
+  'The crew arrived from three different directions, each carrying a different version of the same story and the same unclaimed object from the chain.',
 ];
 
 const storyEndings = [
-  'Jason smiled, started the engine, and chose the exit nobody else had noticed.',
-  'He pocketed the key and told the crew to keep the lights off until the city blinked first.',
-  'By dawn, the story was already moving through every back room in Vice City.',
-  'Jason left the envelope unopened; some secrets were more useful when they stayed dangerous.',
-  'The crew disappeared before the sirens arrived, leaving only tire marks and a fresh route on the map.',
-  'He made the call, took the risk, and turned a quiet night into the beginning of a new mission.',
-  'Jason looked at the skyline and realized the next chapter had been waiting for him all along.',
-  'The signal cut out, but not before it gave Jason one final instruction: keep driving.',
-  'Nobody got the whole truth that night, but everybody knew Jason had found something real.',
-  'He drove into the sunrise with the crew behind him and the open world wide ahead.',
+  'Jason smiled, started the engine, and chose the exit nobody else had noticed before locking the object safely to his wallet.',
+  'He pocketed the key and told the crew to keep the lights off until the city blinked first; the Move call could wait for a safer block.',
+  'By dawn, the story was already moving through every back room in Vice City, copied across the crew’s encrypted archive.',
+  'Jason left the envelope unopened; some secrets were more useful when they stayed dangerous and permanently verifiable.',
+  'The crew disappeared before the sirens arrived, leaving tire marks, a clean transaction trail, and a fresh route on the map.',
+  'He made the call, took the risk, and turned a quiet night into the beginning of a new mission for every passenger in the crew.',
+  'Jason looked at the skyline and realized the next chapter had been waiting on-chain all along, hidden in an object nobody thought to inspect.',
+  'The signal cut out, but not before it gave Jason one final instruction: keep driving and never sign a blind transaction.',
+  'Nobody got the whole truth that night, but everybody knew Jason had found something real—and the chain remembered who found it first.',
+  'He drove into the sunrise with the crew behind him, the open world ahead, and one last Sui confirmation glowing on the dash.',
 ];
 
 const storyVariants = storyBeginnings.flatMap((beginning, beginningIndex) =>
@@ -567,7 +567,7 @@ function MemeLab() {
           <div>
             <div className="flex items-center gap-3 text-[#ddff3f]">
               <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-              <span className="mono text-[10px]">12 / Open-world meme transmission</span>
+              <span className="mono text-[10px]">Open-world meme transmission</span>
             </div>
             <h2 className="display mt-5 max-w-3xl text-7xl leading-[.78] text-[#f5efd9] sm:text-9xl">
               MAKE THE<br /><span className="text-[#ff6955]">SIGNAL</span><br /><span className="text-[#74d5e8]">SHAREABLE.</span>
@@ -676,10 +676,10 @@ function MemeLab() {
              <div className="max-w-2xl">
                <div className="flex items-center gap-3 text-[#ff6955]">
                  <span className="status-dot h-2 w-2 rounded-full bg-[#ff6955]" />
-                 <span className="mono text-[10px]">13 / Words-only story generator</span>
+                 <span className="mono text-[10px]">Words-only story generator</span>
                </div>
                <h3 className="display mt-4 text-5xl leading-[.85] text-[#f5efd9] sm:text-7xl">JASON<br /><span className="text-[#74d5e8]">AFTER DARK.</span></h3>
-               <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">Generate a short GTA story from 1,000 different combinations. It will not create or attach an image, and a result will not repeat until the full pool has been used.</p>
+               <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">Generate a short Vice City transmission with Sui objects, wallets, validators, and crew missions woven into the plot. Stories are built from 1,000 combinations and do not repeat until the full pool has been used.</p>
              </div>
              <div className="flex w-full flex-col gap-2 md:max-w-xs">
                <button type="button" onClick={generateStory} className="lime-button flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-generate-story"><Sparkles size={15} /> Generate another story</button>
@@ -748,7 +748,7 @@ function NewsFeed() {
       <div className="section-wrap">
         <div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:items-end lg:gap-20">
           <div>
-            <p className="mono text-[10px] text-[#67c7ff]">04 / Daily dispatch</p>
+            <p className="mono text-[10px] text-[#67c7ff]">Daily dispatch</p>
             <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">LATEST.</span></h2>
             <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Live posts from the official Jason X account and public community posts about Jason in GTA and Sui. No invented entries or private messages.</p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -897,7 +897,7 @@ function Home() {
                <a href="#file" onClick={() => trackConversion('investor_brief_view')} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
                    View the token file <Disc3 size={17} />
                </a>
-               <a href="#traction" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
+               <a href="#news" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
                   Catch the latest <ChevronDown size={16} />
               </a>
             </div>
@@ -934,7 +934,7 @@ function Home() {
         <div className="section-wrap">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
-              <p className="mono text-[10px] text-[#ff2dbd]">01 / Choose your destination</p>
+              <p className="mono text-[10px] text-[#ff2dbd]">Choose your destination</p>
               <h2 className="display mt-3 text-6xl leading-[.82] text-[#f5efd9] sm:text-7xl">EXPLORE<br /><span className="text-[#ff2dbd]">JASON CITY.</span></h2>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Six stops. One clear route into the $JASON world. Start with the trailer, then choose what you want to discover.</p>
@@ -964,7 +964,7 @@ function Home() {
       <section id="thesis" className="section-wrap scroll-mt-24 py-24 sm:py-32">
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
           <div>
-             <p className="mono text-[10px] text-[#ff6955]">01 / Enter the open world</p>
+             <p className="mono text-[10px] text-[#ff6955]">Enter the open world</p>
              <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">WELCOME<br /><span className="text-[#74d5e8]">TO THE</span><br />JASON WORLD.</h2>
           </div>
           <div className="max-w-[620px]">
@@ -994,7 +994,7 @@ function Home() {
       <section id="story" className="section-wrap scroll-mt-24 border-t border-white/10 py-24 sm:py-28">
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
           <div>
-            <p className="mono text-[10px] text-[#ff6955]">01 / The driver</p>
+            <p className="mono text-[10px] text-[#ff6955]">The driver</p>
             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">MEET<br /><span className="text-[#74d5e8]">JASON.</span></h2>
           </div>
           <div className="max-w-[620px]">
@@ -1024,7 +1024,7 @@ function Home() {
       <section id="file" className="scroll-mt-24 border-y border-white/10 bg-[#0a1724] py-24 sm:py-32">
         <div className="section-wrap grid gap-12 lg:grid-cols-[.92fr_1.08fr] lg:gap-20">
           <div>
-            <p className="mono text-[10px] text-[#74d5e8]">02 / Evidence locker</p>
+            <p className="mono text-[10px] text-[#74d5e8]">Evidence locker</p>
             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#ff6955]">JASON</span><br />FILE.</h2>
               <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Live market facts, publishing commitments, and direct links to the evidence. Anything not published yet is labeled clearly.</p>
             <div className="stamp mt-10 inline-block px-4 py-3 text-center"><span className="display text-3xl leading-none">CLASSIFIED</span><span className="mono block text-[8px]">SUI COMMUNITY ARCHIVE</span></div>
@@ -1055,7 +1055,7 @@ function Home() {
         <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
         <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
           <div>
-             <p className="mono text-[10px] text-[#ff2dbd]">03 / Q5 utility / activation pending</p>
+             <p className="mono text-[10px] text-[#ff2dbd]">Q5 utility / activation pending</p>
             <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">YOUR KEY<br />TO Q5.</span></h2>
              <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">GTA 6 release + official JASON/Q5 activation</span></div>
           </div>
@@ -1075,9 +1075,9 @@ function Home() {
              <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE PASS ACTIVATES WITH THE GTA 6 ERA.</p>
              <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The JASON NFT can be used after the official GTA 6 release and the separate JASON/Q5 activation announcement. Until both signals are live, the NFT is not an active game credential. Community rewards are live now on Mission Control and do not require an NFT.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">01 / Before release</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Watch the official channels. The NFT is not usable in the game yet.</p></div>
-               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">02 / Activation</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">After GTA 6 releases, wait for the official JASON/Q5 activation signal.</p></div>
-               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">03 / Holder access</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect the holding Sui wallet to verify ownership and enter Q5.</p></div>
+               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Before release</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Watch the official channels. The NFT is not usable in the game yet.</p></div>
+               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Activation</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">After GTA 6 releases, wait for the official JASON/Q5 activation signal.</p></div>
+               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">Holder access</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect the holding Sui wallet to verify ownership and enter Q5.</p></div>
             </div>
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-utility">
                <strong className="text-[#ff2dbd]">Activation gate.</strong> NFT utility opens only after the official GTA 6 release and JASON/Q5 activation announcement. Never send funds or approve a claim before that signal.
@@ -1101,56 +1101,9 @@ function Home() {
         </div>
       </section>
 
-      <section id="traction" className="scroll-mt-24 border-b border-white/10 bg-[#0a1724] py-20 sm:py-28">
-        <div className="section-wrap">
-          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-            <div>
-              <p className="mono text-[10px] text-[#ddff3f]">07 / Proof &amp; traction</p>
-              <h2 className="display mt-3 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">SHOW THE<br /><span className="text-[#ddff3f]">RECEIPTS.</span></h2>
-            </div>
-             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">A live snapshot from the supplied SuiPump token page. Use the source link below for the latest values.</p>
-          </div>
-          <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ['Price', marketSnapshot.price, 'Current token price shown on the SuiPump token page.'],
-              ['Market cap', marketSnapshot.marketCap, 'Current market cap shown on the live market page.'],
-              ['Volume', marketSnapshot.volume, 'Reported token volume on the supplied SuiPump page.'],
-              ['Curve', `${marketSnapshot.curveProgress} / ${marketSnapshot.target}`, `${marketSnapshot.raised} raised · graduates to ${marketSnapshot.venue}.`],
-            ].map(([title, value, copy], index) => (
-              <div key={title} className="border border-white/15 bg-[#0d1c2b] p-5" data-testid={`card-traction-${index}`}>
-                <span className="mono text-[9px] text-[#67c7ff]">{title}</span>
-                <p className="mt-5 text-xl text-[#f5efd9]">{value}</p>
-                <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div className="border border-white/15 bg-[#0d1c2b] p-5">
-              <span className="mono text-[9px] text-[#67c7ff]">Trade history</span>
-              <p className="mt-5 text-xl text-[#f5efd9]">{marketSnapshot.tradeHistory}</p>
-              <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">Token-level trade history currently listed by SuiPump.</p>
-            </div>
-            <div className="border border-[#ddff3f]/40 bg-[#ddff3f]/[.04] p-5">
-              <div className="flex items-center justify-between gap-4">
-                <span className="mono text-[9px] text-[#ddff3f]">Bonding curve progress</span>
-                <span className="mono text-[9px] text-[#f5efd9]">{marketSnapshot.curveProgress}</span>
-              </div>
-              <div className="mt-5 h-2 overflow-hidden bg-white/10" aria-label={`${marketSnapshot.curveProgress} bonding curve progress`}>
-                <div className="h-full bg-[#ddff3f]" style={{ width: marketSnapshot.curveProgress }} />
-              </div>
-              <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{marketSnapshot.raised} of {marketSnapshot.target} target.</p>
-            </div>
-          </div>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click_traction')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Verify community updates <ArrowUpRight size={14} /></a>
-            <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('suipump_click_traction')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Verify market data <ArrowUpRight size={14} /></a>
-          </div>
-        </div>
-      </section>
-
       <section className="border-y border-white/10 bg-[#0a1724] py-20 sm:py-24">
         <div className="section-wrap">
-             <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">08 / Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions / 04</span></div>
+             <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions</span></div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ['WANTED', 'for excessive chart presence.', '#ff2dbd'],
@@ -1194,7 +1147,7 @@ function Home() {
          <div className="section-wrap">
            <div className="grid gap-12 lg:grid-cols-[.72fr_1.28fr] lg:items-start lg:gap-20">
              <div>
-               <p className="mono text-[10px] text-[#ff2dbd]">13 / NFT utility playbook</p>
+               <p className="mono text-[10px] text-[#ff2dbd]">NFT utility playbook</p>
                <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">GAME KEY</span><br />EXPLAINED.</h2>
              </div>
              <div>
@@ -1204,10 +1157,10 @@ function Home() {
            </div>
            <div className="mt-12 grid gap-3 md:grid-cols-2">
              {[
-               ['01 / Benefits', 'What holders get', 'NFT-gated access to Q5 missions, holder-only game content, crew progression, and eligible game-linked rewards. Your NFT is the pass that unlocks the holder layer instead of sitting as a static profile image.'],
-               ['02 / Mechanics', 'How Sui connects to the game', 'Connect a Sui wallet and sign a verification message. Q5 checks the JASON NFT object on-chain, unlocks the correct missions, and records eligible completions against the connected player account. Rewards and access claims are delivered back through that wallet.'],
-               ['03 / Eligibility', 'Who can use the utility', 'Any wallet holding an eligible JASON NFT can enter the holder layer after verification. The wallet must remain connected for access and claims; transfers update eligibility because the NFT itself is the game credential.'],
-               ['04 / Activation', 'How to start playing', 'Connect the Sui wallet that holds your JASON NFT, sign the ownership check, link or create your Q5 player profile, and enter the unlocked mission hub. Complete an eligible mission, then claim the resulting reward or access item from the same wallet.'],
+               ['Benefits', 'What holders get', 'NFT-gated access to Q5 missions, holder-only game content, crew progression, and eligible game-linked rewards. Your NFT is the pass that unlocks the holder layer instead of sitting as a static profile image.'],
+               ['Mechanics', 'How Sui connects to the game', 'Connect a Sui wallet and sign a verification message. Q5 checks the JASON NFT object on-chain, unlocks the correct missions, and records eligible completions against the connected player account. Rewards and access claims are delivered back through that wallet.'],
+               ['Eligibility', 'Who can use the utility', 'Any wallet holding an eligible JASON NFT can enter the holder layer after verification. The wallet must remain connected for access and claims; transfers update eligibility because the NFT itself is the game credential.'],
+               ['Activation', 'How to start playing', 'Connect the Sui wallet that holds your JASON NFT, sign the ownership check, link or create your Q5 player profile, and enter the unlocked mission hub. Complete an eligible mission, then claim the resulting reward or access item from the same wallet.'],
              ].map(([label, title, copy], index) => (
                <div key={label} className="border border-white/15 bg-[#0d1c2b] p-6 sm:p-7" data-testid={`card-utility-detail-${index}`}>
                  <span className="mono text-[9px] text-[#ff2dbd]">{label}</span>
@@ -1545,7 +1498,7 @@ function MissionHQ() {
         <div className="section-wrap">
           <div className="flex flex-col justify-between gap-7 sm:flex-row sm:items-end">
             <div>
-              <p className="mono text-[10px] text-[#67c7ff]">01 / Public mission board</p>
+              <p className="mono text-[10px] text-[#67c7ff]">Public mission board</p>
               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">PICK YOUR<br /><span className="text-[#67c7ff]">NEXT RUN.</span></h2>
             </div>
              <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">The community lane is activated. No NFT or wallet is needed to start; connect a Sui wallet only when you are ready to receive a reviewed $JASON reward.</p>
@@ -1587,7 +1540,7 @@ function MissionHQ() {
              <div>
                <div className="flex items-center gap-3">
                   <span className="h-2 w-2 rounded-full bg-[#73878b]" />
-                  <p className="mono text-[10px] text-[#67c7ff]">02 / GTA mission lane / LOCKED</p>
+                  <p className="mono text-[10px] text-[#67c7ff]">GTA mission lane / LOCKED</p>
                </div>
                 <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">GET READY<br /><span className="text-[#67c7ff]">FOR THE GAME.</span></h2>
              </div>
@@ -1621,9 +1574,9 @@ function MissionHQ() {
 
            <div className="mt-10 grid gap-3 md:grid-cols-3">
              {[
-                ['01 / PREPARE', 'Read the future brief', 'Know the objective and proof requirements before the GTA 6 release goes live.'],
-                ['02 / VERIFY', 'Watch the official channels', 'The JASON/Q5 activation announcement is the signal that unlocks these runs.'],
-                ['03 / PLAY LATER', 'Submit after activation', 'Complete an eligible run, then follow the published review and claim instructions.'],
+                ['PREPARE', 'Read the future brief', 'Know the objective and proof requirements before the GTA 6 release goes live.'],
+                ['VERIFY', 'Watch the official channels', 'The JASON/Q5 activation announcement is the signal that unlocks these runs.'],
+                ['PLAY LATER', 'Submit after activation', 'Complete an eligible run, then follow the published review and claim instructions.'],
              ].map(([label, title, copy]) => (
                <div key={label} className="border border-white/15 bg-[#0b1230] p-5" data-testid={`card-game-step-${label.slice(0, 2)}`}>
                  <span className="mono text-[9px] text-[#ddff3f]">{label}</span>
@@ -1643,7 +1596,7 @@ function MissionHQ() {
         <div className="section-wrap">
           <div className="grid gap-12 lg:grid-cols-[.7fr_1.3fr] lg:gap-20">
             <div>
-              <p className="mono text-[10px] text-[#ff2dbd]">02 / How the world moves</p>
+              <p className="mono text-[10px] text-[#ff2dbd]">How the world moves</p>
               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">FROM<br /><span className="text-[#ff2dbd]">PASSENGER</span><br />TO PLAYER.</h2>
             </div>
             <div>
@@ -1665,7 +1618,7 @@ function MissionHQ() {
       <section className="border-b border-white/10 py-20 sm:py-28">
         <div className="section-wrap grid gap-8 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
           <div>
-            <p className="mono text-[10px] text-[#ddff3f]">03 / Crew activity</p>
+            <p className="mono text-[10px] text-[#ddff3f]">Crew activity</p>
             <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">KEEP THE<br /><span className="text-[#ddff3f]">CITY MOVING.</span></h2>
             <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#9eadaf]">The board is built for repeatable community activity: weekly drops, creative contests, scouting runs, crew challenges, and a future holder layer tied to the game.</p>
           </div>
