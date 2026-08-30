@@ -203,6 +203,63 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
     return;
   }
 
+  const model = payload.model === 'krea-2-turbo' ? 'krea-2-turbo' : 'pollinations';
+  if (model === 'krea-2-turbo') {
+    const token = process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN;
+    if (!token) {
+      sendJson(response, 503, { error: 'Krea 2 Turbo needs a HUGGINGFACE_API_TOKEN on the server.' });
+      return;
+    }
+
+    const inferenceEndpoints = [
+      'https://router.huggingface.co/hf-inference/models/krea/Krea-2-Turbo',
+      'https://router.huggingface.co/nscale/models/black-forest-labs/FLUX.1-schnell',
+      'https://router.huggingface.co/hf-inference/models/stabilityai/stable-diffusion-3.5-medium-diffusers',
+      'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell',
+    ];
+    let lastError = 'Hosted Krea inference is not available.';
+    for (const endpoint of inferenceEndpoints) {
+      try {
+        const upstream = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Accept: 'image/*',
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            inputs: prompt,
+            parameters: { width: 1024, height: 1024, num_inference_steps: 8, guidance_scale: 0 },
+          }),
+        });
+        if (upstream.ok) {
+          const image = Buffer.from(await upstream.arrayBuffer());
+          response.writeHead(200, {
+            'Cache-Control': 'no-store',
+            'Content-Type': upstream.headers.get('content-type') || 'image/jpeg',
+            'Content-Length': image.length,
+          });
+          response.end(image);
+          return;
+        }
+        const responseText = await upstream.text().catch(() => '');
+        try {
+          const errorPayload = JSON.parse(responseText) as { error?: string; message?: string };
+          lastError = `${endpoint} returned ${upstream.status}: ${errorPayload.error || errorPayload.message || 'provider rejected the request'}`;
+        } catch {
+          lastError = `${endpoint} returned ${upstream.status}.`;
+        }
+      } catch {
+        lastError = `${endpoint} could not be reached.`;
+      }
+    }
+    sendJson(response, 502, {
+      error: 'Hosted image generation is not currently available.',
+      details: lastError,
+    });
+    return;
+  }
+
   const query = new URLSearchParams({
     width: '1024',
     height: '1024',

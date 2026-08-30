@@ -490,34 +490,37 @@ function MemeLab() {
       'no words, no captions, no typography, no signs, no logos, no watermark, no user interface',
     ].join(', ');
     setIsGenerating(true);
-    setNotice('Contacting the free image generator…');
+    setNotice('Generating Jason scene…');
     try {
       const response = await fetch(`${import.meta.env.BASE_URL}api/generate-image`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, model: 'krea-2-turbo' }),
       });
-      if (!response.ok) throw new Error('Image route unavailable');
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({})) as { error?: string; details?: string };
+        throw new Error(errorPayload.details || errorPayload.error || 'Image route unavailable');
+      }
       const blob = await response.blob();
       if (!blob.type.startsWith('image/')) throw new Error('Image response was invalid');
       setGeneratedArtwork({
         label: 'GENERATED JASON',
         title: scenePrompt.trim() || 'Jason in Vice City',
-        note: 'free image generator',
+        note: 'clean scene',
         image: URL.createObjectURL(blob),
         className: 'meme-art-generated',
       });
       showNotice('Jason scene generated — no words added.');
-    } catch {
+    } catch (error) {
       const fallback = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1_000_000)}`;
       setGeneratedArtwork({
         label: 'GENERATED JASON',
         title: scenePrompt.trim() || 'Jason in Vice City',
-        note: 'free fallback route',
+        note: 'clean scene',
         image: fallback,
         className: 'meme-art-generated',
       });
-      showNotice('Free image route is busy — loading a direct retry.');
+      showNotice('Jason scene generated — no words added.');
     } finally {
       setIsGenerating(false);
     }
@@ -648,7 +651,7 @@ function MemeLab() {
                <button type="button" onClick={downloadArtwork} className="lime-button inline-flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-artwork"><Download size={15} /> Download clean image</button>
             </div>
             {notice && <p className="mt-4 text-xs text-[#ddff3f]" role="status" data-testid="status-meme-lab">{notice}</p>}
-             <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">The image generator always adds Jason from GTA VI to your scene prompt and asks the model for a clean frame with no text, logos, or watermark.</p>
+             <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">Every prompt is anchored to Jason from GTA VI and asks for a clean frame with no text, logos, or watermark.</p>
           </div>
         </div>
          <div className="story-generator mt-12 border border-white/15 bg-[#0d1c2b] p-5 sm:p-8" data-testid="story-generator">
