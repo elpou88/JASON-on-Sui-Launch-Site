@@ -2,6 +2,9 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, ChevronLeft, ChevronRight, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, RefreshCw, Send, Share2, ShieldAlert, Shuffle, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
+import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
+import jasonCrewSignal from '@assets/generated_images/jason-crew-signal.png';
+import jasonNightDrive from '@assets/generated_images/jason-night-drive.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -336,7 +339,7 @@ function Nav() {
           {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
            <a href={missionUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-mission-control">Mission control</a>
         </nav>
-         <a href="#brief" onClick={() => trackConversion('investor_brief_view_nav')} className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
+         <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_nav')} className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
            Open investor brief <ArrowUpRight size={14} />
         </a>
         <button type="button" className="border border-white/20 p-2 text-[#f5efd9] md:hidden" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} data-testid="button-mobile-menu">
@@ -348,7 +351,7 @@ function Nav() {
           <div className="flex flex-col gap-5">
             {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
              <a href={missionUrl} onClick={closeMenu} className="nav-link mono text-xs text-[#ddff3f]" data-testid="link-mobile-mission-control">Mission control</a>
-             <a href="#brief" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="lime-button flex w-fit items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
+             <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="lime-button flex w-fit items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
           </div>
         </nav>
       )}
@@ -424,9 +427,30 @@ const generatorLines = generatorSubjects.flatMap((subject) =>
   generatorPayoffs.map((payoff) => `${subject} / ${payoff}`),
 );
 
+type MemeArtwork = {
+  label: string;
+  title: string;
+  note: string;
+  image: string;
+  className: string;
+};
+
+const artworkDeck: MemeArtwork[] = [
+  { label: 'NIGHT DRIVE', title: 'Night drive', note: 'neon route', image: jasonNightDrive, className: 'meme-art-night' },
+  { label: 'CASE FILE', title: 'Case file', note: 'evidence locker', image: jasonCaseFile, className: 'meme-art-case' },
+  { label: 'CREW SIGNAL', title: 'Crew signal', note: 'open channel', image: jasonCrewSignal, className: 'meme-art-signal' },
+];
+
 function MemeLab() {
   const [generatorLine, setGeneratorLine] = useState(generatorLines[0]);
   const [notice, setNotice] = useState('');
+  const [artworkIndex, setArtworkIndex] = useState(0);
+  const [generatedArtwork, setGeneratedArtwork] = useState<MemeArtwork | null>(null);
+  const [scenePrompt, setScenePrompt] = useState('');
+  const [topText, setTopText] = useState('');
+  const [bottomText, setBottomText] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const activeArtwork = generatedArtwork || artworkDeck[artworkIndex];
 
   const showNotice = (message: string) => {
     setNotice(message);
@@ -447,16 +471,93 @@ function MemeLab() {
       showNotice('Copy was blocked. Select the transmission to copy it.');
     }
   };
+  const clearGeneratedArtwork = () => setGeneratedArtwork(null);
+  const cycleArtwork = (direction: number) => {
+    clearGeneratedArtwork();
+    setArtworkIndex((current) => (current + direction + artworkDeck.length) % artworkDeck.length);
+  };
+  const randomArtwork = () => {
+    clearGeneratedArtwork();
+    setArtworkIndex(Math.floor(Math.random() * artworkDeck.length));
+    showNotice('Artwork frame shuffled.');
+  };
+  const randomCaption = () => {
+    const [subject, payoff] = (generatorLines[Math.floor(Math.random() * generatorLines.length)] || '').split(' / ');
+    setTopText(subject || generatorSubjects[0]);
+    setBottomText(payoff || generatorPayoffs[0]);
+    trackConversion('generator_random_caption');
+    showNotice('Caption refreshed.');
+  };
+  const generateRandomMeme = () => {
+    randomCaption();
+    randomArtwork();
+    trackConversion('generator_random_meme');
+  };
+  const generateScene = () => {
+    const prompt = scenePrompt.trim() || 'Jason cruising through a neon Sui city at night, cinematic open-world game frame';
+    const image = `https://image.pollinations.ai/prompt/${encodeURIComponent(`${prompt}, GTA-inspired open world, neon magenta and electric blue, no text, no logos`)}`;
+    setIsGenerating(true);
+    setGeneratedArtwork({
+      label: 'GENERATED SCENE',
+      title: scenePrompt.trim() || 'Custom Jason scene',
+      note: 'prompt transmission',
+      image,
+      className: 'meme-art-generated',
+    });
+    trackConversion('generator_scene_generate');
+  };
+  const copyMemeText = async () => {
+    try {
+      const copied = await copyText(`${topText || 'TYPE YOUR LINE'} / ${bottomText || 'THEN SEND IT'}`);
+      showNotice(copied ? 'Meme text copied.' : 'Copy was blocked. Select the text manually.');
+    } catch {
+      showNotice('Copy was blocked. Select the text manually.');
+    }
+  };
+  const downloadMeme = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 1200;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      showNotice('Export is not available in this browser.');
+      return;
+    }
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      context.fillStyle = 'rgba(5, 8, 23, .58)';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = '#f7f8ff';
+      context.strokeStyle = '#050817';
+      context.lineWidth = 14;
+      context.textAlign = 'center';
+      context.font = '900 86px Impact, sans-serif';
+      [topText || 'TYPE YOUR LINE', bottomText || 'THEN SEND IT'].forEach((line, index) => {
+        const y = index === 0 ? 250 : 990;
+        context.strokeText(line.toUpperCase(), 600, y, 1040);
+        context.fillText(line.toUpperCase(), 600, y, 1040);
+      });
+      const link = document.createElement('a');
+      link.download = 'jason-signal.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showNotice('Meme exported as PNG.');
+    };
+    image.onerror = () => showNotice('Export could not load this artwork. Try again after the image appears.');
+    image.src = activeArtwork.image;
+  };
 
   return (
-    <section id="meme-lab" className="meme-lab scroll-mt-24 border-y border-white/10 py-20 sm:py-28" data-testid="section-meme-lab">
+    <section id="generator" className="meme-lab scroll-mt-24 border-y border-white/10 py-20 sm:py-28" data-testid="section-generator">
       <div className="meme-lab-grid absolute inset-0 -z-10" />
       <div className="section-wrap">
         <div className="meme-lab-intro flex flex-col justify-between gap-8 border-b border-white/10 pb-10 lg:flex-row lg:items-end">
           <div>
             <div className="flex items-center gap-3 text-[#ddff3f]">
               <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-              <span className="mono text-[10px]">04 / Open-world meme transmission</span>
+              <span className="mono text-[10px]">12 / Open-world meme transmission</span>
             </div>
             <h2 className="display mt-5 max-w-3xl text-7xl leading-[.78] text-[#f5efd9] sm:text-9xl">
               MAKE THE<br /><span className="text-[#ff6955]">SIGNAL</span><br /><span className="text-[#74d5e8]">SHAREABLE.</span>
@@ -714,7 +815,7 @@ function Home() {
       <Nav />
       {campaignNotice && (
         <div className="fixed inset-x-0 top-[74px] z-20 border-b border-[#67c7ff]/25 bg-[#0b1230]/95 px-4 py-2 text-center backdrop-blur-md">
-          <span className="mono text-[9px] text-[#67c7ff]">{campaignNotice} / <a href="#brief" onClick={() => trackConversion('campaign_brief_view')} className="text-[#ddff3f] underline-offset-4 hover:underline">open investor brief</a></span>
+          <span className="mono text-[9px] text-[#67c7ff]">{campaignNotice} / <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('campaign_brief_view')} className="text-[#ddff3f] underline-offset-4 hover:underline">open investor brief</a></span>
         </div>
       )}
 
@@ -738,7 +839,7 @@ function Home() {
                <a href={missionUrl} onClick={() => trackConversion('mission_control_view_home')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-mission-control">
                    Enter the world <ArrowDownRight size={16} />
                 </a>
-               <a href="#brief" onClick={() => trackConversion('investor_brief_view')} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
+               <a href="#file" onClick={() => trackConversion('investor_brief_view')} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
                    View the token file <Disc3 size={17} />
                </a>
                <a href="#traction" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
@@ -1000,115 +1101,7 @@ function Home() {
         </div>
       </section>
 
-      <section id="signal" className="signal-section scroll-mt-24 border-b border-white/10 py-20 sm:py-28">
-        <div className="section-wrap">
-          <div className="grid gap-9 lg:grid-cols-[.7fr_1.3fr] lg:items-center lg:gap-20">
-            <div>
-               <p className="mono text-[10px] text-[#67c7ff]">09 / Open transmission</p>
-              <h2 className="display mt-3 text-7xl leading-[.8] text-[#f7f8ff] sm:text-8xl">SHARE<br /><span className="text-[#ff2dbd]">THE SIGNAL.</span></h2>
-              <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9fa9c5]">One line for the timeline. One tap for the group chat. Make some noise before the driver pulls up.</p>
-            </div>
-            <div className="signal-panel relative overflow-hidden border border-[#ff2dbd]/50 bg-[#0b1230] p-5 sm:p-8">
-              <div className="signal-scan absolute inset-y-0 left-0 w-1/3 bg-[#67c7ff]/[.06]" />
-              <div className="relative z-10">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="flex items-center gap-2"><span className="status-dot h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[9px] text-[#ff2dbd]">Live transmission / ready to send</span></span>
-                  <span className="mono text-[9px] text-[#5f6d96]">TX-ON-SUI</span>
-                </div>
-                <button type="button" onClick={copyLaunchLine} className="signal-line mt-8 flex w-full items-start justify-between gap-6 text-left" data-testid="button-copy-launch-line" aria-label="Copy launch line">
-                  <span className="display text-4xl leading-[.92] text-[#f7f8ff] sm:text-6xl">THE SUI DRIVER<br /><span className="text-[#67c7ff]">JUST PULLED UP.</span></span>
-                  <Copy className="mt-1 shrink-0 text-[#ff2dbd]" size={20} />
-                </button>
-                <p className="mt-4 max-w-xl text-xs leading-relaxed text-[#8e9aba]">$JASON is on the Sui chain. The signal is live.</p>
-                <div className="mt-8 flex flex-wrap gap-3">
-                  <button type="button" onClick={shareSignal} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-share-signal">
-                    Share the signal <Share2 size={16} />
-                  </button>
-                  <button type="button" onClick={copyLaunchLine} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-copy-line">
-                    Copy launch line <Copy size={15} />
-                  </button>
-                </div>
-                {shareNotice && <p className="mt-4 flex items-center gap-2 text-xs text-[#67c7ff]" role="status" data-testid="status-share-signal"><Check size={14} />{shareNotice}</p>}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="governance" className="scroll-mt-24 border-b border-white/10 bg-[#06101a] py-24 sm:py-32">
-        <div className="section-wrap">
-          <div className="grid gap-12 lg:grid-cols-[.7fr_1.3fr] lg:items-start lg:gap-20">
-            <div>
-              <p className="mono text-[10px] text-[#ff6955]">10 / Contributors &amp; governance</p>
-              <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">WHO IS<br /><span className="text-[#ff6955]">DRIVING?</span></h2>
-              <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">JASON is an independent community project. Contributor disclosures and treasury policy belong in the launch record, not in vague promises.</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                ['Contributors', 'Independent / community-led', 'Named contributor information is published in the official launch materials.'],
-                ['Treasury', 'Policy before launch', 'Wallets, controls, and any allocation policy are disclosed before funds move.'],
-                ['Review', 'Status before launch', 'Audit or contract-review claims only appear with a public source.'],
-              ].map(([title, value, copy], index) => (
-                <div key={title} className="border border-white/15 bg-[#0d1c2b] p-6" data-testid={`card-governance-${index}`}>
-                  <span className="mono text-[9px] text-[#67c7ff]">{title}</span>
-                  <p className="mt-5 text-xl text-[#f5efd9]">{value}</p>
-                  <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="risks" className="scroll-mt-24 border-b border-white/10 py-24 sm:py-32">
-        <div className="section-wrap grid gap-12 lg:grid-cols-[.85fr_1.15fr] lg:gap-24">
-          <div>
-            <p className="mono text-[10px] text-[#ddff3f]">11 / Risks &amp; documentation</p>
-            <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">READ THE<br /><span className="text-[#ddff3f]">FINE PRINT.</span></h2>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[
-              ['Market risk', 'Crypto assets can be extremely volatile. There is no guarantee of liquidity, demand, or price.'],
-              ['Launch risk', 'The target date, bonding-curve parameters, and availability may change before the official announcement.'],
-              ['Contract risk', 'Only use the contract address published through the official X account and linked explorer.'],
-              ['Information risk', 'Do your own research. Treat unofficial screenshots, DMs, and promises as potential scams.'],
-            ].map(([title, copy]) => (
-              <div key={title} className="border-l-2 border-[#ff6955] bg-[#0d1c2b] p-5">
-                <strong className="block text-sm text-[#f5efd9]">{title}</strong>
-                <p className="mt-3 text-sm leading-relaxed text-[#9eadaf]">{copy}</p>
-              </div>
-            ))}
-            <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-              <a href={briefUrl} download onClick={() => trackConversion('investor_brief_download')} className="lime-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-brief"><Download size={15} /> Download investor brief</a>
-              <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click_risks')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">Official X <ArrowUpRight size={14} /></a>
-              <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('suipump_click_risks')} className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">SuiPump <ArrowUpRight size={14} /></a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="brief" className="scroll-mt-24 border-b border-white/10 bg-[#0a1724] py-24 sm:py-32">
-        <div className="section-wrap">
-          <div className="mx-auto max-w-4xl border border-[#67c7ff]/30 bg-[#0d1c2b] p-6 sm:p-10">
-            <div className="flex flex-col justify-between gap-5 border-b border-white/10 pb-7 sm:flex-row sm:items-start">
-              <div>
-             <p className="mono text-[10px] text-[#67c7ff]">12 / Live investor brief</p>
-                <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE DATA<br /><span className="text-[#67c7ff]">ROOM STARTS</span><br />HERE.</h2>
-              </div>
-               <span className="stamp inline-block self-start px-4 py-3 text-center"><span className="display text-2xl leading-none">MARKET LIVE</span><span className="mono block text-[8px]">AUG 2026</span></span>
-            </div>
-            <div className="mt-8 grid gap-5 md:grid-cols-3">
-               <div><span className="mono text-[9px] text-[#ddff3f]">Market</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">{marketSnapshot.price} price · {marketSnapshot.marketCap} mcap · {marketSnapshot.volume} volume.</p></div>
-               <div><span className="mono text-[9px] text-[#ddff3f]">Evidence</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">{marketSnapshot.curveProgress} bonding curve progress with {marketSnapshot.raised} raised toward {marketSnapshot.target}.</p></div>
-              <div><span className="mono text-[9px] text-[#ddff3f]">Updates</span><p className="mt-3 text-sm leading-relaxed text-[#f5efd9]">Official X account is the source of truth for timing.</p></div>
-            </div>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a href={briefUrl} download onClick={() => trackConversion('investor_brief_download_card')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]"><Download size={16} /> Download the brief</a>
-              <a href={xUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('x_click_brief')} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]">Follow launch updates <ArrowUpRight size={16} /></a>
-            </div>
-          </div>
-        </div>
-      </section>
+      <MemeLab />
 
       <section id="crew" className="scroll-mt-24 relative py-24 sm:py-32">
         <div className="section-wrap">
@@ -1117,7 +1110,7 @@ function Home() {
             <h2 className="display mt-5 text-7xl leading-[.82] text-[#f5efd9] sm:text-9xl">WELCOME TO<br /><span className="text-[#ddff3f]">THE JASON CREW.</span></h2>
              <p className="mx-auto mt-7 max-w-lg text-sm leading-relaxed text-[#9eadaf]">No roadmap cosplay. No promises dressed as facts. Just a community, a character, and a public launch sequence you can verify.</p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
-               <a href="#brief" onClick={() => trackConversion('investor_brief_view_crew')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-file">Read the brief <FileText size={16} /></a>
+               <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_crew')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-file">Read the brief <FileText size={16} /></a>
               <a href="#top" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-top">Back to the top <ArrowUpRight size={16} /></a>
             </div>
           </div>
@@ -1716,7 +1709,7 @@ function MissionHQ() {
                       <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">Build the meme in the live generator, export a PNG, then publish your original post with the mission tags.</p>
                     </div>
                   </div>
-                  <a href={`${homeUrl}#meme-lab`} className="lime-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-meme-lab">Open Meme Lab <ArrowUpRight size={14} /></a>
+                  <a href={`${homeUrl}#generator`} className="lime-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-meme-lab">Open Meme Lab <ArrowUpRight size={14} /></a>
                 </div>
               )}
              {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This lane is locked for six days and opens only after the official GTA/NFT activation announcement.</p>}
