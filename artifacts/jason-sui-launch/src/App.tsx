@@ -2,9 +2,6 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, ChevronLeft, ChevronRight, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, RefreshCw, Send, Share2, ShieldAlert, Shuffle, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
-import jasonNightDrive from '@assets/generated_images/jason-night-drive.png';
-import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
-import jasonCrewSignal from '@assets/generated_images/jason-crew-signal.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -19,7 +16,7 @@ const navItems = [
   { label: 'Token', href: '#file' },
   { label: 'News', href: '#news' },
   { label: 'Community', href: '#crew' },
-  { label: 'Simulator', href: '#meme-lab' },
+  { label: 'Generator', href: '#generator' },
 ];
 
 const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is live on the SuiPump bonding curve.';
@@ -277,40 +274,15 @@ const homeUrl = import.meta.env.BASE_URL;
 
 const newsItems = [
   {
-    id: 'market-live',
-    category: 'Launch',
-    date: 'AUG 28, 2026',
-    title: '$JASON is live on SuiPump',
-    excerpt: 'The Sui driver has left the garage. The live token page, current market snapshot, and full contract identifier are now collected in the Jason File.',
-    detail: 'Use the live venue as the source of truth for current values. Always verify the full identifier there before trading.',
+    id: 'telegram-community',
+    category: 'Community',
+    date: 'LIVE CHANNEL',
+    title: 'THE SUI DRIVER JUST PULLED UP.',
+    excerpt: '$JASON is on the Sui chain.',
+    detail: 'Published in the official Jason Telegram channel. Open the channel for the current community post and any follow-up updates.',
+    source: 'Official Telegram',
+    sourceUrl: telegramUrl,
     color: '#ddff3f',
-  },
-  {
-    id: 'mission-control',
-    category: 'Community',
-    date: 'AUG 29, 2026',
-    title: 'Mission Control is open',
-    excerpt: 'The first community runs are ready: make a meme, bring a passenger, scout the city, or help a new contributor find the official links.',
-    detail: 'Community missions are open without a wallet. Wallet connection only becomes relevant when a reviewed reward or future holder lane requires it.',
-    color: '#67c7ff',
-  },
-  {
-    id: 'q5-briefing',
-    category: 'Game',
-    date: 'COMING SOON',
-    title: 'Q5 readiness briefing',
-    excerpt: 'The NFT and game lane is being prepared as a future access layer for holder missions, game-linked content, and crew progression.',
-    detail: 'This lane stays locked until the official activation announcement. No private keys, seed phrases, or advance transfers are ever required.',
-    color: '#ff2dbd',
-  },
-  {
-    id: 'crew-signal',
-    category: 'Community',
-    date: 'ALWAYS ON',
-    title: 'The crew signal stays public',
-    excerpt: 'Find the official channels, share the story with context, and keep copycats and vague promises out of the passenger seat.',
-    detail: 'The official X account and Telegram channel are the public update sources. If a message asks for credentials, treat it as a scam.',
-    color: '#f5efd9',
   },
 ];
 
@@ -320,7 +292,7 @@ const worldDestinations = [
   { label: 'Token', kicker: 'Evidence locker', title: 'The Jason File', copy: 'Check the live Sui market facts.', href: '#file', icon: Disc3, color: '#ff2dbd' },
   { label: 'News', kicker: 'Daily dispatch', title: 'The latest', copy: 'Catch up before the next run.', href: '#news', icon: FileText, color: '#f5efd9' },
   { label: 'Community', kicker: 'Find your crew', title: 'Mission Control', copy: 'Pick a public run and join in.', href: missionUrl, icon: Sparkles, color: '#ddff3f' },
-  { label: 'Simulator', kicker: 'Make something', title: 'Meme Lab', copy: 'Build a transmission worth sharing.', href: '#meme-lab', icon: Gamepad2, color: '#67c7ff' },
+  { label: 'Generator', kicker: 'Make something', title: 'Signal Generator', copy: 'Generate a transmission worth sharing.', href: '#generator', icon: Gamepad2, color: '#67c7ff' },
 ];
 
 function trackConversion(event: string) {
@@ -384,201 +356,96 @@ function Nav() {
   );
 }
 
-const memeCaptions = [
-  { top: 'WHEN THE CHART', bottom: 'SAYS SEND IT' },
-  { top: 'NO MAP. NO PLAN.', bottom: 'JUST SUI.' },
-  { top: 'POV: YOU SAID', bottom: 'ONE MORE RUN' },
-  { top: 'THE PASSENGER SEAT', bottom: 'HAS A NEW DRIVER' },
-  { top: 'BONDING CURVE?', bottom: 'BONDING TRIP.' },
-  { top: 'HEARD THE SIGNAL.', bottom: 'TOOK THE EXIT.' },
+const generatorSubjects = [
+  'JASON IS TRENDING',
+  'JASON IS IN THE SUI TRENCHES',
+  'JASON CHART GOING PARABOLIC',
+  'THE DRIVER JUST PULLED UP',
+  'THE SUI DRIVER FOUND THE NEXT EXIT',
+  'JASON HAS ENTERED THE CHAT',
+  'THE CREW IS WIDE AWAKE',
+  'THE SIGNAL IS LOUD TONIGHT',
+  'JASON CITY IS FULL',
+  'THE PASSENGER SEAT IS TAKEN',
+  'THE JASON FILE IS OPEN',
+  'SUI SPEED, JASON ENERGY',
+  'THE DRIVER NEVER MISSES A TURN',
+  'JASON IS RUNNING THE NIGHT SHIFT',
+  'THE CREW FOUND A SHORTCUT',
+  'JASON IS MOVING DIFFERENT',
+  'THE CHART CAUGHT THE SIGNAL',
+  'JASON JUST LEFT THE GARAGE',
+  'THE SUI STREETS ARE TALKING',
+  'JASON IS ON THE RADAR',
+  'THE DRIVER BROUGHT RECEIPTS',
+  'THE CREW IS WATCHING THE TAPE',
+  'JASON HAS NO OFF SWITCH',
+  'THE SIGNAL FOUND THE CHART',
+  'JASON IS TAKING THE LONG WAY UP',
+  'THE OPEN WORLD IS ONLINE',
+  'JASON IS BACK IN THE PASSENGER SEAT',
+  'THE SUI TRENCHES HAVE A DRIVER',
 ];
 
-const artworkDeck = [
-  { title: 'Night drive', label: '01 / NIGHT SHIFT', className: 'meme-art-night', note: 'Neon, no headlights.', image: jasonNightDrive },
-  { title: 'Case file', label: '02 / EVIDENCE LOCKER', className: 'meme-art-case', note: 'Archive the evidence.', image: jasonCaseFile },
-  { title: 'Crew signal', label: '03 / CREW FREQUENCY', className: 'meme-art-signal', note: 'Broadcast to the passengers.', image: jasonCrewSignal },
-  { title: 'Original mark', label: '04 / SOURCE FILE', className: 'meme-art-original', note: 'The passenger-seat legend.', image: jasonLogo },
+const generatorPayoffs = [
+  'NO MAP, JUST MOMENTUM',
+  'THE CREW KNOWS THE ROUTE',
+  'EVERY EXIT LEADS TO SUI',
+  'THE PASSENGERS ARE LOCKED IN',
+  'NO RUMORS, JUST THE SIGNAL',
+  'THE CHARTS DID THE TALKING',
+  'ONE MORE RUN FOR THE ARCHIVE',
+  'FULL SEND THROUGH THE OPEN WORLD',
+  'THE DRIVER NEVER CHECKS THE BRAKES',
+  'THE NIGHT SHIFT IS JUST STARTING',
+  'SUI SPEED DOES NOT WAIT',
+  'THE FILE GETS LOUDER EVERY DAY',
+  'THE CREW IS MAKING NOISE',
+  'KEEP YOUR EYES ON THE ROAD',
+  'THE NEXT TRANSMISSION IS LOADING',
+  'THE PASSENGER SEAT HAS A VIEW',
+  'THE SIGNAL IS MOVING FAST',
+  'JASON NEVER TAKES THE BORING EXIT',
+  'THE STREETLIGHTS KNOW THE STORY',
+  'THE DRIVER BROUGHT THE WHOLE CREW',
+  'THIS IS WHAT OPEN WORLD ENERGY LOOKS LIKE',
+  'THE ROUTE IS PUBLIC, THE ENERGY IS REAL',
+  'NO SLEEP IN JASON CITY',
+  'THE ENGINE IS STILL HOT',
+  'THE CHART IS WRITING THE CASE FILE',
+  'THE CREW IS ALREADY THERE',
+  'SUI TRENCHES, FRONT ROW SEAT',
+  'SEND THE SIGNAL, THEN SEND IT',
+  'THE DRIVER HAS ANOTHER TRANSMISSION',
+  'THE WHOLE CITY HEARD THAT',
 ];
 
-const explicitScenePattern = /\b(having sex|sex|sexual|nude|naked|porn|pornographic|blowjob|oral sex|penetrat(?:e|ion|ing))\b/i;
-
-function prepareScenePrompt(input: string) {
-  const trimmed = input.trim();
-  if (explicitScenePattern.test(trimmed)) {
-    return {
-      prompt: 'Jason sharing a close, fully clothed romantic moment with an adult partner in a neon open-world city, no nudity and no sexual activity',
-      wasSanitized: true,
-    };
-  }
-  return { prompt: trimmed, wasSanitized: false };
-}
+const generatorLines = generatorSubjects.flatMap((subject) =>
+  generatorPayoffs.map((payoff) => `${subject} / ${payoff}`),
+);
 
 function MemeLab() {
-  const [artworkIndex, setArtworkIndex] = useState(0);
-  const [topText, setTopText] = useState(memeCaptions[0].top);
-  const [bottomText, setBottomText] = useState(memeCaptions[0].bottom);
-  const [scenePrompt, setScenePrompt] = useState('Jason playing darts');
-  const [generatedArtwork, setGeneratedArtwork] = useState<(typeof artworkDeck)[number] | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatorLine, setGeneratorLine] = useState(generatorLines[0]);
   const [notice, setNotice] = useState('');
 
-  const activeArtwork = generatedArtwork || artworkDeck[artworkIndex];
-  const clearGeneratedArtwork = () => {
-    setGeneratedArtwork((current) => {
-      if (current?.image.startsWith('blob:')) {
-        URL.revokeObjectURL(current.image);
-      }
-      return null;
-    });
-  };
   const showNotice = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(''), 4200);
   };
-  const cycleArtwork = (direction: 1 | -1) => {
-    clearGeneratedArtwork();
-    setArtworkIndex((current) => (current + direction + artworkDeck.length) % artworkDeck.length);
+  const generateLine = () => {
+    const available = generatorLines.filter((line) => line !== generatorLine);
+    const nextLine = available[Math.floor(Math.random() * available.length)] || generatorLines[0];
+    setGeneratorLine(nextLine);
+    trackConversion('generator_generate');
+    showNotice('Fresh transmission generated.');
   };
-  const randomCaption = () => {
-    const available = memeCaptions.filter((caption) => caption.top !== topText || caption.bottom !== bottomText);
-    const next = available[Math.floor(Math.random() * available.length)] || memeCaptions[0];
-    setTopText(next.top);
-    setBottomText(next.bottom);
-    showNotice('Fresh transmission loaded.');
-  };
-  const randomArtwork = () => {
-    clearGeneratedArtwork();
-    setArtworkIndex((current) => {
-      const next = (current + 1 + Math.floor(Math.random() * (artworkDeck.length - 1))) % artworkDeck.length;
-      return next;
-    });
-    showNotice('New frame acquired.');
-  };
-  const generateRandomMeme = () => {
-    const nextCaption = memeCaptions[Math.floor(Math.random() * memeCaptions.length)] || memeCaptions[0];
-    const nextArtwork = Math.floor(Math.random() * artworkDeck.length);
-    clearGeneratedArtwork();
-    setTopText(nextCaption.top);
-    setBottomText(nextCaption.bottom);
-    setArtworkIndex(nextArtwork);
-    trackConversion('meme_generate');
-    showNotice('Fresh meme generated.');
-  };
-  const generateScene = async () => {
-    const prepared = prepareScenePrompt(scenePrompt);
-    if (!prepared.prompt) {
-      showNotice('Describe a scene first — darts, driving, running, or anything open-world.');
-      return;
-    }
-
-    const prompt = [
-      prepared.prompt,
-      'original fictional character named Jason',
-      'GTA-inspired open-world crime game screenshot, cinematic third-person composition',
-      'high-detail 3D game render, neon street lighting, dramatic action, square meme-ready framing',
-      'no logos, no readable text, no watermark, safe for work',
-    ].join(', ');
-
-    setIsGenerating(true);
-    clearGeneratedArtwork();
-    showNotice(prepared.wasSanitized ? 'That prompt was changed to a non-explicit scene.' : 'Generating your open-world scene…');
+  const copyGeneratorLine = async () => {
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}api/generate-image`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, width: 1024, height: 1024 }),
-      });
-      if (!response.ok) {
-        let message = 'The image service could not generate that scene.';
-        try {
-          const error = (await response.json()) as { error?: string };
-          if (error.error) message = error.error;
-        } catch {
-          // Keep the user-facing fallback when the upstream response is not JSON.
-        }
-        throw new Error(message);
-      }
-
-      const imageUrl = URL.createObjectURL(await response.blob());
-      setGeneratedArtwork({
-        title: 'New scene',
-        label: '05 / NEW TRANSMISSION',
-        className: 'meme-art-generated',
-        note: prepared.wasSanitized ? 'A safe alternative was used.' : prepared.prompt,
-        image: imageUrl,
-      });
-      trackConversion('meme_scene_generate');
-    } catch (error) {
-      setIsGenerating(false);
-      showNotice(error instanceof Error ? error.message : 'The image service is unavailable. Try again.');
-    }
-  };
-  const copyMemeText = async () => {
-    try {
-      const copied = await copyText(`${topText} / ${bottomText}`);
-      showNotice(copied ? 'Caption copied. Post it into the wild.' : 'Copy was blocked. Select the caption to copy it.');
+      const copied = await copyText(generatorLine);
+      showNotice(copied ? 'Transmission copied. Post it into the wild.' : 'Copy was blocked. Select the transmission to copy it.');
     } catch {
-      showNotice('Copy was blocked. Select the caption to copy it.');
+      showNotice('Copy was blocked. Select the transmission to copy it.');
     }
-  };
-  const downloadMeme = () => {
-    const image = new window.Image();
-    image.crossOrigin = 'anonymous';
-    image.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1200;
-      canvas.height = 1200;
-      const context = canvas.getContext('2d');
-      if (!context) {
-        showNotice('Export unavailable in this browser.');
-        return;
-      }
-      const imageScale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
-      const imageWidth = image.naturalWidth * imageScale;
-      const imageHeight = image.naturalHeight * imageScale;
-      context.drawImage(image, (canvas.width - imageWidth) / 2, (canvas.height - imageHeight) / 2, imageWidth, imageHeight);
-      context.fillStyle = 'rgba(3, 5, 17, .34)';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.textAlign = 'center';
-      context.lineJoin = 'round';
-      context.font = '900 92px Impact, sans-serif';
-      const drawCaption = (text: string, y: number) => {
-        const words = text.toUpperCase().split(' ');
-        const lines: string[] = [];
-        let line = '';
-        words.forEach((word) => {
-          const candidate = line ? `${line} ${word}` : word;
-          if (context.measureText(candidate).width > 1040 && line) {
-            lines.push(line);
-            line = word;
-          } else {
-            line = candidate;
-          }
-        });
-        if (line) lines.push(line);
-        lines.slice(0, 2).forEach((captionLine, index) => {
-          const lineY = y + index * 96;
-          context.strokeStyle = '#050817';
-          context.lineWidth = 22;
-          context.strokeText(captionLine, 600, lineY);
-          context.fillStyle = '#f7f8ff';
-          context.fillText(captionLine, 600, lineY);
-        });
-      };
-      drawCaption(topText, 130);
-      drawCaption(bottomText, 1000 - (bottomText.length > 18 ? 150 : 70));
-      context.font = '700 24px monospace';
-      context.fillStyle = '#ddff3f';
-      context.textAlign = 'left';
-      context.fillText('$JASON / OPEN WORLD TRANSMISSION', 42, 1155);
-      const link = document.createElement('a');
-      link.download = 'jason-transmission.png';
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      showNotice('Meme exported. Keep the signal moving.');
-    };
-    image.onerror = () => showNotice('The frame could not be exported. Try again.');
-    image.src = activeArtwork.image;
   };
 
   return (
@@ -726,7 +593,7 @@ function MemeLab() {
 function NewsFeed() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [selectedStory, setSelectedStory] = useState(newsItems[0].id);
-  const categories = ['All', 'Launch', 'Community', 'Game'];
+  const categories = ['All', 'Community'];
   const visibleNews = activeCategory === 'All'
     ? newsItems
     : newsItems.filter((item) => item.category === activeCategory);
@@ -739,7 +606,7 @@ function NewsFeed() {
           <div>
             <p className="mono text-[10px] text-[#67c7ff]">04 / Daily dispatch</p>
             <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">LATEST.</span></h2>
-            <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">News from the driver’s seat: launches, crew activity, and future game updates. No rumors, no hidden DMs.</p>
+            <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Community news from the official Jason channels only. No mock entries, reposted rumors, or hidden DMs.</p>
             <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label="News categories">
               {categories.map((category) => (
                 <button
@@ -768,8 +635,8 @@ function NewsFeed() {
             <h3 className="display mt-7 text-5xl leading-[.88] text-[#f7f8ff] sm:text-6xl">{activeStory?.title}</h3>
             <p className="mt-5 text-base leading-relaxed text-[#d8daeb]">{activeStory?.excerpt}</p>
             <div className="mt-6 border-l-2 p-4 text-sm leading-relaxed text-[#a8b2d0]" style={{ borderColor: activeStory?.color }}>{activeStory?.detail}</div>
-            <a href={activeStory?.category === 'Launch' ? '#file' : activeStory?.category === 'Community' ? missionUrl : activeStory?.category === 'Game' ? '#nft' : '#crew'} className="outline-button mt-7 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">
-              Open this lane <ArrowUpRight size={14} />
+            <a href={activeStory?.sourceUrl} target="_blank" rel="noreferrer" className="outline-button mt-7 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">
+              Open {activeStory?.source} <ArrowUpRight size={14} />
             </a>
           </div>
         </div>
@@ -789,6 +656,7 @@ function NewsFeed() {
               <span className="mono mt-5 block text-[8px] text-[#73878b]">{item.date}</span>
               <h3 className="mt-3 text-lg leading-tight text-[#f7f8ff]">{item.title}</h3>
               <p className="mt-4 line-clamp-3 text-xs leading-relaxed text-[#9eadaf]">{item.excerpt}</p>
+               <span className="mono mt-5 block text-[8px] text-[#67c7ff]">{item.source}</span>
             </button>
           ))}
         </div>
