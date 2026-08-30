@@ -354,7 +354,7 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
   const cleanedPrompt = requestedPrompt.replace(/^jason\s+/i, '').trim() || 'smoking outside a neon Vice City convenience store at night';
   const lowerPrompt = cleanedPrompt.toLowerCase();
   const actionDirection = lowerPrompt.includes('football') || lowerPrompt.includes('soccer')
-    ? 'Jason is actively playing football on a football pitch, dribbling a clearly visible black-and-white ball, with both legs, his feet, and the ball visible in a dynamic full-body sports action shot'
+    ? 'Jason is playing association football (soccer) on a football pitch, actively dribbling exactly one standard black-and-white soccer ball with one foot; the single ball is on the ground beside his foot, both hands are completely empty and away from the ball, both feet and his full body are visible, and his arms are naturally out for balance'
     : lowerPrompt.includes('bike') || lowerPrompt.includes('bicycle') || lowerPrompt.includes('cycling')
       ? 'Jason is actively riding a bicycle through Vice City, seated on the bike with both hands on the handlebars, wheels and the full bicycle clearly visible in a dynamic full-body action shot'
       : lowerPrompt.includes('smok')
@@ -365,11 +365,11 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
     'the recurring protagonist Jason: tan athletic white male in his early 30s, square jaw, short dark-blond hair mostly hidden under a black baseball cap worn backwards, dark aviator sunglasses, light stubble, white sleeveless tank top, thick silver chain, black jacket slung over one shoulder',
     actionDirection,
     "keep Jason's face, backwards cap, sunglasses, tank top, chain, and jacket consistent; only change the requested action and location",
-    'make the requested action obvious with the correct pose, hands, props, and body position; the scene must be more important than a portrait',
+    "make the requested action obvious with the correct pose, hands, props, and body position; for soccer use exactly one ball only, never put the ball in Jason's hands, and show no extra balls anywhere; the scene must be more important than a portrait",
     'wide cinematic in-game composition, full body or three-quarter body, sharp Jason in the foreground with a clearly visible Vice City background',
     'GTA-style Vice City atmosphere: saturated magenta and cyan neon, warm sunset or night lighting, palm trees, wet asphalt, Miami skyline, coastal roads, sports cars, gas stations, clubs, or city architecture appropriate to the request',
     'realistic game-rendered character and environment, dramatic lighting, crisp details, cinematic depth, not generic stock photography',
-    'no words, captions, typography, readable signs, logos, watermark, user interface, jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, or blurry empty background',
+    'no words, captions, typography, readable signs, logos, watermark, user interface, extra soccer balls, two balls, ball in hands, holding a ball, juggling, goalkeeper pose, basketball, American football, jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, or blurry empty background',
   ].join(', ');
 
   const token = process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN;
