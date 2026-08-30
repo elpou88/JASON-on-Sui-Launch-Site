@@ -6,6 +6,7 @@ import jasonCharacterReference from '@assets/image_1788105509304.png';
 import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
 import jasonCrewSignal from '@assets/generated_images/jason-crew-signal.png';
 import jasonNightDrive from '@assets/image_1788111176790.png';
+import jasonTrenches from '@assets/image_1788112594280.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -436,6 +437,7 @@ type MemeArtwork = {
 };
 
 const artworkDeck: MemeArtwork[] = [
+  { label: 'SUI TRENCHES', title: 'Sui trenches', note: 'landed in the trenches', image: jasonTrenches, className: 'meme-art-signal' },
   { label: 'NIGHT DRIVE', title: 'Night drive', note: 'neon route', image: jasonNightDrive, className: 'meme-art-night' },
   { label: 'CASE FILE', title: 'Case file', note: 'evidence locker', image: jasonCaseFile, className: 'meme-art-case' },
   { label: 'CREW SIGNAL', title: 'Crew signal', note: 'open channel', image: jasonCrewSignal, className: 'meme-art-signal' },
@@ -495,9 +497,17 @@ function MemeLab() {
   const [generatedArtwork, setGeneratedArtwork] = useState<MemeArtwork | null>(null);
   const [scenePrompt, setScenePrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState('');
+  const generationSequence = useRef(0);
+  const generationController = useRef<AbortController | null>(null);
   const [story, setStory] = useState(storyVariants[0].text);
   const usedStoryKeys = useRef(new Set<string>([storyVariants[0].key]));
   const activeArtwork = generatedArtwork || artworkDeck[artworkIndex];
+
+  useEffect(() => () => {
+    generationController.current?.abort();
+    if (generatedArtwork?.image.startsWith('blob:')) URL.revokeObjectURL(generatedArtwork.image);
+  }, [generatedArtwork]);
 
   const showNotice = (message: string) => {
     setNotice(message);
@@ -533,73 +543,23 @@ function MemeLab() {
     setArtworkIndex(Math.floor(Math.random() * artworkDeck.length));
     showNotice('Artwork frame shuffled.');
   };
-  const describeSceneAction = (scene: string) => {
-    const cleanedScene = scene.replace(/^jason\s+/i, '').trim() || 'smoking outside a neon Vice City convenience store at night';
-    const lowerScene = cleanedScene.toLowerCase();
-    if (lowerScene.includes('football') || lowerScene.includes('soccer')) {
-      return 'Jason is playing association football (soccer) on a football pitch, actively dribbling exactly one standard black-and-white soccer ball with one foot; the single ball is on the ground beside his foot, both hands are completely empty and away from the ball, both feet and his full body are visible, and his arms are naturally out for balance';
-    }
-    if (lowerScene.includes('bike') || lowerScene.includes('bicycle') || lowerScene.includes('cycling')) {
-      return 'Jason is actively riding a bicycle through Vice City, seated on the bike with both hands on the handlebars, wheels and the full bicycle clearly visible in a dynamic full-body action shot';
-    }
-    if (lowerScene.includes('joint') || lowerScene.includes('weed') || lowerScene.includes('cannabis') || lowerScene.includes('marijuana')) {
-      return 'Jason is visibly smoking one rolled cannabis joint held between his lips, with the lit joint clearly in his mouth and a natural plume of smoke; both hands are empty and the scene makes the joint unmistakable';
-    }
-    if (/\b(driv|drive|driving)\w*\b/.test(lowerScene) && (lowerScene.includes('car') || lowerScene.includes('vehicle') || lowerScene.includes('auto'))) {
-      return 'Jason is clearly driving one visible car through Vice City, seated in the driver\'s seat with both hands on the steering wheel, the dashboard, windshield, car body, and road visible; he is inside the car, not standing beside it';
-    }
-    if (lowerScene.includes('helicopter') || lowerScene.includes('chopper')) {
-      return 'Jason is visibly piloting one helicopter, seated in the cockpit with his hands on the controls; the cockpit, rotorcraft body, and Vice City skyline are clearly visible';
-    }
-    if (lowerScene.includes('naked') || lowerScene.includes('nude') || lowerScene.includes('topless')) {
-      return 'Jason is with an adult nude woman in a tasteful, non-explicit cinematic scene; both adults are clearly visible, no sexual act is shown, and the composition remains non-graphic';
-    }
-    if (lowerScene.includes('smok')) {
-      return 'Jason is visibly smoking a cigarette, with the cigarette between his fingers and a clear plume of smoke, shown in a natural full-body scene';
-    }
-    return `Jason is clearly and literally performing this exact requested action: ${cleanedScene}; faithfully include every requested person, prop, location, and relationship, with the body position, hands, and environment needed to make it unmistakable; do not substitute the action or invent unrelated props`;
-  };
   const generateScene = async () => {
     if (isGenerating) return;
     const scene = scenePrompt.trim() || 'smoking outside a neon Vice City convenience store at night';
-    const cleanedScene = scene.replace(/^jason\s+/i, '').trim();
-    const lowerScene = cleanedScene.toLowerCase();
-    const hasBallRequest = /\b(ball|football|soccer|basketball|rugby|tennis)\b/.test(lowerScene);
-    const hasNudityRequest = /\b(naked|nude|nudity|topless)\b/.test(lowerScene);
-    const continuityGuard = [
-      'continuity lock: Jason must be clearly visible as the same recognizable character, exactly once, fully clothed in his locked outfit',
-      !hasBallRequest ? 'do not add any ball, sports equipment, or sports action because none was requested' : '',
-      !hasNudityRequest ? 'do not make Jason naked, shirtless, or missing clothing' : '',
-      'do not replace Jason with a generic unknown man',
-    ].filter(Boolean).join('; ');
-    const fallbackPrompt = [
-      'A polished AAA open-world crime game screenshot inspired by Grand Theft Auto VI, set in Vice City',
-      'the recurring protagonist Jason: tan athletic white male in his early 30s, square jaw, short dark-blond hair mostly hidden under a black baseball cap worn backwards, dark aviator sunglasses, light stubble, white sleeveless tank top, thick silver chain, black jacket slung over one shoulder',
-      describeSceneAction(scene),
-      `the user's complete scene request must be respected: ${cleanedScene}`,
-      continuityGuard,
-      "keep Jason's face, backwards cap, sunglasses, tank top, chain, and jacket consistent; only change the requested action and location",
-      "make the requested action obvious with the correct pose, hands, props, and body position; for soccer use exactly one ball only, never put the ball in Jason's hands, and show no extra balls anywhere; the scene must be more important than a portrait",
-      'wide cinematic in-game composition, full body or three-quarter body, sharp Jason in the foreground with a clearly visible Vice City background',
-      'GTA-style Vice City atmosphere: saturated magenta and cyan neon, warm sunset or night lighting, palm trees, wet asphalt, Miami skyline, coastal roads, sports cars, gas stations, clubs, or city architecture appropriate to the request',
-      'realistic game-rendered character and environment, dramatic lighting, crisp details, cinematic depth, not generic stock photography',
-      `no words, captions, typography, readable signs, logos, watermark, user interface, extra soccer balls, two balls, ball in hands, holding a ball, juggling, goalkeeper pose, basketball, American football, unsafe driving pose, helicopter standing pose, explicit sexual activity, minors, ${!hasBallRequest ? 'any ball or sports equipment, ' : ''}jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, naked Jason, shirtless Jason, missing clothing, or blurry empty background`,
-    ].join(', ');
-    const negativePrompt = [
-      'duplicate Jason',
-      'generic unknown man',
-      'naked Jason',
-      'shirtless Jason',
-      'missing clothing',
-      !hasBallRequest ? 'ball, soccer ball, basketball, sports equipment' : '',
-    ].filter(Boolean).join(', ');
     setIsGenerating(true);
+    setGenerationError('');
     setNotice('Generating Jason scene…');
+    const requestId = generationSequence.current + 1;
+    generationSequence.current = requestId;
+    generationController.current?.abort();
+    const controller = new AbortController();
+    generationController.current = controller;
     try {
       const response = await fetch(`${import.meta.env.BASE_URL}api/generate-image`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: scene }),
+        signal: controller.signal,
       });
       if (!response.ok) {
         const errorPayload = await response.json().catch(() => ({})) as { error?: string; details?: string };
@@ -607,26 +567,26 @@ function MemeLab() {
       }
       const blob = await response.blob();
       if (!blob.type.startsWith('image/')) throw new Error('Image response was invalid');
+      if (requestId !== generationSequence.current) return;
       setGeneratedArtwork({
         label: 'GENERATED JASON',
-        title: scenePrompt.trim() || 'Jason in Vice City',
+        title: scene || 'Jason in Vice City',
         note: 'clean scene',
         image: URL.createObjectURL(blob),
         className: 'meme-art-generated',
       });
       showNotice('Jason scene generated — no words added.');
     } catch (error) {
-      const fallback = `https://image.pollinations.ai/prompt/${encodeURIComponent(fallbackPrompt)}?width=1024&height=1024&nologo=true&model=flux&enhance=true&negative_prompt=${encodeURIComponent(negativePrompt)}&seed=${Math.floor(Math.random() * 1_000_000)}`;
-      setGeneratedArtwork({
-        label: 'GENERATED JASON',
-        title: scenePrompt.trim() || 'Jason in Vice City',
-        note: 'clean scene',
-        image: fallback,
-        className: 'meme-art-generated',
-      });
-      showNotice('Jason scene generated — no words added.');
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (requestId !== generationSequence.current) return;
+      const message = error instanceof Error ? error.message : 'The image service could not generate that scene.';
+      setGenerationError(message);
+      showNotice('The scene was not generated. Try again in a moment.');
     } finally {
-      setIsGenerating(false);
+      if (requestId === generationSequence.current) {
+        setIsGenerating(false);
+        generationController.current = null;
+      }
     }
   };
   const downloadArtwork = async () => {
@@ -674,6 +634,7 @@ function MemeLab() {
             </div>
              <div className={`meme-stage ${activeArtwork.className}`} data-testid="meme-live-preview">
                <img
+                 key={activeArtwork.image}
                  src={activeArtwork.image}
                   alt={`${activeArtwork.title} — Jason from GTA`}
                  className="meme-stage-image"
@@ -682,8 +643,8 @@ function MemeLab() {
                  onError={() => {
                    if (generatedArtwork?.image === activeArtwork.image) {
                      setGeneratedArtwork(null);
-                     setIsGenerating(false);
-                      showNotice('The free image service is busy. Try the scene again.');
+                     setGenerationError('The image arrived but could not be displayed. Try the scene again.');
+                     showNotice('The generated image could not be displayed. Try again.');
                    }
                  }}
                />
@@ -762,7 +723,8 @@ function MemeLab() {
             <div className="mt-7 flex flex-wrap gap-2">
                <button type="button" onClick={downloadArtwork} className="lime-button inline-flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-artwork"><Download size={15} /> Download clean image</button>
             </div>
-            {notice && <p className="mt-4 text-xs text-[#ddff3f]" role="status" data-testid="status-meme-lab">{notice}</p>}
+             {notice && <p className="mt-4 text-xs text-[#ddff3f]" role="status" data-testid="status-meme-lab">{notice}</p>}
+             {generationError && <p className="mt-2 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-meme-generation-error">{generationError}</p>}
               <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">Your words control the action and setting. The generator keeps Jason’s reference look and the GTA-style Vice City world locked in.</p>
           </div>
         </div>
@@ -964,6 +926,7 @@ function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [imagePreviewError, setImagePreviewError] = useState(false);
 
   const loadPosts = async () => {
     try {
@@ -1029,6 +992,7 @@ function AdminPage() {
       await loadPosts();
       setDraft(emptyAdminDraft);
       setEditingId('');
+      setImagePreviewError(false);
       setNotice(editingId ? 'Dispatch updated. It is live in the public feed.' : 'Dispatch published. It is live in the public feed.');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not publish the post.');
@@ -1048,6 +1012,7 @@ function AdminPage() {
       sourceUrl: item.sourceUrl,
       imageUrl: item.imageUrl || '',
     });
+    setImagePreviewError(false);
     setNotice('');
     setError('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1149,11 +1114,19 @@ function AdminPage() {
               <textarea id="admin-excerpt" value={draft.excerpt} onChange={(event) => setDraft({ ...draft, excerpt: event.target.value })} className="meme-input mt-2 min-h-28 resize-y" placeholder="Leave blank to pull the full text from the X/Twitter link." maxLength={4000} data-testid="input-admin-excerpt" />
               <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-detail">Context note</label>
               <textarea id="admin-detail" value={draft.detail} onChange={(event) => setDraft({ ...draft, detail: event.target.value })} className="meme-input mt-2 min-h-24 resize-y" placeholder="Optional detail shown under the featured dispatch." maxLength={1000} data-testid="input-admin-detail" />
-              <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-image-url">Post image URL <span className="text-[#536b70]">/ optional</span></label>
-              <input id="admin-image-url" type="url" value={draft.imageUrl} onChange={(event) => setDraft({ ...draft, imageUrl: event.target.value })} className="meme-input mt-2" placeholder="Auto-filled from X when available" data-testid="input-admin-image-url" />
+              <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-image-url">Manual image URL <span className="text-[#536b70]">/ optional</span></label>
+              <input id="admin-image-url" type="url" value={draft.imageUrl} onChange={(event) => { setImagePreviewError(false); setDraft({ ...draft, imageUrl: event.target.value }); }} className="meme-input mt-2" placeholder="https://.../image.jpg or a pbs.twimg.com link" data-testid="input-admin-image-url" />
+              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Paste the direct image URL here when the post link does not include media. Use the image file URL, not the X post URL.</p>
+              {draft.imageUrl && !imagePreviewError && (
+                <div className="mt-3 border border-white/10 bg-[#050817]/60 p-3">
+                  <span className="mono text-[8px] text-[#67c7ff]">Manual image preview</span>
+                  <img src={draft.imageUrl} alt="Manual dispatch preview" className="admin-post-image mt-2 w-full" onError={() => setImagePreviewError(true)} />
+                </div>
+              )}
+              {draft.imageUrl && imagePreviewError && <p className="mt-2 text-xs leading-relaxed text-[#ffb6a8]" role="alert">That URL did not return a displayable image. Check that it is a direct public image link.</p>}
               <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-source-url">X / Twitter post link <span className="text-[#536b70]">/ optional</span></label>
               <input id="admin-source-url" type="url" value={draft.sourceUrl} onChange={(event) => setDraft({ ...draft, sourceUrl: event.target.value })} className="meme-input mt-2" placeholder="https://x.com/account/status/... (optional)" data-testid="input-admin-source-url" />
-              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Paste a public post link to capture its text and image when available, or type the headline and post text yourself.</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Paste a public post link to capture its text and image when available, or type the headline and post text yourself. A manual image URL overrides media pulled from X.</p>
               {error && <p className="mt-4 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-form-error">{error}</p>}
               {notice && <p className="mt-4 text-xs leading-relaxed text-[#ddff3f]" role="status" data-testid="status-admin-notice">{notice}</p>}
               <div className="mt-6 flex flex-wrap gap-2">

@@ -397,16 +397,19 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
           ? 'Jason is clearly driving one visible car through Vice City, seated in the driver\'s seat with both hands on the steering wheel, the dashboard, windshield, car body, and road visible; he is inside the car, not standing beside it'
           : lowerPrompt.includes('helicopter') || lowerPrompt.includes('chopper')
             ? 'Jason is visibly piloting one helicopter, seated in the cockpit with his hands on the controls; the cockpit, rotorcraft body, and Vice City skyline are clearly visible'
+        : /\b(plane|airplane|aircraft|parachut|skydive|skydiving|freefall|free fall)\b/.test(lowerPrompt)
+          && /\b(jump|jumping|jumped|fall|falling|drop|dropping|skydive|skydiving|parachut)\b/.test(lowerPrompt)
+          ? 'Jason is clearly airborne in freefall immediately after jumping from the open door of one airplane high above Vice City; the airplane is large and unmistakably visible behind him, his full body is outside the aircraft in a dynamic skydiving pose, and a parachute is visibly deployed or strapped to his back'
             : lowerPrompt.includes('naked') || lowerPrompt.includes('nude') || lowerPrompt.includes('topless')
               ? 'Jason is with an adult nude woman in a tasteful, non-explicit cinematic scene; both adults are clearly visible, no sexual act is shown, and the composition remains non-graphic'
               : lowerPrompt.includes('smok')
                 ? 'Jason is visibly smoking a cigarette, with the cigarette between his lips or fingers and a clear plume of smoke, shown in a natural full-body scene'
                 : `Jason is clearly and literally performing this exact requested action: ${cleanedPrompt}; faithfully include every requested person, prop, location, and relationship, with the body position, hands, and environment needed to make it unmistakable; do not substitute the action or invent unrelated props`;
   const prompt = [
+    `CRITICAL SCENE ACTION — show this first and make it unmistakable: ${actionDirection}`,
+    `USER REQUEST — faithfully render this exact scene: ${cleanedPrompt}`,
     'A polished AAA open-world crime game screenshot inspired by Grand Theft Auto VI, set in Vice City',
     'the recurring protagonist Jason: tan athletic white male in his early 30s, square jaw, short dark-blond hair mostly hidden under a black baseball cap worn backwards, dark aviator sunglasses, light stubble, white sleeveless tank top, thick silver chain, black jacket slung over one shoulder',
-    actionDirection,
-    `the user's complete scene request must be respected: ${cleanedPrompt}`,
     continuityGuard,
     "keep Jason's face, backwards cap, sunglasses, tank top, chain, and jacket consistent; only change the requested action and location",
     "make the requested action obvious with the correct pose, hands, props, and body position; for soccer use exactly one ball only, never put the ball in Jason's hands, and show no extra balls anywhere; the scene must be more important than a portrait",
@@ -513,6 +516,8 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
   const query = new URLSearchParams({
     width: '1024',
     height: '1024',
+    model: 'flux',
+    enhance: 'true',
     nologo: 'true',
     seed: String(Math.floor(Math.random() * 1_000_000)),
     negative_prompt: [
@@ -539,10 +544,20 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
       return;
     }
 
+    const contentType = upstream.headers.get('content-type') || '';
+    if (!contentType.startsWith('image/')) {
+      console.error(`Pollinations image request returned non-image content: ${contentType || 'unknown'}`);
+      sendJson(response, 502, { error: 'The image service returned an invalid image.' });
+      return;
+    }
     const image = Buffer.from(await upstream.arrayBuffer());
+    if (!image.length) {
+      sendJson(response, 502, { error: 'The image service returned an empty image.' });
+      return;
+    }
     response.writeHead(200, {
       'Cache-Control': 'no-store',
-      'Content-Type': upstream.headers.get('content-type') || 'image/jpeg',
+      'Content-Type': contentType,
       'Content-Length': image.length,
     });
     response.end(image);
