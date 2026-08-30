@@ -671,10 +671,10 @@ function MemeLab() {
                  <textarea
                    value={scenePrompt}
                    onChange={(event) => setScenePrompt(event.target.value)}
-                   maxLength={180}
-                   rows={3}
-                   className="meme-input resize-none"
-                   placeholder="Jason playing darts"
+                    maxLength={12000}
+                    rows={6}
+                    className="meme-input resize-y"
+                    placeholder="Jason playing football while the sun sets over Vice City..."
                    aria-label="Scene prompt"
                    data-testid="input-scene-prompt"
                  />
@@ -689,7 +689,8 @@ function MemeLab() {
                  <Sparkles size={15} /> {isGenerating ? 'Generating scene…' : 'Generate scene'}
                </button>
             </div>
-            <div className="mt-7 border-t border-white/10 pt-6">
+             <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Add a short action or a detailed scene—up to 12,000 characters. The generator keeps the full request in view.</p>
+             <div className="mt-7 border-t border-white/10 pt-6">
               <div className="flex items-center justify-between gap-4">
                 <span className="mono text-[9px] text-[#73878b]">Artwork deck</span>
                 <button type="button" onClick={randomArtwork} className="meme-text-button flex items-center gap-2 text-[10px] uppercase tracking-[.13em]" data-testid="button-random-artwork"><RefreshCw size={13} /> Shuffle frame</button>

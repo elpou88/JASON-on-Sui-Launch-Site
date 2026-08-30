@@ -347,8 +347,8 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
   }
 
   const requestedPrompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : '';
-  if (!requestedPrompt || requestedPrompt.length > 1_200) {
-    sendJson(response, 400, { error: 'Please provide a scene description.' });
+  if (!requestedPrompt || requestedPrompt.length > 12_000) {
+    sendJson(response, 400, { error: 'Please provide a scene description up to 12,000 characters.' });
     return;
   }
   const cleanedPrompt = requestedPrompt.replace(/^jason\s+/i, '').trim() || 'smoking outside a neon Vice City convenience store at night';
@@ -372,6 +372,7 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
     'A polished AAA open-world crime game screenshot inspired by Grand Theft Auto VI, set in Vice City',
     'the recurring protagonist Jason: tan athletic white male in his early 30s, square jaw, short dark-blond hair mostly hidden under a black baseball cap worn backwards, dark aviator sunglasses, light stubble, white sleeveless tank top, thick silver chain, black jacket slung over one shoulder',
     actionDirection,
+    `the user's complete scene request must be respected: ${cleanedPrompt}`,
     "keep Jason's face, backwards cap, sunglasses, tank top, chain, and jacket consistent; only change the requested action and location",
     "make the requested action obvious with the correct pose, hands, props, and body position; for soccer use exactly one ball only, never put the ball in Jason's hands, and show no extra balls anywhere; the scene must be more important than a portrait",
     'wide cinematic in-game composition, full body or three-quarter body, sharp Jason in the foreground with a clearly visible Vice City background',
