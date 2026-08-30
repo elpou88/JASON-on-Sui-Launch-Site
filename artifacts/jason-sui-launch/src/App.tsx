@@ -507,10 +507,22 @@ function MemeLab() {
     if (lowerScene.includes('bike') || lowerScene.includes('bicycle') || lowerScene.includes('cycling')) {
       return 'Jason is actively riding a bicycle through Vice City, seated on the bike with both hands on the handlebars, wheels and the full bicycle clearly visible in a dynamic full-body action shot';
     }
+    if (lowerScene.includes('joint') || lowerScene.includes('weed') || lowerScene.includes('cannabis') || lowerScene.includes('marijuana')) {
+      return 'Jason is visibly smoking one rolled cannabis joint held between his lips, with the lit joint clearly in his mouth and a natural plume of smoke; both hands are empty and the scene makes the joint unmistakable';
+    }
+    if (/\b(driv|drive|driving)\w*\b/.test(lowerScene) && (lowerScene.includes('car') || lowerScene.includes('vehicle') || lowerScene.includes('auto'))) {
+      return 'Jason is clearly driving one visible car through Vice City, seated in the driver\'s seat with both hands on the steering wheel, the dashboard, windshield, car body, and road visible; he is inside the car, not standing beside it';
+    }
+    if (lowerScene.includes('helicopter') || lowerScene.includes('chopper')) {
+      return 'Jason is visibly piloting one helicopter, seated in the cockpit with his hands on the controls; the cockpit, rotorcraft body, and Vice City skyline are clearly visible';
+    }
+    if (lowerScene.includes('naked') || lowerScene.includes('nude') || lowerScene.includes('topless')) {
+      return 'Jason is with an adult nude woman in a tasteful, non-explicit cinematic scene; both adults are clearly visible, no sexual act is shown, and the composition remains non-graphic';
+    }
     if (lowerScene.includes('smok')) {
       return 'Jason is visibly smoking a cigarette, with the cigarette between his fingers and a clear plume of smoke, shown in a natural full-body scene';
     }
-    return `Jason is clearly performing this requested action: ${cleanedScene}; show the body position, hands, props, and environment needed to make the action unmistakable`;
+    return `Jason is clearly and literally performing this exact requested action: ${cleanedScene}; faithfully include every requested person, prop, location, and relationship, with the body position, hands, and environment needed to make it unmistakable; do not substitute the action or invent unrelated props`;
   };
   const generateScene = async () => {
     if (isGenerating) return;
@@ -524,7 +536,7 @@ function MemeLab() {
       'wide cinematic in-game composition, full body or three-quarter body, sharp Jason in the foreground with a clearly visible Vice City background',
       'GTA-style Vice City atmosphere: saturated magenta and cyan neon, warm sunset or night lighting, palm trees, wet asphalt, Miami skyline, coastal roads, sports cars, gas stations, clubs, or city architecture appropriate to the request',
       'realistic game-rendered character and environment, dramatic lighting, crisp details, cinematic depth, not generic stock photography',
-      'no words, captions, typography, readable signs, logos, watermark, user interface, extra soccer balls, two balls, ball in hands, holding a ball, juggling, goalkeeper pose, basketball, American football, jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, or blurry empty background',
+      'no words, captions, typography, readable signs, logos, watermark, user interface, extra soccer balls, two balls, ball in hands, holding a ball, juggling, goalkeeper pose, basketball, American football, unsafe driving pose, helicopter standing pose, explicit sexual activity, minors, jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, or blurry empty background',
     ].join(', ');
     setIsGenerating(true);
     setNotice('Generating Jason scene…');
