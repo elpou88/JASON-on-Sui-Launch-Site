@@ -243,16 +243,9 @@ async function generateImage(request, response) {
     "no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person",
   ].join(", ");
 
-  const useHostedImage = payload.model !== "pollinations";
+  const token = process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN;
+  const useHostedImage = payload.model !== "pollinations" && Boolean(token);
   if (useHostedImage) {
-    const token = process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN;
-    if (!token) {
-      sendJson(response, 503, {
-        error: "Hosted image generation needs a HUGGINGFACE_API_TOKEN on the server.",
-      });
-      return;
-    }
-
     const inferenceCandidates = [
       {
         endpoint: "https://router.huggingface.co/fal-ai/fal-ai/flux/dev",
