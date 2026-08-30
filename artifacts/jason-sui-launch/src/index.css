@@ -314,8 +314,110 @@
 .meme-art-case .meme-stage-image { filter: saturate(.58) contrast(1.24) sepia(.12); transform: scale(1.11) rotate(1.1deg); }
 .meme-art-signal .meme-stage-image { filter: saturate(1.36) hue-rotate(-12deg) contrast(1.04); transform: scale(1.08) translateX(1%); }
 .meme-art-generated .meme-stage-image { filter: saturate(1.16) contrast(1.1); transform: scale(1.02); }
-.story-generator { box-shadow: inset 0 1px 0 rgba(255,105,85,.12), 0 22px 70px rgba(3,5,17,.2); }
-.story-card { min-height: 190px; box-shadow: inset 0 0 36px rgba(103,199,255,.04); }
+.story-generator {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(118deg, rgba(255,45,189,.08), transparent 29%, transparent 68%, rgba(103,199,255,.09)),
+    linear-gradient(180deg, rgba(13,28,43,.98), rgba(7,17,31,.98));
+  box-shadow: inset 0 1px 0 rgba(255,105,85,.2), 0 22px 70px rgba(3,5,17,.2);
+}
+.story-generator::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .55;
+  background-image:
+    linear-gradient(rgba(103,199,255,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103,199,255,.06) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(135deg, transparent, black 22%, black 78%, transparent);
+}
+.story-generator::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 15%;
+  width: 30%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #ff2dbd, #67c7ff, transparent);
+  box-shadow: 0 0 18px rgba(255,45,189,.7);
+  animation: story-sweep 6s ease-in-out infinite;
+}
+.story-generator > * { position: relative; z-index: 1; }
+.story-console-topline { background: rgba(5,8,23,.24); }
+.story-console-route { letter-spacing: .16em; }
+.story-console-pip { height: 4px; width: 4px; border-radius: 999px; background: #ff2dbd; box-shadow: 0 0 10px rgba(255,45,189,.8); }
+.story-signal-tags { position: relative; }
+.story-signal-tag {
+  border: 1px solid rgba(103,199,255,.24);
+  background: rgba(103,199,255,.05);
+  padding: .45rem .6rem;
+  color: #74d5e8;
+  transition: border-color .2s ease, background-color .2s ease, transform .2s ease;
+}
+.story-signal-tag:hover { transform: translateY(-2px); border-color: rgba(255,45,189,.62); background: rgba(255,45,189,.08); }
+.story-card {
+  position: relative;
+  min-height: 220px;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 88% 15%, rgba(255,45,189,.2), transparent 28%),
+    radial-gradient(circle at 10% 100%, rgba(103,199,255,.18), transparent 35%),
+    linear-gradient(135deg, #0a1730, #07111f 56%, #101a39);
+  box-shadow: inset 0 0 46px rgba(103,199,255,.08), 0 16px 48px rgba(3,5,17,.22);
+}
+.story-card::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(247,248,255,.1);
+  pointer-events: none;
+}
+.story-card::after {
+  content: "";
+  position: absolute;
+  right: -80px;
+  bottom: -100px;
+  width: 260px;
+  height: 260px;
+  border: 1px solid rgba(255,45,189,.18);
+  border-radius: 999px;
+  box-shadow: 0 0 0 18px rgba(255,45,189,.025), 0 0 0 36px rgba(103,199,255,.025);
+  pointer-events: none;
+}
+.story-card-scan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 22%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(103,199,255,.5), transparent);
+  box-shadow: 0 0 20px rgba(103,199,255,.35);
+  opacity: .65;
+  animation: story-scan 5.5s ease-in-out infinite alternate;
+}
+.story-quote-mark {
+  flex: 0 0 auto;
+  margin-top: -.55rem;
+  color: #ff2dbd;
+  font-family: Georgia, serif;
+  font-size: clamp(4rem, 8vw, 7rem);
+  line-height: .8;
+  text-shadow: 0 0 22px rgba(255,45,189,.3);
+}
+.story-card-footer { border-top: 1px solid rgba(247,248,255,.1); padding-top: .85rem; }
+.story-footer-line { height: 2px; width: 30px; background: linear-gradient(90deg, #ff2dbd, #67c7ff); box-shadow: 0 0 10px rgba(255,45,189,.45); }
+@keyframes story-sweep { 0%, 100% { transform: translateX(-45%); opacity: .3; } 50% { transform: translateX(230%); opacity: 1; } }
+@keyframes story-scan { from { transform: translateX(-30px); opacity: .25; } to { transform: translateX(58vw); opacity: .8; } }
+@media (prefers-reduced-motion: reduce) {
+  .story-generator::after, .story-card-scan { animation: none; }
+}
 .meme-stage::after {
   content: "";
   position: absolute;

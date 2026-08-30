@@ -4,13 +4,16 @@ The Railway deployment uses the root `railway.json`, `Dockerfile`, and `railway-
 
 ## Required variable for the live X feed
 
-Add this variable to the Railway service before deploying:
+Add either a bearer token, or the API key and secret pair, to the same Railway service and environment that serves the public site before deploying:
 
 ```text
 X_BEARER_TOKEN=<X app-only bearer token>
+# Or:
+TWITTER_API_KEY=<X API key>
+TWITTER_API_SECRET=<X API secret>
 ```
 
-The token is read only on the server and is never sent to the browser. The site calls `/api/news`, and the Railway server calls X API v2 on the server side.
+The credentials are read only on the server and are never sent to the browser. When the key and secret pair is present, the server exchanges them for a short-lived app-only bearer token before calling X API v2. Railway variables must be attached to the deployed web service/environment, then the service must be redeployed.
 
 The Replit preview uses the connected X integration through the API artifact instead, so the same source works in both environments without changing frontend code.
 

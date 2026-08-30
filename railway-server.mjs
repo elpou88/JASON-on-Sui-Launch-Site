@@ -27,10 +27,12 @@ const contentTypes = {
 
 const officialUsername = "jason_sui__";
 const xNewsCacheTtlMs = 6 * 60 * 60 * 1000;
-const xTokenEnvNames = [
+const xBearerTokenEnvNames = [
   "X_BEARER_TOKEN",
   "TWITTER_BEARER_TOKEN",
   "X_API_BEARER_TOKEN",
+];
+const xAccessTokenEnvNames = [
   "TWITTER_ACCESS_TOKEN",
   "X_ACCESS_TOKEN",
   "TWITTER_API_BEARER_TOKEN",
@@ -38,6 +40,8 @@ const xTokenEnvNames = [
   "X_TOKEN",
   "TWITTER_TOKEN",
 ];
+const xTokenEnvNames = [...xBearerTokenEnvNames, ...xAccessTokenEnvNames];
+let xAppTokenCache = null;
 let xNewsCache = null;
 
 function sendJson(response, statusCode, data) {
@@ -83,19 +87,68 @@ function formatNewsDate(createdAt) {
   }).format(new Date(createdAt)).toUpperCase();
 }
 
+function readEnv(name) {
+  const value = process.env[name]?.trim().replace(/^['"]|['"]$/g, "");
+  return value || "";
+}
+
+async function getXAuthorization() {
+  const directBearer = xBearerTokenEnvNames.map(readEnv).find(Boolean);
+  if (directBearer) return `Bearer ${directBearer.replace(/^Bearer\s+/i, "")}`;
+
+  const apiKey = readEnv("TWITTER_API_KEY");
+  const apiSecret = readEnv("TWITTER_API_SECRET");
+  if (apiKey && apiSecret) {
+    if (xAppTokenCache && xAppTokenCache.expiresAt > Date.now()) {
+      return `Bearer ${xAppTokenCache.token}`;
+    }
+
+    const upstream = await fetch("https://api.twitter.com/oauth2/token", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+      },
+      body: "grant_type=client_credentials",
+    });
+    const responseText = await upstream.text().catch(() => "");
+    if (!upstream.ok) {
+      throw new Error(`X app-token exchange failed with ${upstream.status}`);
+    }
+    let tokenPayload;
+    try {
+      tokenPayload = JSON.parse(responseText);
+    } catch {
+      throw new Error("X app-token exchange returned invalid JSON");
+    }
+    const token = typeof tokenPayload?.access_token === "string" ? tokenPayload.access_token.trim() : "";
+    if (!token) throw new Error("X app-token exchange returned no access token");
+    const expiresIn = Number(tokenPayload?.expires_in);
+    xAppTokenCache = {
+      token,
+      expiresAt: Date.now() + (Number.isFinite(expiresIn) && expiresIn > 60 ? (expiresIn - 60) * 1000 : 60 * 60 * 1000),
+    };
+    return `Bearer ${token}`;
+  }
+
+  const legacyAccessToken = xAccessTokenEnvNames.map(readEnv).find(Boolean);
+  if (legacyAccessToken) return `Bearer ${legacyAccessToken.replace(/^Bearer\s+/i, "")}`;
+
+  throw new Error(`No X credentials found. Set a bearer token (${xTokenEnvNames.join(", ")}) or TWITTER_API_KEY plus TWITTER_API_SECRET`);
+}
+
 async function readXForRailway(path, query) {
-  const token = xTokenEnvNames
-    .map((name) => process.env[name]?.trim().replace(/^['"]|['"]$/g, ""))
-    .find(Boolean);
-  if (!token) {
-    throw new Error(`No X bearer token found. Set one of: ${xTokenEnvNames.join(", ")}`);
+  const authorization = await getXAuthorization();
+  if (!authorization) {
+    throw new Error("No X authorization available");
   }
 
   const queryString = new URLSearchParams(query).toString();
   const upstream = await fetch(`https://api.x.com${path}?${queryString}`, {
     headers: {
       Accept: "application/json",
-      Authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}`,
+      Authorization: authorization,
     },
   });
   if (!upstream.ok) {
@@ -255,13 +308,15 @@ async function generateImage(request, response) {
         ? "Jason is visibly smoking a cigarette, with the cigarette between his fingers and a clear plume of smoke, shown in a natural full-body scene"
         : `Jason is clearly performing this requested action: ${cleanedPrompt}; show the body position, hands, props, and environment needed to make the action unmistakable`;
   const prompt = [
-    "Jason Duval from Rockstar Games' Grand Theft Auto VI, the recognizable white male GTA VI protagonist",
-    "tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness, open white shirt, black shoulder holster",
+    "A polished AAA open-world crime game screenshot inspired by Grand Theft Auto VI, set in Vice City",
+    "the recurring protagonist Jason: tan athletic white male in his early 30s, square jaw, short dark-blond hair mostly hidden under a black baseball cap worn backwards, dark aviator sunglasses, light stubble, white sleeveless tank top, thick silver chain, black jacket slung over one shoulder",
     actionDirection,
-    "the requested action is the main subject and must be unmistakable",
-    "authentic Grand Theft Auto VI open-world visual style in a detailed Vice City setting, neon Miami-inspired streets, palm trees, wet asphalt, colorful skyline, cars and coastal architecture clearly visible behind him",
-    "wide or medium-wide realistic cinematic in-game screenshot, full body or three-quarter body, visible environment, not a headshot or static portrait",
-    "no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person",
+    "keep Jason's face, backwards cap, sunglasses, tank top, chain, and jacket consistent; only change the requested action and location",
+    "make the requested action obvious with the correct pose, hands, props, and body position; the scene must be more important than a portrait",
+    "wide cinematic in-game composition, full body or three-quarter body, sharp Jason in the foreground with a clearly visible Vice City background",
+    "GTA-style Vice City atmosphere: saturated magenta and cyan neon, warm sunset or night lighting, palm trees, wet asphalt, Miami skyline, coastal roads, sports cars, gas stations, clubs, or city architecture appropriate to the request",
+    "realistic game-rendered character and environment, dramatic lighting, crisp details, cinematic depth, not generic stock photography",
+    "no words, captions, typography, readable signs, logos, watermark, user interface, jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, or blurry empty background",
   ].join(", ");
 
   const token = process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN;

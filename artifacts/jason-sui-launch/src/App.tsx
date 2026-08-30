@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, ChevronLeft, ChevronRight, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, RefreshCw, Send, Share2, ShieldAlert, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
+import jasonCharacterReference from '@assets/image_1788105509304.png';
 import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
 import jasonCrewSignal from '@assets/generated_images/jason-crew-signal.png';
 import jasonNightDrive from '@assets/generated_images/jason-night-drive.png';
@@ -496,15 +497,16 @@ function MemeLab() {
   const generateScene = async () => {
     if (isGenerating) return;
     const scene = scenePrompt.trim() || 'smoking outside a neon Vice City convenience store at night';
-    const actionDirection = describeSceneAction(scene);
-    const prompt = [
-      'Jason Duval from Rockstar Games Grand Theft Auto VI, the recognizable white male GTA VI protagonist',
-      'tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness, open white shirt, black shoulder holster',
-      actionDirection,
-      'the requested action is the main subject and must be unmistakable',
-      'authentic Grand Theft Auto VI open-world visual style in a detailed Vice City setting, neon Miami-inspired streets, palm trees, wet asphalt, colorful skyline, cars and coastal architecture clearly visible behind him',
-      'wide or medium-wide realistic cinematic in-game screenshot, full body or three-quarter body, visible environment, not a headshot or static portrait',
-      'no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person',
+    const fallbackPrompt = [
+      'A polished AAA open-world crime game screenshot inspired by Grand Theft Auto VI, set in Vice City',
+      'the recurring protagonist Jason: tan athletic white male in his early 30s, square jaw, short dark-blond hair mostly hidden under a black baseball cap worn backwards, dark aviator sunglasses, light stubble, white sleeveless tank top, thick silver chain, black jacket slung over one shoulder',
+      describeSceneAction(scene),
+      "keep Jason's face, backwards cap, sunglasses, tank top, chain, and jacket consistent; only change the requested action and location",
+      'make the requested action obvious with the correct pose, hands, props, and body position; the scene must be more important than a portrait',
+      'wide cinematic in-game composition, full body or three-quarter body, sharp Jason in the foreground with a clearly visible Vice City background',
+      'GTA-style Vice City atmosphere: saturated magenta and cyan neon, warm sunset or night lighting, palm trees, wet asphalt, Miami skyline, coastal roads, sports cars, gas stations, clubs, or city architecture appropriate to the request',
+      'realistic game-rendered character and environment, dramatic lighting, crisp details, cinematic depth, not generic stock photography',
+      'no words, captions, typography, readable signs, logos, watermark, user interface, jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, or blurry empty background',
     ].join(', ');
     setIsGenerating(true);
     setNotice('Generating Jason scene…');
@@ -512,7 +514,7 @@ function MemeLab() {
       const response = await fetch(`${import.meta.env.BASE_URL}api/generate-image`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt: scene }),
       });
       if (!response.ok) {
         const errorPayload = await response.json().catch(() => ({})) as { error?: string; details?: string };
@@ -529,7 +531,7 @@ function MemeLab() {
       });
       showNotice('Jason scene generated — no words added.');
     } catch (error) {
-      const fallback = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1_000_000)}`;
+      const fallback = `https://image.pollinations.ai/prompt/${encodeURIComponent(fallbackPrompt)}?width=1024&height=1024&nologo=true&model=flux&enhance=true&seed=${Math.floor(Math.random() * 1_000_000)}`;
       setGeneratedArtwork({
         label: 'GENERATED JASON',
         title: scenePrompt.trim() || 'Jason in Vice City',
@@ -626,6 +628,13 @@ function MemeLab() {
               </div>
               <span className="meme-control-number display text-4xl text-[#ff6955]">01</span>
             </div>
+             <div className="mt-6 flex items-center gap-3 border border-[#ff2dbd]/30 bg-[#050817]/60 p-3">
+               <img src={jasonCharacterReference} alt="Jason character reference: backwards cap, sunglasses, white tank top, silver chain" className="h-16 w-16 rounded object-cover object-top" />
+               <div>
+                 <span className="mono block text-[8px] text-[#ff2dbd]">Identity lock</span>
+                 <p className="mt-1 text-xs leading-relaxed text-[#c7cbe1]">Same Jason every time: cap, shades, white tank, chain, black jacket.</p>
+               </div>
+             </div>
             <div className="mt-7 space-y-5">
                <label className="block">
                  <span className="mono mb-2 block text-[9px] text-[#73878b]">Scene prompt</span>
@@ -668,16 +677,23 @@ function MemeLab() {
                <button type="button" onClick={downloadArtwork} className="lime-button inline-flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-artwork"><Download size={15} /> Download clean image</button>
             </div>
             {notice && <p className="mt-4 text-xs text-[#ddff3f]" role="status" data-testid="status-meme-lab">{notice}</p>}
-             <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">Every prompt is anchored to Jason from GTA VI and asks for a clean frame with no text, logos, or watermark.</p>
+              <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">Your words control the action and setting. The generator keeps Jason’s reference look and the GTA-style Vice City world locked in.</p>
           </div>
         </div>
-         <div className="story-generator mt-12 border border-white/15 bg-[#0d1c2b] p-5 sm:p-8" data-testid="story-generator">
-           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+         <div className="story-generator mt-12 border border-white/15 p-5 sm:p-8" data-testid="story-generator">
+            <div className="story-console-topline flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div className="flex items-center gap-3 text-[#ff6955]">
+                <span className="status-dot h-2 w-2 rounded-full bg-[#ff6955]" />
+                <span className="mono text-[10px]">Words-only story generator</span>
+              </div>
+              <div className="story-console-route mono flex items-center gap-3 text-[8px] text-[#73878b]">
+                <span>Vice City / Sui chain</span>
+                <span className="story-console-pip" />
+                <span>Open channel</span>
+              </div>
+            </div>
+            <div className="mt-6 flex flex-col justify-between gap-6 md:flex-row md:items-end">
              <div className="max-w-2xl">
-               <div className="flex items-center gap-3 text-[#ff6955]">
-                 <span className="status-dot h-2 w-2 rounded-full bg-[#ff6955]" />
-                 <span className="mono text-[10px]">Words-only story generator</span>
-               </div>
                <h3 className="display mt-4 text-5xl leading-[.85] text-[#f5efd9] sm:text-7xl">JASON<br /><span className="text-[#74d5e8]">AFTER DARK.</span></h3>
                <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">Generate a short Vice City transmission with Sui objects, wallets, validators, and crew missions woven into the plot. Stories are built from 1,000 combinations and do not repeat until the full pool has been used.</p>
              </div>
@@ -686,9 +702,26 @@ function MemeLab() {
                <button type="button" onClick={copyStory} className="outline-button flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-copy-story"><Copy size={15} /> Copy story</button>
              </div>
            </div>
-           <div className="story-card mt-8 border border-[#74d5e8]/30 bg-[#07111f] p-6 sm:p-8">
-             <span className="mono text-[9px] text-[#ddff3f]">JASON / FIELD NOTE</span>
-             <p className="mt-5 max-w-4xl text-xl leading-relaxed text-[#f5efd9] sm:text-2xl" data-testid="text-generated-story">{story}</p>
+            <div className="story-signal-tags mt-7 flex flex-wrap gap-2">
+              <span className="story-signal-tag mono text-[8px]">Sui objects</span>
+              <span className="story-signal-tag mono text-[8px]">Night routes</span>
+              <span className="story-signal-tag mono text-[8px]">Crew signals</span>
+            </div>
+            <div className="story-card mt-5 border border-[#74d5e8]/30 p-6 sm:p-8">
+              <div className="story-card-scan" aria-hidden="true" />
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+                <span className="mono text-[9px] text-[#ddff3f]">Jason / field note</span>
+                <span className="mono text-[8px] text-[#74d5e8]">Open channel / verified signal</span>
+              </div>
+              <div className="relative z-10 mt-6 flex gap-4 sm:gap-6">
+                <span className="story-quote-mark" aria-hidden="true">“</span>
+                <p className="max-w-4xl pt-1 text-xl leading-relaxed text-[#f5efd9] sm:text-2xl" data-testid="text-generated-story">{story}</p>
+              </div>
+              <div className="story-card-footer relative z-10 mt-8 flex items-center gap-3">
+                <span className="story-footer-line" />
+                <span className="mono text-[8px] text-[#73878b]">Signal archived to the crew</span>
+                <span className="ml-auto mono text-[8px] text-[#ff2dbd]">Sui / Vice City</span>
+              </div>
            </div>
          </div>
       </div>

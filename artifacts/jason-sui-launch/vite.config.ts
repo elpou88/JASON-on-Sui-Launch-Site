@@ -220,13 +220,15 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
         ? 'Jason is visibly smoking a cigarette, with the cigarette between his fingers and a clear plume of smoke, shown in a natural full-body scene'
         : `Jason is clearly performing this requested action: ${cleanedPrompt}; show the body position, hands, props, and environment needed to make the action unmistakable`;
   const prompt = [
-    "Jason Duval from Rockstar Games' Grand Theft Auto VI, the recognizable white male GTA VI protagonist",
-    'tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness, open white shirt, black shoulder holster',
+    'A polished AAA open-world crime game screenshot inspired by Grand Theft Auto VI, set in Vice City',
+    'the recurring protagonist Jason: tan athletic white male in his early 30s, square jaw, short dark-blond hair mostly hidden under a black baseball cap worn backwards, dark aviator sunglasses, light stubble, white sleeveless tank top, thick silver chain, black jacket slung over one shoulder',
     actionDirection,
-    'the requested action is the main subject and must be unmistakable',
-    'authentic Grand Theft Auto VI open-world visual style in a detailed Vice City setting, neon Miami-inspired streets, palm trees, wet asphalt, colorful skyline, cars and coastal architecture clearly visible behind him',
-    'wide or medium-wide realistic cinematic in-game screenshot, full body or three-quarter body, visible environment, not a headshot or static portrait',
-    'no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person',
+    "keep Jason's face, backwards cap, sunglasses, tank top, chain, and jacket consistent; only change the requested action and location",
+    'make the requested action obvious with the correct pose, hands, props, and body position; the scene must be more important than a portrait',
+    'wide cinematic in-game composition, full body or three-quarter body, sharp Jason in the foreground with a clearly visible Vice City background',
+    'GTA-style Vice City atmosphere: saturated magenta and cyan neon, warm sunset or night lighting, palm trees, wet asphalt, Miami skyline, coastal roads, sports cars, gas stations, clubs, or city architecture appropriate to the request',
+    'realistic game-rendered character and environment, dramatic lighting, crisp details, cinematic depth, not generic stock photography',
+    'no words, captions, typography, readable signs, logos, watermark, user interface, jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, or blurry empty background',
   ].join(', ');
 
   const token = process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN;
