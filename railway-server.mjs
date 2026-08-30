@@ -73,7 +73,9 @@ function formatNewsDate(createdAt) {
 }
 
 async function readXForRailway(path, query) {
-  const token = process.env.X_BEARER_TOKEN;
+  const token = process.env.X_BEARER_TOKEN
+    || process.env.TWITTER_BEARER_TOKEN
+    || process.env.X_API_BEARER_TOKEN;
   if (!token) {
     throw new Error("X_BEARER_TOKEN is not configured for Railway");
   }
@@ -86,7 +88,18 @@ async function readXForRailway(path, query) {
     },
   });
   if (!upstream.ok) {
-    throw new Error(`X API request failed with ${upstream.status}`);
+    const responseText = await upstream.text().catch(() => "");
+    let detail = "";
+    try {
+      const errorPayload = JSON.parse(responseText);
+      detail = errorPayload.detail
+        || errorPayload.title
+        || errorPayload.errors?.[0]?.message
+        || "";
+    } catch {
+      detail = "";
+    }
+    throw new Error(`X API request failed with ${upstream.status}${detail ? `: ${detail}` : ""}`);
   }
   return upstream.json();
 }
@@ -116,41 +129,61 @@ async function getRailwayNews() {
     return xNewsCache;
   }
 
-  const userLookup = await readXForRailway(`/2/users/by/username/${officialUsername}`, {
-    "user.fields": "name,username",
-  });
-  const officialUser = userLookup.data;
-  if (!officialUser) throw new Error("The official Jason X account could not be found");
-
-  const [officialResponse, communityResponse] = await Promise.all([
-    readXForRailway(`/2/users/${officialUser.id}/tweets`, {
-      max_results: "20",
-      exclude: "retweets,replies",
-      "tweet.fields": "created_at,public_metrics,author_id",
+  const [userLookupResult, communityResult] = await Promise.allSettled([
+    readXForRailway(`/2/users/by/username/${officialUsername}`, {
+      "user.fields": "name,username",
     }),
     readXForRailway("/2/tweets/search/recent", {
       query: '("$JASON" OR #JASON OR @jason_sui__) (GTA OR "Grand Theft Auto" OR "open world" OR Sui) -is:retweet -is:reply',
-      max_results: "50",
-      sort_order: "relevancy",
+      max_results: "25",
       "tweet.fields": "created_at,public_metrics,author_id",
       expansions: "author_id",
       "user.fields": "name,username",
     }),
   ]);
 
-  const officialPosts = (Array.isArray(officialResponse.data) ? officialResponse.data : [])
+  const failures = [];
+  const userLookup = userLookupResult.status === "fulfilled" ? userLookupResult.value : null;
+  const officialUser = userLookup?.data;
+  if (userLookupResult.status === "rejected") {
+    failures.push(`official account lookup: ${userLookupResult.reason?.message || "request failed"}`);
+  }
+
+  let officialResponse = null;
+  if (officialUser?.id) {
+    try {
+      officialResponse = await readXForRailway(`/2/users/${officialUser.id}/tweets`, {
+        max_results: "20",
+        exclude: "retweets,replies",
+        "tweet.fields": "created_at,public_metrics,author_id",
+      });
+    } catch (error) {
+      failures.push(`official posts: ${error instanceof Error ? error.message : "request failed"}`);
+    }
+  }
+
+  const communityResponse = communityResult.status === "fulfilled" ? communityResult.value : null;
+  if (communityResult.status === "rejected") {
+    failures.push(`community search: ${communityResult.reason?.message || "request failed"}`);
+  }
+
+  const officialPosts = (Array.isArray(officialResponse?.data) ? officialResponse.data : [])
     .filter((post) => containsJasonGtaSignal(post.text))
     .sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""))
     .slice(0, 4)
-    .map((post) => toRailwayNewsItem(post, "Official", officialUser.username));
-  const users = new Map((communityResponse.includes?.users || []).map((user) => [user.id, user]));
-  const communityPosts = (Array.isArray(communityResponse.data) ? communityResponse.data : [])
-    .filter((post) => containsJasonGtaSignal(post.text) && post.author_id !== officialUser.id)
+    .map((post) => toRailwayNewsItem(post, "Official", officialUser?.username));
+  const users = new Map((communityResponse?.includes?.users || []).map((user) => [user.id, user]));
+  const communityPosts = (Array.isArray(communityResponse?.data) ? communityResponse.data : [])
+    .filter((post) => containsJasonGtaSignal(post.text) && post.author_id !== officialUser?.id)
     .sort((a, b) => engagementScore(b) - engagementScore(a))
     .slice(0, 4)
     .map((post) => toRailwayNewsItem(post, "Community", users.get(post.author_id || "")?.username));
   const items = [...officialPosts, ...communityPosts]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+  if (!items.length && failures.length) {
+    throw new Error(failures.join(" | "));
+  }
 
   xNewsCache = {
     expiresAt: Date.now() + xNewsCacheTtlMs,
@@ -189,12 +222,6 @@ async function generateImage(request, response) {
     return;
   }
 
-  const apiKey = process.env.POLLINATIONS_API_KEY;
-  if (!apiKey) {
-    sendJson(response, 503, { error: "Image generation is not configured yet." });
-    return;
-  }
-
   let payload;
   try {
     payload = await readJson(request);
@@ -210,23 +237,16 @@ async function generateImage(request, response) {
   }
 
   const query = new URLSearchParams({
-    model: "flux",
     width: "1024",
     height: "1024",
     nologo: "true",
-    enhance: "true",
     seed: String(Math.floor(Math.random() * 1_000_000)),
   });
 
   try {
     const upstream = await fetch(
-      `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${query.toString()}`,
-      {
-        headers: {
-          Accept: "image/*",
-          Authorization: `Bearer ${apiKey}`,
-        },
-      },
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${query.toString()}`,
+      { headers: { Accept: "image/*" } },
     );
     if (!upstream.ok) {
       console.error(`Pollinations image request failed with ${upstream.status}`);
@@ -292,6 +312,7 @@ const server = createServer(async (request, response) => {
       console.error("X news feed request failed", error);
       sendJson(response, 502, {
         error: "The X news feed is temporarily unavailable.",
+        details: error instanceof Error ? error.message : "Unknown X API error",
         items: xNewsCache?.items || [],
         lastUpdated: xNewsCache?.lastUpdated || null,
       });

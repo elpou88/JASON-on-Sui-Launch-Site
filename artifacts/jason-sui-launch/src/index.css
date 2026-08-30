@@ -294,7 +294,7 @@
 .meme-stage-image {
   position: absolute;
   inset: 0;
-  z-index: -2;
+  z-index: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -314,6 +314,8 @@
 .meme-art-case .meme-stage-image { filter: saturate(.58) contrast(1.24) sepia(.12); transform: scale(1.11) rotate(1.1deg); }
 .meme-art-signal .meme-stage-image { filter: saturate(1.36) hue-rotate(-12deg) contrast(1.04); transform: scale(1.08) translateX(1%); }
 .meme-art-generated .meme-stage-image { filter: saturate(1.16) contrast(1.1); transform: scale(1.02); }
+.story-generator { box-shadow: inset 0 1px 0 rgba(255,105,85,.12), 0 22px 70px rgba(3,5,17,.2); }
+.story-card { min-height: 190px; box-shadow: inset 0 0 36px rgba(103,199,255,.04); }
 .meme-stage::after {
   content: "";
   position: absolute;

@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, ChevronLeft, ChevronRight, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, RefreshCw, Send, Share2, ShieldAlert, Shuffle, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, ChevronLeft, ChevronRight, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, RefreshCw, Send, Share2, ShieldAlert, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
 import jasonCrewSignal from '@assets/generated_images/jason-crew-signal.png';
@@ -373,74 +373,6 @@ function Nav() {
   );
 }
 
-const generatorSubjects = [
-  'JASON IS TRENDING',
-  'JASON IS IN THE SUI TRENCHES',
-  'JASON CHART GOING PARABOLIC',
-  'THE DRIVER JUST PULLED UP',
-  'THE SUI DRIVER FOUND THE NEXT EXIT',
-  'JASON HAS ENTERED THE CHAT',
-  'THE CREW IS WIDE AWAKE',
-  'THE SIGNAL IS LOUD TONIGHT',
-  'JASON CITY IS FULL',
-  'THE PASSENGER SEAT IS TAKEN',
-  'THE JASON FILE IS OPEN',
-  'SUI SPEED, JASON ENERGY',
-  'THE DRIVER NEVER MISSES A TURN',
-  'JASON IS RUNNING THE NIGHT SHIFT',
-  'THE CREW FOUND A SHORTCUT',
-  'JASON IS MOVING DIFFERENT',
-  'THE CHART CAUGHT THE SIGNAL',
-  'JASON JUST LEFT THE GARAGE',
-  'THE SUI STREETS ARE TALKING',
-  'JASON IS ON THE RADAR',
-  'THE DRIVER BROUGHT RECEIPTS',
-  'THE CREW IS WATCHING THE TAPE',
-  'JASON HAS NO OFF SWITCH',
-  'THE SIGNAL FOUND THE CHART',
-  'JASON IS TAKING THE LONG WAY UP',
-  'THE OPEN WORLD IS ONLINE',
-  'JASON IS BACK IN THE PASSENGER SEAT',
-  'THE SUI TRENCHES HAVE A DRIVER',
-];
-
-const generatorPayoffs = [
-  'NO MAP, JUST MOMENTUM',
-  'THE CREW KNOWS THE ROUTE',
-  'EVERY EXIT LEADS TO SUI',
-  'THE PASSENGERS ARE LOCKED IN',
-  'NO RUMORS, JUST THE SIGNAL',
-  'THE CHARTS DID THE TALKING',
-  'ONE MORE RUN FOR THE ARCHIVE',
-  'FULL SEND THROUGH THE OPEN WORLD',
-  'THE DRIVER NEVER CHECKS THE BRAKES',
-  'THE NIGHT SHIFT IS JUST STARTING',
-  'SUI SPEED DOES NOT WAIT',
-  'THE FILE GETS LOUDER EVERY DAY',
-  'THE CREW IS MAKING NOISE',
-  'KEEP YOUR EYES ON THE ROAD',
-  'THE NEXT TRANSMISSION IS LOADING',
-  'THE PASSENGER SEAT HAS A VIEW',
-  'THE SIGNAL IS MOVING FAST',
-  'JASON NEVER TAKES THE BORING EXIT',
-  'THE STREETLIGHTS KNOW THE STORY',
-  'THE DRIVER BROUGHT THE WHOLE CREW',
-  'THIS IS WHAT OPEN WORLD ENERGY LOOKS LIKE',
-  'THE ROUTE IS PUBLIC, THE ENERGY IS REAL',
-  'NO SLEEP IN JASON CITY',
-  'THE ENGINE IS STILL HOT',
-  'THE CHART IS WRITING THE CASE FILE',
-  'THE CREW IS ALREADY THERE',
-  'SUI TRENCHES, FRONT ROW SEAT',
-  'SEND THE SIGNAL, THEN SEND IT',
-  'THE DRIVER HAS ANOTHER TRANSMISSION',
-  'THE WHOLE CITY HEARD THAT',
-];
-
-const generatorLines = generatorSubjects.flatMap((subject) =>
-  generatorPayoffs.map((payoff) => `${subject} / ${payoff}`),
-);
-
 type MemeArtwork = {
   label: string;
   title: string;
@@ -455,34 +387,86 @@ const artworkDeck: MemeArtwork[] = [
   { label: 'CREW SIGNAL', title: 'Crew signal', note: 'open channel', image: jasonCrewSignal, className: 'meme-art-signal' },
 ];
 
+const storyBeginnings = [
+  'At 2:17 a.m., Jason parked beneath the pink glow of the Vice City overpass.',
+  'Jason found a dusty payphone ringing behind a closed Little Haiti laundromat.',
+  'The rain had just started when Jason pulled the car into the last open gas station.',
+  'Jason noticed a hand-drawn arrow taped to the windshield before sunrise.',
+  'A stranger left Jason a small silver key at the back of the night market.',
+  'Jason was halfway across the bridge when every radio in the car went silent.',
+  'Outside the club, Jason spotted his own car idling with nobody behind the wheel.',
+  'Jason took the long route home and saw a green flare burning by the marina.',
+  'The crew texted Jason one sentence: “Do not trust the next turn.”',
+  'Jason opened the glove box and found a photograph dated ten years in the future.',
+ ];
+
+const storyMiddles = [
+  'He followed the clue through neon streets while a motorcycle kept exactly three car lengths behind him.',
+  'Inside was a map of the city with one location circled in blue ink and three exits crossed out.',
+  'The message pointed toward an empty warehouse, but the lights inside were already moving.',
+  'He called the crew, but the only answer was the sound of a lighter clicking twice.',
+  'A small boat waited at the dock with the engine warm and a single envelope on the seat.',
+  'He recognized the handwriting immediately: it belonged to someone who had disappeared after the last run.',
+  'The street cameras turned toward him one by one, as if the whole city had started watching.',
+  'The clue made no sense until Jason noticed the same symbol scratched into the curb beside him.',
+  'He had five minutes to decide whether the signal was a trap or the cleanest lead they had ever seen.',
+  'The crew arrived from three different directions, each carrying a different version of the same story.',
+];
+
+const storyEndings = [
+  'Jason smiled, started the engine, and chose the exit nobody else had noticed.',
+  'He pocketed the key and told the crew to keep the lights off until the city blinked first.',
+  'By dawn, the story was already moving through every back room in Vice City.',
+  'Jason left the envelope unopened; some secrets were more useful when they stayed dangerous.',
+  'The crew disappeared before the sirens arrived, leaving only tire marks and a fresh route on the map.',
+  'He made the call, took the risk, and turned a quiet night into the beginning of a new mission.',
+  'Jason looked at the skyline and realized the next chapter had been waiting for him all along.',
+  'The signal cut out, but not before it gave Jason one final instruction: keep driving.',
+  'Nobody got the whole truth that night, but everybody knew Jason had found something real.',
+  'He drove into the sunrise with the crew behind him and the open world wide ahead.',
+];
+
+const storyVariants = storyBeginnings.flatMap((beginning, beginningIndex) =>
+  storyMiddles.flatMap((middle, middleIndex) =>
+    storyEndings.map((ending, endingIndex) => ({
+      key: `${beginningIndex}-${middleIndex}-${endingIndex}`,
+      text: `${beginning} ${middle} ${ending}`,
+    })),
+  ),
+);
+
 function MemeLab() {
-  const [generatorLine, setGeneratorLine] = useState(generatorLines[0]);
   const [notice, setNotice] = useState('');
   const [artworkIndex, setArtworkIndex] = useState(0);
   const [generatedArtwork, setGeneratedArtwork] = useState<MemeArtwork | null>(null);
   const [scenePrompt, setScenePrompt] = useState('');
-  const [topText, setTopText] = useState('');
-  const [bottomText, setBottomText] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [story, setStory] = useState(storyVariants[0].text);
+  const usedStoryKeys = useRef(new Set<string>([storyVariants[0].key]));
   const activeArtwork = generatedArtwork || artworkDeck[artworkIndex];
 
   const showNotice = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(''), 4200);
   };
-  const generateLine = () => {
-    const available = generatorLines.filter((line) => line !== generatorLine);
-    const nextLine = available[Math.floor(Math.random() * available.length)] || generatorLines[0];
-    setGeneratorLine(nextLine);
-    trackConversion('generator_generate');
-    showNotice('Fresh transmission generated.');
+  const generateStory = () => {
+    let availableStories = storyVariants.filter((variant) => !usedStoryKeys.current.has(variant.key));
+    if (!availableStories.length) {
+      usedStoryKeys.current.clear();
+      availableStories = storyVariants;
+    }
+    const nextStory = availableStories[Math.floor(Math.random() * availableStories.length)] || storyVariants[0];
+    usedStoryKeys.current.add(nextStory.key);
+    setStory(nextStory.text);
+    trackConversion('generator_story_generate');
+    showNotice('Fresh Jason story generated.');
   };
-  const copyGeneratorLine = async () => {
+  const copyStory = async () => {
     try {
-      const copied = await copyText(generatorLine);
-      showNotice(copied ? 'Transmission copied. Post it into the wild.' : 'Copy was blocked. Select the transmission to copy it.');
+      const copied = await copyText(story);
+      showNotice(copied ? 'Story copied to your clipboard.' : 'Copy was blocked. Select the story to copy it.');
     } catch {
-      showNotice('Copy was blocked. Select the transmission to copy it.');
+      showNotice('Copy was blocked. Select the story to copy it.');
     }
   };
   const clearGeneratedArtwork = () => setGeneratedArtwork(null);
@@ -495,72 +479,64 @@ function MemeLab() {
     setArtworkIndex(Math.floor(Math.random() * artworkDeck.length));
     showNotice('Artwork frame shuffled.');
   };
-  const randomCaption = () => {
-    const [subject, payoff] = (generatorLines[Math.floor(Math.random() * generatorLines.length)] || '').split(' / ');
-    setTopText(subject || generatorSubjects[0]);
-    setBottomText(payoff || generatorPayoffs[0]);
-    trackConversion('generator_random_caption');
-    showNotice('Caption refreshed.');
-  };
-  const generateRandomMeme = () => {
-    randomCaption();
-    randomArtwork();
-    trackConversion('generator_random_meme');
-  };
-  const generateScene = () => {
-    const prompt = scenePrompt.trim() || 'Jason cruising through a neon Sui city at night, cinematic open-world game frame';
-    const image = `https://image.pollinations.ai/prompt/${encodeURIComponent(`${prompt}, GTA-inspired open world, neon magenta and electric blue, no text, no logos`)}`;
+  const generateScene = async () => {
+    if (isGenerating) return;
+    const scene = scenePrompt.trim() || 'smoking outside a neon Vice City convenience store at night';
+    const prompt = [
+      'Jason from Grand Theft Auto VI, the recognizable GTA VI protagonist',
+      'white male with auburn hair and light stubble, teal shirt',
+      scene,
+      'realistic cinematic open-world video game screenshot, natural pose, visible cigarette smoke',
+      'no words, no captions, no typography, no signs, no logos, no watermark, no user interface',
+    ].join(', ');
     setIsGenerating(true);
-    setGeneratedArtwork({
-      label: 'GENERATED SCENE',
-      title: scenePrompt.trim() || 'Custom Jason scene',
-      note: 'prompt transmission',
-      image,
-      className: 'meme-art-generated',
-    });
-    trackConversion('generator_scene_generate');
-  };
-  const copyMemeText = async () => {
+    setNotice('Contacting the free image generator…');
     try {
-      const copied = await copyText(`${topText || 'TYPE YOUR LINE'} / ${bottomText || 'THEN SEND IT'}`);
-      showNotice(copied ? 'Meme text copied.' : 'Copy was blocked. Select the text manually.');
+      const response = await fetch(`${import.meta.env.BASE_URL}api/generate-image`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt }),
+      });
+      if (!response.ok) throw new Error('Image route unavailable');
+      const blob = await response.blob();
+      if (!blob.type.startsWith('image/')) throw new Error('Image response was invalid');
+      setGeneratedArtwork({
+        label: 'GENERATED JASON',
+        title: scenePrompt.trim() || 'Jason in Vice City',
+        note: 'free image generator',
+        image: URL.createObjectURL(blob),
+        className: 'meme-art-generated',
+      });
+      showNotice('Jason scene generated — no words added.');
     } catch {
-      showNotice('Copy was blocked. Select the text manually.');
+      const fallback = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1_000_000)}`;
+      setGeneratedArtwork({
+        label: 'GENERATED JASON',
+        title: scenePrompt.trim() || 'Jason in Vice City',
+        note: 'free fallback route',
+        image: fallback,
+        className: 'meme-art-generated',
+      });
+      showNotice('Free image route is busy — loading a direct retry.');
+    } finally {
+      setIsGenerating(false);
     }
   };
-  const downloadMeme = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1200;
-    canvas.height = 1200;
-    const context = canvas.getContext('2d');
-    if (!context) {
-      showNotice('Export is not available in this browser.');
-      return;
-    }
-    const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.onload = () => {
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      context.fillStyle = 'rgba(5, 8, 23, .58)';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.fillStyle = '#f7f8ff';
-      context.strokeStyle = '#050817';
-      context.lineWidth = 14;
-      context.textAlign = 'center';
-      context.font = '900 86px Impact, sans-serif';
-      [topText || 'TYPE YOUR LINE', bottomText || 'THEN SEND IT'].forEach((line, index) => {
-        const y = index === 0 ? 250 : 990;
-        context.strokeText(line.toUpperCase(), 600, y, 1040);
-        context.fillText(line.toUpperCase(), 600, y, 1040);
-      });
+  const downloadArtwork = async () => {
+    try {
+      const response = await fetch(activeArtwork.image);
+      if (!response.ok) throw new Error('Artwork unavailable');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.download = 'jason-signal.png';
-      link.href = canvas.toDataURL('image/png');
+      link.download = 'jason-gta-scene.jpg';
+      link.href = url;
       link.click();
-      showNotice('Meme exported as PNG.');
+      URL.revokeObjectURL(url);
+      showNotice('Original image downloaded with no text overlay.');
+    } catch {
+      showNotice('Download could not load this image. Try again after it appears.');
     };
-    image.onerror = () => showNotice('Export could not load this artwork. Try again after the image appears.');
-    image.src = activeArtwork.image;
   };
 
   return (
@@ -589,32 +565,21 @@ function MemeLab() {
               <span className="flex items-center gap-2"><Radio size={14} className="text-[#ddff3f]" /><span className="mono text-[9px] text-[#c7cbe1]">LIVE FRAME / {activeArtwork.label}</span></span>
               <span className="mono text-[9px] text-[#73878b]">JASON_MEME_0{artworkIndex + 1}</span>
             </div>
-            <div className={`meme-stage ${activeArtwork.className}`} data-testid="meme-live-preview">
+             <div className={`meme-stage ${activeArtwork.className}`} data-testid="meme-live-preview">
                <img
                  src={activeArtwork.image}
-                 alt={`${activeArtwork.title} Jason artwork`}
+                  alt={`${activeArtwork.title} — Jason from GTA`}
                  className="meme-stage-image"
                  data-testid={`img-meme-artwork-${artworkIndex}`}
-                 aria-busy={isGenerating}
-                 onLoad={() => {
-                   if (generatedArtwork?.image === activeArtwork.image) {
-                     setIsGenerating(false);
-                     showNotice('Scene generated. Add a caption and export it.');
-                   }
-                 }}
+                  aria-busy={isGenerating}
                  onError={() => {
                    if (generatedArtwork?.image === activeArtwork.image) {
                      setGeneratedArtwork(null);
                      setIsGenerating(false);
-                     showNotice('The image service is busy. Try the scene again in a moment.');
+                      showNotice('The free image service is busy. Try the scene again.');
                    }
                  }}
                />
-              <div className="meme-stage-vignette" />
-              <span className="meme-stage-corner meme-stage-corner-top">SUI / 2026</span>
-              <span className="meme-stage-corner meme-stage-corner-bottom">UNOFFICIAL COMMUNITY SIGNAL</span>
-              <div className="meme-caption meme-caption-top" data-testid="text-meme-top">{topText || 'TYPE YOUR LINE'}</div>
-              <div className="meme-caption meme-caption-bottom" data-testid="text-meme-bottom">{bottomText || 'THEN SEND IT'}</div>
             </div>
             <div className="flex flex-col gap-4 border-t border-white/15 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div>
@@ -664,20 +629,7 @@ function MemeLab() {
                >
                  <Sparkles size={15} /> {isGenerating ? 'Generating scene…' : 'Generate scene'}
                </button>
-               <div className="border-t border-white/10 pt-5">
-                 <span className="mono mb-2 block text-[9px] text-[#73878b]">Meme caption</span>
-               </div>
-              <label className="block">
-                <span className="mono mb-2 block text-[9px] text-[#73878b]">Top line</span>
-                <input value={topText} onChange={(event) => setTopText(event.target.value)} maxLength={44} className="meme-input" placeholder="WHEN THE CHART" aria-label="Meme top text" data-testid="input-meme-top" />
-              </label>
-              <label className="block">
-                <span className="mono mb-2 block text-[9px] text-[#73878b]">Bottom line</span>
-                <input value={bottomText} onChange={(event) => setBottomText(event.target.value)} maxLength={44} className="meme-input" placeholder="SAYS SEND IT" aria-label="Meme bottom text" data-testid="input-meme-bottom" />
-              </label>
             </div>
-            <button type="button" onClick={generateRandomMeme} className="lime-button mt-5 flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-generate-random-meme"><Sparkles size={15} /> Generate random meme</button>
-            <button type="button" onClick={randomCaption} className="meme-random-button mt-2 flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-random-caption"><Shuffle size={15} /> Random caption only</button>
             <div className="mt-7 border-t border-white/10 pt-6">
               <div className="flex items-center justify-between gap-4">
                 <span className="mono text-[9px] text-[#73878b]">Artwork deck</span>
@@ -693,13 +645,32 @@ function MemeLab() {
               </div>
             </div>
             <div className="mt-7 flex flex-wrap gap-2">
-              <button type="button" onClick={downloadMeme} className="lime-button inline-flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-meme"><Download size={15} /> Export PNG</button>
-              <button type="button" onClick={copyMemeText} className="outline-button inline-flex items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-copy-meme"><Copy size={15} /> Copy text</button>
+               <button type="button" onClick={downloadArtwork} className="lime-button inline-flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-artwork"><Download size={15} /> Download clean image</button>
             </div>
             {notice && <p className="mt-4 text-xs text-[#ddff3f]" role="status" data-testid="status-meme-lab">{notice}</p>}
-            <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">Built for original community edits. Keep it safe for work, tag the official account, and never use a meme to promise a token price.</p>
+             <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">The image generator always adds Jason from GTA VI to your scene prompt and asks the model for a clean frame with no text, logos, or watermark.</p>
           </div>
         </div>
+         <div className="story-generator mt-12 border border-white/15 bg-[#0d1c2b] p-5 sm:p-8" data-testid="story-generator">
+           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+             <div className="max-w-2xl">
+               <div className="flex items-center gap-3 text-[#ff6955]">
+                 <span className="status-dot h-2 w-2 rounded-full bg-[#ff6955]" />
+                 <span className="mono text-[10px]">13 / Words-only story generator</span>
+               </div>
+               <h3 className="display mt-4 text-5xl leading-[.85] text-[#f5efd9] sm:text-7xl">JASON<br /><span className="text-[#74d5e8]">AFTER DARK.</span></h3>
+               <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">Generate a short GTA story from 1,000 different combinations. It will not create or attach an image, and a result will not repeat until the full pool has been used.</p>
+             </div>
+             <div className="flex w-full flex-col gap-2 md:max-w-xs">
+               <button type="button" onClick={generateStory} className="lime-button flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-generate-story"><Sparkles size={15} /> Generate another story</button>
+               <button type="button" onClick={copyStory} className="outline-button flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-copy-story"><Copy size={15} /> Copy story</button>
+             </div>
+           </div>
+           <div className="story-card mt-8 border border-[#74d5e8]/30 bg-[#07111f] p-6 sm:p-8">
+             <span className="mono text-[9px] text-[#ddff3f]">JASON / FIELD NOTE</span>
+             <p className="mt-5 max-w-4xl text-xl leading-relaxed text-[#f5efd9] sm:text-2xl" data-testid="text-generated-story">{story}</p>
+           </div>
+         </div>
       </div>
     </section>
   );
@@ -720,12 +691,16 @@ function NewsFeed() {
     try {
       const response = await fetch(apiUrl, { cache: 'no-store' });
       if (!response.ok) throw new Error('News feed unavailable');
-      const payload = await response.json() as { items?: NewsItem[]; lastUpdated?: string | null };
-      if (payload.items?.length) setItems(payload.items);
+      const payload = await response.json() as { items?: NewsItem[]; lastUpdated?: string | null; error?: string; details?: string };
+      if (!response.ok) {
+        throw new Error(payload.details || payload.error || 'The X news feed is unavailable.');
+      }
+      if (Array.isArray(payload.items)) setItems(payload.items);
       setLastUpdated(payload.lastUpdated || new Date().toISOString());
       setFeedError('');
-    } catch {
-      setFeedError('X sync is temporarily unavailable. Showing the last verified dispatch.');
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'The X news feed is unavailable.';
+      setFeedError(`X sync is temporarily unavailable. ${detail}`);
     } finally {
       setRefreshing(false);
     }

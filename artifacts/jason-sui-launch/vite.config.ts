@@ -189,12 +189,6 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
     return;
   }
 
-  const apiKey = process.env.POLLINATIONS_API_KEY;
-  if (!apiKey) {
-    sendJson(response, 503, { error: 'Image generation is not configured yet.' });
-    return;
-  }
-
   let payload: Record<string, unknown>;
   try {
     payload = await readJson(request);
@@ -210,17 +204,15 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
   }
 
   const query = new URLSearchParams({
-    model: 'flux',
     width: '1024',
     height: '1024',
     nologo: 'true',
-    enhance: 'true',
     seed: String(Math.floor(Math.random() * 1_000_000)),
   });
 
   try {
-    const upstream = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${query.toString()}`, {
-      headers: { Accept: 'image/*', Authorization: `Bearer ${apiKey}` },
+    const upstream = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${query.toString()}`, {
+      headers: { Accept: 'image/*' },
     });
     if (!upstream.ok) {
       console.error(`Pollinations image request failed with ${upstream.status}`);
