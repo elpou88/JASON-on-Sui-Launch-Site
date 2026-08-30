@@ -233,7 +233,7 @@ const gameMissionBoard: Mission[] = [
     reward: '25,000 $JASON at launch',
     access: 'Opens with the GTA release',
     difficulty: 'Readiness gate',
-    due: '6 days / GTA readiness gate',
+    due: 'GTA 6 release / activation gate',
     color: '#ddff3f',
     icon: 'game',
   },
@@ -248,7 +248,7 @@ const gameMissionBoard: Mission[] = [
     reward: '50,000 $JASON at launch',
     access: 'Opens with the GTA release',
     difficulty: 'Readiness gate',
-    due: '6 days / GTA readiness gate',
+    due: 'GTA 6 release / activation gate',
     color: '#67c7ff',
     icon: 'game',
   },
@@ -263,7 +263,7 @@ const gameMissionBoard: Mission[] = [
     reward: '15,000 $JASON each at launch',
     access: 'Opens with the GTA release',
     difficulty: 'Readiness gate',
-    due: '6 days / GTA readiness gate',
+    due: 'GTA 6 release / activation gate',
     color: '#ff2dbd',
     icon: 'crew',
   },
@@ -291,14 +291,14 @@ type NewsItem = {
 
 const newsItems: NewsItem[] = [
   {
-    id: 'telegram-community',
-    category: 'Community',
-    date: 'LIVE CHANNEL',
-    title: 'THE SUI DRIVER JUST PULLED UP.',
-    excerpt: '$JASON is on the Sui chain.',
-    detail: 'Published in the official Jason Telegram channel. Open the channel for the current community post and any follow-up updates.',
-    source: 'Official Telegram',
-    sourceUrl: telegramUrl,
+    id: 'x-sync-pending',
+    category: 'Official',
+    date: 'AWAITING SYNC',
+    title: 'THE X DISPATCH IS LOADING.',
+    excerpt: 'Verified Jason/GTA posts will appear here when the X source responds.',
+    detail: 'The feed only displays public posts returned by the connected X source. No placeholder, rumor, or private message is presented as news.',
+    source: 'Connected X feed',
+    sourceUrl: xUrl,
     color: '#ddff3f',
   },
 ];
@@ -1063,9 +1063,9 @@ function Home() {
         <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
         <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
           <div>
-             <p className="mono text-[10px] text-[#ff2dbd]">03 / Coming in 7 days / Q5</p>
+             <p className="mono text-[10px] text-[#ff2dbd]">03 / Q5 utility / activation pending</p>
             <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">YOUR KEY<br />TO Q5.</span></h2>
-             <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Coming in 6 days / Sui-powered game utility</span></div>
+             <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">GTA 6 release + official JASON/Q5 activation</span></div>
           </div>
              <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
             <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
@@ -1075,24 +1075,36 @@ function Home() {
                 </div>
                 <div>
                   <span className="mono block text-[9px] text-[#67c7ff]">JASON NFT / Q5</span>
-                   <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Coming in 6 days</span>
+                   <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Activation pending</span>
                 </div>
               </div>
-                 <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS / 06 DAYS</span>
+                 <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS / Q5</span>
             </div>
-             <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">GET THE PASS READY. THE GTA RELEASE IS SIX DAYS OUT.</p>
-             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The JASON NFT is not live yet. It is being prepared as the Sui-powered access pass for the GTA-connected mission layer. Community missions stay open now; NFT verification and holder access begin only when the official release activates.</p>
+             <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE PASS ACTIVATES WITH THE GTA 6 ERA.</p>
+             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The JASON NFT can be used after the official GTA 6 release and the separate JASON/Q5 activation announcement. Until both signals are live, the NFT is not an active game credential. Community rewards are live now on Mission Control and do not require an NFT.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">01 / Get ready</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Keep the official channels close. The pass activates with the GTA release.</p></div>
-               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">02 / Verify later</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect the Sui wallet that holds the pass after activation.</p></div>
-               <div className="utility-detail border border-white/10 p-4" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">03 / Enter Q5</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Unlock holder missions and game-linked access when the release is live.</p></div>
+               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">01 / Before release</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Watch the official channels. The NFT is not usable in the game yet.</p></div>
+               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">02 / Activation</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">After GTA 6 releases, wait for the official JASON/Q5 activation signal.</p></div>
+               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">03 / Holder access</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect the holding Sui wallet to verify ownership and enter Q5.</p></div>
             </div>
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-utility">
-               <strong className="text-[#ff2dbd]">Six-day readiness notice.</strong> The NFT lane is intentionally locked until the GTA-connected release. Do not send funds or approve a transaction for an NFT utility claim before the official activation announcement.
+               <strong className="text-[#ff2dbd]">Activation gate.</strong> NFT utility opens only after the official GTA 6 release and JASON/Q5 activation announcement. Never send funds or approve a claim before that signal.
             </div>
-            <a href="#utility-details" className="lime-button mt-8 inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
-              See the utility playbook <ArrowDownRight size={17} />
+            <a href={missionUrl} className="utility-live-card mt-4 flex items-center justify-between gap-4 border border-[#ddff3f]/45 bg-[#ddff3f]/[.06] p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="link-nft-live-rewards">
+              <span>
+                <span className="mono block text-[9px] text-[#ddff3f]">LIVE NOW / COMMUNITY REWARDS</span>
+                <span className="mt-2 block text-sm font-semibold text-[#f7f8ff]">Take an open run in Mission Control today.</span>
+              </span>
+              <ArrowUpRight className="shrink-0 text-[#ddff3f]" size={18} />
             </a>
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              <a href={missionUrl} className="lime-button inline-flex items-center justify-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-community-rewards">
+                Community rewards live <ArrowUpRight size={17} />
+              </a>
+              <a href="#utility-details" className="outline-button inline-flex items-center justify-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
+                See the utility playbook <ArrowDownRight size={17} />
+              </a>
+            </div>
           </div>
         </div>
       </section>
@@ -1521,7 +1533,7 @@ function MissionHQ() {
                     <p className="display mt-2 text-4xl text-[#f7f8ff]">06</p>
                 </div>
               </div>
-                <p className="mt-6 text-sm leading-relaxed text-[#a8b2d0]">Community runs are live now. The GTA-style game lane is a six-day readiness gate. Start a community brief free, then submit proof for review; no automatic payout contract is implied.</p>
+                <p className="mt-6 text-sm leading-relaxed text-[#a8b2d0]">Community rewards are live now on Mission Control. The GTA-style game lane unlocks only after the official GTA 6 release and JASON/Q5 activation. Start a community brief free, then submit proof for review; no automatic payout contract is implied.</p>
               <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5">
                  <span className="mono text-[9px] text-[#73878b]">COMMUNITY / SEASON 01</span>
                  <span className="mono text-[9px] text-[#ddff3f]">ACTIVATED</span>
@@ -1587,15 +1599,15 @@ function MissionHQ() {
                </div>
                 <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">GET READY<br /><span className="text-[#67c7ff]">FOR THE GAME.</span></h2>
              </div>
-              <p className="max-w-lg text-sm leading-relaxed text-[#9eadaf]">The new GTA-style runs are not live yet. Use the next six days to get your crew, wallet, and proof workflow ready; the official activation announcement opens this lane.</p>
+              <p className="max-w-lg text-sm leading-relaxed text-[#9eadaf]">The new GTA-style runs are not live yet. Get your crew, wallet, and proof workflow ready; this lane opens after the official GTA 6 release and the JASON/Q5 activation announcement.</p>
            </div>
 
            <div className="mt-10 grid gap-3 border border-[#67c7ff]/35 bg-[#0b1230] p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
              <div className="flex items-start gap-4">
                 <span className="grid h-11 w-11 shrink-0 place-items-center border border-[#67c7ff]/50 text-[#67c7ff]"><Clock3 size={20} /></span>
                <div>
-                  <p className="mono text-[9px] text-[#67c7ff]">SIX-DAY READINESS GATE</p>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d8daeb]">These cards are previews, not live missions. Review the future objectives now, then wait for the official GTA release before playing or approving any reward transaction.</p>
+                  <p className="mono text-[9px] text-[#67c7ff]">GTA 6 / ACTIVATION GATE</p>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d8daeb]">These cards are previews, not live missions. Review the future objectives now, then wait for the GTA 6 release and the official JASON/Q5 activation before playing or approving any reward transaction.</p>
                </div>
              </div>
              {walletAddress ? (
@@ -1617,8 +1629,8 @@ function MissionHQ() {
 
            <div className="mt-10 grid gap-3 md:grid-cols-3">
              {[
-                ['01 / PREPARE', 'Read the future brief', 'Know the objective and proof requirements before the GTA release goes live.'],
-                ['02 / WAIT', 'Watch the official channels', 'The official activation announcement is the only signal that unlocks these runs.'],
+                ['01 / PREPARE', 'Read the future brief', 'Know the objective and proof requirements before the GTA 6 release goes live.'],
+                ['02 / VERIFY', 'Watch the official channels', 'The JASON/Q5 activation announcement is the signal that unlocks these runs.'],
                 ['03 / PLAY LATER', 'Submit after activation', 'Complete an eligible run, then follow the published review and claim instructions.'],
              ].map(([label, title, copy]) => (
                <div key={label} className="border border-white/15 bg-[#0b1230] p-5" data-testid={`card-game-step-${label.slice(0, 2)}`}>
@@ -1630,7 +1642,7 @@ function MissionHQ() {
            </div>
 
            <div className="mt-7 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-5 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-game-reward-disclosure">
-              <strong className="text-[#ff6955]">Readiness disclosure.</strong> This GTA/NFT lane is intentionally locked for six days. Reward amounts shown on preview cards are planned mission targets, subject to final rules, proof review, and a published on-chain payout contract. This page never requests seed phrases, private keys, or a transfer from you.
+              <strong className="text-[#ff6955]">Readiness disclosure.</strong> This GTA/NFT lane is locked until the official GTA 6 release and JASON/Q5 activation. Reward amounts shown on preview cards are planned mission targets, subject to final rules, proof review, and a published on-chain payout contract. This page never requests seed phrases, private keys, or a transfer from you.
            </div>
          </div>
        </section>
@@ -1725,7 +1737,7 @@ function MissionHQ() {
                     <Clock3 className="mt-0.5 shrink-0 text-[#67c7ff]" size={18} />
                    <div>
                       <span className="mono text-[9px] text-[#67c7ff]">GTA RUN / ACTIVATION PENDING</span>
-                      <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">This future run is locked for six days. Read the brief now, keep your crew and wallet ready, and only play or submit after the official GTA activation announcement.</p>
+                      <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">This future run is locked until the official GTA 6 release and JASON/Q5 activation. Read the brief now, keep your crew and wallet ready, and only play or submit after that announcement.</p>
                    </div>
                  </div>
                   {!walletAddress && <button type="button" onClick={connectWallet} className="outline-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-connect-wallet-modal">Get wallet-ready <ArrowUpRight size={14} /></button>}
@@ -1775,7 +1787,7 @@ function MissionHQ() {
                   <a href={`${homeUrl}#generator`} className="lime-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-meme-lab">Open Meme Lab <ArrowUpRight size={14} /></a>
                 </div>
               )}
-             {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This lane is locked for six days and opens only after the official GTA/NFT activation announcement.</p>}
+             {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This lane opens after the official GTA 6 release and JASON/Q5 activation announcement.</p>}
             {missionNotice && <p className="mt-5 text-xs text-[#ddff3f]" role="status">{missionNotice}</p>}
             <div className="mt-7 flex flex-wrap gap-3">
               {selectedMission.status === 'OPEN' && <button type="button" onClick={() => startMission(selectedMission.id)} className="lime-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">{startedMissions.includes(selectedMission.id) ? 'Mission started' : 'Start this mission'} <ArrowDownRight size={15} /></button>}

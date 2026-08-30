@@ -2,6 +2,7 @@ import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
+import { ReplitConnectors } from '@replit/connectors-sdk';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -58,6 +59,127 @@ function readJson(request: IncomingMessage) {
     });
     request.on('error', reject);
   });
+}
+
+type XPost = {
+  id: string;
+  text: string;
+  author_id?: string;
+  created_at?: string;
+  public_metrics?: {
+    like_count?: number;
+    reply_count?: number;
+    retweet_count?: number;
+    quote_count?: number;
+    impression_count?: number;
+  };
+};
+
+type XUser = { id: string; name: string; username: string };
+type XResponse = { data?: XPost[] | XUser; includes?: { users?: XUser[] } };
+type DevNewsItem = {
+  id: string;
+  category: 'Official' | 'Community';
+  date: string;
+  title: string;
+  excerpt: string;
+  detail: string;
+  source: string;
+  sourceUrl: string;
+  color: string;
+  createdAt: string;
+  engagement: number;
+};
+
+const replitConnectors = new ReplitConnectors();
+let replitNewsCache: { expiresAt: number; lastUpdated: string; items: DevNewsItem[] } | null = null;
+
+function isJasonGtaPost(text: string) {
+  return /\bjason\b|\$jason|#jason|@jason_sui__/i.test(text)
+    && /\bgta\b|grand theft auto|open[- ]world|\bsui\b/i.test(text);
+}
+
+function postEngagement(post: XPost) {
+  const metrics = post.public_metrics || {};
+  return (metrics.like_count || 0)
+    + (metrics.reply_count || 0) * 2
+    + (metrics.retweet_count || 0) * 3
+    + (metrics.quote_count || 0) * 2
+    + Math.round((metrics.impression_count || 0) / 1000);
+}
+
+function makeDevNewsItem(post: XPost, category: DevNewsItem['category'], username?: string): DevNewsItem {
+  const createdAt = post.created_at || new Date().toISOString();
+  const compact = post.text.replace(/\s+/g, ' ').trim();
+  return {
+    id: `x-${post.id}`,
+    category,
+    date: new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(createdAt)).toUpperCase(),
+    title: compact.length > 88 ? `${compact.slice(0, 85)}...` : compact,
+    excerpt: compact.length > 180 ? `${compact.slice(0, 177)}...` : compact,
+    detail: category === 'Official'
+      ? 'Published by the official Jason X account. Follow the post for the source thread and current launch context.'
+      : 'Public community post matched to the Jason/GTA/Sui signal. Open the original post to review the author and full context.',
+    source: category === 'Official' ? 'Official X' : 'Jason community on X',
+    sourceUrl: `https://x.com/${username || 'i'}/status/${post.id}`,
+    color: category === 'Official' ? '#ddff3f' : '#67c7ff',
+    createdAt,
+    engagement: postEngagement(post),
+  };
+}
+
+async function readXForReplit(pathname: string, query: Record<string, string>) {
+  const queryString = new URLSearchParams(query).toString();
+  const response = await replitConnectors.proxy('x', `${pathname}?${queryString}`, { method: 'GET' });
+  if (!response.ok) throw new Error(`X API request failed with ${response.status}`);
+  return response.json() as Promise<XResponse>;
+}
+
+async function getReplitNews() {
+  if (replitNewsCache && replitNewsCache.expiresAt > Date.now()) return replitNewsCache;
+
+  const userLookup = await readXForReplit('/2/users/by/username/jason_sui__', {
+    'user.fields': 'name,username',
+  });
+  const officialUser = userLookup.data && !Array.isArray(userLookup.data) ? userLookup.data : null;
+  if (!officialUser) throw new Error('The official Jason X account could not be found');
+
+  const [officialResponse, communityResponse] = await Promise.all([
+    readXForReplit(`/2/users/${officialUser.id}/tweets`, {
+      max_results: '20',
+      exclude: 'retweets,replies',
+      'tweet.fields': 'created_at,public_metrics,author_id',
+    }),
+    readXForReplit('/2/tweets/search/recent', {
+      query: '("$JASON" OR #JASON OR @jason_sui__) (GTA OR "Grand Theft Auto" OR "open world" OR Sui) -is:retweet -is:reply',
+      max_results: '50',
+      sort_order: 'relevancy',
+      'tweet.fields': 'created_at,public_metrics,author_id',
+      expansions: 'author_id',
+      'user.fields': 'name,username',
+    }),
+  ]);
+
+  const officialPosts = (Array.isArray(officialResponse.data) ? officialResponse.data : [])
+    .filter((post) => isJasonGtaPost(post.text))
+    .sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''))
+    .slice(0, 4)
+    .map((post) => makeDevNewsItem(post, 'Official', officialUser.username));
+  const users = new Map((communityResponse.includes?.users || []).map((user) => [user.id, user]));
+  const communityPosts = (Array.isArray(communityResponse.data) ? communityResponse.data : [])
+    .filter((post) => isJasonGtaPost(post.text) && post.author_id !== officialUser.id)
+    .sort((a, b) => postEngagement(b) - postEngagement(a))
+    .slice(0, 4)
+    .map((post) => makeDevNewsItem(post, 'Community', users.get(post.author_id || '')?.username));
+  const items = [...officialPosts, ...communityPosts]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+  replitNewsCache = {
+    expiresAt: Date.now() + 6 * 60 * 60 * 1000,
+    lastUpdated: new Date().toISOString(),
+    items,
+  };
+  return replitNewsCache;
 }
 
 async function generateImage(request: IncomingMessage, response: ServerResponse) {
@@ -132,6 +254,46 @@ const pollinationsDevApi: Plugin = {
   },
 };
 
+const xNewsDevApi: Plugin = {
+  name: 'x-news-dev-api',
+  configureServer(server) {
+    server.middlewares.use('/api/news', async (request, response) => {
+      if (request.method !== 'GET') {
+        response.writeHead(405, { Allow: 'GET' });
+        response.end('Method Not Allowed');
+        return;
+      }
+      try {
+        const news = await getReplitNews();
+        const body = JSON.stringify({
+          items: news.items,
+          lastUpdated: news.lastUpdated,
+          nextRefreshAt: new Date(news.expiresAt).toISOString(),
+        });
+        response.writeHead(200, {
+          'Cache-Control': 'public, max-age=300',
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': Buffer.byteLength(body),
+        });
+        response.end(body);
+      } catch (error) {
+        console.error('X news feed request failed', error);
+        const body = JSON.stringify({
+          error: 'The X news feed is temporarily unavailable.',
+          items: replitNewsCache?.items || [],
+          lastUpdated: replitNewsCache?.lastUpdated || null,
+        });
+        response.writeHead(502, {
+          'Cache-Control': 'no-store',
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': Buffer.byteLength(body),
+        });
+        response.end(body);
+      }
+    });
+  },
+};
+
 export default defineConfig({
   base: basePath,
   plugins: [
@@ -139,6 +301,7 @@ export default defineConfig({
     tailwindcss(),
     runtimeErrorOverlay(),
     pollinationsDevApi,
+    xNewsDevApi,
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
       ? [

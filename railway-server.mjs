@@ -25,6 +25,10 @@ const contentTypes = {
   ".webp": "image/webp",
 };
 
+const officialUsername = "jason_sui__";
+const xNewsCacheTtlMs = 6 * 60 * 60 * 1000;
+let xNewsCache = null;
+
 function sendJson(response, statusCode, data) {
   const body = JSON.stringify(data);
   response.writeHead(statusCode, {
@@ -33,6 +37,127 @@ function sendJson(response, statusCode, data) {
     "Content-Length": Buffer.byteLength(body),
   });
   response.end(body);
+}
+
+function containsJasonGtaSignal(text) {
+  return /\bjason\b|\$jason|#jason|@jason_sui__/i.test(text)
+    && /\bgta\b|grand theft auto|open[- ]world|\bsui\b/i.test(text);
+}
+
+function engagementScore(post) {
+  const metrics = post.public_metrics || {};
+  return (metrics.like_count || 0)
+    + (metrics.reply_count || 0) * 2
+    + (metrics.retweet_count || 0) * 3
+    + (metrics.quote_count || 0) * 2
+    + Math.round((metrics.impression_count || 0) / 1000);
+}
+
+function titleFromText(text) {
+  const compact = text.replace(/\s+/g, " ").trim();
+  return compact.length > 88 ? `${compact.slice(0, 85)}...` : compact;
+}
+
+function excerptFromText(text) {
+  const compact = text.replace(/\s+/g, " ").trim();
+  return compact.length > 180 ? `${compact.slice(0, 177)}...` : compact;
+}
+
+function formatNewsDate(createdAt) {
+  if (!createdAt) return "RECENT POST";
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(createdAt)).toUpperCase();
+}
+
+async function readXForRailway(path, query) {
+  const token = process.env.X_BEARER_TOKEN;
+  if (!token) {
+    throw new Error("X_BEARER_TOKEN is not configured for Railway");
+  }
+
+  const queryString = new URLSearchParams(query).toString();
+  const upstream = await fetch(`https://api.x.com${path}?${queryString}`, {
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!upstream.ok) {
+    throw new Error(`X API request failed with ${upstream.status}`);
+  }
+  return upstream.json();
+}
+
+function toRailwayNewsItem(post, category, username) {
+  const createdAt = post.created_at || new Date().toISOString();
+  const authorPath = username || "i";
+  return {
+    id: `x-${post.id}`,
+    category,
+    date: formatNewsDate(post.created_at),
+    title: titleFromText(post.text),
+    excerpt: excerptFromText(post.text),
+    detail: category === "Official"
+      ? "Published by the official Jason X account. Follow the post for the source thread and current launch context."
+      : "Public community post matched to the Jason/GTA/Sui signal. Open the original post to review the author and full context.",
+    source: category === "Official" ? "Official X" : "Jason community on X",
+    sourceUrl: `https://x.com/${authorPath}/status/${post.id}`,
+    color: category === "Official" ? "#ddff3f" : "#67c7ff",
+    createdAt,
+    engagement: engagementScore(post),
+  };
+}
+
+async function getRailwayNews() {
+  if (xNewsCache && xNewsCache.expiresAt > Date.now()) {
+    return xNewsCache;
+  }
+
+  const userLookup = await readXForRailway(`/2/users/by/username/${officialUsername}`, {
+    "user.fields": "name,username",
+  });
+  const officialUser = userLookup.data;
+  if (!officialUser) throw new Error("The official Jason X account could not be found");
+
+  const [officialResponse, communityResponse] = await Promise.all([
+    readXForRailway(`/2/users/${officialUser.id}/tweets`, {
+      max_results: "20",
+      exclude: "retweets,replies",
+      "tweet.fields": "created_at,public_metrics,author_id",
+    }),
+    readXForRailway("/2/tweets/search/recent", {
+      query: '("$JASON" OR #JASON OR @jason_sui__) (GTA OR "Grand Theft Auto" OR "open world" OR Sui) -is:retweet -is:reply',
+      max_results: "50",
+      sort_order: "relevancy",
+      "tweet.fields": "created_at,public_metrics,author_id",
+      expansions: "author_id",
+      "user.fields": "name,username",
+    }),
+  ]);
+
+  const officialPosts = (Array.isArray(officialResponse.data) ? officialResponse.data : [])
+    .filter((post) => containsJasonGtaSignal(post.text))
+    .sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""))
+    .slice(0, 4)
+    .map((post) => toRailwayNewsItem(post, "Official", officialUser.username));
+  const users = new Map((communityResponse.includes?.users || []).map((user) => [user.id, user]));
+  const communityPosts = (Array.isArray(communityResponse.data) ? communityResponse.data : [])
+    .filter((post) => containsJasonGtaSignal(post.text) && post.author_id !== officialUser.id)
+    .sort((a, b) => engagementScore(b) - engagementScore(a))
+    .slice(0, 4)
+    .map((post) => toRailwayNewsItem(post, "Community", users.get(post.author_id || "")?.username));
+  const items = [...officialPosts, ...communityPosts]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+  xNewsCache = {
+    expiresAt: Date.now() + xNewsCacheTtlMs,
+    lastUpdated: new Date().toISOString(),
+    items,
+  };
+  return xNewsCache;
 }
 
 function readJson(request) {
@@ -150,6 +275,29 @@ function sendFile(response, filePath) {
 
 const server = createServer(async (request, response) => {
   const requestPath = decodeURIComponent((request.url || "/").split("?")[0]);
+  if (requestPath === "/api/news") {
+    if (request.method !== "GET") {
+      response.writeHead(405, { Allow: "GET" });
+      response.end("Method Not Allowed");
+      return;
+    }
+    try {
+      const news = await getRailwayNews();
+      sendJson(response, 200, {
+        items: news.items,
+        lastUpdated: news.lastUpdated,
+        nextRefreshAt: new Date(news.expiresAt).toISOString(),
+      });
+    } catch (error) {
+      console.error("X news feed request failed", error);
+      sendJson(response, 502, {
+        error: "The X news feed is temporarily unavailable.",
+        items: xNewsCache?.items || [],
+        lastUpdated: xNewsCache?.lastUpdated || null,
+      });
+    }
+    return;
+  }
   if (requestPath === "/api/generate-image") {
     await generateImage(request, response);
     return;

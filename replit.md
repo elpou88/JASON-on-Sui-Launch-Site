@@ -51,6 +51,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 ## Gotchas
 
 - The Vite config requires `PORT` and `BASE_PATH`; the managed Replit workflow supplies them.
+- Railway uses the root `railway-server.mjs` for the site and `/api/news`; configure the Railway service variable `X_BEARER_TOKEN` so the server can read the public Jason/GTA X feed.
 - No live game backend, proof review service, or reward contract is present in the imported project yet; do not describe local mission progress as on-chain settlement.
 - Never ask participants for seed phrases or private keys.
 
