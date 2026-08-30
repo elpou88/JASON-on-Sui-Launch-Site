@@ -275,7 +275,21 @@ const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
 const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const homeUrl = import.meta.env.BASE_URL;
 
-const newsItems = [
+type NewsItem = {
+  id: string;
+  category: 'Official' | 'Community';
+  date: string;
+  title: string;
+  excerpt: string;
+  detail: string;
+  source: string;
+  sourceUrl: string;
+  color: string;
+  createdAt?: string;
+  engagement?: number;
+};
+
+const newsItems: NewsItem[] = [
   {
     id: 'telegram-community',
     category: 'Community',
@@ -693,12 +707,49 @@ function MemeLab() {
 
 function NewsFeed() {
   const [activeCategory, setActiveCategory] = useState('All');
+  const [items, setItems] = useState<NewsItem[]>(newsItems);
   const [selectedStory, setSelectedStory] = useState(newsItems[0].id);
-  const categories = ['All', 'Community'];
+  const [lastUpdated, setLastUpdated] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [feedError, setFeedError] = useState('');
+  const categories = ['All', 'Official', 'Community'];
+  const apiUrl = `${import.meta.env.BASE_URL}api/news`;
+
+  const refreshNews = async () => {
+    setRefreshing(true);
+    try {
+      const response = await fetch(apiUrl, { cache: 'no-store' });
+      if (!response.ok) throw new Error('News feed unavailable');
+      const payload = await response.json() as { items?: NewsItem[]; lastUpdated?: string | null };
+      if (payload.items?.length) setItems(payload.items);
+      setLastUpdated(payload.lastUpdated || new Date().toISOString());
+      setFeedError('');
+    } catch {
+      setFeedError('X sync is temporarily unavailable. Showing the last verified dispatch.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshNews();
+    const refreshTimer = window.setInterval(() => void refreshNews(), 6 * 60 * 60 * 1000);
+    return () => window.clearInterval(refreshTimer);
+  }, []);
+
+  useEffect(() => {
+    if (!items.some((item) => item.id === selectedStory)) {
+      setSelectedStory(items[0]?.id || '');
+    }
+  }, [items, selectedStory]);
+
   const visibleNews = activeCategory === 'All'
-    ? newsItems
-    : newsItems.filter((item) => item.category === activeCategory);
-  const activeStory = newsItems.find((item) => item.id === selectedStory) || visibleNews[0];
+    ? items
+    : items.filter((item) => item.category === activeCategory);
+  const activeStory = items.find((item) => item.id === selectedStory) || visibleNews[0] || items[0];
+  const formattedLastUpdated = lastUpdated
+    ? new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' }).format(new Date(lastUpdated))
+    : 'Awaiting X sync';
 
   return (
     <section id="news" className="news-section scroll-mt-24 border-y border-white/10 py-20 sm:py-28" data-testid="section-news">
@@ -707,7 +758,15 @@ function NewsFeed() {
           <div>
             <p className="mono text-[10px] text-[#67c7ff]">04 / Daily dispatch</p>
             <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">LATEST.</span></h2>
-            <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Community news from the official Jason channels only. No mock entries, reposted rumors, or hidden DMs.</p>
+            <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Live posts from the official Jason X account and public community posts about Jason in GTA and Sui. No invented entries or private messages.</p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <span className="mono text-[9px] text-[#ddff3f]">AUTO-SYNC / EVERY 6 HOURS</span>
+              <span className="mono text-[9px] text-[#73878b]">LAST: {formattedLastUpdated}</span>
+              <button type="button" onClick={() => void refreshNews()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={refreshing} data-testid="button-refresh-news">
+                <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} /> {refreshing ? 'Syncing' : 'Refresh'}
+              </button>
+            </div>
+            {feedError && <p className="mt-4 text-xs leading-relaxed text-[#ffb6a8]" role="status" data-testid="status-news-error">{feedError}</p>}
             <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label="News categories">
               {categories.map((category) => (
                 <button
@@ -717,7 +776,7 @@ function NewsFeed() {
                   aria-selected={activeCategory === category}
                   onClick={() => {
                     setActiveCategory(category);
-                    const firstStory = category === 'All' ? newsItems[0] : newsItems.find((item) => item.category === category);
+                    const firstStory = category === 'All' ? items[0] : items.find((item) => item.category === category);
                     if (firstStory) setSelectedStory(firstStory.id);
                   }}
                   className={`border px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] transition-colors ${activeCategory === category ? 'border-[#67c7ff] bg-[#67c7ff] text-[#050817]' : 'border-white/20 text-[#a8b2d0] hover:border-[#67c7ff] hover:text-[#67c7ff]'}`}
@@ -742,24 +801,28 @@ function NewsFeed() {
           </div>
         </div>
         <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {visibleNews.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSelectedStory(item.id)}
-              className={`news-card text-left ${selectedStory === item.id ? 'news-card-active' : ''}`}
-              data-testid={`card-news-${item.id}`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="mono text-[8px]" style={{ color: item.color }}>{item.category}</span>
-                <ArrowUpRight size={14} style={{ color: item.color }} />
+          {visibleNews.length ? visibleNews.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSelectedStory(item.id)}
+                className={`news-card text-left ${selectedStory === item.id ? 'news-card-active' : ''}`}
+                data-testid={`card-news-${item.id}`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="mono text-[8px]" style={{ color: item.color }}>{item.category}</span>
+                  <ArrowUpRight size={14} style={{ color: item.color }} />
+                </div>
+                <span className="mono mt-5 block text-[8px] text-[#73878b]">{item.date}</span>
+                <h3 className="mt-3 text-lg leading-tight text-[#f7f8ff]">{item.title}</h3>
+                <p className="mt-4 line-clamp-3 text-xs leading-relaxed text-[#9eadaf]">{item.excerpt}</p>
+                <span className="mono mt-5 block text-[8px] text-[#67c7ff]">{item.source}</span>
+              </button>
+            )) : (
+              <div className="border border-white/10 p-5 text-sm leading-relaxed text-[#9eadaf] sm:col-span-2 lg:col-span-4">
+                No verified Jason/GTA posts matched this lane yet. Check back after the next X sync.
               </div>
-              <span className="mono mt-5 block text-[8px] text-[#73878b]">{item.date}</span>
-              <h3 className="mt-3 text-lg leading-tight text-[#f7f8ff]">{item.title}</h3>
-              <p className="mt-4 line-clamp-3 text-xs leading-relaxed text-[#9eadaf]">{item.excerpt}</p>
-               <span className="mono mt-5 block text-[8px] text-[#67c7ff]">{item.source}</span>
-            </button>
-          ))}
+            )}
         </div>
       </div>
     </section>
