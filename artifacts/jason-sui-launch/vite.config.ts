@@ -211,14 +211,38 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
       return;
     }
 
-    const inferenceEndpoints = [
-      'https://router.huggingface.co/hf-inference/models/krea/Krea-2-Turbo',
-      'https://router.huggingface.co/nscale/models/black-forest-labs/FLUX.1-schnell',
-      'https://router.huggingface.co/hf-inference/models/stabilityai/stable-diffusion-3.5-medium-diffusers',
-      'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell',
+    const inferenceCandidates = [
+      {
+        endpoint: 'https://router.huggingface.co/hf-inference/models/krea/Krea-2-Turbo',
+        body: {
+          inputs: prompt,
+          parameters: { width: 1024, height: 1024, num_inference_steps: 8, guidance_scale: 0 },
+        },
+      },
+      {
+        endpoint: 'https://router.huggingface.co/fal-ai/fal-ai/flux/dev',
+        body: {
+          prompt,
+          image_size: 'square_hd',
+          num_inference_steps: 8,
+          guidance_scale: 3.5,
+          num_images: 1,
+        },
+      },
+      {
+        endpoint: 'https://router.huggingface.co/nscale/v1/images/generations',
+        body: {
+          prompt,
+          model: 'black-forest-labs/FLUX.1-schnell',
+          width: 1024,
+          height: 1024,
+          response_format: 'b64_json',
+        },
+      },
     ];
     let lastError = 'Hosted Krea inference is not available.';
-    for (const endpoint of inferenceEndpoints) {
+    for (const candidate of inferenceCandidates) {
+      const { endpoint } = candidate;
       try {
         const upstream = await fetch(endpoint, {
           method: 'POST',
@@ -227,20 +251,49 @@ async function generateImage(request: IncomingMessage, response: ServerResponse)
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            inputs: prompt,
-            parameters: { width: 1024, height: 1024, num_inference_steps: 8, guidance_scale: 0 },
-          }),
+          body: JSON.stringify(candidate.body),
         });
         if (upstream.ok) {
-          const image = Buffer.from(await upstream.arrayBuffer());
-          response.writeHead(200, {
-            'Cache-Control': 'no-store',
-            'Content-Type': upstream.headers.get('content-type') || 'image/jpeg',
-            'Content-Length': image.length,
-          });
-          response.end(image);
-          return;
+          const contentType = upstream.headers.get('content-type') || '';
+          if (contentType.startsWith('image/')) {
+            const image = Buffer.from(await upstream.arrayBuffer());
+            response.writeHead(200, {
+              'Cache-Control': 'no-store',
+              'Content-Type': contentType,
+              'Content-Length': image.length,
+            });
+            response.end(image);
+            return;
+          }
+
+          const result = JSON.parse(await upstream.text());
+          const base64Image = result?.data?.[0]?.b64_json;
+          const imageUrl = result?.images?.[0]?.url || result?.output?.[0];
+          if (typeof base64Image === 'string') {
+            const image = Buffer.from(base64Image, 'base64');
+            response.writeHead(200, {
+              'Cache-Control': 'no-store',
+              'Content-Type': 'image/jpeg',
+              'Content-Length': image.length,
+            });
+            response.end(image);
+            return;
+          }
+          if (typeof imageUrl === 'string') {
+            const imageResponse = await fetch(imageUrl);
+            if (imageResponse.ok) {
+              const image = Buffer.from(await imageResponse.arrayBuffer());
+              response.writeHead(200, {
+                'Cache-Control': 'no-store',
+                'Content-Type': imageResponse.headers.get('content-type') || 'image/jpeg',
+                'Content-Length': image.length,
+              });
+              response.end(image);
+              return;
+            }
+          }
+          lastError = `${endpoint} returned a response without image data.`;
+          continue;
         }
         const responseText = await upstream.text().catch(() => '');
         try {
