@@ -527,17 +527,37 @@ function MemeLab() {
   const generateScene = async () => {
     if (isGenerating) return;
     const scene = scenePrompt.trim() || 'smoking outside a neon Vice City convenience store at night';
+    const cleanedScene = scene.replace(/^jason\s+/i, '').trim();
+    const lowerScene = cleanedScene.toLowerCase();
+    const hasBallRequest = /\b(ball|football|soccer|basketball|rugby|tennis)\b/.test(lowerScene);
+    const hasNudityRequest = /\b(naked|nude|nudity|topless)\b/.test(lowerScene);
+    const continuityGuard = [
+      'continuity lock: Jason must be clearly visible as the same recognizable character, exactly once, fully clothed in his locked outfit',
+      !hasBallRequest ? 'do not add any ball, sports equipment, or sports action because none was requested' : '',
+      !hasNudityRequest ? 'do not make Jason naked, shirtless, or missing clothing' : '',
+      'do not replace Jason with a generic unknown man',
+    ].filter(Boolean).join('; ');
     const fallbackPrompt = [
       'A polished AAA open-world crime game screenshot inspired by Grand Theft Auto VI, set in Vice City',
       'the recurring protagonist Jason: tan athletic white male in his early 30s, square jaw, short dark-blond hair mostly hidden under a black baseball cap worn backwards, dark aviator sunglasses, light stubble, white sleeveless tank top, thick silver chain, black jacket slung over one shoulder',
       describeSceneAction(scene),
+      `the user's complete scene request must be respected: ${cleanedScene}`,
+      continuityGuard,
       "keep Jason's face, backwards cap, sunglasses, tank top, chain, and jacket consistent; only change the requested action and location",
       "make the requested action obvious with the correct pose, hands, props, and body position; for soccer use exactly one ball only, never put the ball in Jason's hands, and show no extra balls anywhere; the scene must be more important than a portrait",
       'wide cinematic in-game composition, full body or three-quarter body, sharp Jason in the foreground with a clearly visible Vice City background',
       'GTA-style Vice City atmosphere: saturated magenta and cyan neon, warm sunset or night lighting, palm trees, wet asphalt, Miami skyline, coastal roads, sports cars, gas stations, clubs, or city architecture appropriate to the request',
       'realistic game-rendered character and environment, dramatic lighting, crisp details, cinematic depth, not generic stock photography',
-      'no words, captions, typography, readable signs, logos, watermark, user interface, extra soccer balls, two balls, ball in hands, holding a ball, juggling, goalkeeper pose, basketball, American football, unsafe driving pose, helicopter standing pose, explicit sexual activity, minors, jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, or blurry empty background',
+      `no words, captions, typography, readable signs, logos, watermark, user interface, extra soccer balls, two balls, ball in hands, holding a ball, juggling, goalkeeper pose, basketball, American football, unsafe driving pose, helicopter standing pose, explicit sexual activity, minors, ${!hasBallRequest ? 'any ball or sports equipment, ' : ''}jersey, shoulder holster, collared shirt, generic unrelated athlete, different character, naked Jason, shirtless Jason, missing clothing, or blurry empty background`,
     ].join(', ');
+    const negativePrompt = [
+      'duplicate Jason',
+      'generic unknown man',
+      'naked Jason',
+      'shirtless Jason',
+      'missing clothing',
+      !hasBallRequest ? 'ball, soccer ball, basketball, sports equipment' : '',
+    ].filter(Boolean).join(', ');
     setIsGenerating(true);
     setNotice('Generating Jason scene…');
     try {
@@ -561,7 +581,7 @@ function MemeLab() {
       });
       showNotice('Jason scene generated — no words added.');
     } catch (error) {
-      const fallback = `https://image.pollinations.ai/prompt/${encodeURIComponent(fallbackPrompt)}?width=1024&height=1024&nologo=true&model=flux&enhance=true&seed=${Math.floor(Math.random() * 1_000_000)}`;
+      const fallback = `https://image.pollinations.ai/prompt/${encodeURIComponent(fallbackPrompt)}?width=1024&height=1024&nologo=true&model=flux&enhance=true&negative_prompt=${encodeURIComponent(negativePrompt)}&seed=${Math.floor(Math.random() * 1_000_000)}`;
       setGeneratedArtwork({
         label: 'GENERATED JASON',
         title: scenePrompt.trim() || 'Jason in Vice City',
