@@ -230,11 +230,18 @@ async function generateImage(request, response) {
     return;
   }
 
-  const prompt = typeof payload.prompt === "string" ? payload.prompt.trim() : "";
-  if (!prompt || prompt.length > 1_200) {
+  const requestedPrompt = typeof payload.prompt === "string" ? payload.prompt.trim() : "";
+  if (!requestedPrompt || requestedPrompt.length > 1_200) {
     sendJson(response, 400, { error: "Please provide a scene description." });
     return;
   }
+  const prompt = [
+    "Jason Duval from Rockstar Games' Grand Theft Auto VI, the recognizable white male GTA VI protagonist",
+    "tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness",
+    requestedPrompt,
+    "cinematic open-world video game screenshot, natural pose",
+    "no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person",
+  ].join(", ");
 
   const model = payload.model === "krea-2-turbo" ? "krea-2-turbo" : "pollinations";
   if (model === "krea-2-turbo") {

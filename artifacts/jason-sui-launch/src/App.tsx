@@ -483,11 +483,11 @@ function MemeLab() {
     if (isGenerating) return;
     const scene = scenePrompt.trim() || 'smoking outside a neon Vice City convenience store at night';
     const prompt = [
-      'Jason from Grand Theft Auto VI, the recognizable GTA VI protagonist',
-      'white male with auburn hair and light stubble, teal shirt',
+      'Jason Duval from Rockstar Games Grand Theft Auto VI, the recognizable white male GTA VI protagonist',
+      'tousled light brown hair, short beard and light stubble, strong jawline, realistic character likeness',
       scene,
       'realistic cinematic open-world video game screenshot, natural pose, visible cigarette smoke',
-      'no words, no captions, no typography, no signs, no logos, no watermark, no user interface',
+      'no words, no captions, no typography, no signs, no logos, no watermark, no user interface, no generic unrelated person',
     ].join(', ');
     setIsGenerating(true);
     setNotice('Generating Jason scene…');
