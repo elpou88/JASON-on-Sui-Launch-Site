@@ -52,7 +52,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 
 - The Vite config requires `PORT` and `BASE_PATH`; the managed Replit workflow supplies them.
 - Railway uses the root `railway-server.mjs` for the site and `/api/news`; configure an X bearer token under `X_BEARER_TOKEN`, `TWITTER_BEARER_TOKEN`, `X_API_BEARER_TOKEN`, `TWITTER_ACCESS_TOKEN`, or `X_ACCESS_TOKEN`, or provide `TWITTER_API_KEY` plus `TWITTER_API_SECRET` so the server can exchange them for an app-only token (then redeploy so the server receives the variables).
-- Image generation tries hosted Hugging Face providers, then falls back to the no-key image route; `HUGGINGFACE_API_TOKEN` is required for the hosted attempt.
+- Image generation requires `HUGGINGFACE_API_TOKEN`/`HF_TOKEN` and uses Hugging Face FLUX; provider failures are returned instead of silently falling back to a generic image route.
 - Admin manual dispatches accept a direct public image URL; it is saved with the post and overrides any media resolved from the X post link.
 - No live game backend, proof review service, or reward contract is present in the imported project yet; do not describe local mission progress as on-chain settlement.
 - Never ask participants for seed phrases or private keys.

@@ -514,9 +514,11 @@ async function generateImage(request, response) {
   ].join(", ");
 
   const token = process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN;
-  const useHostedImage = payload.model !== "pollinations" && Boolean(token);
-  if (useHostedImage) {
-    const inferenceCandidates = [
+  if (!token) {
+    sendJson(response, 503, { error: "Hugging Face image generation is not configured on this server." });
+    return;
+  }
+  const inferenceCandidates = [
       {
         endpoint: "https://router.huggingface.co/fal-ai/fal-ai/flux/dev",
         body: {
@@ -537,9 +539,9 @@ async function generateImage(request, response) {
           response_format: "b64_json",
         },
       },
-    ];
-    let lastError = "Hosted Hugging Face image generation is not available.";
-    for (const candidate of inferenceCandidates) {
+  ];
+  let lastError = "Hugging Face image generation is not available.";
+  for (const candidate of inferenceCandidates) {
       const { endpoint } = candidate;
       try {
         const upstream = await fetch(endpoint, {
@@ -604,9 +606,9 @@ async function generateImage(request, response) {
         lastError = `${endpoint} could not be reached.`;
       }
     }
-
-    console.warn(`Hosted image generation unavailable; using free fallback: ${lastError}`);
-  }
+  console.error(`Hugging Face image generation failed: ${lastError}`);
+  sendJson(response, 502, { error: "Hugging Face could not generate this Jason scene.", details: lastError });
+  return;
 
   const query = new URLSearchParams({
     width: "1024",

@@ -1,11 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import jasonCharacterReference from '@assets/image_1788105509304.png';
-import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
-import jasonCrewSignal from '@assets/generated_images/jason-crew-signal.png';
-import jasonNightDrive from '@assets/image_1788111176790.png';
 import jasonTrenches from '@assets/image_1788112594280.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -436,12 +433,13 @@ type MemeArtwork = {
   className: string;
 };
 
-const artworkDeck: MemeArtwork[] = [
-  { label: 'SUI TRENCHES', title: 'Sui trenches', note: 'landed in the trenches', image: jasonTrenches, className: 'meme-art-signal' },
-  { label: 'NIGHT DRIVE', title: 'Night drive', note: 'neon route', image: jasonNightDrive, className: 'meme-art-night' },
-  { label: 'CASE FILE', title: 'Case file', note: 'evidence locker', image: jasonCaseFile, className: 'meme-art-case' },
-  { label: 'CREW SIGNAL', title: 'Crew signal', note: 'open channel', image: jasonCrewSignal, className: 'meme-art-signal' },
-];
+const defaultArtwork: MemeArtwork = {
+  label: 'SUI TRENCHES',
+  title: 'Sui trenches',
+  note: 'landed in the trenches',
+  image: jasonTrenches,
+  className: 'meme-art-signal',
+};
 
 const storyBeginnings = [
   'At 2:17 a.m., Jason parked beneath the pink glow of the Vice City overpass and checked the Sui wallet on his burner phone.',
@@ -493,7 +491,6 @@ const storyVariants = storyBeginnings.flatMap((beginning, beginningIndex) =>
 
 function MemeLab() {
   const [notice, setNotice] = useState('');
-  const [artworkIndex, setArtworkIndex] = useState(0);
   const [generatedArtwork, setGeneratedArtwork] = useState<MemeArtwork | null>(null);
   const [scenePrompt, setScenePrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -502,7 +499,7 @@ function MemeLab() {
   const generationController = useRef<AbortController | null>(null);
   const [story, setStory] = useState(storyVariants[0].text);
   const usedStoryKeys = useRef(new Set<string>([storyVariants[0].key]));
-  const activeArtwork = generatedArtwork || artworkDeck[artworkIndex];
+  const activeArtwork = generatedArtwork || defaultArtwork;
 
   useEffect(() => () => {
     generationController.current?.abort();
@@ -532,16 +529,6 @@ function MemeLab() {
     } catch {
       showNotice('Copy was blocked. Select the story to copy it.');
     }
-  };
-  const clearGeneratedArtwork = () => setGeneratedArtwork(null);
-  const cycleArtwork = (direction: number) => {
-    clearGeneratedArtwork();
-    setArtworkIndex((current) => (current + direction + artworkDeck.length) % artworkDeck.length);
-  };
-  const randomArtwork = () => {
-    clearGeneratedArtwork();
-    setArtworkIndex(Math.floor(Math.random() * artworkDeck.length));
-    showNotice('Artwork frame shuffled.');
   };
   const generateScene = async () => {
     if (isGenerating) return;
@@ -589,23 +576,6 @@ function MemeLab() {
       }
     }
   };
-  const downloadArtwork = async () => {
-    try {
-      const response = await fetch(activeArtwork.image);
-      if (!response.ok) throw new Error('Artwork unavailable');
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.download = 'jason-gta-scene.jpg';
-      link.href = url;
-      link.click();
-      URL.revokeObjectURL(url);
-      showNotice('Original image downloaded with no text overlay.');
-    } catch {
-      showNotice('Download could not load this image. Try again after it appears.');
-    };
-  };
-
   return (
     <section id="generator" className="meme-lab scroll-mt-24 border-y border-white/10 py-20 sm:py-28" data-testid="section-generator">
       <div className="meme-lab-grid absolute inset-0 -z-10" />
@@ -630,7 +600,7 @@ function MemeLab() {
           <div className="meme-preview-shell">
             <div className="meme-preview-meta flex items-center justify-between gap-4 border-b border-white/15 px-4 py-3 sm:px-5">
               <span className="flex items-center gap-2"><Radio size={14} className="text-[#ddff3f]" /><span className="mono text-[9px] text-[#c7cbe1]">LIVE FRAME / {activeArtwork.label}</span></span>
-              <span className="mono text-[9px] text-[#73878b]">JASON_MEME_0{artworkIndex + 1}</span>
+              <span className="mono text-[9px] text-[#73878b]">JASON_MEME_01</span>
             </div>
              <div className={`meme-stage ${activeArtwork.className}`} data-testid="meme-live-preview">
                <img
@@ -638,7 +608,7 @@ function MemeLab() {
                  src={activeArtwork.image}
                   alt={`${activeArtwork.title} — Jason from GTA`}
                  className="meme-stage-image"
-                 data-testid={`img-meme-artwork-${artworkIndex}`}
+                  data-testid="img-meme-artwork"
                   aria-busy={isGenerating}
                  onError={() => {
                    if (generatedArtwork?.image === activeArtwork.image) {
@@ -653,15 +623,6 @@ function MemeLab() {
               <div>
                 <span className="mono text-[9px] text-[#ff6955]">{activeArtwork.label}</span>
                 <p className="mt-1 text-sm text-[#f5efd9]">{activeArtwork.title} <span className="text-[#73878b]">/ {activeArtwork.note}</span></p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => cycleArtwork(-1)} className="meme-icon-button" aria-label="Previous Jason artwork" data-testid="button-previous-meme-artwork"><ChevronLeft size={17} /></button>
-                <div className="flex items-center gap-1.5 px-1" aria-label="Artwork selector">
-                  {artworkDeck.map((artwork, index) => (
-                   <button type="button" key={artwork.title} onClick={() => { clearGeneratedArtwork(); setArtworkIndex(index); }} className={`meme-dot ${!generatedArtwork && index === artworkIndex ? 'meme-dot-active' : ''}`} aria-label={`Use ${artwork.title} artwork`} data-testid={`button-meme-artwork-${index}`} />
-                  ))}
-                </div>
-                <button type="button" onClick={() => cycleArtwork(1)} className="meme-icon-button" aria-label="Next Jason artwork" data-testid="button-next-meme-artwork"><ChevronRight size={17} /></button>
               </div>
             </div>
           </div>
@@ -706,26 +667,8 @@ function MemeLab() {
                </button>
             </div>
              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Add a short action or a detailed scene—up to 12,000 characters. The generator keeps the full request in view.</p>
-             <div className="mt-7 border-t border-white/10 pt-6">
-              <div className="flex items-center justify-between gap-4">
-                <span className="mono text-[9px] text-[#73878b]">Artwork deck</span>
-                <button type="button" onClick={randomArtwork} className="meme-text-button flex items-center gap-2 text-[10px] uppercase tracking-[.13em]" data-testid="button-random-artwork"><RefreshCw size={13} /> Shuffle frame</button>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {artworkDeck.map((artwork, index) => (
-                   <button type="button" key={artwork.title} onClick={() => { clearGeneratedArtwork(); setArtworkIndex(index); }} className={`meme-art-choice ${!generatedArtwork && index === artworkIndex ? 'meme-art-choice-active' : ''}`} data-testid={`button-artwork-choice-${index}`}>
-                    <span className="mono text-[8px]">{String(index + 1).padStart(2, '0')}</span>
-                    <span className="mt-2 block text-left text-xs">{artwork.title}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="mt-7 flex flex-wrap gap-2">
-               <button type="button" onClick={downloadArtwork} className="lime-button inline-flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-download-artwork"><Download size={15} /> Download clean image</button>
-            </div>
              {notice && <p className="mt-4 text-xs text-[#ddff3f]" role="status" data-testid="status-meme-lab">{notice}</p>}
              {generationError && <p className="mt-2 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-meme-generation-error">{generationError}</p>}
-              <p className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#a8b2d0]">Your words control the action and setting. The generator keeps Jason’s reference look and the GTA-style Vice City world locked in.</p>
           </div>
         </div>
          <div className="story-generator mt-12 border border-white/15 p-5 sm:p-8" data-testid="story-generator">
