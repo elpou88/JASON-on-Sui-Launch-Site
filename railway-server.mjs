@@ -3,6 +3,9 @@ import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAdminPassword } from "./admin-auth.mjs";
+import { createManualNewsId, loadManualNews, saveManualNews } from "./manual-news-store.mjs";
+import { resolveTwitterPost } from "./twitter-post.mjs";
 
 const publicDir = resolve(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -44,12 +47,13 @@ const xTokenEnvNames = [...xBearerTokenEnvNames, ...xAccessTokenEnvNames];
 let xAppTokenCache = null;
 let xNewsCache = null;
 
-function sendJson(response, statusCode, data) {
+function sendJson(response, statusCode, data, extraHeaders = {}) {
   const body = JSON.stringify(data);
   response.writeHead(statusCode, {
     "Cache-Control": "no-store",
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(body),
+    ...extraHeaders,
   });
   response.end(body);
 }
@@ -85,6 +89,146 @@ function formatNewsDate(createdAt) {
     day: "numeric",
     year: "numeric",
   }).format(new Date(createdAt)).toUpperCase();
+}
+
+const manualNewsColors = {
+  Official: "#ddff3f",
+  Community: "#67c7ff",
+};
+
+function textValue(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+async function manualNewsFromPayload(payload, existing) {
+  const input = payload && typeof payload === "object" ? payload : {};
+  const typedTitle = textValue(input.title);
+  const typedExcerpt = textValue(input.excerpt);
+  const sourceUrl = textValue(input.sourceUrl);
+  if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) {
+    throw new Error("Source URL must start with http:// or https://.");
+  }
+  const resolvedPost = sourceUrl && (!typedTitle || !typedExcerpt) ? await resolveTwitterPost(sourceUrl) : null;
+  const title = typedTitle || resolvedPost?.title || "";
+  const excerpt = typedExcerpt || resolvedPost?.text || "";
+  if (!title || !excerpt) {
+    throw new Error("Paste a public X/Twitter post link, or enter both a headline and post text.");
+  }
+  if (title.length > 160 || excerpt.length > 4000) {
+    throw new Error("The headline or full post text is too long.");
+  }
+  const createdAt = existing?.createdAt || resolvedPost?.createdAt || new Date().toISOString();
+  const category = input.category === "Community" ? "Community" : "Official";
+  return {
+    id: existing?.id || createManualNewsId(),
+    category,
+    date: formatNewsDate(createdAt),
+    title,
+    excerpt,
+    detail: textValue(input.detail).slice(0, 1000) || (resolvedPost ? `Full post pulled from ${resolvedPost.author}.` : "Published manually by the Jason City dispatch desk."),
+    source: textValue(input.source).slice(0, 80) || resolvedPost?.author || "Manual dispatch",
+    sourceUrl,
+    color: manualNewsColors[category],
+    createdAt,
+    engagement: 0,
+  };
+}
+
+function mergeNewsItems(manualItems, xItems = []) {
+  return [...manualItems, ...xItems].sort((left, right) => Date.parse(right.createdAt || "") - Date.parse(left.createdAt || ""));
+}
+
+async function handleAdminApi(request, response, requestPath) {
+  if (requestPath === "/api/admin/login") {
+    if (request.method !== "POST") {
+      response.writeHead(405, { Allow: "POST" });
+      response.end("Method Not Allowed");
+      return true;
+    }
+    let payload;
+    try {
+      payload = await readJson(request);
+    } catch (error) {
+      sendJson(response, 400, { error: error instanceof Error ? error.message : "Invalid request." });
+      return true;
+    }
+    const result = verifyAdminPassword(payload?.password);
+    if (!result.configured) {
+      sendJson(response, 503, { error: "Admin is not configured. Add ADMIN_PASSWORD to this Railway service, then redeploy." });
+      return true;
+    }
+    if (!result.ok) {
+      sendJson(response, 401, { error: "That admin password is not correct." });
+      return true;
+    }
+    sendJson(response, 200, { ok: true }, { "Set-Cookie": adminSessionCookie(request) });
+    return true;
+  }
+
+  if (requestPath === "/api/admin/logout") {
+    if (request.method !== "POST") {
+      response.writeHead(405, { Allow: "POST" });
+      response.end("Method Not Allowed");
+      return true;
+    }
+    sendJson(response, 200, { ok: true }, { "Set-Cookie": expiredAdminSessionCookie() });
+    return true;
+  }
+
+  if (!requestPath.startsWith("/api/admin/posts")) return false;
+  if (!isAdminRequest(request)) {
+    sendJson(response, 401, { error: "Admin login required." });
+    return true;
+  }
+
+  const collectionPath = requestPath === "/api/admin/posts";
+  const postId = collectionPath ? "" : decodeURIComponent(requestPath.slice("/api/admin/posts/".length));
+  const items = await loadManualNews();
+
+  if (request.method === "GET" && collectionPath) {
+    sendJson(response, 200, { items });
+    return true;
+  }
+
+  if (request.method === "POST" && collectionPath) {
+    try {
+      const item = await manualNewsFromPayload(await readJson(request));
+      await saveManualNews([item, ...items]);
+      sendJson(response, 201, { item });
+    } catch (error) {
+      sendJson(response, 400, { error: error instanceof Error ? error.message : "Could not publish the post." });
+    }
+    return true;
+  }
+
+  const itemIndex = items.findIndex((item) => item.id === postId);
+  if (itemIndex < 0) {
+    sendJson(response, 404, { error: "Manual post not found." });
+    return true;
+  }
+
+  if (request.method === "PUT" || request.method === "PATCH") {
+    try {
+      const item = await manualNewsFromPayload(await readJson(request), items[itemIndex]);
+      const nextItems = [...items];
+      nextItems[itemIndex] = item;
+      await saveManualNews(nextItems);
+      sendJson(response, 200, { item });
+    } catch (error) {
+      sendJson(response, 400, { error: error instanceof Error ? error.message : "Could not update the post." });
+    }
+    return true;
+  }
+
+  if (request.method === "DELETE") {
+    await saveManualNews(items.filter((item) => item.id !== postId));
+    sendJson(response, 200, { ok: true });
+    return true;
+  }
+
+  response.writeHead(405, { Allow: "GET, PUT, PATCH, DELETE" });
+  response.end("Method Not Allowed");
+  return true;
 }
 
 function readEnv(name) {
@@ -473,25 +617,38 @@ function sendFile(response, filePath) {
 
 const server = createServer(async (request, response) => {
   const requestPath = decodeURIComponent((request.url || "/").split("?")[0]);
+  if (await handleAdminApi(request, response, requestPath)) {
+    return;
+  }
   if (requestPath === "/api/news") {
     if (request.method !== "GET") {
       response.writeHead(405, { Allow: "GET" });
       response.end("Method Not Allowed");
       return;
     }
+    const manualItems = await loadManualNews();
     try {
       const news = await getRailwayNews();
       sendJson(response, 200, {
-        items: news.items,
+        items: mergeNewsItems(manualItems, news.items),
         lastUpdated: news.lastUpdated,
         nextRefreshAt: new Date(news.expiresAt).toISOString(),
       });
     } catch (error) {
       console.error("X news feed request failed", error);
+      if (manualItems.length) {
+        sendJson(response, 200, {
+          items: manualItems,
+          lastUpdated: manualItems[0]?.createdAt || null,
+          nextRefreshAt: new Date(Date.now() + xNewsCacheTtlMs).toISOString(),
+          sourceStatus: "manual",
+        });
+        return;
+      }
       sendJson(response, 502, {
         error: "The X news feed is temporarily unavailable.",
         details: error instanceof Error ? error.message : "Unknown X API error",
-        items: xNewsCache?.items || [],
+        items: mergeNewsItems(manualItems, xNewsCache?.items || []),
         lastUpdated: xNewsCache?.lastUpdated || null,
       });
     }

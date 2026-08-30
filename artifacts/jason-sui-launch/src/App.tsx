@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, CarFront, ChevronDown, ChevronLeft, ChevronRight, Check, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, Menu, Radio, RefreshCw, Send, Share2, ShieldAlert, Sparkles, Trophy, Users, X, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, Disc3, Download, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import jasonCharacterReference from '@assets/image_1788105509304.png';
 import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
@@ -288,6 +288,24 @@ type NewsItem = {
   color: string;
   createdAt?: string;
   engagement?: number;
+};
+
+type AdminDraft = {
+  title: string;
+  category: 'Official' | 'Community';
+  excerpt: string;
+  detail: string;
+  source: string;
+  sourceUrl: string;
+};
+
+const emptyAdminDraft: AdminDraft = {
+  title: '',
+  category: 'Official',
+  excerpt: '',
+  detail: '',
+  source: 'Manual dispatch',
+  sourceUrl: '',
 };
 
 const newsItems: NewsItem[] = [
@@ -812,17 +830,23 @@ function NewsFeed() {
               ))}
             </div>
           </div>
-          <div className="news-feature border border-[#67c7ff]/35 bg-[#0b1230] p-6 sm:p-8" aria-live="polite">
+          <div className={`news-feature border border-[#67c7ff]/35 bg-[#0b1230] p-6 sm:p-8 ${activeStory?.id.startsWith('manual-') ? 'news-feature-manual' : ''}`} aria-live="polite">
             <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-5">
-              <span className="flex items-center gap-2"><span className="status-dot h-2 w-2 rounded-full" style={{ backgroundColor: activeStory?.color || '#67c7ff' }} /><span className="mono text-[9px]" style={{ color: activeStory?.color }}>{activeStory?.category} / FEATURED</span></span>
-              <span className="mono text-[9px] text-[#73878b]">{activeStory?.date}</span>
+              <span className="flex items-center gap-2"><span className="status-dot h-2 w-2 rounded-full" style={{ backgroundColor: activeStory?.color || '#67c7ff' }} /><span className="mono text-[9px]" style={{ color: activeStory?.color }}>{activeStory?.id.startsWith('manual-') ? 'MANUAL / LIVE' : `${activeStory?.category} / FEATURED`}</span></span>
+              <span className="mono text-[9px] text-[#73878b]">{activeStory?.id.startsWith('manual-') ? 'LIVE FROM DESK' : activeStory?.date}</span>
             </div>
             <h3 className="display mt-7 text-5xl leading-[.88] text-[#f7f8ff] sm:text-6xl">{activeStory?.title}</h3>
-            <p className="mt-5 text-base leading-relaxed text-[#d8daeb]">{activeStory?.excerpt}</p>
+            <p className="news-feature-copy mt-5 whitespace-pre-wrap text-base leading-relaxed text-[#d8daeb]">{activeStory?.excerpt}</p>
             <div className="mt-6 border-l-2 p-4 text-sm leading-relaxed text-[#a8b2d0]" style={{ borderColor: activeStory?.color }}>{activeStory?.detail}</div>
-            <a href={activeStory?.sourceUrl} target="_blank" rel="noreferrer" className="outline-button mt-7 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">
-              Open {activeStory?.source} <ArrowUpRight size={14} />
-            </a>
+            <div className="news-feature-source mt-6 flex flex-wrap items-center justify-between gap-3">
+              <span className="mono text-[8px] text-[#73878b]">{activeStory?.source} / {activeStory?.date}</span>
+              {activeStory?.id.startsWith('manual-') && <span className="mono text-[8px] text-[#ff2dbd]">SUI CITY SIGNAL VERIFIED</span>}
+            </div>
+            {activeStory?.sourceUrl && (
+              <a href={activeStory.sourceUrl} target="_blank" rel="noreferrer" className="outline-button mt-7 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">
+                Open {activeStory.source} <ArrowUpRight size={14} />
+              </a>
+            )}
           </div>
         </div>
         <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -831,17 +855,17 @@ function NewsFeed() {
                 key={item.id}
                 type="button"
                 onClick={() => setSelectedStory(item.id)}
-                className={`news-card text-left ${selectedStory === item.id ? 'news-card-active' : ''}`}
+                 className={`news-card text-left ${selectedStory === item.id ? 'news-card-active' : ''} ${item.id.startsWith('manual-') ? 'news-card-manual' : ''}`}
                 data-testid={`card-news-${item.id}`}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="mono text-[8px]" style={{ color: item.color }}>{item.category}</span>
+                   <span className="mono text-[8px]" style={{ color: item.color }}>{item.id.startsWith('manual-') ? 'Manual dispatch' : item.category}</span>
                   <ArrowUpRight size={14} style={{ color: item.color }} />
                 </div>
                 <span className="mono mt-5 block text-[8px] text-[#73878b]">{item.date}</span>
                 <h3 className="mt-3 text-lg leading-tight text-[#f7f8ff]">{item.title}</h3>
                 <p className="mt-4 line-clamp-3 text-xs leading-relaxed text-[#9eadaf]">{item.excerpt}</p>
-                <span className="mono mt-5 block text-[8px] text-[#67c7ff]">{item.source}</span>
+                 <span className="news-card-source mono mt-5 block text-[8px] text-[#67c7ff]">{item.source} {item.id.startsWith('manual-') ? '/ LIVE' : ''}</span>
               </button>
             )) : (
               <div className="border border-white/10 p-5 text-sm leading-relaxed text-[#9eadaf] sm:col-span-2 lg:col-span-4">
@@ -851,6 +875,249 @@ function NewsFeed() {
         </div>
       </div>
     </section>
+  );
+}
+
+function AdminPage() {
+  const adminApiUrl = `${import.meta.env.BASE_URL}api/admin`;
+  const [isReady, setIsReady] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [password, setPassword] = useState('');
+  const [items, setItems] = useState<NewsItem[]>([]);
+  const [draft, setDraft] = useState<AdminDraft>(emptyAdminDraft);
+  const [editingId, setEditingId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const loadPosts = async () => {
+    try {
+      const response = await fetch(`${adminApiUrl}/posts`, { credentials: 'same-origin', cache: 'no-store' });
+      const payload = await response.json().catch(() => ({})) as { items?: NewsItem[]; error?: string };
+      if (response.status === 401) {
+        setIsLoggedIn(false);
+        setIsReady(true);
+        return;
+      }
+      if (!response.ok) throw new Error(payload.error || 'Could not load manual posts.');
+      setItems(Array.isArray(payload.items) ? payload.items : []);
+      setIsLoggedIn(true);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Could not load manual posts.');
+    } finally {
+      setIsReady(true);
+    }
+  };
+
+  useEffect(() => {
+    void loadPosts();
+  }, []);
+
+  const login = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`${adminApiUrl}/login`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      const payload = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || 'Admin login failed.');
+      setPassword('');
+      setIsLoggedIn(true);
+      await loadPosts();
+    } catch (loginError) {
+      setError(loginError instanceof Error ? loginError.message : 'Admin login failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const savePost = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const endpoint = editingId ? `${adminApiUrl}/posts/${encodeURIComponent(editingId)}` : `${adminApiUrl}/posts`;
+      const response = await fetch(endpoint, {
+        method: editingId ? 'PUT' : 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(draft),
+      });
+      const payload = await response.json().catch(() => ({})) as { item?: NewsItem; error?: string };
+      if (!response.ok) throw new Error(payload.error || 'Could not publish the post.');
+      await loadPosts();
+      setDraft(emptyAdminDraft);
+      setEditingId('');
+      setNotice(editingId ? 'Dispatch updated. It is live in the public feed.' : 'Dispatch published. It is live in the public feed.');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not publish the post.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const editPost = (item: NewsItem) => {
+    setEditingId(item.id);
+    setDraft({
+      title: item.title,
+      category: item.category,
+      excerpt: item.excerpt,
+      detail: item.detail,
+      source: item.source,
+      sourceUrl: item.sourceUrl,
+    });
+    setNotice('');
+    setError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const deletePost = async (id: string) => {
+    if (!window.confirm('Delete this manual dispatch from the public feed?')) return;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`${adminApiUrl}/posts/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      const payload = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || 'Could not delete the post.');
+      await loadPosts();
+      if (editingId === id) {
+        setEditingId('');
+        setDraft(emptyAdminDraft);
+      }
+      setNotice('Dispatch deleted from the public feed.');
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Could not delete the post.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const logout = async () => {
+    await fetch(`${adminApiUrl}/logout`, { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
+    setIsLoggedIn(false);
+    setItems([]);
+  };
+
+  if (!isReady) {
+    return <main className="jason-page flex min-h-[100dvh] items-center justify-center"><span className="mono text-xs text-[#67c7ff]">Checking dispatch access…</span></main>;
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <main className="jason-page min-h-[100dvh] px-5 py-10 sm:px-8">
+        <div className="admin-shell mx-auto flex min-h-[calc(100dvh-5rem)] max-w-xl items-center justify-center">
+          <form onSubmit={login} className="admin-login w-full border border-[#67c7ff]/35 bg-[#0b1230]/95 p-7 sm:p-10">
+            <div className="flex items-center gap-3 text-[#ddff3f]">
+              <LockKeyhole size={16} />
+              <span className="mono text-[10px]">Private dispatch desk</span>
+            </div>
+            <h1 className="display mt-6 text-6xl leading-[.82] text-[#f5efd9] sm:text-8xl">JASON<br /><span className="text-[#67c7ff]">ADMIN.</span></h1>
+            <p className="mt-6 text-sm leading-relaxed text-[#9eadaf]">Publish a verified dispatch manually when the X feed is unavailable. Posts appear in the public Latest section immediately.</p>
+            <label className="mono mt-8 block text-[9px] text-[#73878b]" htmlFor="admin-password">Admin password</label>
+            <input id="admin-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="meme-input mt-2" autoComplete="current-password" required data-testid="input-admin-password" />
+            {error && <p className="mt-4 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-error">{error}</p>}
+            <button type="submit" disabled={busy} className="lime-button mt-6 inline-flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-admin-login">
+              <LockKeyhole size={14} /> {busy ? 'Checking access' : 'Enter dispatch desk'}
+            </button>
+            <a href={homeUrl} className="outline-button mt-3 inline-flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]"><ArrowLeft size={14} /> Back to Jason City</a>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="jason-page min-h-[100dvh] px-5 py-8 sm:px-8" data-testid="admin-page">
+      <div className="admin-shell mx-auto max-w-6xl">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <div className="flex items-center gap-3 text-[#ddff3f]">
+            <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
+            <span className="mono text-[10px]">Jason City / private dispatch desk</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a href={homeUrl} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]"><ArrowLeft size={12} /> View site</a>
+            <button type="button" onClick={() => void logout()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-admin-logout"><LogOut size={12} /> Log out</button>
+          </div>
+        </div>
+        <div className="mt-10 grid gap-8 lg:grid-cols-[.86fr_1.14fr] lg:items-start">
+          <section>
+            <p className="mono text-[10px] text-[#ff2dbd]">{editingId ? 'Edit dispatch' : 'New dispatch'}</p>
+            <h1 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">PUBLISH<br /><span className="text-[#67c7ff]">THE SIGNAL.</span></h1>
+            <p className="mt-6 max-w-md text-sm leading-relaxed text-[#9eadaf]">Paste a public X/Twitter post link and publish it. The server pulls the full post text automatically, so the public site stays live even while the X connection is down.</p>
+            <form onSubmit={savePost} className="admin-form mt-8 border border-white/15 bg-[#0b1230]/90 p-5 sm:p-7">
+              <label className="mono block text-[9px] text-[#73878b]" htmlFor="admin-title">Headline <span className="text-[#536b70]">/ optional</span></label>
+              <input id="admin-title" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} className="meme-input mt-2" placeholder="Auto-filled from the post if blank" maxLength={160} data-testid="input-admin-title" />
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mono block text-[9px] text-[#73878b]" htmlFor="admin-category">Lane</label>
+                  <select id="admin-category" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value as AdminDraft['category'] })} className="meme-input mt-2" data-testid="select-admin-category">
+                    <option value="Official">Official</option>
+                    <option value="Community">Community</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mono block text-[9px] text-[#73878b]" htmlFor="admin-source">Source label</label>
+                  <input id="admin-source" value={draft.source} onChange={(event) => setDraft({ ...draft, source: event.target.value })} className="meme-input mt-2" placeholder="Manual dispatch" maxLength={80} data-testid="input-admin-source" />
+                </div>
+              </div>
+              <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-excerpt">Post text <span className="text-[#536b70]">/ optional when using a link</span></label>
+              <textarea id="admin-excerpt" value={draft.excerpt} onChange={(event) => setDraft({ ...draft, excerpt: event.target.value })} className="meme-input mt-2 min-h-28 resize-y" placeholder="Leave blank to pull the full text from the X/Twitter link." maxLength={4000} data-testid="input-admin-excerpt" />
+              <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-detail">Context note</label>
+              <textarea id="admin-detail" value={draft.detail} onChange={(event) => setDraft({ ...draft, detail: event.target.value })} className="meme-input mt-2 min-h-24 resize-y" placeholder="Optional detail shown under the featured dispatch." maxLength={1000} data-testid="input-admin-detail" />
+              <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-source-url">X / Twitter post link <span className="text-[#536b70]">/ optional</span></label>
+              <input id="admin-source-url" type="url" value={draft.sourceUrl} onChange={(event) => setDraft({ ...draft, sourceUrl: event.target.value })} className="meme-input mt-2" placeholder="https://x.com/account/status/... (optional)" data-testid="input-admin-source-url" />
+              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Either paste a public post link for automatic full-text capture, or type both the headline and post text yourself.</p>
+              {error && <p className="mt-4 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-form-error">{error}</p>}
+              {notice && <p className="mt-4 text-xs leading-relaxed text-[#ddff3f]" role="status" data-testid="status-admin-notice">{notice}</p>}
+              <div className="mt-6 flex flex-wrap gap-2">
+                <button type="submit" disabled={busy} className="lime-button inline-flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-admin-publish">
+                  {editingId ? <Save size={14} /> : <Plus size={14} />} {busy ? 'Saving' : editingId ? 'Save changes' : 'Publish dispatch'}
+                </button>
+                {editingId && <button type="button" onClick={() => { setEditingId(''); setDraft(emptyAdminDraft); }} className="outline-button inline-flex items-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-admin-cancel">Cancel</button>}
+              </div>
+            </form>
+          </section>
+          <section className="admin-posts border border-[#67c7ff]/30 bg-[#07111f]/90 p-5 sm:p-7">
+            <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <p className="mono text-[9px] text-[#67c7ff]">Live manual posts</p>
+                <h2 className="display mt-2 text-5xl leading-[.85] text-[#f5efd9]">THE DESK.</h2>
+              </div>
+              <span className="mono text-[9px] text-[#73878b]">{items.length} published</span>
+            </div>
+            <div className="mt-5 space-y-3">
+              {items.length ? items.map((item) => (
+                <article key={item.id} className="admin-post border border-white/10 bg-[#0b1230]/80 p-4" data-testid={`admin-post-${item.id}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="mono text-[8px]" style={{ color: item.color }}>{item.category} / {item.date}</span>
+                      <h3 className="mt-2 text-base leading-tight text-[#f7f8ff]">{item.title}</h3>
+                    </div>
+                    <span className="mono text-[8px] text-[#73878b]">{item.source}</span>
+                  </div>
+                  <p className="mt-3 text-xs leading-relaxed text-[#a8b2d0]">{item.excerpt}</p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => editPost(item)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid={`button-edit-${item.id}`}><Pencil size={12} /> Edit</button>
+                    <button type="button" onClick={() => void deletePost(item.id)} disabled={busy} className="admin-delete inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid={`button-delete-${item.id}`}><Trash2 size={12} /> Delete</button>
+                  </div>
+                </article>
+              )) : (
+                <div className="border border-dashed border-white/15 p-6 text-sm leading-relaxed text-[#9eadaf]">No manual dispatches yet. Publish the first signal and it will appear in the public Latest section.</div>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
   );
 }
 
@@ -1786,6 +2053,7 @@ function Router() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/missions" component={MissionHQ} />
+        <Route path="/admin" component={AdminPage} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>

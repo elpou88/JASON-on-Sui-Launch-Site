@@ -15,6 +15,14 @@ TWITTER_API_SECRET=<X API secret>
 
 The credentials are read only on the server and are never sent to the browser. When the key and secret pair is present, the server exchanges them for a short-lived app-only bearer token before calling X API v2. Railway variables must be attached to the deployed web service/environment, then the service must be redeployed.
 
+To enable the private manual publishing desk at `/admin`, also add:
+
+```text
+ADMIN_PASSWORD=<a password you choose>
+```
+
+Open `/admin`, sign in with that password, and publish posts. Manual posts are saved by the server and are returned through `/api/news` even when X is unavailable. Keep `ADMIN_PASSWORD` in Railway variables only; do not put it in the frontend or commit it.
+
 The Replit preview uses the connected X integration through the API artifact instead, so the same source works in both environments without changing frontend code.
 
 ## Refresh behavior

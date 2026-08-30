@@ -6,6 +6,9 @@ import { ReplitConnectors } from '@replit/connectors-sdk';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAdminPassword } from '../../admin-auth.mjs';
+import { createManualNewsId, loadManualNews, saveManualNews } from '../../manual-news-store.mjs';
+import { resolveTwitterPost } from '../../twitter-post.mjs';
 
 const rawPort = process.env.PORT;
 
@@ -29,12 +32,13 @@ if (!basePath) {
   );
 }
 
-function sendJson(response: ServerResponse, statusCode: number, data: Record<string, string>) {
+function sendJson(response: ServerResponse, statusCode: number, data: unknown, extraHeaders: Record<string, string> = {}) {
   const body = JSON.stringify(data);
   response.writeHead(statusCode, {
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
+    ...extraHeaders,
   });
   response.end(body);
 }
@@ -59,6 +63,143 @@ function readJson(request: IncomingMessage) {
     });
     request.on('error', reject);
   });
+}
+
+const manualNewsColors = {
+  Official: '#ddff3f',
+  Community: '#67c7ff',
+};
+
+function textValue(value: unknown) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function formatManualDate(createdAt: string) {
+  return new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date(createdAt)).toUpperCase();
+}
+
+async function manualNewsFromPayload(payload: Record<string, unknown>, existing?: Record<string, string>) {
+  const input = payload && typeof payload === 'object' ? payload : {};
+  const typedTitle = textValue(input.title);
+  const typedExcerpt = textValue(input.excerpt);
+  const sourceUrl = textValue(input.sourceUrl);
+  if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) throw new Error('Source URL must start with http:// or https://.');
+  const resolvedPost = sourceUrl && (!typedTitle || !typedExcerpt) ? await resolveTwitterPost(sourceUrl) : null;
+  const title = typedTitle || resolvedPost?.title || '';
+  const excerpt = typedExcerpt || resolvedPost?.text || '';
+  if (!title || !excerpt) throw new Error('Paste a public X/Twitter post link, or enter both a headline and post text.');
+  if (title.length > 160 || excerpt.length > 4000) throw new Error('The headline or full post text is too long.');
+  const createdAt = existing?.createdAt || resolvedPost?.createdAt || new Date().toISOString();
+  const category = input.category === 'Community' ? 'Community' : 'Official';
+  return {
+    id: existing?.id || createManualNewsId(),
+    category,
+    date: formatManualDate(createdAt),
+    title,
+    excerpt,
+    detail: textValue(input.detail).slice(0, 1000) || (resolvedPost ? `Full post pulled from ${resolvedPost.author}.` : 'Published manually by the Jason City dispatch desk.'),
+    source: textValue(input.source).slice(0, 80) || resolvedPost?.author || 'Manual dispatch',
+    sourceUrl,
+    color: manualNewsColors[category],
+    createdAt,
+    engagement: 0,
+  };
+}
+
+function mergeNewsItems(manualItems: Array<{ createdAt?: string }>, xItems: Array<{ createdAt?: string }> = []) {
+  return [...manualItems, ...xItems].sort((left, right) => Date.parse(right.createdAt || '') - Date.parse(left.createdAt || ''));
+}
+
+async function handleAdminApi(request: IncomingMessage, response: ServerResponse, requestPath: string) {
+  if (requestPath === '/api/admin/login') {
+    if (request.method !== 'POST') {
+      response.writeHead(405, { Allow: 'POST' });
+      response.end('Method Not Allowed');
+      return true;
+    }
+    let payload: Record<string, unknown>;
+    try {
+      payload = await readJson(request) as Record<string, unknown>;
+    } catch (error) {
+      sendJson(response, 400, { error: error instanceof Error ? error.message : 'Invalid request.' });
+      return true;
+    }
+    const result = verifyAdminPassword(payload?.password);
+    if (!result.configured) {
+      sendJson(response, 503, { error: 'Admin is not configured. Add ADMIN_PASSWORD to this environment, then restart the preview.' });
+      return true;
+    }
+    if (!result.ok) {
+      sendJson(response, 401, { error: 'That admin password is not correct.' });
+      return true;
+    }
+    sendJson(response, 200, { ok: true }, { 'Set-Cookie': adminSessionCookie(request) });
+    return true;
+  }
+
+  if (requestPath === '/api/admin/logout') {
+    if (request.method !== 'POST') {
+      response.writeHead(405, { Allow: 'POST' });
+      response.end('Method Not Allowed');
+      return true;
+    }
+    sendJson(response, 200, { ok: true }, { 'Set-Cookie': expiredAdminSessionCookie() });
+    return true;
+  }
+
+  if (!requestPath.startsWith('/api/admin/posts')) return false;
+  if (!isAdminRequest(request)) {
+    sendJson(response, 401, { error: 'Admin login required.' });
+    return true;
+  }
+  const collectionPath = requestPath === '/api/admin/posts';
+  const postId = collectionPath ? '' : decodeURIComponent(requestPath.slice('/api/admin/posts/'.length));
+  const items = await loadManualNews();
+
+  if (request.method === 'GET' && collectionPath) {
+    sendJson(response, 200, { items });
+    return true;
+  }
+  if (request.method === 'POST' && collectionPath) {
+    try {
+      const item = await manualNewsFromPayload(await readJson(request) as Record<string, unknown>);
+      await saveManualNews([item, ...items]);
+      sendJson(response, 201, { item });
+    } catch (error) {
+      sendJson(response, 400, { error: error instanceof Error ? error.message : 'Could not publish the post.' });
+    }
+    return true;
+  }
+
+  const itemIndex = items.findIndex((item) => item.id === postId);
+  if (itemIndex < 0) {
+    sendJson(response, 404, { error: 'Manual post not found.' });
+    return true;
+  }
+  if (request.method === 'PUT' || request.method === 'PATCH') {
+    try {
+      const item = await manualNewsFromPayload(await readJson(request) as Record<string, unknown>, items[itemIndex]);
+      const nextItems = [...items];
+      nextItems[itemIndex] = item;
+      await saveManualNews(nextItems);
+      sendJson(response, 200, { item });
+    } catch (error) {
+      sendJson(response, 400, { error: error instanceof Error ? error.message : 'Could not update the post.' });
+    }
+    return true;
+  }
+  if (request.method === 'DELETE') {
+    await saveManualNews(items.filter((item) => item.id !== postId));
+    sendJson(response, 200, { ok: true });
+    return true;
+  }
+  response.writeHead(405, { Allow: 'GET, PUT, PATCH, DELETE' });
+  response.end('Method Not Allowed');
+  return true;
 }
 
 type XPost = {
@@ -368,6 +509,23 @@ const pollinationsDevApi: Plugin = {
   },
 };
 
+const adminApi: Plugin = {
+  name: 'manual-admin-api',
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      const requestPath = new URL(request.url || '/', 'http://localhost').pathname;
+      if (!requestPath.startsWith('/api/admin')) {
+        next();
+        return;
+      }
+      void handleAdminApi(request, response, requestPath).catch((error) => {
+        console.error('Manual admin API failed', error);
+        sendJson(response, 500, { error: 'The admin action could not be completed.' });
+      });
+    });
+  },
+};
+
 const xNewsDevApi: Plugin = {
   name: 'x-news-dev-api',
   configureServer(server) {
@@ -379,8 +537,9 @@ const xNewsDevApi: Plugin = {
       }
       try {
         const news = await getReplitNews();
+        const manualItems = await loadManualNews();
         const body = JSON.stringify({
-          items: news.items,
+          items: mergeNewsItems(manualItems, news.items),
           lastUpdated: news.lastUpdated,
           nextRefreshAt: new Date(news.expiresAt).toISOString(),
         });
@@ -392,6 +551,22 @@ const xNewsDevApi: Plugin = {
         response.end(body);
       } catch (error) {
         console.error('X news feed request failed', error);
+        const manualItems = await loadManualNews();
+        if (manualItems.length) {
+          const body = JSON.stringify({
+            items: manualItems,
+            lastUpdated: manualItems[0]?.createdAt || null,
+            nextRefreshAt: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+            sourceStatus: 'manual',
+          });
+          response.writeHead(200, {
+            'Cache-Control': 'no-store',
+            'Content-Type': 'application/json; charset=utf-8',
+            'Content-Length': Buffer.byteLength(body),
+          });
+          response.end(body);
+          return;
+        }
         const body = JSON.stringify({
           error: 'The X news feed is temporarily unavailable.',
           details: error instanceof Error ? error.message : 'Unknown X API error',
@@ -415,6 +590,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     runtimeErrorOverlay(),
+    adminApi,
     pollinationsDevApi,
     xNewsDevApi,
     ...(process.env.NODE_ENV !== 'production' &&

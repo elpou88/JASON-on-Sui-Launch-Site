@@ -16,6 +16,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY --from=build /app/railway-server.mjs ./railway-server.mjs
+COPY --from=build /app/admin-auth.mjs ./admin-auth.mjs
+COPY --from=build /app/manual-news-store.mjs ./manual-news-store.mjs
+COPY --from=build /app/twitter-post.mjs ./twitter-post.mjs
 COPY --from=build /app/artifacts/jason-sui-launch/dist/public ./artifacts/jason-sui-launch/dist/public
 
 CMD ["node", "railway-server.mjs"]
