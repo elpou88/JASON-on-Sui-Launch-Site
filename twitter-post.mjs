@@ -11,6 +11,17 @@ function decodeHtml(value) {
     .trim();
 }
 
+function firstImageUrl(payload) {
+  const candidates = [
+    ...(Array.isArray(payload?.mediaDetails) ? payload.mediaDetails : [])
+      .filter((media) => media?.type === "photo")
+      .flatMap((media) => [media?.media_url_https, media?.media_url, media?.url]),
+    ...(Array.isArray(payload?.photos) ? payload.photos : []).flatMap((photo) => [photo?.url, photo?.image_url]),
+    payload?.image,
+  ];
+  return candidates.find((value) => typeof value === "string" && /^https?:\/\//i.test(value)) || "";
+}
+
 export function twitterPostId(sourceUrl) {
   try {
     const url = new URL(sourceUrl);
@@ -45,6 +56,7 @@ export async function resolveTwitterPost(sourceUrl) {
           title: titleFromPostText(text),
           author: payload?.user?.screen_name ? `@${payload.user.screen_name} on X` : "X post",
           createdAt: typeof payload?.created_at === "string" ? new Date(payload.created_at).toISOString() : new Date().toISOString(),
+          imageUrl: firstImageUrl(payload),
         };
       }
     }
@@ -68,6 +80,7 @@ export async function resolveTwitterPost(sourceUrl) {
           title: titleFromPostText(text),
           author: typeof payload?.author_name === "string" ? `${payload.author_name} on X` : "X post",
           createdAt: new Date().toISOString(),
+          imageUrl: "",
         };
       }
     }

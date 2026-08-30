@@ -100,17 +100,27 @@ function textValue(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function xPostUrlFromText(value) {
+  const match = value.match(/https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/[^\s<]+\/status\/\d+[^\s<]*/i);
+  return match?.[0]?.replace(/[.,!?;:)\]}]+$/, "") || "";
+}
+
 async function manualNewsFromPayload(payload, existing) {
   const input = payload && typeof payload === "object" ? payload : {};
   const typedTitle = textValue(input.title);
   const typedExcerpt = textValue(input.excerpt);
   const sourceUrl = textValue(input.sourceUrl);
+  const typedImageUrl = textValue(input.imageUrl);
   if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) {
     throw new Error("Source URL must start with http:// or https://.");
+  }
+  if (typedImageUrl && !/^https?:\/\//i.test(typedImageUrl)) {
+    throw new Error("Image URL must start with http:// or https://.");
   }
   const resolvedPost = sourceUrl && (!typedTitle || !typedExcerpt) ? await resolveTwitterPost(sourceUrl) : null;
   const title = typedTitle || resolvedPost?.title || "";
   const excerpt = typedExcerpt || resolvedPost?.text || "";
+  const savedSourceUrl = sourceUrl || xPostUrlFromText(`${title}\n${excerpt}`);
   if (!title || !excerpt) {
     throw new Error("Paste a public X/Twitter post link, or enter both a headline and post text.");
   }
@@ -127,7 +137,8 @@ async function manualNewsFromPayload(payload, existing) {
     excerpt,
     detail: textValue(input.detail).slice(0, 1000) || (resolvedPost ? `Full post pulled from ${resolvedPost.author}.` : "Published manually by the Jason City dispatch desk."),
     source: textValue(input.source).slice(0, 80) || resolvedPost?.author || "Manual dispatch",
-    sourceUrl,
+    sourceUrl: savedSourceUrl,
+    imageUrl: typedImageUrl || resolvedPost?.imageUrl || "",
     color: manualNewsColors[category],
     createdAt,
     engagement: 0,
@@ -326,10 +337,17 @@ function toRailwayNewsItem(post, category, username) {
       : "Public community post matched to the Jason/GTA/Sui signal. Open the original post to review the author and full context.",
     source: category === "Official" ? "Official X" : "Jason community on X",
     sourceUrl: `https://x.com/${authorPath}/status/${post.id}`,
+    imageUrl: "",
     color: category === "Official" ? "#ddff3f" : "#67c7ff",
     createdAt,
     engagement: engagementScore(post),
   };
+}
+
+function imageUrlFromMedia(post, media = []) {
+  const mediaKeys = post.attachments?.media_keys || [];
+  const match = media.find((candidate) => mediaKeys.includes(candidate.media_key));
+  return match?.url || match?.preview_image_url || "";
 }
 
 async function getRailwayNews() {
@@ -344,8 +362,9 @@ async function getRailwayNews() {
     readXForRailway("/2/tweets/search/recent", {
       query: '("$JASON" OR #JASON OR @jason_sui__) (GTA OR "Grand Theft Auto" OR "open world" OR Sui) -is:retweet -is:reply',
       max_results: "25",
-      "tweet.fields": "created_at,public_metrics,author_id",
-      expansions: "author_id",
+      "tweet.fields": "created_at,public_metrics,author_id,attachments",
+      expansions: "author_id,attachments.media_keys",
+      "media.fields": "media_key,type,url,preview_image_url",
       "user.fields": "name,username",
     }),
   ]);
@@ -363,7 +382,9 @@ async function getRailwayNews() {
       officialResponse = await readXForRailway(`/2/users/${officialUser.id}/tweets`, {
         max_results: "20",
         exclude: "retweets,replies",
-        "tweet.fields": "created_at,public_metrics,author_id",
+        "tweet.fields": "created_at,public_metrics,author_id,attachments",
+        expansions: "author_id,attachments.media_keys",
+        "media.fields": "media_key,type,url,preview_image_url",
       });
     } catch (error) {
       failures.push(`official posts: ${error instanceof Error ? error.message : "request failed"}`);
@@ -378,13 +399,21 @@ async function getRailwayNews() {
   const officialPosts = (Array.isArray(officialResponse?.data) ? officialResponse.data : [])
     .sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""))
     .slice(0, 4)
-    .map((post) => toRailwayNewsItem(post, "Official", officialUser?.username));
+    .map((post) => {
+      const item = toRailwayNewsItem(post, "Official", officialUser?.username);
+      item.imageUrl = imageUrlFromMedia(post, officialResponse?.includes?.media);
+      return item;
+    });
   const users = new Map((communityResponse?.includes?.users || []).map((user) => [user.id, user]));
   const communityPosts = (Array.isArray(communityResponse?.data) ? communityResponse.data : [])
     .filter((post) => containsJasonGtaSignal(post.text) && post.author_id !== officialUser?.id)
     .sort((a, b) => engagementScore(b) - engagementScore(a))
     .slice(0, 4)
-    .map((post) => toRailwayNewsItem(post, "Community", users.get(post.author_id || "")?.username));
+    .map((post) => {
+      const item = toRailwayNewsItem(post, "Community", users.get(post.author_id || "")?.username);
+      item.imageUrl = imageUrlFromMedia(post, communityResponse?.includes?.media);
+      return item;
+    });
   const items = [...officialPosts, ...communityPosts]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
@@ -671,11 +700,11 @@ const server = createServer(async (request, response) => {
         });
         return;
       }
-      sendJson(response, 502, {
-        error: "The X news feed is temporarily unavailable.",
-        details: error instanceof Error ? error.message : "Unknown X API error",
+      sendJson(response, 200, {
         items: mergeNewsItems(manualItems, xNewsCache?.items || []),
         lastUpdated: xNewsCache?.lastUpdated || null,
+        nextRefreshAt: new Date(Date.now() + xNewsCacheTtlMs).toISOString(),
+        sourceStatus: "pending",
       });
     }
     return;

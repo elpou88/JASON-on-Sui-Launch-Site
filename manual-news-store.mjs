@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const storePath = resolve(fileURLToPath(new URL(".", import.meta.url)), "data/manual-news.json");
+const maxManualNewsItems = 8;
 let cachedItems = null;
 
 export async function loadManualNews() {
@@ -11,7 +12,7 @@ export async function loadManualNews() {
   try {
     const content = await readFile(storePath, "utf8");
     const parsed = JSON.parse(content);
-    cachedItems = Array.isArray(parsed) ? parsed : [];
+    cachedItems = Array.isArray(parsed) ? parsed.slice(0, maxManualNewsItems) : [];
   } catch (error) {
     if (error?.code !== "ENOENT") throw error;
     cachedItems = [];
@@ -20,7 +21,7 @@ export async function loadManualNews() {
 }
 
 export async function saveManualNews(items) {
-  const nextItems = Array.isArray(items) ? items : [];
+  const nextItems = Array.isArray(items) ? items.slice(0, maxManualNewsItems) : [];
   await mkdir(dirname(storePath), { recursive: true });
   const temporaryPath = `${storePath}.tmp`;
   await writeFile(temporaryPath, `${JSON.stringify(nextItems, null, 2)}\n`, "utf8");

@@ -74,6 +74,11 @@ function textValue(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function xPostUrlFromText(value: string) {
+  const match = value.match(/https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/[^\s<]+\/status\/\d+[^\s<]*/i);
+  return match?.[0]?.replace(/[.,!?;:)\]}]+$/, '') || '';
+}
+
 function formatManualDate(createdAt: string) {
   return new Intl.DateTimeFormat('en', {
     month: 'short',
@@ -87,10 +92,13 @@ async function manualNewsFromPayload(payload: Record<string, unknown>, existing?
   const typedTitle = textValue(input.title);
   const typedExcerpt = textValue(input.excerpt);
   const sourceUrl = textValue(input.sourceUrl);
+  const typedImageUrl = textValue(input.imageUrl);
   if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) throw new Error('Source URL must start with http:// or https://.');
+  if (typedImageUrl && !/^https?:\/\//i.test(typedImageUrl)) throw new Error('Image URL must start with http:// or https://.');
   const resolvedPost = sourceUrl && (!typedTitle || !typedExcerpt) ? await resolveTwitterPost(sourceUrl) : null;
   const title = typedTitle || resolvedPost?.title || '';
   const excerpt = typedExcerpt || resolvedPost?.text || '';
+  const savedSourceUrl = sourceUrl || xPostUrlFromText(`${title}\n${excerpt}`);
   if (!title || !excerpt) throw new Error('Paste a public X/Twitter post link, or enter both a headline and post text.');
   if (title.length > 160 || excerpt.length > 4000) throw new Error('The headline or full post text is too long.');
   const createdAt = existing?.createdAt || resolvedPost?.createdAt || new Date().toISOString();
@@ -103,7 +111,8 @@ async function manualNewsFromPayload(payload: Record<string, unknown>, existing?
     excerpt,
     detail: textValue(input.detail).slice(0, 1000) || (resolvedPost ? `Full post pulled from ${resolvedPost.author}.` : 'Published manually by the Jason City dispatch desk.'),
     source: textValue(input.source).slice(0, 80) || resolvedPost?.author || 'Manual dispatch',
-    sourceUrl,
+    sourceUrl: savedSourceUrl,
+    imageUrl: typedImageUrl || resolvedPost?.imageUrl || '',
     color: manualNewsColors[category],
     createdAt,
     engagement: 0,
@@ -207,6 +216,7 @@ type XPost = {
   text: string;
   author_id?: string;
   created_at?: string;
+  attachments?: { media_keys?: string[] };
   public_metrics?: {
     like_count?: number;
     reply_count?: number;
@@ -217,7 +227,8 @@ type XPost = {
 };
 
 type XUser = { id: string; name: string; username: string };
-type XResponse = { data?: XPost[] | XUser; includes?: { users?: XUser[] } };
+type XMedia = { media_key?: string; type?: string; url?: string; preview_image_url?: string };
+type XResponse = { data?: XPost[] | XUser; includes?: { users?: XUser[]; media?: XMedia[] } };
 type DevNewsItem = {
   id: string;
   category: 'Official' | 'Community';
@@ -227,6 +238,7 @@ type DevNewsItem = {
   detail: string;
   source: string;
   sourceUrl: string;
+  imageUrl: string;
   color: string;
   createdAt: string;
   engagement: number;
@@ -263,6 +275,7 @@ function makeDevNewsItem(post: XPost, category: DevNewsItem['category'], usernam
       : 'Public community post matched to the Jason/GTA/Sui signal. Open the original post to review the author and full context.',
     source: category === 'Official' ? 'Official X' : 'Jason community on X',
     sourceUrl: `https://x.com/${username || 'i'}/status/${post.id}`,
+    imageUrl: '',
     color: category === 'Official' ? '#ddff3f' : '#67c7ff',
     createdAt,
     engagement: postEngagement(post),
@@ -299,13 +312,16 @@ async function getReplitNews() {
     readXForReplit(`/2/users/${officialUser.id}/tweets`, {
       max_results: '20',
       exclude: 'retweets,replies',
-      'tweet.fields': 'created_at,public_metrics,author_id',
+      'tweet.fields': 'created_at,public_metrics,author_id,attachments',
+      expansions: 'attachments.media_keys',
+      'media.fields': 'media_key,type,url,preview_image_url',
     }),
     readXForReplit('/2/tweets/search/recent', {
       query: '("$JASON" OR #JASON OR @jason_sui__) (GTA OR "Grand Theft Auto" OR "open world" OR Sui) -is:retweet -is:reply',
       max_results: '50',
-      'tweet.fields': 'created_at,public_metrics,author_id',
-      expansions: 'author_id',
+      'tweet.fields': 'created_at,public_metrics,author_id,attachments',
+      expansions: 'author_id,attachments.media_keys',
+      'media.fields': 'media_key,type,url,preview_image_url',
       'user.fields': 'name,username',
     }),
   ]);
@@ -313,13 +329,23 @@ async function getReplitNews() {
   const officialPosts = (Array.isArray(officialResponse.data) ? officialResponse.data : [])
     .sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''))
     .slice(0, 4)
-    .map((post) => makeDevNewsItem(post, 'Official', officialUser.username));
+    .map((post) => {
+      const item = makeDevNewsItem(post, 'Official', officialUser.username);
+      const media = officialResponse.includes?.media?.find((candidate) => candidate.media_key && post.attachments?.media_keys?.includes(candidate.media_key));
+      item.imageUrl = media?.url || media?.preview_image_url || '';
+      return item;
+    });
   const users = new Map((communityResponse.includes?.users || []).map((user) => [user.id, user]));
   const communityPosts = (Array.isArray(communityResponse.data) ? communityResponse.data : [])
     .filter((post) => isJasonGtaPost(post.text) && post.author_id !== officialUser.id)
     .sort((a, b) => postEngagement(b) - postEngagement(a))
     .slice(0, 4)
-    .map((post) => makeDevNewsItem(post, 'Community', users.get(post.author_id || '')?.username));
+    .map((post) => {
+      const item = makeDevNewsItem(post, 'Community', users.get(post.author_id || '')?.username);
+      const media = communityResponse.includes?.media?.find((candidate) => candidate.media_key && post.attachments?.media_keys?.includes(candidate.media_key));
+      item.imageUrl = media?.url || media?.preview_image_url || '';
+      return item;
+    });
   const items = [...officialPosts, ...communityPosts]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
@@ -594,12 +620,12 @@ const xNewsDevApi: Plugin = {
           return;
         }
         const body = JSON.stringify({
-          error: 'The X news feed is temporarily unavailable.',
-          details: error instanceof Error ? error.message : 'Unknown X API error',
           items: replitNewsCache?.items || [],
           lastUpdated: replitNewsCache?.lastUpdated || null,
+          nextRefreshAt: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+          sourceStatus: 'pending',
         });
-        response.writeHead(502, {
+        response.writeHead(200, {
           'Cache-Control': 'no-store',
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Length': Buffer.byteLength(body),

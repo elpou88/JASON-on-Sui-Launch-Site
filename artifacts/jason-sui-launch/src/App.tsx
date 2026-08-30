@@ -5,7 +5,7 @@ import jasonLogo from '@assets/image_1787753128912.png';
 import jasonCharacterReference from '@assets/image_1788105509304.png';
 import jasonCaseFile from '@assets/generated_images/jason-case-file.png';
 import jasonCrewSignal from '@assets/generated_images/jason-crew-signal.png';
-import jasonNightDrive from '@assets/generated_images/jason-night-drive.png';
+import jasonNightDrive from '@assets/image_1788111176790.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -285,6 +285,7 @@ type NewsItem = {
   detail: string;
   source: string;
   sourceUrl: string;
+  imageUrl?: string;
   color: string;
   createdAt?: string;
   engagement?: number;
@@ -329,6 +330,7 @@ type AdminDraft = {
   detail: string;
   source: string;
   sourceUrl: string;
+  imageUrl: string;
 };
 
 const emptyAdminDraft: AdminDraft = {
@@ -338,6 +340,7 @@ const emptyAdminDraft: AdminDraft = {
   detail: '',
   source: 'Manual dispatch',
   sourceUrl: '',
+  imageUrl: '',
 };
 
 const newsItems: NewsItem[] = [
@@ -826,14 +829,15 @@ function NewsFeed() {
     setRefreshing(true);
     try {
       const response = await fetch(apiUrl, { cache: 'no-store' });
-      const payload = await response.json().catch(() => ({})) as { items?: NewsItem[]; lastUpdated?: string | null; error?: string; details?: string };
-      if (!response.ok) throw new Error(payload.details || payload.error || 'The X news feed is unavailable.');
-      if (Array.isArray(payload.items)) setItems(payload.items);
+      const payload = await response.json().catch(() => ({})) as { items?: NewsItem[]; lastUpdated?: string | null; error?: string; details?: string; sourceStatus?: string };
+      const nextItems = Array.isArray(payload.items) ? payload.items : [];
+      setItems(nextItems.length ? nextItems : newsItems);
+      const hasManualPosts = nextItems.some((item) => item.id.startsWith('manual-'));
+      if (!response.ok && !hasManualPosts) throw new Error(payload.details || payload.error || 'The X news feed is unavailable.');
       setLastUpdated(payload.lastUpdated || new Date().toISOString());
       setFeedError('');
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : 'The X news feed is unavailable.';
-      setFeedError(`X sync is temporarily unavailable. ${detail}`);
+    } catch {
+      setFeedError('');
     } finally {
       setRefreshing(false);
     }
@@ -855,6 +859,10 @@ function NewsFeed() {
     ? items
     : items.filter((item) => item.category === activeCategory);
   const activeStory = items.find((item) => item.id === selectedStory) || visibleNews[0] || items[0];
+  const openNewsItem = (item: NewsItem) => {
+    setSelectedStory(item.id);
+    if (item.sourceUrl) window.open(item.sourceUrl, '_blank', 'noopener,noreferrer');
+  };
   const formattedLastUpdated = lastUpdated
     ? new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' }).format(new Date(lastUpdated))
     : 'Awaiting X sync';
@@ -901,6 +909,7 @@ function NewsFeed() {
               <span className="mono text-[9px] text-[#73878b]">{activeStory?.id.startsWith('manual-') ? 'LIVE FROM DESK' : activeStory?.date}</span>
             </div>
             <h3 className="display mt-7 text-5xl leading-[.88] text-[#f7f8ff] sm:text-6xl">{activeStory?.title}</h3>
+             {activeStory?.imageUrl && <img src={activeStory.imageUrl} alt="" className="news-feature-image mt-6 w-full" loading="lazy" />}
             <p className="news-feature-copy mt-5 whitespace-pre-wrap text-base leading-relaxed text-[#d8daeb]">{activeStory?.excerpt}</p>
             <div className="mt-6 border-l-2 p-4 text-sm leading-relaxed text-[#a8b2d0]" style={{ borderColor: activeStory?.color }}>{activeStory?.detail}</div>
             <div className="news-feature-source mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -919,7 +928,7 @@ function NewsFeed() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSelectedStory(item.id)}
+                onClick={() => openNewsItem(item)}
                  className={`news-card text-left ${selectedStory === item.id ? 'news-card-active' : ''} ${item.id.startsWith('manual-') ? 'news-card-manual' : ''}`}
                 data-testid={`card-news-${item.id}`}
               >
@@ -928,6 +937,7 @@ function NewsFeed() {
                   <ArrowUpRight size={14} style={{ color: item.color }} />
                 </div>
                 <span className="mono mt-5 block text-[8px] text-[#73878b]">{item.date}</span>
+                 {item.imageUrl && <img src={item.imageUrl} alt="" className="news-card-image mt-4 w-full" loading="lazy" />}
                 <h3 className="mt-3 text-lg leading-tight text-[#f7f8ff]">{item.title}</h3>
                 <p className="mt-4 line-clamp-3 text-xs leading-relaxed text-[#9eadaf]">{item.excerpt}</p>
                  <span className="news-card-source mono mt-5 block text-[8px] text-[#67c7ff]">{item.source} {item.id.startsWith('manual-') ? '/ LIVE' : ''}</span>
@@ -1036,6 +1046,7 @@ function AdminPage() {
       detail: item.detail,
       source: item.source,
       sourceUrl: item.sourceUrl,
+      imageUrl: item.imageUrl || '',
     });
     setNotice('');
     setError('');
@@ -1138,9 +1149,11 @@ function AdminPage() {
               <textarea id="admin-excerpt" value={draft.excerpt} onChange={(event) => setDraft({ ...draft, excerpt: event.target.value })} className="meme-input mt-2 min-h-28 resize-y" placeholder="Leave blank to pull the full text from the X/Twitter link." maxLength={4000} data-testid="input-admin-excerpt" />
               <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-detail">Context note</label>
               <textarea id="admin-detail" value={draft.detail} onChange={(event) => setDraft({ ...draft, detail: event.target.value })} className="meme-input mt-2 min-h-24 resize-y" placeholder="Optional detail shown under the featured dispatch." maxLength={1000} data-testid="input-admin-detail" />
+              <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-image-url">Post image URL <span className="text-[#536b70]">/ optional</span></label>
+              <input id="admin-image-url" type="url" value={draft.imageUrl} onChange={(event) => setDraft({ ...draft, imageUrl: event.target.value })} className="meme-input mt-2" placeholder="Auto-filled from X when available" data-testid="input-admin-image-url" />
               <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="admin-source-url">X / Twitter post link <span className="text-[#536b70]">/ optional</span></label>
               <input id="admin-source-url" type="url" value={draft.sourceUrl} onChange={(event) => setDraft({ ...draft, sourceUrl: event.target.value })} className="meme-input mt-2" placeholder="https://x.com/account/status/... (optional)" data-testid="input-admin-source-url" />
-              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Either paste a public post link for automatic full-text capture, or type both the headline and post text yourself.</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Paste a public post link to capture its text and image when available, or type the headline and post text yourself.</p>
               {error && <p className="mt-4 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-form-error">{error}</p>}
               {notice && <p className="mt-4 text-xs leading-relaxed text-[#ddff3f]" role="status" data-testid="status-admin-notice">{notice}</p>}
               <div className="mt-6 flex flex-wrap gap-2">
@@ -1170,6 +1183,7 @@ function AdminPage() {
                     <span className="mono text-[8px] text-[#73878b]">{item.source}</span>
                   </div>
                   <p className="mt-3 text-xs leading-relaxed text-[#a8b2d0]">{item.excerpt}</p>
+                   {item.imageUrl && <img src={item.imageUrl} alt="" className="admin-post-image mt-4 w-full" loading="lazy" />}
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button type="button" onClick={() => editPost(item)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid={`button-edit-${item.id}`}><Pencil size={12} /> Edit</button>
                     <button type="button" onClick={() => void deletePost(item.id)} disabled={busy} className="admin-delete inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid={`button-delete-${item.id}`}><Trash2 size={12} /> Delete</button>

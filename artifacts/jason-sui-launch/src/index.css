@@ -213,6 +213,17 @@
   animation: news-sweep 5s ease-in-out infinite;
 }
 .news-feature-source { border-top: 1px solid rgba(247,248,255,.1); padding-top: .85rem; }
+.news-feature-image,
+.news-card-image,
+.admin-post-image {
+  display: block;
+  border: 1px solid rgba(103,199,255,.28);
+  background: rgba(3,5,17,.5);
+  object-fit: cover;
+}
+.news-feature-image { max-height: 360px; }
+.news-card-image { aspect-ratio: 16 / 9; }
+.admin-post-image { max-height: 220px; }
 .news-card {
   position: relative;
   overflow: hidden;
