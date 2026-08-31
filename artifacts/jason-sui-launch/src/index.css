@@ -636,6 +636,134 @@
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
 
+/* JASON'S LABS / Jason Duval hidden arcade cabinet */
+.jason-duval-game {
+  --jdg-pink: #ff2dbd;
+  --jdg-sky: #67c7ff;
+  --jdg-lime: #ddff3f;
+  --jdg-paper: #f7f8ff;
+  --jdg-ink: #050817;
+  position: relative;
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: clamp(1.1rem, 3vw, 2rem);
+  overflow: hidden;
+  border: 1px solid rgba(103,199,255,.27);
+  background:
+    linear-gradient(135deg, rgba(255,45,189,.07), transparent 28%, rgba(103,199,255,.04) 78%),
+    rgba(7, 11, 32, .95);
+  box-shadow: 0 28px 90px rgba(3,5,17,.35), inset 0 1px 0 rgba(247,248,255,.09);
+  outline: none;
+}
+.jason-duval-game::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .3;
+  background-image: linear-gradient(rgba(103,199,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(103,199,255,.05) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(135deg, black, transparent 78%);
+}
+.jason-duval-game:focus-visible { box-shadow: 0 0 0 2px var(--jdg-lime), 0 28px 90px rgba(3,5,17,.35); }
+.jdg-heading, .jdg-stats, .jdg-playfield-wrap, .jdg-status, .jdg-accessibility-note { position: relative; z-index: 1; }
+.jdg-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.jdg-kicker, .jdg-key-hint, .jdg-control-index, .jdg-stat span, .jdg-status, .jdg-aim-labels, .jdg-case-stamp {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.jdg-kicker { display: flex; align-items: center; gap: .5rem; color: var(--jdg-sky); }
+.jdg-heading h2 {
+  max-width: 680px;
+  margin: .65rem 0 .3rem;
+  color: var(--jdg-paper);
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: clamp(2.8rem, 8vw, 6.7rem);
+  font-weight: 400;
+  letter-spacing: .025em;
+  line-height: .82;
+}
+.jdg-heading h2 span { color: var(--jdg-pink); }
+.jdg-heading p { max-width: 570px; margin: 0; color: rgba(247,248,255,.62); font-size: .88rem; line-height: 1.55; }
+.jdg-case-stamp {
+  flex: 0 0 auto;
+  margin-top: .25rem;
+  border: 1px solid rgba(255,45,189,.6);
+  padding: .65rem .7rem;
+  color: var(--jdg-pink);
+  line-height: 1.55;
+  transform: rotate(3deg);
+}
+.jdg-case-stamp strong { color: var(--jdg-paper); font-size: .7rem; letter-spacing: .07em; }
+.jdg-stats { display: flex; gap: 1px; margin: 1.6rem 0 .7rem; border-top: 1px solid rgba(247,248,255,.12); border-bottom: 1px solid rgba(247,248,255,.12); }
+.jdg-stat { min-width: 132px; padding: .7rem .85rem .65rem 0; }
+.jdg-stat + .jdg-stat { padding-left: .85rem; border-left: 1px solid rgba(247,248,255,.12); }
+.jdg-stat span { display: block; color: rgba(247,248,255,.47); font-size: .55rem; }
+.jdg-stat strong { display: flex; align-items: center; gap: .32rem; margin-top: .3rem; color: var(--jdg-lime); font-family: 'Bebas Neue', Impact, sans-serif; font-size: 1.65rem; font-weight: 400; letter-spacing: .06em; line-height: 1; }
+.jdg-ball-indicator { display: inline-block; width: .68rem; height: .68rem; border: 1px solid rgba(247,248,255,.25); border-radius: 50%; background: transparent; }
+.jdg-ball-indicator-live { border-color: var(--jdg-lime); background: var(--jdg-lime); box-shadow: 0 0 8px rgba(221,255,63,.65); }
+.jdg-playfield-wrap { display: grid; grid-template-columns: minmax(280px, 1fr) 245px; align-items: start; gap: clamp(1rem, 3vw, 2.2rem); }
+.jdg-canvas-frame { position: relative; width: min(100%, 540px); margin: 0 auto; border: 10px solid #1a1230; background: #050817; box-shadow: 0 0 0 1px rgba(255,45,189,.7), 0 0 36px rgba(255,45,189,.16), 0 22px 50px rgba(3,5,17,.5); }
+.jdg-canvas-frame::before { content: ""; position: absolute; z-index: 2; inset: 0; pointer-events: none; border: 1px solid rgba(247,248,255,.2); }
+.jdg-canvas { display: block; width: 100%; aspect-ratio: 420 / 760; touch-action: none; cursor: crosshair; }
+.jdg-live-tag { position: absolute; top: 11px; right: 11px; display: flex; align-items: center; gap: .35rem; padding: .3rem .45rem; color: var(--jdg-lime); background: rgba(5,8,23,.8); font-family: 'Space Grotesk', sans-serif; font-size: .52rem; font-weight: 700; letter-spacing: .12em; }
+.jdg-live-tag span, .jdg-status-light { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--jdg-lime); box-shadow: 0 0 9px var(--jdg-lime); }
+.jdg-controls { min-width: 0; padding-top: .35rem; }
+.jdg-instruction { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem 0; border-top: 1px solid rgba(247,248,255,.12); }
+.jdg-control-index { color: var(--jdg-pink); font-size: .75rem; }
+.jdg-instruction strong { display: block; color: var(--jdg-paper); font-size: .72rem; letter-spacing: .1em; }
+.jdg-instruction small { display: block; margin-top: .25rem; color: rgba(247,248,255,.46); font-size: .7rem; line-height: 1.35; }
+.jdg-aim-instruction { margin-top: 1rem; }
+.jdg-power-meter { position: relative; height: 190px; margin: .3rem 0 .2rem 2.05rem; overflow: hidden; border: 1px solid rgba(103,199,255,.43); background: rgba(5,8,23,.7); cursor: ns-resize; touch-action: none; }
+.jdg-power-meter::before { content: ""; position: absolute; inset: 9px 18px; border-left: 1px solid rgba(247,248,255,.15); border-right: 1px solid rgba(247,248,255,.15); background: repeating-linear-gradient(to top, transparent 0, transparent 21px, rgba(103,199,255,.18) 22px, transparent 23px); }
+.jdg-power-fill { position: absolute; right: 0; bottom: 0; left: 0; background: linear-gradient(to top, rgba(255,45,189,.75), rgba(221,255,63,.55)); opacity: .55; transition: height .08s linear; }
+.jdg-power-notch { position: absolute; right: -1px; display: grid; width: 32px; height: 22px; place-items: center; color: var(--jdg-ink); background: var(--jdg-lime); box-shadow: 0 0 13px rgba(221,255,63,.7); transform: translateY(50%); transition: bottom .08s linear; }
+.jdg-meter-low, .jdg-meter-max { position: absolute; left: 8px; color: rgba(247,248,255,.5); font-family: 'Space Grotesk', sans-serif; font-size: .48rem; font-weight: 700; letter-spacing: .1em; }
+.jdg-meter-low { bottom: 8px; }.jdg-meter-max { top: 8px; color: var(--jdg-lime); }
+.jdg-aim-control { display: block; border: 1px solid rgba(247,248,255,.13); padding: .85rem; background: rgba(5,8,23,.45); }
+.jdg-aim-control > span { display: flex; align-items: center; gap: .4rem; color: var(--jdg-sky); font-family: 'Space Grotesk', sans-serif; font-size: .62rem; font-weight: 700; letter-spacing: .1em; }
+.jdg-aim-control input { display: block; width: 100%; margin: 1.05rem 0 .45rem; accent-color: var(--jdg-pink); cursor: ew-resize; }
+.jdg-aim-labels { display: flex; align-items: center; justify-content: space-between; color: rgba(247,248,255,.4); font-size: .48rem; }
+.jdg-aim-labels b { color: var(--jdg-lime); font-size: .62rem; }
+.jdg-launch-button, .jdg-reset-button { display: flex; width: 100%; align-items: center; justify-content: center; gap: .5rem; border: 1px solid; font-family: 'Space Grotesk', sans-serif; font-size: .65rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; transition: transform .2s ease, background-color .2s ease, color .2s ease; cursor: pointer; }
+.jdg-launch-button { margin-top: 1rem; border-color: var(--jdg-lime); padding: .9rem; color: var(--jdg-ink); background: var(--jdg-lime); }
+.jdg-launch-button:hover:not(:disabled) { transform: translateY(-2px); background: var(--jdg-paper); }
+.jdg-launch-button:disabled { cursor: not-allowed; opacity: .38; }
+.jdg-reset-button { margin-top: .55rem; border-color: rgba(247,248,255,.24); padding: .7rem; color: rgba(247,248,255,.75); background: transparent; }
+.jdg-reset-button:hover { transform: translateY(-2px); border-color: var(--jdg-pink); color: var(--jdg-pink); }
+.jdg-key-hint { margin-top: 1rem; color: rgba(247,248,255,.33); font-size: .48rem; line-height: 1.7; text-align: center; }
+.jdg-key-hint span { color: var(--jdg-pink); padding: 0 .25rem; }
+.jdg-status { display: flex; align-items: center; gap: .5rem; margin-top: .9rem; border: 1px solid rgba(221,255,63,.34); padding: .75rem .85rem; color: var(--jdg-lime); background: rgba(221,255,63,.045); font-size: .58rem; }
+.jdg-status em { margin-left: auto; color: rgba(247,248,255,.35); font-size: .48rem; font-style: normal; }
+.jdg-status-over { border-color: rgba(255,45,189,.5); color: var(--jdg-pink); background: rgba(255,45,189,.05); }
+.jdg-status-aiming { border-color: rgba(103,199,255,.55); color: var(--jdg-sky); }
+.jdg-accessibility-note { margin: .6rem 0 0; color: rgba(247,248,255,.35); font-size: .67rem; line-height: 1.45; }
+@media (max-width: 780px) {
+  .jdg-playfield-wrap { grid-template-columns: minmax(0, 1fr); }
+  .jdg-canvas-frame { width: min(100%, 500px); }
+  .jdg-controls { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .jdg-instruction { grid-column: span 2; margin: 0; }
+  .jdg-power-meter { grid-row: span 3; height: 210px; margin: 0; }
+  .jdg-aim-instruction { grid-column: 2; margin: 0; }
+  .jdg-aim-control { grid-column: 2; }
+  .jdg-launch-button, .jdg-reset-button, .jdg-key-hint { grid-column: span 2; }
+}
+@media (max-width: 520px) {
+  .jason-duval-game { padding: .85rem; }
+  .jdg-case-stamp { display: none; }
+  .jdg-heading h2 { font-size: clamp(2.7rem, 15vw, 4.4rem); }
+  .jdg-heading p { font-size: .78rem; }
+  .jdg-stat { min-width: 0; flex: 1; padding-right: .35rem; }
+  .jdg-stat + .jdg-stat { padding-left: .45rem; }
+  .jdg-stat strong { font-size: 1.35rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jdg-power-fill, .jdg-power-notch { transition: none; }
+}
+
 /* Jason's Labs — evidence desk treatment */
 .labs-desk {
   position: relative;
