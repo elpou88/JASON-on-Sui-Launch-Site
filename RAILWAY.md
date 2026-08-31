@@ -4,6 +4,12 @@ The Railway deployment uses the root `railway.json`, `Dockerfile`, and `railway-
 
 ## Required variable for the live X feed
 
+## Persistent app data
+
+The site stores manual dispatch posts, crew leaderboard records, and saved scam-case proof in PostgreSQL. Add the database connection string to the same Railway service and environment as `DATABASE_URL` before deploying. The runtime uses that variable server-side only; it is never sent to the browser.
+
+The database schema is defined in `lib/db/src/schema/index.ts`. Apply it to the target database before the first deploy with the workspace's Drizzle push command, or use the already-provisioned schema when deploying alongside the Replit database. Do not commit the connection string.
+
 Add either a bearer token, or the API key and secret pair, to the same Railway service and environment that serves the public site before deploying:
 
 ```text

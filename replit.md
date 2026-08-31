@@ -34,7 +34,8 @@ An unofficial Sui community mission hub where contributors can start public crew
 - Keep the imported React/Vite structure and use the existing `/missions` route rather than introducing a second app.
 - Community missions are open without wallet gating; a Sui wallet is only needed when a participant is ready to receive an eligible reward.
 - The browser supports an injected Sui wallet connection when available, but the UI does not fabricate an on-chain payout without a published reward contract.
-- Mission progress is stored locally for the current browser until a server-side mission registry and payout contract are added.
+- Mission progress remains local to the current browser because there is no server-side mission registry or payout contract yet.
+- Manual dispatch posts, crew leaderboard records, and saved scam-case proof now persist in PostgreSQL through the shared `DATABASE_URL`.
 
 ## Product
 

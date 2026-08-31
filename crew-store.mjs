@@ -1,9 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dateValue, ensureDatabaseSchema, getDatabasePool, withDatabaseTransaction } from "./db-store.mjs";
 
-const storePath = resolve(fileURLToPath(new URL(".", import.meta.url)), "data/crew-ledger.json");
 const maxCrews = 500;
 const maxProofsPerCrew = 100;
 let cachedRegistry = null;
@@ -22,21 +19,48 @@ function normalizeRegistry(value) {
 
 export async function loadCrewRegistry() {
   if (cachedRegistry) return cachedRegistry;
-  try {
-    cachedRegistry = normalizeRegistry(JSON.parse(await readFile(storePath, "utf8")));
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
-    cachedRegistry = { crews: [] };
-  }
+  await ensureDatabaseSchema();
+  const result = await getDatabasePool().query(`
+    SELECT id, name, points, proof_count, joined_at, last_active_at, proof_keys
+    FROM crews
+    ORDER BY joined_at DESC
+    LIMIT ${maxCrews}
+  `);
+  cachedRegistry = normalizeRegistry({
+    crews: result.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      points: Number(row.points || 0),
+      proofCount: Number(row.proof_count || 0),
+      joinedAt: row.joined_at.toISOString(),
+      lastActiveAt: row.last_active_at.toISOString(),
+      proofKeys: Array.isArray(row.proof_keys) ? row.proof_keys : [],
+    })),
+  });
   return cachedRegistry;
 }
 
 export async function saveCrewRegistry(registry) {
   const nextRegistry = normalizeRegistry(registry);
-  await mkdir(dirname(storePath), { recursive: true });
-  const temporaryPath = `${storePath}.tmp`;
-  await writeFile(temporaryPath, `${JSON.stringify(nextRegistry, null, 2)}\n`, "utf8");
-  await rename(temporaryPath, storePath);
+  await withDatabaseTransaction(async (client) => {
+    await client.query("DELETE FROM crews");
+    for (const crew of nextRegistry.crews) {
+      await client.query(
+        `INSERT INTO crews
+          (id, name, points, proof_count, joined_at, last_active_at, proof_keys)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+        [
+          crew.id,
+          crew.name,
+          Number(crew.points || 0),
+          Number(crew.proofCount || 0),
+          dateValue(crew.joinedAt),
+          dateValue(crew.lastActiveAt),
+          JSON.stringify(Array.isArray(crew.proofKeys) ? crew.proofKeys : []),
+        ],
+      );
+    }
+  });
   cachedRegistry = nextRegistry;
   return cachedRegistry;
 }
