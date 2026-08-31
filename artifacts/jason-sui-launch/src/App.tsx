@@ -297,8 +297,42 @@ type SuiObjectChange = {
 
 type SuiTransactionResult = {
   digest?: string;
+  sender?: string;
+  kind?: string;
+  expirationEpoch?: string;
   checkpoint?: string;
   timestampMs?: string;
+  version?: string;
+  lamportVersion?: string;
+  effectsDigest?: string;
+  gasInput?: {
+    price?: string;
+    budget?: string;
+    sponsor?: string;
+    payment?: Array<{ objectId?: string; version?: string; digest?: string }>;
+  };
+  gasSummary?: {
+    computationCost?: string;
+    storageCost?: string;
+    storageRebate?: string;
+    nonRefundableStorageFee?: string;
+  };
+  dependencies?: string[];
+  commands?: Array<{
+    kind?: string;
+    moveCall?: {
+      name?: string;
+      fullyQualifiedName?: string;
+      module?: string;
+      visibility?: string;
+      isEntry?: boolean;
+      parameters?: string[];
+      returns?: string[];
+    };
+    modules?: number;
+    dependencies?: number;
+    type?: string;
+  }>;
   effects?: {
     status?: { status?: string; error?: string };
     created?: Array<{ reference?: { objectId?: string; version?: string; digest?: string } }>;
@@ -311,7 +345,7 @@ type SuiTransactionResult = {
   };
   objectChanges?: SuiObjectChange[];
   balanceChanges?: Array<{ owner?: unknown; coinType?: string; amount?: string }>;
-  events?: Array<{ type?: string; packageId?: string; transactionModule?: string; parsedJson?: unknown }>;
+  events?: Array<{ type?: string; packageId?: string; transactionModule?: string; sender?: string; parsedJson?: unknown }>;
 };
 
 type SuiObjectResult = {
@@ -329,7 +363,15 @@ type SuiObjectResult = {
 };
 
 type SuiTransactionQuery = {
-  data?: Array<{ digest?: string; checkpoint?: string; timestampMs?: string; version?: string }>;
+  data?: Array<{
+    digest?: string;
+    checkpoint?: string;
+    timestampMs?: string;
+    version?: string;
+    objectType?: string;
+    owner?: string;
+    content?: unknown;
+  }>;
   nextCursor?: unknown;
   hasNextPage?: boolean;
 };
@@ -401,15 +443,56 @@ type GraphqlObjectChange = {
 
 type GraphqlTransaction = {
   digest?: string;
+  sender?: { address?: string } | null;
+  expiration?: { epochId?: number } | null;
+  gasInput?: {
+    gasPrice?: string;
+    gasBudget?: string;
+    gasSponsor?: { address?: string } | null;
+    gasPayment?: { nodes?: Array<{ address?: string; version?: number; digest?: string }> } | null;
+  } | null;
+  transactionJson?: string | null;
+  kind?: {
+    __typename?: string;
+    commands?: { nodes?: GraphqlCommand[] } | null;
+  } | null;
   effects?: {
     checkpoint?: { sequenceNumber?: number } | null;
+    version?: number;
+    lamportVersion?: number;
+    effectsDigest?: string;
     status?: string;
     executionError?: { message?: string } | null;
     timestamp?: string | null;
+    gasEffects?: { gasSummary?: GraphqlGasSummary | null } | null;
     objectChanges?: { nodes?: GraphqlObjectChange[] } | null;
     events?: { nodes?: Array<{ sender?: { address?: string } | null; contents?: { type?: { repr?: string }; json?: unknown } | null }> } | null;
     balanceChanges?: { nodes?: Array<{ owner?: { address?: string } | null; coinType?: { repr?: string } | null; amount?: string }> } | null;
+    dependencies?: { nodes?: Array<{ digest?: string }> } | null;
   } | null;
+};
+
+type GraphqlGasSummary = {
+  computationCost?: string;
+  storageCost?: string;
+  storageRebate?: string;
+  nonRefundableStorageFee?: string;
+};
+
+type GraphqlCommand = {
+  __typename?: string;
+  function?: {
+    name?: string;
+    fullyQualifiedName?: string;
+    visibility?: string;
+    isEntry?: boolean;
+    module?: { name?: string; fullyQualifiedName?: string } | null;
+    parameters?: Array<{ repr?: string }>;
+    return?: Array<{ repr?: string }>;
+  } | null;
+  modules?: string[] | null;
+  dependencies?: string[] | null;
+  type?: { repr?: string } | null;
 };
 
 type GraphqlObjectQuery = {
@@ -420,7 +503,38 @@ type GraphqlObjectQuery = {
 };
 
 type GraphqlPackageQuery = {
-  package?: { modules?: { nodes?: Array<{ name?: string; fullyQualifiedName?: string; disassembly?: string }> } } | null;
+  package?: {
+    address?: string;
+    version?: number;
+    digest?: string;
+    modules?: { nodes?: GraphqlMoveModule[] } | null;
+  } | null;
+};
+
+type GraphqlMoveModule = {
+  name?: string;
+  fullyQualifiedName?: string;
+  disassembly?: string;
+  fileFormatVersion?: number;
+  friends?: { nodes?: Array<{ name?: string; fullyQualifiedName?: string }> } | null;
+  functions?: { nodes?: GraphqlMoveFunction[] } | null;
+  structs?: { nodes?: GraphqlMoveStruct[] } | null;
+};
+
+type GraphqlMoveFunction = {
+  name?: string;
+  fullyQualifiedName?: string;
+  isEntry?: boolean;
+  visibility?: string;
+  parameters?: Array<{ repr?: string }>;
+  return?: Array<{ repr?: string }>;
+};
+
+type GraphqlMoveStruct = {
+  name?: string;
+  fullyQualifiedName?: string;
+  abilities?: string[];
+  fields?: Array<{ name?: string; type?: { repr?: string } | null }>;
 };
 
 type GraphqlCurveQuery = {
@@ -500,14 +614,48 @@ function normalizeGraphqlTransaction(transaction: GraphqlTransaction | null): Su
   const timestamp = effects?.timestamp ? Date.parse(effects.timestamp) : Number.NaN;
   return {
     digest: transaction.digest,
+    sender: transaction.sender?.address,
+    kind: transaction.kind?.__typename,
+    expirationEpoch: transaction.expiration?.epochId === undefined ? undefined : String(transaction.expiration.epochId),
     checkpoint: effects?.checkpoint?.sequenceNumber === undefined ? undefined : String(effects.checkpoint.sequenceNumber),
     timestampMs: Number.isNaN(timestamp) ? undefined : String(timestamp),
+    version: effects?.version === undefined ? undefined : String(effects.version),
+    lamportVersion: effects?.lamportVersion === undefined ? undefined : String(effects.lamportVersion),
+    effectsDigest: effects?.effectsDigest,
+    gasInput: transaction.gasInput ? {
+      price: transaction.gasInput.gasPrice,
+      budget: transaction.gasInput.gasBudget,
+      sponsor: transaction.gasInput.gasSponsor?.address,
+      payment: transaction.gasInput.gasPayment?.nodes?.map((payment) => ({
+        objectId: payment.address,
+        version: payment.version === undefined ? undefined : String(payment.version),
+        digest: payment.digest,
+      })),
+    } : undefined,
+    gasSummary: effects?.gasEffects?.gasSummary || undefined,
+    dependencies: effects?.dependencies?.nodes?.map((dependency) => dependency.digest).filter((digest): digest is string => Boolean(digest)),
+    commands: transaction.kind?.commands?.nodes?.map((command) => ({
+      kind: command.__typename,
+      moveCall: command.function ? {
+        name: command.function.name,
+        fullyQualifiedName: command.function.fullyQualifiedName,
+        module: command.function.module?.fullyQualifiedName || command.function.module?.name,
+        visibility: command.function.visibility,
+        isEntry: command.function.isEntry,
+        parameters: command.function.parameters?.map((parameter) => parameter.repr || 'unknown') || [],
+        returns: command.function.return?.map((item) => item.repr || 'unknown') || [],
+      } : undefined,
+      modules: command.modules?.length,
+      dependencies: command.dependencies?.length,
+      type: command.type?.repr,
+    })),
     effects: {
       status: { status: effects?.status, error: effects?.executionError?.message },
     },
     objectChanges: effects?.objectChanges?.nodes?.map(normalizeObjectChange),
     events: effects?.events?.nodes?.map((event) => ({
       type: event.contents?.type?.repr,
+      sender: event.sender?.address,
       parsedJson: event.contents?.json,
     })),
     balanceChanges: effects?.balanceChanges?.nodes?.map((change) => ({
@@ -551,6 +699,9 @@ function normalizeGraphqlHistory(nodes: GraphqlObjectState[] | undefined): SuiTr
     data: nodes?.map((entry) => ({
       digest: entry.previousTransaction?.digest,
       version: entry.version === undefined ? undefined : String(entry.version),
+      objectType: entry.asMoveObject?.contents?.type?.repr,
+      owner: formatOwner(normalizeGraphqlOwner(entry.owner)),
+      content: entry.asMoveObject?.contents?.json,
     })),
   };
 }
@@ -660,6 +811,25 @@ function formatOwner(owner: unknown) {
     return JSON.stringify(owner);
   }
   return String(owner);
+}
+
+function formatEvidenceJson(value: unknown, maxLength = 900) {
+  if (value === undefined || value === null) return 'Not returned';
+  try {
+    const serialized = JSON.stringify(value, null, 2);
+    if (!serialized) return 'Not returned';
+    return serialized.length > maxLength ? `${serialized.slice(0, maxLength)}\n…` : serialized;
+  } catch {
+    return 'Value could not be rendered';
+  }
+}
+
+function formatGasValue(value?: string) {
+  return value ? `${value} MIST` : 'Not returned';
+}
+
+function formatList(values: string[] | undefined, empty = 'None returned') {
+  return values?.length ? values.join(', ') : empty;
 }
 
 type NewsItem = {
@@ -1282,7 +1452,8 @@ function JasonsLabs() {
   const [traceAddress, setTraceAddress] = useState('');
   const [crimeScene, setCrimeScene] = useState<SuiTransactionResult | null>(null);
   const [autopsy, setAutopsy] = useState<{ object: SuiObjectResult; history: SuiTransactionQuery | null } | null>(null);
-  const [packageModules, setPackageModules] = useState<Record<string, unknown> | null>(null);
+  const [packageModules, setPackageModules] = useState<GraphqlMoveModule[] | null>(null);
+  const [packageMeta, setPackageMeta] = useState<{ address?: string; version?: number; digest?: string } | null>(null);
   const [addressReport, setAddressReport] = useState<SuiAddressReport | null>(null);
   const [savedCases, setSavedCases] = useState<SavedScamCase[]>([]);
   const [caseSaveState, setCaseSaveState] = useState('');
@@ -1344,11 +1515,78 @@ function JasonsLabs() {
         query JasonTransactionEvidence($digest: String!) {
           transaction(digest: $digest) {
             digest
+            sender { address }
+            expiration { epochId }
+            gasInput {
+              gasPrice
+              gasBudget
+              gasSponsor { address }
+              gasPayment(first: 20) {
+                nodes { address version digest }
+              }
+            }
+            kind {
+              __typename
+              ... on ProgrammableTransaction {
+                commands(first: 50) {
+                  nodes {
+                    __typename
+                    ... on MoveCallCommand {
+                      function {
+                        name
+                        fullyQualifiedName
+                        visibility
+                        isEntry
+                        module { name fullyQualifiedName }
+                        parameters { repr }
+                        return { repr }
+                      }
+                    }
+                    ... on PublishCommand { modules dependencies }
+                    ... on UpgradeCommand { modules dependencies }
+                    ... on MakeMoveVecCommand { type { repr } }
+                  }
+                }
+              }
+              ... on ProgrammableSystemTransaction {
+                commands(first: 50) {
+                  nodes {
+                    __typename
+                    ... on MoveCallCommand {
+                      function {
+                        name
+                        fullyQualifiedName
+                        visibility
+                        isEntry
+                        module { name fullyQualifiedName }
+                        parameters { repr }
+                        return { repr }
+                      }
+                    }
+                    ... on PublishCommand { modules dependencies }
+                    ... on UpgradeCommand { modules dependencies }
+                    ... on MakeMoveVecCommand { type { repr } }
+                  }
+                }
+              }
+            }
             effects {
               checkpoint { sequenceNumber }
+              version
+              lamportVersion
+              effectsDigest
               status
               executionError { message }
               timestamp
+              gasEffects {
+                gasSummary {
+                  computationCost
+                  storageCost
+                  storageRebate
+                  nonRefundableStorageFee
+                }
+              }
+              dependencies(first: 50) { nodes { digest } }
               objectChanges(first: 50) {
                 nodes {
                   address
@@ -1449,6 +1687,15 @@ function JasonsLabs() {
                 version
                 digest
                 previousTransaction { digest }
+                  owner {
+                    ... on AddressOwner { address { address } }
+                    ... on Shared { initialSharedVersion }
+                    ... on ConsensusAddressOwner { startVersion address { address } }
+                    ... on Immutable { _ }
+                  }
+                  asMoveObject {
+                    contents { type { repr } json }
+                  }
               }
             }
           }
@@ -1481,20 +1728,51 @@ function JasonsLabs() {
       const data = await callSuiGraphql<GraphqlPackageQuery>(`
         query JasonMovePackage($address: SuiAddress!) {
           package(address: $address) {
+            address
+            version
+            digest
             modules(first: 50) {
-              nodes { name fullyQualifiedName disassembly }
+              nodes {
+                name
+                fullyQualifiedName
+                disassembly
+                fileFormatVersion
+                friends(first: 50) {
+                  nodes { name fullyQualifiedName }
+                }
+                functions(first: 100) {
+                  nodes {
+                    name
+                    fullyQualifiedName
+                    isEntry
+                    visibility
+                    parameters { repr }
+                    return { repr }
+                  }
+                }
+                structs(first: 100) {
+                  nodes {
+                    name
+                    fullyQualifiedName
+                    abilities
+                    fields { name type { repr } }
+                  }
+                }
+              }
             }
           }
         }
       `, { address: nextPackageId });
       const modules = data.package?.modules?.nodes || [];
       if (!modules.length) throw new Error('Sui GraphQL returned no modules for that package.');
-      setPackageModules(Object.fromEntries(modules.map((module, index) => [module.name || module.fullyQualifiedName || `module-${index + 1}`, module])));
+      setPackageModules(modules);
+      setPackageMeta(data.package ? { address: data.package.address, version: data.package.version, digest: data.package.digest } : null);
       setActiveLab('capability');
       setNotice('Published Move package inspected from Sui mainnet through GraphQL.');
       trackConversion('jasons_labs_capability_inspector');
     } catch (graphqlError) {
       setPackageModules(null);
+      setPackageMeta(null);
       setError(graphqlError instanceof Error ? graphqlError.message : 'Could not inspect that Move package through Sui GraphQL.');
     } finally {
       setLoading(false);
@@ -1663,7 +1941,12 @@ function JasonsLabs() {
     counts[key] = (counts[key] || 0) + 1;
     return counts;
   }, {});
-  const moduleNames = packageModules ? Object.keys(packageModules) : [];
+  const moduleNames = packageModules?.map((module) => module.name || module.fullyQualifiedName || 'unnamed module') || [];
+  const museumTypeCounts = deadObjects.reduce<Record<string, number>>((counts, change) => {
+    const type = change.objectType || 'Type not returned';
+    counts[type] = (counts[type] || 0) + 1;
+    return counts;
+  }, {});
   return (
     <section id="jasons-labs" className="labs-desk scroll-mt-24 border-y border-white/10 py-16 sm:py-24" data-testid="section-jasons-labs">
       <div className="labs-background" style={{ backgroundImage: `url(${jasonLabsBackground})` }} aria-hidden="true" />
@@ -1752,14 +2035,67 @@ function JasonsLabs() {
                         ['Events', String(crimeScene.events?.length || 0)],
                       ].map(([label, value]) => <div key={label} className="border border-white/10 bg-white/[.03] p-3"><span className="mono text-[8px] text-[#73878b]">{label}</span><p className="mt-2 break-all text-sm text-[#f7f8ff]">{value}</p></div>)}
                     </div>
+                     <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                       <div className="border border-white/10 bg-white/[.03] p-4">
+                         <span className="mono text-[8px] text-[#ddff3f]">TRANSACTION CONTEXT</span>
+                         <div className="lab-data-list mt-3">
+                           {[
+                             ['Sender', crimeScene.sender || 'Not returned'],
+                             ['Kind', crimeScene.kind || 'Not returned'],
+                             ['Chain time', formatChainTime(crimeScene.timestampMs)],
+                             ['Epoch / checkpoint', `${crimeScene.expirationEpoch || '—'} / ${crimeScene.checkpoint || '—'}`],
+                             ['Effects version', `${crimeScene.version || '—'} · Lamport ${crimeScene.lamportVersion || '—'}`],
+                             ['Effects digest', crimeScene.effectsDigest || 'Not returned'],
+                           ].map(([label, value]) => <div key={label} className="lab-data-row"><span className="lab-data-row-label">{label}</span><span className="lab-data-row-value">{value}</span></div>)}
+                         </div>
+                       </div>
+                       <div className="border border-white/10 bg-white/[.03] p-4">
+                         <span className="mono text-[8px] text-[#67c7ff]">GAS / EXECUTION COST</span>
+                         <div className="lab-data-list mt-3">
+                           {[
+                             ['Gas price', formatGasValue(crimeScene.gasInput?.price)],
+                             ['Gas budget', formatGasValue(crimeScene.gasInput?.budget)],
+                             ['Computation', formatGasValue(crimeScene.gasSummary?.computationCost)],
+                             ['Storage cost', formatGasValue(crimeScene.gasSummary?.storageCost)],
+                             ['Storage rebate', formatGasValue(crimeScene.gasSummary?.storageRebate)],
+                             ['Non-refundable', formatGasValue(crimeScene.gasSummary?.nonRefundableStorageFee)],
+                           ].map(([label, value]) => <div key={label} className="lab-data-row"><span className="lab-data-row-label">{label}</span><span className="lab-data-row-value">{value}</span></div>)}
+                         </div>
+                         <p className="mt-3 text-[10px] leading-relaxed text-[#73878b]">Sponsor: {crimeScene.gasInput?.sponsor || 'Sender / not separately returned'}</p>
+                       </div>
+                     </div>
+                     <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                       <div className="border border-white/10 bg-white/[.03] p-4">
+                         <span className="mono text-[8px] text-[#67c7ff]">GAS PAYMENT OBJECTS</span>
+                         {crimeScene.gasInput?.payment?.length ? <div className="mt-3 space-y-2">{crimeScene.gasInput.payment.map((payment, index) => <a key={`${payment.objectId}-${index}`} href={`${suiVisionObjectUrl}${payment.objectId}`} target="_blank" rel="noreferrer" className="block border-t border-white/10 pt-3 text-[10px] hover:text-[#ddff3f]"><span className="break-all text-[#d8daeb]">{payment.objectId || 'Object ID not returned'}</span><span className="mt-1 block text-[#73878b]">Version {payment.version || '—'} · {payment.digest || 'digest not returned'} ↗</span></a>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No gas payment objects returned.</p>}
+                       </div>
+                       <div className="border border-white/10 bg-white/[.03] p-4">
+                         <span className="mono text-[8px] text-[#67c7ff]">DEPENDENCIES / {crimeScene.dependencies?.length || 0}</span>
+                         {crimeScene.dependencies?.length ? <div className="mt-3 space-y-2">{crimeScene.dependencies.slice(0, 12).map((dependency) => <a key={dependency} href={`${suiVisionTxUrl}${dependency}`} target="_blank" rel="noreferrer" className="block border-t border-white/10 pt-3 break-all text-[10px] text-[#d8daeb] hover:text-[#ddff3f]">{dependency} ↗</a>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No dependency digests returned.</p>}
+                       </div>
+                     </div>
+                     <div className="mt-5 border border-[#ddff3f]/20 bg-[#ddff3f]/[.03] p-4">
+                       <div className="flex items-center justify-between gap-3"><span className="mono text-[8px] text-[#ddff3f]">PROGRAMMABLE COMMANDS / {crimeScene.commands?.length || 0}</span><span className="mono text-[8px] text-[#73878b]">GRAPHQL NORMALIZED</span></div>
+                       {crimeScene.commands?.length ? <div className="mt-3 space-y-3">{crimeScene.commands.map((command, index) => <div key={`${command.kind}-${index}`} className="border-t border-white/10 pt-3"><div className="flex flex-wrap items-center justify-between gap-3"><span className="mono text-[8px] text-[#ff2dbd]">{String(index + 1).padStart(2, '0')} / {command.kind || 'Command'}</span><span className="text-[10px] text-[#73878b]">{command.moveCall?.isEntry ? 'entry' : command.moveCall?.visibility?.toLowerCase() || ''}</span></div>{command.moveCall ? <><p className="mt-2 break-all text-xs text-[#f7f8ff]">{command.moveCall.fullyQualifiedName || command.moveCall.name || 'Move function not returned'}</p><p className="mt-1 break-all text-[10px] text-[#a8b2d0]">Parameters: {formatList(command.moveCall.parameters)} · Returns: {formatList(command.moveCall.returns)}</p></> : <p className="mt-2 text-[10px] text-[#a8b2d0]">{command.modules !== undefined ? `${command.modules} module bytecode item(s), ${command.dependencies || 0} dependency item(s)` : command.type ? `Move vector type: ${command.type}` : 'No additional command detail returned.'}</p>}</div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">This transaction did not return programmable command details.</p>}
+                     </div>
                     <div className="mt-4 space-y-2">
                       {objectChanges.length ? objectChanges.map((change, index) => (
                         <div key={`${change.objectId}-${index}`} className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs">
                           <span className="mono text-[8px] text-[#ff2dbd]">{change.type || 'changed'}</span>
-                          <span className="max-w-[70%] break-all text-right text-[#d8daeb]">{change.objectId || change.objectType || 'object not returned'}</span>
+                           <span className="max-w-[70%] break-all text-right text-[#d8daeb]">{change.objectId || change.objectType || 'object not returned'}{change.version ? ` · V${change.version}` : ''}</span>
                         </div>
                       )) : <p className="text-xs text-[#73878b]">This response did not include object changes.</p>}
                     </div>
+                     <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                       <div className="border border-white/10 bg-white/[.03] p-4">
+                         <span className="mono text-[8px] text-[#67c7ff]">EVENT STREAM / {crimeScene.events?.length || 0}</span>
+                         {crimeScene.events?.length ? <div className="mt-3 space-y-2">{crimeScene.events.slice(0, 12).map((event, index) => <div key={`${event.type}-${index}`} className="border-t border-white/10 pt-3"><p className="break-all text-[10px] text-[#d8daeb]">{event.type || 'Event type not returned'}</p><p className="mt-1 break-all text-[9px] text-[#73878b]">Sender: {event.sender || 'Not returned'}</p>{event.parsedJson !== undefined && <pre className="labs-code mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-words text-[9px] text-[#73878b]">{formatEvidenceJson(event.parsedJson, 260)}</pre>}</div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No events returned.</p>}
+                       </div>
+                       <div className="border border-white/10 bg-white/[.03] p-4">
+                         <span className="mono text-[8px] text-[#67c7ff]">BALANCE DELTAS / {crimeScene.balanceChanges?.length || 0}</span>
+                         {crimeScene.balanceChanges?.length ? <div className="mt-3 space-y-2">{crimeScene.balanceChanges.slice(0, 12).map((change, index) => <div key={`${change.coinType}-${index}`} className="border-t border-white/10 pt-3"><p className="break-all text-[10px] text-[#d8daeb]">{change.coinType || 'Coin type not returned'}</p><p className="mt-1 text-xs text-[#f7f8ff]">{change.amount || '0'} · {formatOwner(change.owner)}</p></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No balance changes returned.</p>}
+                       </div>
+                     </div>
                   </div>
                 )}
                 {!crimeScene && !loading && <div className="labs-empty"><span className="labs-empty-label">Awaiting a digest</span><p className="labs-empty-copy">No transaction has been loaded. Paste a real Sui digest or use the latest JASON curve transaction shortcut.</p></div>}
@@ -1787,9 +2123,13 @@ function JasonsLabs() {
                       <div className="border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#73878b]">OWNER</span><p className="mt-1 break-all text-[#d8daeb]">{formatOwner(autopsy.object.data.owner)}</p></div>
                       <div className="border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#73878b]">PREVIOUS TRANSACTION</span><p className="mt-1 break-all text-[#d8daeb]">{autopsy.object.data.previousTransaction || 'Not returned'}</p></div>
                     </div>
+                     <div className="mt-5 border border-white/10 bg-white/[.03] p-4">
+                       <span className="mono text-[8px] text-[#67c7ff]">CURRENT CONTENT / GRAPHQL JSON</span>
+                       <pre className="labs-code mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-relaxed text-[#d8daeb]">{formatEvidenceJson(autopsy.object.data.content?.fields)}</pre>
+                     </div>
                     <div className="mt-5 border-t border-white/10 pt-4">
-                       <span className="mono text-[8px] text-[#ddff3f]">HISTORY / LAST 20 VERSIONS</span>
-                       {autopsy.history?.data?.length ? <div className="mt-3 space-y-2">{autopsy.history.data.map((entry, index) => <div key={`${entry.digest}-${index}`} className="flex items-center justify-between gap-3 text-xs"><span className="break-all text-[#d8daeb]">{entry.digest || 'Transaction not returned'}</span><span className="mono shrink-0 text-[8px] text-[#73878b]">V{entry.version || '—'}</span></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No historical versions returned by Sui GraphQL.</p>}
+                        <div className="flex flex-wrap items-center justify-between gap-3"><span className="mono text-[8px] text-[#ddff3f]">HISTORY / LAST 20 VERSIONS</span><span className="mono text-[8px] text-[#73878b]">{autopsy.history?.data?.length || 0} prior state{autopsy.history?.data?.length === 1 ? '' : 's'}</span></div>
+                        {autopsy.history?.data?.length ? <div className="mt-3 space-y-3">{autopsy.history.data.map((entry, index) => <div key={`${entry.digest}-${index}`} className="border-t border-white/10 pt-3"><div className="flex flex-wrap items-start justify-between gap-3"><div><span className="mono text-[8px] text-[#ff2dbd]">V{entry.version || '—'} / PRIOR STATE</span><p className="mt-2 break-all text-[10px] text-[#d8daeb]">{entry.objectType || 'Object type not returned'}</p></div><span className="text-right text-[9px] text-[#73878b]">{entry.owner || 'Owner not returned'}</span></div><div className="mt-2 flex flex-wrap items-center justify-between gap-3"><a href={entry.digest ? `${suiVisionTxUrl}${entry.digest}` : '#'} target="_blank" rel="noreferrer" className="break-all text-[10px] text-[#67c7ff] hover:text-[#ddff3f]">{entry.digest || 'Transaction not returned'}{entry.digest ? ' ↗' : ''}</a><span className="mono text-[8px] text-[#73878b]">state snapshot</span></div><pre className="labs-code mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words text-[9px] leading-relaxed text-[#73878b]">{formatEvidenceJson(entry.content, 360)}</pre></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No historical versions returned by Sui GraphQL.</p>}
                     </div>
                   </div>
                 )}
@@ -1803,15 +2143,31 @@ function JasonsLabs() {
                 <h3 className="mt-2 text-2xl text-[#f7f8ff]">Nothing disappears. It changes form.</h3>
                 <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Load a transaction in Move Crime Scene first. The museum extracts objects the chain marked deleted, wrapped, or consumed and reconstructs their last known evidence.</p>
                 {deadObjects.length ? (
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2" data-testid="panel-labs-museum-result">
+                   <div className="mt-5" data-testid="panel-labs-museum-result">
+                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                       {[
+                         ['Exhibits', String(deadObjects.length)],
+                         ['Terminal changes', String(deadObjects.filter((change) => change.type === 'deleted' || change.type === 'unwrapped_then_deleted').length)],
+                         ['Wrapped', String(deadObjects.filter((change) => change.type === 'wrapped').length)],
+                          ['Source checkpoint', crimeScene?.checkpoint || '—'],
+                       ].map(([label, value]) => <div key={label} className="border border-[#ff2dbd]/25 bg-[#ff2dbd]/[.04] p-3"><span className="mono text-[8px] text-[#73878b]">{label}</span><p className="mt-2 text-sm text-[#f7f8ff]">{value}</p></div>)}
+                     </div>
+                     <div className="mt-3 border border-[#ff2dbd]/25 bg-[#ff2dbd]/[.04] p-4">
+                       <span className="mono text-[8px] text-[#ff6955]">EVIDENCE SUMMARY / DERIVED FROM OBJECT CHANGES</span>
+                       <p className="mt-3 text-sm leading-relaxed text-[#d8daeb]">This transaction returned {deadObjects.length} terminal or wrapped object change{deadObjects.length === 1 ? '' : 's'}. The chain response records the last known object version and type; it does not prove why the object changed or who controlled it.</p>
+                       <div className="mt-3 flex flex-wrap gap-2">{Object.entries(museumTypeCounts).slice(0, 8).map(([type, count]) => <span key={type} className="border border-white/10 px-2 py-1 text-[9px] text-[#a8b2d0]">{count} × {type}</span>)}</div>
+                        <p className="mt-3 text-[10px] text-[#73878b]">Source digest: <a href={`${suiVisionTxUrl}${crimeScene?.digest || ''}`} target="_blank" rel="noreferrer" className="break-all text-[#67c7ff] hover:text-[#ddff3f]">{crimeScene?.digest || 'Digest not returned'} ↗</a></p>
+                     </div>
+                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     {deadObjects.map((change, index) => (
                       <div key={`${change.objectId}-${index}`} className="border border-[#ff2dbd]/35 bg-[#ff2dbd]/[.05] p-4">
                         <div className="flex items-start justify-between gap-3"><span className="mono text-[8px] text-[#ff2dbd]">{change.type || 'consumed'}</span><span className="mono text-[8px] text-[#73878b]">EXHIBIT {String(index + 1).padStart(2, '0')}</span></div>
-                        <p className="mt-4 break-all text-sm text-[#f7f8ff]">{change.objectId || 'Object ID unavailable'}</p>
+                         {change.objectId ? <a href={`${suiVisionObjectUrl}${change.objectId}`} target="_blank" rel="noreferrer" className="mt-4 block break-all text-sm text-[#f7f8ff] hover:text-[#ddff3f]">{change.objectId} ↗</a> : <p className="mt-4 break-all text-sm text-[#f7f8ff]">Object ID unavailable</p>}
                         <p className="mt-2 break-all text-[10px] leading-relaxed text-[#a8b2d0]">{change.objectType || 'Historical object type was not returned by this transaction response.'}</p>
-                        <div className="mt-4 border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#73878b]">LAST KNOWN VERSION</span><p className="mt-1 text-xs text-[#d8daeb]">{change.version || '—'}</p></div>
+                         <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-3"><div><span className="mono text-[8px] text-[#73878b]">LAST KNOWN VERSION</span><p className="mt-1 text-xs text-[#d8daeb]">{change.version || '—'}</p></div><div><span className="mono text-[8px] text-[#73878b]">STATE DIGEST</span><p className="mt-1 break-all text-[10px] text-[#d8daeb]">{change.digest || 'Not returned'}</p></div></div>
                       </div>
                     ))}
+                     </div>
                   </div>
                 ) : (
                   <div className="labs-empty mt-5">
@@ -1896,6 +2252,10 @@ function JasonsLabs() {
                       <span className="mono text-[8px] text-[#ddff3f]">RECENT OUTGOING DIGESTS</span>
                       {addressReport.outgoing.data?.length ? <div className="mt-3 space-y-2">{addressReport.outgoing.data.slice(0, 8).map((entry, index) => <a key={`${entry.digest}-${index}`} href={`${suiVisionTxUrl}${entry.digest}`} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs hover:text-[#ddff3f]"><span className="break-all text-[#d8daeb]">{entry.digest}</span><span className="mono shrink-0 text-[8px] text-[#73878b]">{entry.checkpoint || '—'} ↗</span></a>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No outgoing digests returned in the sample.</p>}
                     </div>
+                    <div className="mt-5 border-t border-white/10 pt-4">
+                      <span className="mono text-[8px] text-[#67c7ff]">RECENT AFFECTED DIGESTS</span>
+                      {addressReport.affected.data?.length ? <div className="mt-3 space-y-2">{addressReport.affected.data.slice(0, 8).map((entry, index) => <a key={`${entry.digest}-${index}`} href={`${suiVisionTxUrl}${entry.digest}`} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs hover:text-[#67c7ff]"><span className="break-all text-[#d8daeb]">{entry.digest}</span><span className="mono shrink-0 text-[8px] text-[#73878b]">{entry.checkpoint || '—'} · {formatChainTime(entry.timestampMs)} ↗</span></a>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No affected digests returned in the sample.</p>}
+                    </div>
                      {caseSaveState && <p className="mt-4 text-[10px] text-[#ddff3f]" role="status" data-testid="status-labs-case-save">{caseSaveState}</p>}
                     <p className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">Report public on-chain evidence through the relevant platform or explorer. Do not publish private information, threaten an owner, or call a wallet “a scammer” based on transaction activity alone.</p>
                   </div>
@@ -1941,7 +2301,36 @@ function JasonsLabs() {
                 <div className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-labs-capability-gate">
                   <strong className="text-[#ff6955]">Not deployed yet.</strong> The capability marketplace remains a specification until its Move package ID is published. Once it exists, this same panel can verify the package before any wallet action is added.
                 </div>
-                {moduleNames.length > 0 ? <div className="mt-5 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-package-result"><span className="mono text-[8px] text-[#67c7ff]">PUBLISHED MODULES / {moduleNames.length}</span><div className="mt-3 grid gap-2 sm:grid-cols-2">{moduleNames.map((moduleName) => <div key={moduleName} className="border border-white/10 bg-white/[.03] p-3 text-xs text-[#f7f8ff]">{moduleName}</div>)}</div></div> : !loading && <div className="labs-empty mt-5"><span className="labs-empty-label">Package gate is empty</span><p className="labs-empty-copy">No published package has been inspected. A package ID is required before module evidence can appear here.</p></div>}
+                 {packageModules?.length ? (
+                   <div className="mt-5 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-package-result">
+                     <div className="flex flex-wrap items-start justify-between gap-3">
+                       <div><span className="mono text-[8px] text-[#67c7ff]">PUBLISHED MOVE PACKAGE / {packageModules.length} MODULES</span><p className="mt-2 break-all text-xs text-[#f7f8ff]">{packageMeta?.address || packageId}</p></div>
+                       <span className="mono text-[8px] text-[#ddff3f]">VERSION {packageMeta?.version ?? '—'}</span>
+                     </div>
+                     <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                       {[
+                         ['Modules', String(packageModules.length)],
+                         ['Functions', String(packageModules.reduce((total, module) => total + (module.functions?.nodes?.length || 0), 0))],
+                         ['Structs', String(packageModules.reduce((total, module) => total + (module.structs?.nodes?.length || 0), 0))],
+                         ['Package digest', packageMeta?.digest || '—'],
+                       ].map(([label, value]) => <div key={label} className="border border-white/10 bg-white/[.03] p-3"><span className="mono text-[8px] text-[#73878b]">{label}</span><p className="mt-2 break-all text-xs text-[#f7f8ff]">{value}</p></div>)}
+                     </div>
+                     <div className="mt-5 space-y-3">
+                       {packageModules.map((module, index) => (
+                         <details key={module.fullyQualifiedName || module.name || index} className="border border-white/10 bg-white/[.03] p-4" open={index === 0}>
+                           <summary className="cursor-pointer list-none"><div className="flex flex-wrap items-center justify-between gap-3"><div><span className="mono text-[8px] text-[#ff2dbd]">MODULE {String(index + 1).padStart(2, '0')}</span><p className="mt-2 break-all text-sm text-[#f7f8ff]">{module.fullyQualifiedName || module.name || 'Unnamed module'}</p></div><span className="mono text-[8px] text-[#73878b]">{module.fileFormatVersion ? `BYTECODE V${module.fileFormatVersion}` : 'BYTECODE VERSION —'}</span></div></summary>
+                           <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                             <div className="border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#67c7ff]">FUNCTIONS / {module.functions?.nodes?.length || 0}</span>{module.functions?.nodes?.length ? <div className="mt-3 space-y-3">{module.functions.nodes.map((fn, fnIndex) => <div key={fn.fullyQualifiedName || fn.name || fnIndex} className="border-t border-white/10 pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="break-all text-[10px] text-[#f7f8ff]">{fn.name || 'Unnamed function'}</span><span className="mono text-[8px] text-[#ddff3f]">{fn.isEntry ? 'ENTRY' : fn.visibility || '—'}</span></div><p className="mt-1 break-all text-[9px] text-[#73878b]">{fn.fullyQualifiedName || 'Fully qualified name not returned'}</p><p className="mt-1 break-all text-[9px] text-[#a8b2d0]">({formatList(fn.parameters?.map((parameter) => parameter.repr || 'unknown'), 'no parameters')}){fn.return?.length ? ` → ${fn.return.map((item) => item.repr || 'unknown').join(', ')}` : ''}</p></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No function metadata returned.</p>}</div>
+                             <div className="border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#67c7ff]">STRUCTS / {module.structs?.nodes?.length || 0}</span>{module.structs?.nodes?.length ? <div className="mt-3 space-y-3">{module.structs.nodes.map((struct, structIndex) => <div key={struct.fullyQualifiedName || struct.name || structIndex} className="border-t border-white/10 pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="break-all text-[10px] text-[#f7f8ff]">{struct.name || 'Unnamed struct'}</span><span className="mono text-[8px] text-[#ddff3f]">{struct.abilities?.join(' · ') || 'ABILITIES —'}</span></div><p className="mt-1 break-all text-[9px] text-[#73878b]">{struct.fullyQualifiedName || 'Fully qualified name not returned'}</p><p className="mt-1 break-all text-[9px] text-[#a8b2d0]">{struct.fields?.length ? struct.fields.map((field) => `${field.name || '?'}: ${field.type?.repr || '?'}`).join(' · ') : 'No fields returned'}</p></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No struct metadata returned.</p>}</div>
+                           </div>
+                           <div className="mt-4 border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#67c7ff]">FRIENDS / {module.friends?.nodes?.length || 0}</span><p className="mt-2 break-all text-[10px] text-[#a8b2d0]">{module.friends?.nodes?.length ? module.friends.nodes.map((friend) => friend.fullyQualifiedName || friend.name || 'Unnamed friend').join(' · ') : 'No friend modules returned.'}</p></div>
+                           <div className="mt-4 border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#ddff3f]">DISASSEMBLY / LIVE BYTECODE VIEW</span><pre className="labs-code mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words text-[9px] leading-relaxed text-[#a8b2d0]">{module.disassembly || 'Disassembly not returned by Sui GraphQL.'}</pre></div>
+                         </details>
+                       ))}
+                     </div>
+                     <p className="mt-4 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.05] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">These names, signatures, abilities, and bytecode listings came from the published package response. They describe package structure; they do not establish that a function is safe to call.</p>
+                   </div>
+                 ) : !loading && <div className="labs-empty mt-5"><span className="labs-empty-label">Package gate is empty</span><p className="labs-empty-copy">No published package has been inspected. A package ID is required before module evidence can appear here.</p></div>}
               </div>
             )}
 
