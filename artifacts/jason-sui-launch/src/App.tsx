@@ -272,9 +272,116 @@ const xUrl = 'https://x.com/jason_sui__';
 const telegramUrl = 'https://t.me/jason_sui_2026';
 const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
 const missionUrl = `${import.meta.env.BASE_URL}missions`;
+const labsUrl = `${import.meta.env.BASE_URL}labs`;
 const homeUrl = import.meta.env.BASE_URL;
 const jasonCurveId = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
 const jasonCurveApiUrl = `https://suipump-main-web.onrender.com/token/${jasonCurveId}`;
+const suiRpcUrl = 'https://fullnode.mainnet.sui.io:443';
+const suiVisionTxUrl = 'https://suivision.xyz/txblock/';
+const suiVisionObjectUrl = 'https://suivision.xyz/object/';
+
+type SuiRpcEnvelope<T> = {
+  result?: T;
+  error?: { code?: number; message?: string; data?: unknown };
+};
+
+type SuiObjectChange = {
+  type?: string;
+  objectId?: string;
+  objectType?: string;
+  sender?: string;
+  version?: string;
+  digest?: string;
+  packageId?: string;
+};
+
+type SuiTransactionResult = {
+  digest?: string;
+  checkpoint?: string;
+  timestampMs?: string;
+  effects?: {
+    status?: { status?: string; error?: string };
+    created?: Array<{ reference?: { objectId?: string; version?: string; digest?: string } }>;
+    mutated?: Array<{ reference?: { objectId?: string; version?: string; digest?: string } }>;
+    deleted?: Array<{ objectId?: string; version?: string; digest?: string }>;
+    wrapped?: Array<{ objectId?: string; version?: string; digest?: string }>;
+    unwrapped?: Array<{ reference?: { objectId?: string; version?: string; digest?: string } }>;
+    unwrapped_then_deleted?: Array<{ objectId?: string; version?: string; digest?: string }>;
+    gasUsed?: { computationCost?: string; storageCost?: string; storageRebate?: string };
+  };
+  objectChanges?: SuiObjectChange[];
+  balanceChanges?: Array<{ owner?: unknown; coinType?: string; amount?: string }>;
+  events?: Array<{ type?: string; packageId?: string; transactionModule?: string; parsedJson?: unknown }>;
+};
+
+type SuiObjectResult = {
+  data?: {
+    objectId?: string;
+    version?: string;
+    digest?: string;
+    type?: string;
+    owner?: unknown;
+    previousTransaction?: string;
+    content?: { dataType?: string; type?: string; fields?: Record<string, unknown> };
+    display?: { data?: Record<string, string | null> };
+  };
+  error?: { code?: string; object_id?: string; version?: string };
+};
+
+type SuiTransactionQuery = {
+  data?: Array<{ digest?: string; checkpoint?: string; timestampMs?: string }>;
+  nextCursor?: unknown;
+  hasNextPage?: boolean;
+};
+
+type SuiBalance = {
+  coinType?: string;
+  totalBalance?: string;
+};
+
+type SuiAddressReport = {
+  address: string;
+  balances: SuiBalance[];
+  outgoing: SuiTransactionQuery;
+  incoming: SuiTransactionQuery;
+};
+
+async function callSuiRpc<T>(method: string, params: unknown[]) {
+  const response = await fetch(suiRpcUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
+  });
+  const payload = await response.json() as SuiRpcEnvelope<T>;
+  if (!response.ok || payload.error) {
+    throw new Error(payload.error?.message || `Sui RPC returned ${response.status}`);
+  }
+  if (!payload.result) throw new Error('Sui returned an empty result.');
+  return payload.result;
+}
+
+function txObjectId(change: { objectId?: string; reference?: { objectId?: string } }) {
+  return change.objectId || change.reference?.objectId || '';
+}
+
+function formatChainTime(timestampMs?: string) {
+  if (!timestampMs) return 'TIME NOT RETURNED';
+  const date = new Date(Number(timestampMs));
+  return Number.isNaN(date.getTime()) ? 'TIME NOT RETURNED' : date.toLocaleString();
+}
+
+function formatOwner(owner: unknown) {
+  if (!owner) return 'OWNER NOT RETURNED';
+  if (typeof owner === 'string') return owner;
+  if (typeof owner === 'object') {
+    const record = owner as Record<string, unknown>;
+    const address = record.AddressOwner || record.ObjectOwner || record.Shared || record.Immutable;
+    if (typeof address === 'string') return address;
+    if (address && typeof address === 'object') return JSON.stringify(address);
+    return JSON.stringify(owner);
+  }
+  return String(owner);
+}
 
 type NewsItem = {
   id: string;
@@ -405,6 +512,7 @@ function Nav() {
         </a>
         <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
           {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
+            <a href={labsUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-jasons-labs">Jason's Labs</a>
            <a href={missionUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-mission-control">Mission control</a>
         </nav>
          <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_nav')} className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
@@ -418,6 +526,7 @@ function Nav() {
         <nav className="mobile-menu section-wrap border-t border-white/10 py-5 md:hidden" aria-label="Mobile navigation">
           <div className="flex flex-col gap-5">
             {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
+              <a href={labsUrl} onClick={closeMenu} className="nav-link mono text-xs text-[#ddff3f]" data-testid="link-mobile-jasons-labs">Jason's Labs</a>
              <a href={missionUrl} onClick={closeMenu} className="nav-link mono text-xs text-[#ddff3f]" data-testid="link-mobile-mission-control">Mission control</a>
              <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="lime-button flex w-fit items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
           </div>
@@ -866,63 +975,398 @@ function BatchTransactionLab() {
   );
 }
 
-function ParallelLaneConcept() {
+function JasonsLabs() {
+  const [activeLab, setActiveLab] = useState<'crime' | 'autopsy' | 'museum' | 'capability' | 'trace'>('crime');
+  const [digest, setDigest] = useState('');
+  const [objectId, setObjectId] = useState(jasonCurveId);
+  const [packageId, setPackageId] = useState('');
+  const [traceAddress, setTraceAddress] = useState('');
+  const [crimeScene, setCrimeScene] = useState<SuiTransactionResult | null>(null);
+  const [autopsy, setAutopsy] = useState<{ object: SuiObjectResult; history: SuiTransactionQuery | null } | null>(null);
+  const [packageModules, setPackageModules] = useState<Record<string, unknown> | null>(null);
+  const [addressReport, setAddressReport] = useState<SuiAddressReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const runCrimeScene = async (nextDigest = digest.trim()) => {
+    if (!nextDigest) {
+      setError('Paste a Sui transaction digest first.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await callSuiRpc<SuiTransactionResult>('sui_getTransactionBlock', [
+        nextDigest,
+        { showInput: true, showEffects: true, showEvents: true, showObjectChanges: true, showBalanceChanges: true },
+      ]);
+      setDigest(nextDigest);
+      setCrimeScene(result);
+      setActiveLab('crime');
+      setNotice('Transaction evidence loaded directly from Sui mainnet.');
+      trackConversion('jasons_labs_crime_scene');
+    } catch (rpcError) {
+      setCrimeScene(null);
+      setError(rpcError instanceof Error ? rpcError.message : 'Could not read that transaction from Sui.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadLatestJasonTransaction = async () => {
+    setLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await callSuiRpc<SuiTransactionQuery>('suix_queryTransactionBlocks', [
+        { filter: { ChangedObject: jasonCurveId }, options: { showEffects: true } },
+        null,
+        1,
+        true,
+      ]);
+      const latestDigest = result.data?.[0]?.digest;
+      if (!latestDigest) throw new Error('No recent JASON curve transaction was returned.');
+      await runCrimeScene(latestDigest);
+    } catch (rpcError) {
+      setError(rpcError instanceof Error ? rpcError.message : 'Could not find a recent JASON transaction.');
+      setLoading(false);
+    }
+  };
+
+  const runAutopsy = async () => {
+    const nextObjectId = objectId.trim();
+    if (!nextObjectId) {
+      setError('Paste a Sui object ID first.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      const [objectResult, historyResult] = await Promise.all([
+        callSuiRpc<SuiObjectResult>('sui_getObject', [
+          nextObjectId,
+          { showType: true, showOwner: true, showPreviousTransaction: true, showContent: true, showDisplay: true },
+        ]),
+        callSuiRpc<SuiTransactionQuery>('suix_queryTransactionBlocks', [
+          { filter: { ChangedObject: nextObjectId }, options: { showEffects: true } },
+          null,
+          20,
+          true,
+        ]).catch(() => null),
+      ]);
+      if (!objectResult.data) {
+        throw new Error(objectResult.error?.code || 'Sui returned no current object state. It may be a historical or consumed object.');
+      }
+      setAutopsy({ object: objectResult, history: historyResult });
+      setActiveLab('autopsy');
+      setNotice(historyResult ? 'Current object state and historical touches loaded from Sui.' : 'Current object state loaded; history query was unavailable.');
+      trackConversion('jasons_labs_object_autopsy');
+    } catch (rpcError) {
+      setAutopsy(null);
+      setError(rpcError instanceof Error ? rpcError.message : 'Could not read that object from Sui.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const inspectPackage = async () => {
+    const nextPackageId = packageId.trim();
+    if (!nextPackageId) {
+      setError('Paste the published Move package ID to inspect it.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      const modules = await callSuiRpc<Record<string, unknown>>('sui_getNormalizedMoveModulesByPackage', [nextPackageId]);
+      setPackageModules(modules);
+      setActiveLab('capability');
+      setNotice('Published Move package inspected directly from Sui mainnet.');
+      trackConversion('jasons_labs_capability_inspector');
+    } catch (rpcError) {
+      setPackageModules(null);
+      setError(rpcError instanceof Error ? rpcError.message : 'Could not inspect that Move package.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const runScamTrace = async () => {
+    const nextAddress = traceAddress.trim();
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(nextAddress)) {
+      setError('Paste a valid public Sui wallet address. No names or personal information.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      const [balances, outgoing, incoming] = await Promise.all([
+        callSuiRpc<SuiBalance[]>('suix_getAllBalances', [nextAddress]),
+        callSuiRpc<SuiTransactionQuery>('suix_queryTransactionBlocks', [
+          { filter: { FromAddress: nextAddress }, options: { showEffects: true } },
+          null,
+          20,
+          true,
+        ]),
+        callSuiRpc<SuiTransactionQuery>('suix_queryTransactionBlocks', [
+          { filter: { ToAddress: nextAddress }, options: { showEffects: true } },
+          null,
+          20,
+          true,
+        ]),
+      ]);
+      setAddressReport({ address: nextAddress, balances, outgoing, incoming });
+      setActiveLab('trace');
+      setNotice('Public wallet evidence loaded directly from Sui mainnet.');
+      trackConversion('jasons_labs_scam_trace');
+    } catch (rpcError) {
+      setAddressReport(null);
+      setError(rpcError instanceof Error ? rpcError.message : 'Could not read that public wallet from Sui.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const objectChanges = crimeScene?.objectChanges || [];
+  const deadObjects = objectChanges.filter((change) => ['deleted', 'wrapped', 'wrapped_then_deleted', 'unwrapped_then_deleted'].includes(change.type || ''));
+  const changeCounts = objectChanges.reduce<Record<string, number>>((counts, change) => {
+    const key = change.type || 'unknown';
+    counts[key] = (counts[key] || 0) + 1;
+    return counts;
+  }, {});
+  const moduleNames = packageModules ? Object.keys(packageModules) : [];
+  const activeTabClass = 'border-[#ddff3f] bg-[#ddff3f] text-[#050817]';
+  const inactiveTabClass = 'border-white/15 text-[#a8b2d0] hover:border-[#67c7ff] hover:text-[#67c7ff]';
+
   return (
-    <section id="parallel-lane" className="scroll-mt-24 border-b border-white/10 bg-[#050817] py-20 sm:py-28" data-testid="section-parallel-lane">
+    <section id="jasons-labs" className="scroll-mt-24 border-y border-white/10 bg-[#050817] py-20 sm:py-28" data-testid="section-jasons-labs">
       <div className="section-wrap">
         <div className="grid gap-10 lg:grid-cols-[.78fr_1.22fr] lg:items-start lg:gap-20">
           <div>
             <div className="flex items-center gap-3">
-              <span className="status-dot h-2 w-2 rounded-full bg-[#67c7ff]" />
-              <p className="mono text-[10px] text-[#67c7ff]">Sui-native proposal / not deployed</p>
+              <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
+              <p className="mono text-[10px] text-[#ddff3f]">JASON'S LABS / SUI MAINNET READS</p>
             </div>
-            <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">PARALLEL</span><br />LANE.</h2>
+            <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE CHAIN<br /><span className="text-[#ddff3f]">LEAVES</span><br />CLUES.</h2>
             <p className="mt-7 max-w-lg text-sm leading-relaxed text-[#a8b2d0]">
-              One batch root creates 1,000 independent receipt objects. Each receipt can settle without touching a shared hot counter, while emitted events let the crew rebuild the global score.
+              Paste a real Sui digest or object ID. The lab reads mainnet evidence and turns Move execution into something you can actually see.
             </p>
-            <div className="mt-7 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-parallel-lane-disclosure">
-              <strong className="text-[#67c7ff]">The Sui-native trick:</strong> a normal batch pushes every buy through the same bonding curve object. This design moves independent work onto independent Sui objects, which is where object-centric parallel execution has room to work.
+            <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {[
+                ['01', 'Crime scene', 'Transaction effects'],
+                ['02', 'Autopsy', 'Object history'],
+                ['03', 'Museum', 'Consumed objects'],
+                ['04', 'Trace', 'Public evidence'],
+              ].map(([number, title, copy]) => (
+                <div key={number} className="border border-white/10 bg-white/[.03] p-4">
+                  <span className="mono text-[8px] text-[#67c7ff]">{number}</span>
+                  <p className="mt-3 text-sm text-[#f7f8ff]">{title}</p>
+                  <p className="mt-1 text-[10px] text-[#73878b]">{copy}</p>
+                </div>
+              ))}
             </div>
           </div>
 
           <div className="border border-[#67c7ff]/35 bg-[#0b1230] p-5 sm:p-7">
-            <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-5">
-              <div>
-                <span className="mono text-[9px] text-[#ddff3f]">ARCHITECTURE / OBJECT-CENTRIC</span>
-                <h3 className="mt-2 text-2xl text-[#f7f8ff]">One signal. Many lanes.</h3>
-              </div>
-              <Zap className="text-[#ddff3f]" size={23} />
+            <div className="flex flex-wrap gap-2 border-b border-white/10 pb-5" role="tablist" aria-label="JASON Labs">
+              {([
+                ['crime', 'Move Crime Scene'],
+                ['autopsy', 'Object Autopsy'],
+                ['museum', 'Resurrection Museum'],
+                ['capability', 'Capability Exchange'],
+                ['trace', 'Scam Trace'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeLab === key}
+                  onClick={() => { setActiveLab(key); setError(''); setNotice(''); }}
+                  className={`border px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em] transition-colors ${activeLab === key ? activeTabClass : inactiveTabClass}`}
+                  data-testid={`tab-labs-${key}`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_1.3fr] sm:items-center">
-              <div className="border border-[#ff2dbd]/40 bg-[#ff2dbd]/[.06] p-4">
-                <span className="mono text-[8px] text-[#ff2dbd]">01 / ROOT</span>
-                <p className="mt-3 text-lg text-[#f7f8ff]">Batch object</p>
-                <p className="mt-2 text-xs leading-relaxed text-[#a8b2d0]">Stores the immutable plan, token target, and commitment.</p>
-              </div>
-              <ArrowDownRight className="mx-auto rotate-[-45deg] text-[#67c7ff] sm:rotate-0" size={23} />
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {['Receipt 001', 'Receipt 002', 'Receipt 003', 'Receipt 004', 'Receipt 005', '… +995'].map((label, index) => (
-                  <div key={label} className="border border-[#67c7ff]/30 bg-[#67c7ff]/[.05] p-3" data-testid={`card-parallel-receipt-${index}`}>
-                    <span className="mono text-[8px] text-[#67c7ff]">{label}</span>
-                    <p className="mt-2 text-[10px] text-[#d8daeb]">independent</p>
+            {activeLab === 'crime' && (
+              <div className="mt-6">
+                <span className="mono text-[9px] text-[#ddff3f]">01 / TRANSACTION FORENSICS</span>
+                <h3 className="mt-2 text-2xl text-[#f7f8ff]">Every Sui transaction leaves evidence.</h3>
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <input value={digest} onChange={(event) => setDigest(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="Paste a transaction digest" aria-label="Sui transaction digest" data-testid="input-labs-digest" />
+                  <button type="button" onClick={() => runCrimeScene()} disabled={loading} className="lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:cursor-wait disabled:opacity-60" data-testid="button-labs-crime-scene">
+                    {loading ? 'Reading…' : 'Dissect transaction'} <Zap size={14} />
+                  </button>
+                </div>
+                <button type="button" onClick={loadLatestJasonTransaction} disabled={loading} className="mt-3 text-left text-[10px] uppercase tracking-[.1em] text-[#67c7ff] hover:text-[#ddff3f] disabled:opacity-60" data-testid="button-labs-latest-jason">
+                  Use latest transaction touching the JASON curve <ArrowUpRight size={13} className="inline" />
+                </button>
+                {crimeScene && (
+                  <div className="mt-6 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-crime-result">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div><span className="mono text-[8px] text-[#67c7ff]">DIGEST / VERIFIED EVIDENCE</span><p className="mt-2 break-all text-sm text-[#f7f8ff]">{crimeScene.digest || digest}</p></div>
+                      {crimeScene.digest && <a href={`${suiVisionTxUrl}${crimeScene.digest}`} target="_blank" rel="noreferrer" className="mono shrink-0 text-[9px] text-[#ddff3f] hover:underline">Open explorer <ArrowUpRight size={12} className="inline" /></a>}
+                    </div>
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {[
+                        ['Status', crimeScene.effects?.status?.status || 'unknown'],
+                        ['Checkpoint', crimeScene.checkpoint || '—'],
+                        ['Objects touched', String(objectChanges.length)],
+                        ['Events', String(crimeScene.events?.length || 0)],
+                      ].map(([label, value]) => <div key={label} className="border border-white/10 bg-white/[.03] p-3"><span className="mono text-[8px] text-[#73878b]">{label}</span><p className="mt-2 break-all text-sm text-[#f7f8ff]">{value}</p></div>)}
+                    </div>
+                    <div className="mt-4 space-y-2">
+                      {objectChanges.length ? objectChanges.map((change, index) => (
+                        <div key={`${change.objectId}-${index}`} className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs">
+                          <span className="mono text-[8px] text-[#ff2dbd]">{change.type || 'changed'}</span>
+                          <span className="max-w-[70%] break-all text-right text-[#d8daeb]">{change.objectId || change.objectType || 'object not returned'}</span>
+                        </div>
+                      )) : <p className="text-xs text-[#73878b]">This response did not include object changes.</p>}
+                    </div>
                   </div>
-                ))}
+                )}
               </div>
-            </div>
+            )}
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              <div className="border border-white/10 bg-white/[.03] p-4"><span className="mono text-[8px] text-[#73878b]">Batch roots</span><p className="mt-2 text-3xl text-[#f7f8ff]">01</p></div>
-              <div className="border border-white/10 bg-white/[.03] p-4"><span className="mono text-[8px] text-[#73878b]">Independent objects</span><p className="mt-2 text-3xl text-[#ddff3f]">1,000</p></div>
-              <div className="border border-white/10 bg-white/[.03] p-4"><span className="mono text-[8px] text-[#73878b]">Hot shared counter</span><p className="mt-2 text-3xl text-[#67c7ff]">0</p></div>
-            </div>
-
-            <div className="mt-6 border-t border-white/10 pt-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="mono text-[9px] text-[#ddff3f]">JASON / 1,000 × 0.005 SUI</span>
-                <span className="mono text-[9px] text-[#73878b]">event-indexed settlement</span>
+            {activeLab === 'autopsy' && (
+              <div className="mt-6">
+                <span className="mono text-[9px] text-[#ddff3f]">02 / OBJECT FORENSICS</span>
+                <h3 className="mt-2 text-2xl text-[#f7f8ff]">Read an object’s current state and chain trail.</h3>
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <input value={objectId} onChange={(event) => setObjectId(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="0x... object ID" aria-label="Sui object ID" data-testid="input-labs-object-id" />
+                  <button type="button" onClick={runAutopsy} disabled={loading} className="lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:opacity-60" data-testid="button-labs-autopsy">
+                    {loading ? 'Reading…' : 'Run autopsy'} <Radio size={14} />
+                  </button>
+                </div>
+                {autopsy?.object.data && (
+                  <div className="mt-6 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-autopsy-result">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div><span className="mono text-[8px] text-[#67c7ff]">CURRENT OBJECT / VERSION {autopsy.object.data.version || '—'}</span><p className="mt-2 break-all text-sm text-[#f7f8ff]">{autopsy.object.data.objectId}</p></div>
+                      {autopsy.object.data.objectId && <a href={`${suiVisionObjectUrl}${autopsy.object.data.objectId}`} target="_blank" rel="noreferrer" className="mono shrink-0 text-[9px] text-[#ddff3f] hover:underline">Open explorer <ArrowUpRight size={12} className="inline" /></a>}
+                    </div>
+                    <div className="mt-4 space-y-3 text-xs">
+                      <div className="border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#73878b]">TYPE</span><p className="mt-1 break-all text-[#d8daeb]">{autopsy.object.data.type || autopsy.object.data.content?.type || 'Type not returned'}</p></div>
+                      <div className="border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#73878b]">OWNER</span><p className="mt-1 break-all text-[#d8daeb]">{formatOwner(autopsy.object.data.owner)}</p></div>
+                      <div className="border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#73878b]">PREVIOUS TRANSACTION</span><p className="mt-1 break-all text-[#d8daeb]">{autopsy.object.data.previousTransaction || 'Not returned'}</p></div>
+                    </div>
+                    <div className="mt-5 border-t border-white/10 pt-4">
+                      <span className="mono text-[8px] text-[#ddff3f]">HISTORY / LAST 20 TOUCHES</span>
+                      {autopsy.history?.data?.length ? <div className="mt-3 space-y-2">{autopsy.history.data.map((entry, index) => <div key={`${entry.digest}-${index}`} className="flex items-center justify-between gap-3 text-xs"><span className="break-all text-[#d8daeb]">{entry.digest}</span><span className="mono shrink-0 text-[8px] text-[#73878b]">{entry.checkpoint || '—'}</span></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No history rows returned by the node.</p>}
+                    </div>
+                  </div>
+                )}
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-[#a8b2d0]">The root does not maintain a mutable “completed = 1,000” counter. Each receipt emits its own completion event; an indexer folds those events into progress without serializing every worker on one object.</p>
+            )}
+
+            {activeLab === 'museum' && (
+              <div className="mt-6">
+                <span className="mono text-[9px] text-[#ddff3f]">03 / OBJECT ARCHAEOLOGY</span>
+                <h3 className="mt-2 text-2xl text-[#f7f8ff]">Nothing disappears. It changes form.</h3>
+                <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Load a transaction in Move Crime Scene first. The museum extracts objects the chain marked deleted, wrapped, or consumed and reconstructs their last known evidence.</p>
+                {deadObjects.length ? (
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2" data-testid="panel-labs-museum-result">
+                    {deadObjects.map((change, index) => (
+                      <div key={`${change.objectId}-${index}`} className="border border-[#ff2dbd]/35 bg-[#ff2dbd]/[.05] p-4">
+                        <div className="flex items-start justify-between gap-3"><span className="mono text-[8px] text-[#ff2dbd]">{change.type || 'consumed'}</span><span className="mono text-[8px] text-[#73878b]">EXHIBIT {String(index + 1).padStart(2, '0')}</span></div>
+                        <p className="mt-4 break-all text-sm text-[#f7f8ff]">{change.objectId || 'Object ID unavailable'}</p>
+                        <p className="mt-2 break-all text-[10px] leading-relaxed text-[#a8b2d0]">{change.objectType || 'Historical object type was not returned by this transaction response.'}</p>
+                        <div className="mt-4 border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#73878b]">LAST KNOWN VERSION</span><p className="mt-1 text-xs text-[#d8daeb]">{change.version || '—'}</p></div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-5 border border-white/10 bg-white/[.03] p-5 text-xs leading-relaxed text-[#73878b]">
+                    {crimeScene ? 'This transaction has no deleted or wrapped objects in the returned object-change set. Try another digest.' : 'No transaction loaded yet. Open Move Crime Scene and load a real digest to populate the museum.'}
+                  </div>
+                )}
+                {crimeScene && <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">{Object.entries(changeCounts).map(([type, count]) => <div key={type} className="border border-white/10 bg-white/[.03] p-3"><span className="mono text-[8px] text-[#73878b]">{type}</span><p className="mt-2 text-2xl text-[#f7f8ff]">{count}</p></div>)}</div>}
+              </div>
+            )}
+
+            {activeLab === 'trace' && (
+              <div className="mt-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <span className="mono text-[9px] text-[#ff6955]">05 / CASE FILE 001 / PUBLIC EVIDENCE</span>
+                    <h3 className="mt-2 text-2xl text-[#f7f8ff]">Trace the wallet. Never dox the human.</h3>
+                  </div>
+                  <ShieldAlert className="text-[#ff6955]" size={22} />
+                </div>
+                <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Inspect a public Sui address for transaction flow, balances, and explorer links. This is an evidence desk, not an identity finder: the chain cannot prove who controls a wallet or why they acted.</p>
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <input value={traceAddress} onChange={(event) => setTraceAddress(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="0x... public Sui wallet address" aria-label="Public Sui wallet address" data-testid="input-labs-trace-address" />
+                  <button type="button" onClick={runScamTrace} disabled={loading} className="inline-flex items-center justify-center gap-2 border border-[#ff6955] bg-[#ff6955] px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#050817] transition-transform hover:-translate-y-1 disabled:opacity-60" data-testid="button-labs-scam-trace">
+                    {loading ? 'Tracing…' : 'Open case file'} <Radio size={14} />
+                  </button>
+                </div>
+                {addressReport && (
+                  <div className="mt-6 border border-[#ff6955]/50 bg-[#120e24] p-4" data-testid="panel-labs-trace-result">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ff6955]/20 pb-4">
+                      <div><span className="mono text-[8px] text-[#ff6955]">SUBJECT / PUBLIC ADDRESS ONLY</span><p className="mt-2 break-all text-sm text-[#f7f8ff]">{addressReport.address}</p></div>
+                      <a href={`https://suivision.xyz/account/${addressReport.address}`} target="_blank" rel="noreferrer" className="mono shrink-0 text-[9px] text-[#ddff3f] hover:underline">Open wallet explorer <ArrowUpRight size={12} className="inline" /></a>
+                    </div>
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {[
+                        ['Assets', String(addressReport.balances.length)],
+                        ['Outgoing sampled', String(addressReport.outgoing.data?.length || 0)],
+                        ['Incoming sampled', String(addressReport.incoming.data?.length || 0)],
+                        ['Identity', 'Unknown'],
+                      ].map(([label, value]) => <div key={label} className="border border-white/10 bg-white/[.03] p-3"><span className="mono text-[8px] text-[#73878b]">{label}</span><p className="mt-2 text-sm text-[#f7f8ff]">{value}</p></div>)}
+                    </div>
+                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                      <div className="border border-[#ff6955]/25 bg-[#ff6955]/[.05] p-4">
+                        <span className="mono text-[8px] text-[#ff6955]">RED-FLAG SIGNALS / NOT A VERDICT</span>
+                        <div className="mt-3 space-y-3 text-xs">
+                          <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><span className="text-[#d8daeb]">Public wallet has outgoing activity</span><span className="mono text-[8px] text-[#ff6955]">{addressReport.outgoing.data?.length ? 'OBSERVED' : 'NONE SAMPLE'}</span></div>
+                          <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><span className="text-[#d8daeb]">Public wallet has incoming activity</span><span className="mono text-[8px] text-[#67c7ff]">{addressReport.incoming.data?.length ? 'OBSERVED' : 'NONE SAMPLE'}</span></div>
+                          <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><span className="text-[#d8daeb]">Human identity proven</span><span className="mono text-[8px] text-[#ddff3f]">NO</span></div>
+                        </div>
+                      </div>
+                      <div className="border border-white/10 bg-white/[.03] p-4">
+                        <span className="mono text-[8px] text-[#67c7ff]">BALANCE SNAPSHOT / MAINNET</span>
+                        {addressReport.balances.length ? <div className="mt-3 space-y-3">{addressReport.balances.slice(0, 6).map((balance) => <div key={balance.coinType} className="border-t border-white/10 pt-3"><p className="break-all text-[10px] text-[#d8daeb]">{balance.coinType || 'Unknown coin'}</p><p className="mt-1 text-sm text-[#f7f8ff]">{balance.totalBalance || '0'}</p></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No balances returned.</p>}
+                      </div>
+                    </div>
+                    <div className="mt-5 border-t border-white/10 pt-4">
+                      <span className="mono text-[8px] text-[#ddff3f]">RECENT OUTGOING DIGESTS</span>
+                      {addressReport.outgoing.data?.length ? <div className="mt-3 space-y-2">{addressReport.outgoing.data.slice(0, 8).map((entry, index) => <a key={`${entry.digest}-${index}`} href={`${suiVisionTxUrl}${entry.digest}`} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs hover:text-[#ddff3f]"><span className="break-all text-[#d8daeb]">{entry.digest}</span><span className="mono shrink-0 text-[8px] text-[#73878b]">{entry.checkpoint || '—'} ↗</span></a>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No outgoing digests returned in the sample.</p>}
+                    </div>
+                    <p className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">Report public on-chain evidence through the relevant platform or explorer. Do not publish private information, threaten an owner, or call a wallet “a scammer” based on transaction activity alone.</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeLab === 'capability' && (
+              <div className="mt-6">
+                <span className="mono text-[9px] text-[#ff6955]">04 / MOVE PACKAGE GATE</span>
+                <h3 className="mt-2 text-2xl text-[#f7f8ff]">Ownership and permission are different.</h3>
+                <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">A real capability exchange needs a published Move package. This inspector reads a package’s normalized modules from mainnet; it will not invent a marketplace or ask you to sign against an unknown contract.</p>
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <input value={packageId} onChange={(event) => setPackageId(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="Paste a published Move package ID" aria-label="Move package ID" data-testid="input-labs-package-id" />
+                  <button type="button" onClick={inspectPackage} disabled={loading} className="outline-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:opacity-60" data-testid="button-labs-inspect-package">
+                    {loading ? 'Reading…' : 'Inspect package'} <ShieldAlert size={14} />
+                  </button>
+                </div>
+                <div className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-labs-capability-gate">
+                  <strong className="text-[#ff6955]">Not deployed yet.</strong> The capability marketplace remains a specification until its Move package ID is published. Once it exists, this same panel can verify the package before any wallet action is added.
+                </div>
+                {moduleNames.length > 0 && <div className="mt-5 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-package-result"><span className="mono text-[8px] text-[#67c7ff]">PUBLISHED MODULES / {moduleNames.length}</span><div className="mt-3 grid gap-2 sm:grid-cols-2">{moduleNames.map((moduleName) => <div key={moduleName} className="border border-white/10 bg-white/[.03] p-3 text-xs text-[#f7f8ff]">{moduleName}</div>)}</div></div>}
+              </div>
+            )}
+
+            {error && <p className="mt-4 text-xs text-[#ff6955]" role="alert" data-testid="status-labs-error">{error}</p>}
+            {notice && <p className="mt-4 text-xs text-[#67c7ff]" role="status" data-testid="status-labs-notice">{notice}</p>}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
+              <span className="mono text-[9px] text-[#ddff3f]">MAINNET / READ-ONLY / NO SIGNATURE</span>
+              <a href="https://suivision.xyz/" target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] hover:underline">SuiVision explorer <ArrowUpRight size={12} className="inline" /></a>
             </div>
           </div>
         </div>
@@ -2027,6 +2471,7 @@ function MissionHQ() {
       </div>
 
       <BatchTransactionLab />
+      <JasonsLabs />
 
       <section id="mission-board" className="scroll-mt-24 border-b border-white/10 py-20 sm:py-28">
         <div className="section-wrap">
@@ -2287,6 +2732,7 @@ function Router() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/missions" component={MissionHQ} />
+        <Route path="/labs" component={JasonsLabs} />
         <Route path="/admin" component={AdminPage} />
         <Route component={NotFound} />
       </Switch>
