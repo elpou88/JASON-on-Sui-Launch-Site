@@ -273,6 +273,8 @@ const telegramUrl = 'https://t.me/jason_sui_2026';
 const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
 const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const homeUrl = import.meta.env.BASE_URL;
+const jasonCurveId = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
+const jasonCurveApiUrl = `https://suipump-main-web.onrender.com/token/${jasonCurveId}`;
 
 type NewsItem = {
   id: string;
@@ -715,6 +717,150 @@ function MemeLab() {
               </div>
            </div>
          </div>
+      </div>
+    </section>
+  );
+}
+
+type JasonCurveSnapshot = {
+  name?: string;
+  symbol?: string;
+  last_price?: number;
+  reserve_sui?: number;
+  trades?: number;
+  grad_threshold_sui?: number;
+  graduated?: boolean;
+};
+
+type BatchPackResult = {
+  commandCount: number;
+  totalSui: number;
+  payloadBytes: number;
+  elapsedMs: number;
+};
+
+function BatchTransactionLab() {
+  const [tradeCount, setTradeCount] = useState('500');
+  const [suiPerTrade, setSuiPerTrade] = useState('0.01');
+  const [snapshot, setSnapshot] = useState<JasonCurveSnapshot | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [snapshotError, setSnapshotError] = useState('');
+  const [packResult, setPackResult] = useState<BatchPackResult | null>(null);
+  const [testError, setTestError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(jasonCurveApiUrl, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`SuiPump returned ${response.status}`);
+        return response.json() as Promise<JasonCurveSnapshot>;
+      })
+      .then((data) => {
+        setSnapshot(data);
+        setSnapshotError('');
+      })
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        setSnapshotError(error instanceof Error ? error.message : 'Could not read the live curve.');
+      })
+      .finally(() => setIsLoading(false));
+    return () => controller.abort();
+  }, []);
+
+  const runPackingTest = () => {
+    const count = Math.floor(Number(tradeCount));
+    const amount = Number(suiPerTrade);
+    if (!Number.isInteger(count) || count < 1 || count > 1000) {
+      setTestError('Use between 1 and 1,000 inner trades.');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setTestError('Enter a positive SUI amount per trade.');
+      return;
+    }
+
+    setTestError('');
+    const startedAt = performance.now();
+    const commands = Array.from({ length: count }, (_, index) => ({
+      index: index + 1,
+      target: 'bonding_curve::buy',
+      curve: jasonCurveId,
+      amountMist: Math.round(amount * 1_000_000_000),
+    }));
+    const payloadBytes = new TextEncoder().encode(JSON.stringify(commands)).byteLength;
+    setPackResult({
+      commandCount: count,
+      totalSui: count * amount,
+      payloadBytes,
+      elapsedMs: performance.now() - startedAt,
+    });
+    trackConversion('batch_transaction_lab_test');
+  };
+
+  const currentReserve = snapshot?.reserve_sui || 0;
+  const graduationTarget = snapshot?.grad_threshold_sui || 9000;
+  const availableBeforeGraduation = Math.max(0, graduationTarget - currentReserve);
+  const plannedTotal = (Number(tradeCount) || 0) * (Number(suiPerTrade) || 0);
+
+  return (
+    <section id="batch-lab" className="scroll-mt-24 border-y border-white/10 bg-[#080d24] py-20 sm:py-28" data-testid="section-batch-lab">
+      <div className="section-wrap">
+        <div className="grid gap-10 lg:grid-cols-[.84fr_1.16fr] lg:items-start lg:gap-20">
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="status-dot h-2 w-2 rounded-full bg-[#ff2dbd]" />
+              <p className="mono text-[10px] text-[#ff2dbd]">Experimental / local PTB packing test</p>
+            </div>
+            <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">500 TRADES.<br /><span className="text-[#ff2dbd]">ONE BLOCK?</span></h2>
+            <p className="mt-7 max-w-lg text-sm leading-relaxed text-[#a8b2d0]">
+              Test the meme against the live JASON bonding curve. This builds a local batch plan and measures packing time; it does not connect a wallet, send a transaction, or spend SUI.
+            </p>
+            <div className="mt-7 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-batch-lab-disclosure">
+              <strong className="text-[#ff6955]">Important:</strong> all commands target one shared bonding curve, so they are not truly independent parallel trades. Sui can batch them, but the curve state still creates contention and price impact.
+            </div>
+          </div>
+
+          <div className="border border-[#ff2dbd]/35 bg-[#0b1230] p-5 sm:p-7">
+            <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-start">
+              <div>
+                <span className="mono text-[9px] text-[#ddff3f]">LIVE TARGET / {snapshot?.symbol || 'JASON'}</span>
+                <h3 className="mt-2 text-2xl text-[#f7f8ff]">{snapshot?.name || 'Jason bonding curve'}</h3>
+              </div>
+              <a href={`https://suipump.org/token/${jasonCurveId}`} target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] underline-offset-4 hover:underline" data-testid="link-batch-lab-token">Open token page <ArrowUpRight size={13} className="inline" /></a>
+            </div>
+
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <label className="border border-white/10 bg-white/[.03] p-4">
+                <span className="mono text-[9px] text-[#73878b]">Inner trades</span>
+                <input value={tradeCount} onChange={(event) => setTradeCount(event.target.value)} type="number" min="1" max="1000" step="1" className="meme-input mt-3 w-full text-lg" aria-label="Number of inner trades" data-testid="input-batch-trade-count" />
+              </label>
+              <label className="border border-white/10 bg-white/[.03] p-4">
+                <span className="mono text-[9px] text-[#73878b]">SUI per trade</span>
+                <input value={suiPerTrade} onChange={(event) => setSuiPerTrade(event.target.value)} type="number" min="0.000001" step="0.001" className="meme-input mt-3 w-full text-lg" aria-label="SUI amount per trade" data-testid="input-batch-sui-per-trade" />
+              </label>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-3 border-y border-white/10 py-5 sm:grid-cols-3">
+              <div><span className="mono text-[8px] text-[#73878b]">Capital required</span><p className="mt-2 text-xl text-[#ddff3f]">{plannedTotal.toLocaleString('en-US', { maximumFractionDigits: 4 })} SUI</p></div>
+              <div><span className="mono text-[8px] text-[#73878b]">Live reserve</span><p className="mt-2 text-xl text-[#f7f8ff]">{isLoading ? '…' : `${currentReserve.toFixed(2)} SUI`}</p></div>
+              <div><span className="mono text-[8px] text-[#73878b]">Curve headroom</span><p className="mt-2 text-xl text-[#67c7ff]">{isLoading ? '…' : `${availableBeforeGraduation.toFixed(2)} SUI`}</p></div>
+            </div>
+
+            <button type="button" onClick={runPackingTest} className="lime-button mt-6 inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-run-batch-test">
+              Pack local batch test <Zap size={15} />
+            </button>
+            {testError && <p className="mt-3 text-xs text-[#ff6955]" role="alert" data-testid="status-batch-test-error">{testError}</p>}
+            {snapshotError && <p className="mt-3 text-xs text-[#ff6955]" role="alert" data-testid="status-batch-snapshot-error">Live curve unavailable: {snapshotError}</p>}
+            {packResult && (
+              <div className="mt-5 grid gap-3 border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-4 sm:grid-cols-3" data-testid="status-batch-test-result">
+                <div><span className="mono text-[8px] text-[#ddff3f]">Commands packed</span><p className="mt-2 text-2xl text-[#f7f8ff]">{packResult.commandCount.toLocaleString()}</p></div>
+                <div><span className="mono text-[8px] text-[#ddff3f]">Plan size</span><p className="mt-2 text-2xl text-[#f7f8ff]">{(packResult.payloadBytes / 1024).toFixed(1)} KB</p></div>
+                <div><span className="mono text-[8px] text-[#ddff3f]">Local pack time</span><p className="mt-2 text-2xl text-[#f7f8ff]">{packResult.elapsedMs.toFixed(2)} ms</p></div>
+                <p className="sm:col-span-3 text-xs leading-relaxed text-[#a8b2d0]">Result: one local PTB-shaped plan was created. This is not an on-chain dry run and excludes gas, slippage, and the bonding-curve buy quote.</p>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -1814,6 +1960,8 @@ function MissionHQ() {
           {Array.from({ length: 6 }, (_, index) => <span key={index} className="display flex items-center gap-10 text-2xl"><span>TAKE THE RUN. MAKE THE SIGNAL. BUILD THE CREW.</span><Zap size={17} fill="currentColor" /></span>)}
         </div>
       </div>
+
+      <BatchTransactionLab />
 
       <section id="mission-board" className="scroll-mt-24 border-b border-white/10 py-20 sm:py-28">
         <div className="section-wrap">
