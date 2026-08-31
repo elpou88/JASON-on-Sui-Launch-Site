@@ -866,6 +866,71 @@ function BatchTransactionLab() {
   );
 }
 
+function ParallelLaneConcept() {
+  return (
+    <section id="parallel-lane" className="scroll-mt-24 border-b border-white/10 bg-[#050817] py-20 sm:py-28" data-testid="section-parallel-lane">
+      <div className="section-wrap">
+        <div className="grid gap-10 lg:grid-cols-[.78fr_1.22fr] lg:items-start lg:gap-20">
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="status-dot h-2 w-2 rounded-full bg-[#67c7ff]" />
+              <p className="mono text-[10px] text-[#67c7ff]">Sui-native proposal / not deployed</p>
+            </div>
+            <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">PARALLEL</span><br />LANE.</h2>
+            <p className="mt-7 max-w-lg text-sm leading-relaxed text-[#a8b2d0]">
+              One batch root creates 1,000 independent receipt objects. Each receipt can settle without touching a shared hot counter, while emitted events let the crew rebuild the global score.
+            </p>
+            <div className="mt-7 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-parallel-lane-disclosure">
+              <strong className="text-[#67c7ff]">The Sui-native trick:</strong> a normal batch pushes every buy through the same bonding curve object. This design moves independent work onto independent Sui objects, which is where object-centric parallel execution has room to work.
+            </div>
+          </div>
+
+          <div className="border border-[#67c7ff]/35 bg-[#0b1230] p-5 sm:p-7">
+            <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-5">
+              <div>
+                <span className="mono text-[9px] text-[#ddff3f]">ARCHITECTURE / OBJECT-CENTRIC</span>
+                <h3 className="mt-2 text-2xl text-[#f7f8ff]">One signal. Many lanes.</h3>
+              </div>
+              <Zap className="text-[#ddff3f]" size={23} />
+            </div>
+
+            <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_1.3fr] sm:items-center">
+              <div className="border border-[#ff2dbd]/40 bg-[#ff2dbd]/[.06] p-4">
+                <span className="mono text-[8px] text-[#ff2dbd]">01 / ROOT</span>
+                <p className="mt-3 text-lg text-[#f7f8ff]">Batch object</p>
+                <p className="mt-2 text-xs leading-relaxed text-[#a8b2d0]">Stores the immutable plan, token target, and commitment.</p>
+              </div>
+              <ArrowDownRight className="mx-auto rotate-[-45deg] text-[#67c7ff] sm:rotate-0" size={23} />
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {['Receipt 001', 'Receipt 002', 'Receipt 003', 'Receipt 004', 'Receipt 005', '… +995'].map((label, index) => (
+                  <div key={label} className="border border-[#67c7ff]/30 bg-[#67c7ff]/[.05] p-3" data-testid={`card-parallel-receipt-${index}`}>
+                    <span className="mono text-[8px] text-[#67c7ff]">{label}</span>
+                    <p className="mt-2 text-[10px] text-[#d8daeb]">independent</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 grid gap-3 sm:grid-cols-3">
+              <div className="border border-white/10 bg-white/[.03] p-4"><span className="mono text-[8px] text-[#73878b]">Batch roots</span><p className="mt-2 text-3xl text-[#f7f8ff]">01</p></div>
+              <div className="border border-white/10 bg-white/[.03] p-4"><span className="mono text-[8px] text-[#73878b]">Independent objects</span><p className="mt-2 text-3xl text-[#ddff3f]">1,000</p></div>
+              <div className="border border-white/10 bg-white/[.03] p-4"><span className="mono text-[8px] text-[#73878b]">Hot shared counter</span><p className="mt-2 text-3xl text-[#67c7ff]">0</p></div>
+            </div>
+
+            <div className="mt-6 border-t border-white/10 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="mono text-[9px] text-[#ddff3f]">JASON / 1,000 × 0.005 SUI</span>
+                <span className="mono text-[9px] text-[#73878b]">event-indexed settlement</span>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-[#a8b2d0]">The root does not maintain a mutable “completed = 1,000” counter. Each receipt emits its own completion event; an indexer folds those events into progress without serializing every worker on one object.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function NewsFeed() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [items, setItems] = useState<NewsItem[]>(newsItems);
