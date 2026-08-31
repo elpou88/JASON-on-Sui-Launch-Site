@@ -740,8 +740,8 @@ type BatchPackResult = {
 };
 
 function BatchTransactionLab() {
-  const [tradeCount, setTradeCount] = useState('500');
-  const [suiPerTrade, setSuiPerTrade] = useState('0.01');
+  const [tradeCount, setTradeCount] = useState('1000');
+  const [suiPerTrade, setSuiPerTrade] = useState('0.005');
   const [snapshot, setSnapshot] = useState<JasonCurveSnapshot | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [snapshotError, setSnapshotError] = useState('');
@@ -811,7 +811,7 @@ function BatchTransactionLab() {
               <span className="status-dot h-2 w-2 rounded-full bg-[#ff2dbd]" />
               <p className="mono text-[10px] text-[#ff2dbd]">Experimental / local PTB packing test</p>
             </div>
-            <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">500 TRADES.<br /><span className="text-[#ff2dbd]">ONE BLOCK?</span></h2>
+            <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">1,000 TRADES.<br /><span className="text-[#ff2dbd]">ONE BLOCK?</span></h2>
             <p className="mt-7 max-w-lg text-sm leading-relaxed text-[#a8b2d0]">
               Test the meme against the live JASON bonding curve. This builds a local batch plan and measures packing time; it does not connect a wallet, send a transaction, or spend SUI.
             </p>
