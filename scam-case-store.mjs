@@ -30,14 +30,16 @@ export async function saveScamCases(cases) {
   return cachedCases;
 }
 
-export async function upsertScamCase(caseFile) {
+export async function upsertScamCase(caseFile, ownership = {}) {
   const cases = await loadScamCases();
-  const targetKey = caseFile.targetAddress || caseFile.address;
-  const existingIndex = cases.findIndex((entry) => (entry.targetAddress || entry.address) === targetKey);
+  const targetKey = `${ownership.crewId || caseFile.crewId || "public"}:${caseFile.targetAddress || caseFile.address}`;
+  const existingIndex = cases.findIndex((entry) => `${entry.crewId || "public"}:${entry.targetAddress || entry.address}` === targetKey);
   const existing = existingIndex >= 0 ? cases[existingIndex] : null;
   const now = new Date().toISOString();
   const nextCase = {
     ...caseFile,
+    crewId: ownership.crewId || caseFile.crewId || null,
+    crewName: ownership.crewName || caseFile.crewName || null,
     id: existing?.id || createScamCaseId(),
     firstSeenAt: existing?.firstSeenAt || now,
     lastSeenAt: now,
@@ -49,6 +51,12 @@ export async function upsertScamCase(caseFile) {
   ].slice(0, maxCases);
   await saveScamCases(nextCases);
   return nextCase;
+}
+
+export async function loadScamCasesForCrew(crewId) {
+  if (!crewId) return [];
+  const cases = await loadScamCases();
+  return cases.filter((entry) => entry.crewId === crewId);
 }
 
 export function createScamCaseId() {

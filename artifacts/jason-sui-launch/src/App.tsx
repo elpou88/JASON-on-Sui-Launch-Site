@@ -403,6 +403,8 @@ type SuiAddressReport = {
 
 type SavedScamCase = {
   id: string;
+  crewId?: string | null;
+  crewName?: string | null;
   address: string;
   targetAddress?: string | null;
   targetKind?: 'object' | 'package' | null;
@@ -417,6 +419,14 @@ type SavedScamCase = {
   firstSeenAt: string;
   lastSeenAt: string;
   scanCount: number;
+};
+
+type CrewSummary = {
+  id: string;
+  name: string;
+  points: number;
+  proofCount: number;
+  joinedAt: string;
 };
 
 type GraphqlObjectState = {
@@ -1456,26 +1466,78 @@ function JasonsLabs() {
   const [packageMeta, setPackageMeta] = useState<{ address?: string; version?: number; digest?: string } | null>(null);
   const [addressReport, setAddressReport] = useState<SuiAddressReport | null>(null);
   const [savedCases, setSavedCases] = useState<SavedScamCase[]>([]);
+  const [crew, setCrew] = useState<CrewSummary | null>(null);
+  const [leaderboard, setLeaderboard] = useState<CrewSummary[]>([]);
+  const [crewName, setCrewName] = useState('');
+  const [crewJoinState, setCrewJoinState] = useState('');
+  const [crewJoinBusy, setCrewJoinBusy] = useState(false);
   const [caseSaveState, setCaseSaveState] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const scamCasesApiUrl = `${import.meta.env.BASE_URL}api/scam-cases`;
+  const crewApiUrl = `${import.meta.env.BASE_URL}api/crew`;
 
   useEffect(() => {
-    void fetch(scamCasesApiUrl, { cache: 'no-store' })
-      .then((response) => response.ok ? response.json() as Promise<{ cases?: SavedScamCase[] }> : Promise.reject(new Error('Case archive unavailable')))
-      .then((payload) => setSavedCases(Array.isArray(payload.cases) ? payload.cases : []))
-      .catch(() => undefined);
-  }, [scamCasesApiUrl]);
+    const loadCrewData = async () => {
+      const [profileResponse, leaderboardResponse] = await Promise.all([
+        fetch(`${crewApiUrl}/me`, { credentials: 'same-origin', cache: 'no-store' }),
+        fetch(`${crewApiUrl}/leaderboard`, { cache: 'no-store' }),
+      ]);
+      if (profileResponse.ok) {
+        const profilePayload = await profileResponse.json() as { crew?: CrewSummary | null; cases?: SavedScamCase[] };
+        setCrew(profilePayload.crew || null);
+        setSavedCases(Array.isArray(profilePayload.cases) ? profilePayload.cases : []);
+      }
+      if (leaderboardResponse.ok) {
+        const leaderboardPayload = await leaderboardResponse.json() as { crews?: CrewSummary[] };
+        setLeaderboard(Array.isArray(leaderboardPayload.crews) ? leaderboardPayload.crews : []);
+      }
+    };
+    void loadCrewData().catch(() => undefined);
+  }, [crewApiUrl]);
+
+  const joinCrew = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!crewName.trim()) {
+      setCrewJoinState('Add a crew name first.');
+      return;
+    }
+    setCrewJoinBusy(true);
+    setCrewJoinState('');
+    try {
+      const response = await fetch(`${crewApiUrl}/join`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: crewName }),
+      });
+      const payload = await response.json().catch(() => ({})) as { crew?: CrewSummary; error?: string };
+      if (!response.ok || !payload.crew) throw new Error(payload.error || 'Could not join the crew.');
+      setCrew(payload.crew);
+      setCrewName('');
+      setCrewJoinState(`Crew joined. ${payload.crew.name} is now your saved identity.`);
+      setLeaderboard((current) => [payload.crew!, ...current.filter((entry) => entry.id !== payload.crew!.id)].sort((left, right) => right.points - left.points));
+      trackConversion('jasons_labs_crew_joined');
+    } catch (joinError) {
+      setCrewJoinState(joinError instanceof Error ? joinError.message : 'Could not join the crew.');
+    } finally {
+      setCrewJoinBusy(false);
+    }
+  };
 
   const saveFlaggedCase = async (report: SuiAddressReport) => {
     if (!report.signals.some((signal) => signal.status === 'REVIEW')) return false;
+    if (!crew) {
+      setCaseSaveState('Join a crew above before saving this trace as proof.');
+      return false;
+    }
     setCaseSaveState('Saving flagged case…');
     try {
       const response = await fetch(scamCasesApiUrl, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           address: report.address,
@@ -1494,6 +1556,17 @@ function JasonsLabs() {
       const payload = await response.json().catch(() => ({})) as { caseFile?: SavedScamCase; error?: string };
       if (!response.ok || !payload.caseFile) throw new Error(payload.error || 'The case archive could not save this result.');
       setSavedCases((current) => [payload.caseFile!, ...current.filter((entry) => entry.id !== payload.caseFile!.id)]);
+      const profileResponse = await fetch(`${crewApiUrl}/me`, { credentials: 'same-origin', cache: 'no-store' });
+      if (profileResponse.ok) {
+        const profilePayload = await profileResponse.json() as { crew?: CrewSummary | null; cases?: SavedScamCase[] };
+        setCrew(profilePayload.crew || crew);
+        setSavedCases(Array.isArray(profilePayload.cases) ? profilePayload.cases : [payload.caseFile]);
+      }
+      const leaderboardResponse = await fetch(`${crewApiUrl}/leaderboard`, { cache: 'no-store' });
+      if (leaderboardResponse.ok) {
+        const leaderboardPayload = await leaderboardResponse.json() as { crews?: CrewSummary[] };
+        setLeaderboard(Array.isArray(leaderboardPayload.crews) ? leaderboardPayload.crews : []);
+      }
       setCaseSaveState(`Saved case ${payload.caseFile.id}.`);
       return true;
     } catch (saveError) {
@@ -1951,6 +2024,70 @@ function JasonsLabs() {
     <section id="jasons-labs" className="labs-desk scroll-mt-24 border-y border-white/10 py-16 sm:py-24" data-testid="section-jasons-labs">
       <div className="labs-background" style={{ backgroundImage: `url(${jasonLabsBackground})` }} aria-hidden="true" />
       <div className="section-wrap">
+        <div className="crew-ledger mb-12 border border-[#ddff3f]/35 bg-[#0b1230]/95 p-5 sm:p-7" data-testid="panel-crew-ledger">
+          <div className="flex flex-col justify-between gap-6 border-b border-white/10 pb-6 lg:flex-row lg:items-end">
+            <div>
+              <div className="flex items-center gap-3">
+                <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
+                <span className="mono text-[10px] text-[#ddff3f]">Crew ledger / best trackers</span>
+              </div>
+              <h2 className="display mt-3 text-5xl leading-[.82] text-[#f7f8ff] sm:text-7xl">CLAIM YOUR<br /><span className="text-[#ddff3f]">CREW NAME.</span></h2>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">Join once and keep your name, points, and trace proof attached to your crew. The leaderboard shows the score; your saved case files stay under your crew identity.</p>
+            </div>
+            <div className="max-w-sm border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.05] p-4 text-[11px] leading-relaxed text-[#c7cbe1]">
+              <strong className="text-[#67c7ff]">Score rules.</strong> Joining starts your crew at 100 points. Each new flagged trace saved as proof adds 250 points. Re-scanning the same target does not farm points.
+            </div>
+          </div>
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-[.9fr_1.1fr]">
+            <div>
+              {crew ? (
+                <div className="border border-[#ddff3f]/40 bg-[#ddff3f]/[.06] p-5" data-testid="panel-active-crew">
+                  <span className="mono text-[9px] text-[#ddff3f]">YOUR CREW / SAVED FOREVER</span>
+                  <p className="display mt-3 break-words text-4xl leading-none text-[#f7f8ff]">{crew.name}</p>
+                  <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[#ddff3f]/20 pt-4">
+                    <div><span className="mono text-[8px] text-[#73878b]">Points</span><p className="mt-1 text-2xl text-[#ddff3f]">{crew.points.toLocaleString()}</p></div>
+                    <div><span className="mono text-[8px] text-[#73878b]">Proof files</span><p className="mt-1 text-2xl text-[#67c7ff]">{crew.proofCount}</p></div>
+                  </div>
+                  <p className="mt-4 text-[11px] leading-relaxed text-[#9eadaf]">Only this crew session can add trace proof to this name. No wallet, seed phrase, or private key is needed.</p>
+                  {crewJoinState && <p className="mt-3 text-xs text-[#ddff3f]" role="status" data-testid="status-crew-join">{crewJoinState}</p>}
+                </div>
+              ) : (
+                <form onSubmit={joinCrew} className="border border-[#67c7ff]/35 bg-[#050817]/60 p-5" data-testid="form-join-crew">
+                  <span className="mono text-[9px] text-[#67c7ff]">NEW CREW / CREATE IDENTITY</span>
+                  <h3 className="mt-3 text-2xl text-[#f7f8ff]">What should the city call you?</h3>
+                  <label className="mono mt-5 block text-[9px] text-[#73878b]" htmlFor="crew-name">Crew name</label>
+                  <input id="crew-name" value={crewName} onChange={(event) => setCrewName(event.target.value)} className="meme-input mt-2" placeholder="e.g. Neon Drivers" maxLength={24} autoComplete="nickname" data-testid="input-crew-name" />
+                  <button type="submit" disabled={crewJoinBusy} className="lime-button mt-4 inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-join-crew">
+                    <Users size={14} /> {crewJoinBusy ? 'Saving crew' : 'Join the crew'}
+                  </button>
+                  {crewJoinState && <p className="mt-3 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-crew-join">{crewJoinState}</p>}
+                  <p className="mt-4 text-[10px] leading-relaxed text-[#73878b]">Use a public nickname only. Crew names are permanent in the leaderboard and cannot be used to identify a real person.</p>
+                </form>
+              )}
+            </div>
+
+            <div className="border border-white/10 bg-[#050817]/55 p-5" data-testid="panel-crew-leaderboard">
+              <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4">
+                <div><span className="mono text-[9px] text-[#ff2dbd]">LIVE RANKINGS / POINTS</span><h3 className="mt-2 text-2xl text-[#f7f8ff]">Best trackers</h3></div>
+                <Trophy className="text-[#ddff3f]" size={21} />
+              </div>
+              {leaderboard.length ? (
+                <div className="mt-2 divide-y divide-white/10">
+                  {leaderboard.slice(0, 5).map((entry, index) => (
+                    <div key={entry.id} className={`flex items-center gap-3 py-3 ${entry.id === crew?.id ? 'text-[#ddff3f]' : ''}`} data-testid={`row-crew-${entry.id}`}>
+                      <span className="display w-8 text-2xl text-[#73878b]">{String(index + 1).padStart(2, '0')}</span>
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm text-[#f7f8ff]">{entry.name} {entry.id === crew?.id && <span className="mono text-[8px] text-[#ddff3f]">/ YOU</span>}</p><p className="mt-1 text-[10px] text-[#73878b]">{entry.proofCount} proof file{entry.proofCount === 1 ? '' : 's'}</p></div>
+                      <span className="text-right"><strong className="block text-sm text-[#ddff3f]">{entry.points.toLocaleString()}</strong><span className="mono text-[8px] text-[#73878b]">PTS</span></span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="labs-empty mt-4"><span className="labs-empty-label">No crews on the board</span><p className="labs-empty-copy">Be the first tracker to claim a name and start the score.</p></div>
+              )}
+            </div>
+          </div>
+        </div>
         <div className="labs-intro-grid grid gap-10 lg:grid-cols-[.78fr_1.22fr] lg:items-start lg:gap-20">
           <div className="labs-intro">
             <div className="flex items-center gap-3">
@@ -2264,8 +2401,8 @@ function JasonsLabs() {
                  {savedCases.length > 0 && (
                    <div className="mt-6 border border-[#ddff3f]/30 bg-[#0b1230] p-4" data-testid="panel-labs-saved-cases">
                      <div className="flex flex-wrap items-center justify-between gap-3">
-                       <div><span className="mono text-[8px] text-[#ddff3f]">CASE ARCHIVE / PUBLIC EVIDENCE</span><p className="mt-2 text-sm text-[#f7f8ff]">{savedCases.length} flagged case{savedCases.length === 1 ? '' : 's'} saved</p></div>
-                       <span className="mono text-[8px] text-[#73878b]">REVIEW SIGNALS ONLY</span>
+                        <div><span className="mono text-[8px] text-[#ddff3f]">CASE ARCHIVE / {crew?.name || 'YOUR CREW'}</span><p className="mt-2 text-sm text-[#f7f8ff]">{savedCases.length} flagged case{savedCases.length === 1 ? '' : 's'} saved</p></div>
+                        <span className="mono text-[8px] text-[#73878b]">PRIVATE CREW PROOF</span>
                      </div>
                      <div className="mt-4 space-y-3">
                        {savedCases.slice(0, 8).map((savedCase) => (
@@ -2281,14 +2418,23 @@ function JasonsLabs() {
                          </div>
                        ))}
                      </div>
-                     <p className="mt-4 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.05] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">Saved records contain public on-chain evidence only. They are not proof that a person or project is fraudulent.</p>
+                      <p className="mt-4 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.05] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">Saved records belong only to {crew?.name || 'your crew'} and contain public on-chain evidence. They are not proof that a person or project is fraudulent.</p>
                    </div>
                  )}
               </div>
             )}
 
             {activeLab === 'capability' && (
-              <div className="lab-active-panel mt-6">
+              <>
+                <div className="lab-active-panel mt-6" data-testid="panel-labs-capability-coming-soon">
+                  <span className="mono text-[9px] text-[#ff6955]">04 / MOVE PACKAGE GATE</span>
+                  <h3 className="mt-3 max-w-xl text-3xl leading-tight text-[#f7f8ff]">Capability Exchange is coming soon.</h3>
+                  <p className="mt-4 max-w-2xl text-xs leading-relaxed text-[#a8b2d0]">This panel will open when the official Move package is published. Until then, no package inspection or wallet action is available here.</p>
+                  <div className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-5 text-sm leading-relaxed text-[#d8daeb]" data-testid="status-labs-capability-coming-soon">
+                    <strong className="text-[#ff6955]">COMING SOON.</strong> The capability exchange is still being prepared.
+                  </div>
+                </div>
+                {false && <div className="lab-active-panel mt-6">
                 <span className="mono text-[9px] text-[#ff6955]">04 / MOVE PACKAGE GATE</span>
                 <h3 className="mt-2 text-2xl text-[#f7f8ff]">Ownership and permission are different.</h3>
                 <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">A real capability exchange needs a published Move package. This inspector reads a package’s normalized modules from mainnet; it will not invent a marketplace or ask you to sign against an unknown contract.</p>
@@ -2331,7 +2477,8 @@ function JasonsLabs() {
                      <p className="mt-4 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.05] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">These names, signatures, abilities, and bytecode listings came from the published package response. They describe package structure; they do not establish that a function is safe to call.</p>
                    </div>
                  ) : !loading && <div className="labs-empty mt-5"><span className="labs-empty-label">Package gate is empty</span><p className="labs-empty-copy">No published package has been inspected. A package ID is required before module evidence can appear here.</p></div>}
-              </div>
+               </div>}
+              </>
             )}
 
             {error && <p className="mt-4 text-xs text-[#ff6955]" role="alert" data-testid="status-labs-error">{error}</p>}

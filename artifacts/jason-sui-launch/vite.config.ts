@@ -8,7 +8,8 @@ import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAdminPassword } from '../../admin-auth.mjs';
 import { createManualNewsId, loadManualNews, saveManualNews } from '../../manual-news-store.mjs';
-import { loadScamCases, upsertScamCase } from '../../scam-case-store.mjs';
+import { loadScamCasesForCrew, upsertScamCase } from '../../scam-case-store.mjs';
+import { getCrew, joinCrew, loadCrewRegistry, publicCrewSummary, recordCrewProof } from '../../crew-store.mjs';
 import { resolveTwitterPost } from '../../twitter-post.mjs';
 
 const rawPort = process.env.PORT;
@@ -250,7 +251,7 @@ function publicScamCaseFromPayload(payload: Record<string, unknown>) {
 
 async function handleScamCasesApi(request: IncomingMessage, response: ServerResponse) {
   if (request.method === 'GET') {
-    sendJson(response, 200, { cases: await loadScamCases() });
+    sendJson(response, 200, { cases: await loadScamCasesForCrew(crewIdFromRequest(request)) });
     return;
   }
   if (request.method !== 'POST') {
@@ -259,11 +260,70 @@ async function handleScamCasesApi(request: IncomingMessage, response: ServerResp
     return;
   }
   try {
-    const caseFile = await upsertScamCase(publicScamCaseFromPayload(await readJson(request)));
+    const crew = await getCrew(crewIdFromRequest(request));
+    if (!crew) {
+      sendJson(response, 403, { error: 'Join a crew before saving trace proof.' });
+      return;
+    }
+    const caseFile = await upsertScamCase(publicScamCaseFromPayload(await readJson(request)), {
+      crewId: crew.id,
+      crewName: crew.name,
+    });
+    await recordCrewProof(crew.id, caseFile);
     sendJson(response, 201, { caseFile });
   } catch (error) {
     sendJson(response, 400, { error: error instanceof Error ? error.message : 'Could not save this case.' });
   }
+}
+
+function crewIdFromRequest(request: IncomingMessage) {
+  const cookieHeader = request.headers.cookie || '';
+  const match = cookieHeader.match(/(?:^|;\s*)jason_crew_id=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+function crewCookie(crewId: string) {
+  return `jason_crew_id=${encodeURIComponent(crewId)}; Path=/; HttpOnly; SameSite=Lax`;
+}
+
+async function handleCrewApi(request: IncomingMessage, response: ServerResponse, requestPath: string) {
+  if (requestPath === '/api/crew/leaderboard') {
+    if (request.method !== 'GET') {
+      response.writeHead(405, { Allow: 'GET' });
+      response.end('Method Not Allowed');
+      return true;
+    }
+    const leaderboard = (await loadCrewRegistry()).crews
+      .map(publicCrewSummary)
+      .sort((left, right) => right.points - left.points || right.proofCount - left.proofCount || left.name.localeCompare(right.name))
+      .slice(0, 50);
+    sendJson(response, 200, { crews: leaderboard });
+    return true;
+  }
+  if (requestPath === '/api/crew/me') {
+    if (request.method !== 'GET') {
+      response.writeHead(405, { Allow: 'GET' });
+      response.end('Method Not Allowed');
+      return true;
+    }
+    const crew = await getCrew(crewIdFromRequest(request));
+    sendJson(response, 200, { crew: crew ? publicCrewSummary(crew) : null, cases: crew ? await loadScamCasesForCrew(crew.id) : [] });
+    return true;
+  }
+  if (requestPath !== '/api/crew/join') return false;
+  if (request.method !== 'POST') {
+    response.writeHead(405, { Allow: 'POST' });
+    response.end('Method Not Allowed');
+    return true;
+  }
+  try {
+    const existingId = crewIdFromRequest(request);
+    const crew = await joinCrew((await readJson(request)).name, existingId);
+    sendJson(response, 200, { crew: publicCrewSummary(crew) }, { 'Set-Cookie': crewCookie(crew.id) });
+  } catch (error) {
+    sendJson(response, 400, { error: error instanceof Error ? error.message : 'Could not join the crew.' });
+  }
+  return true;
 }
 
 type XPost = {
@@ -646,6 +706,23 @@ const scamCasesDevApi: Plugin = {
   },
 };
 
+const crewDevApi: Plugin = {
+  name: 'crew-ledger-dev-api',
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      const requestPath = new URL(request.url || '/', 'http://localhost').pathname;
+      if (!requestPath.startsWith('/api/crew/')) {
+        next();
+        return;
+      }
+      void handleCrewApi(request, response, requestPath).catch((error) => {
+        console.error('Crew ledger API failed', error);
+        sendJson(response, 500, { error: 'The crew ledger is unavailable.' });
+      });
+    });
+  },
+};
+
 const adminApi: Plugin = {
   name: 'manual-admin-api',
   configureServer(server) {
@@ -730,6 +807,7 @@ export default defineConfig({
     adminApi,
     pollinationsDevApi,
     scamCasesDevApi,
+    crewDevApi,
     xNewsDevApi,
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
