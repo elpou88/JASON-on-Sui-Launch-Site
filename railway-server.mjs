@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAdminPassword } from "./admin-auth.mjs";
+import { ensureDatabaseSchema } from "./db-store.mjs";
 import { createManualNewsId, loadManualNews, saveManualNews } from "./manual-news-store.mjs";
 import { loadScamCasesForCrew, upsertScamCase } from "./scam-case-store.mjs";
 import { getCrew, joinCrew, publicCrewSummary, recordCrewProof } from "./crew-store.mjs";
@@ -895,6 +896,14 @@ const server = createServer(async (request, response) => {
   sendFile(response, filePath);
 });
 
-server.listen(port, "0.0.0.0", () => {
-  console.log(`JASON launch site listening on port ${port}`);
+async function startServer() {
+  await ensureDatabaseSchema();
+  server.listen(port, "0.0.0.0", () => {
+    console.log(`JASON launch site listening on port ${port}`);
+  });
+}
+
+startServer().catch((error) => {
+  console.error("JASON launch site could not initialize PostgreSQL", error);
+  process.exitCode = 1;
 });
