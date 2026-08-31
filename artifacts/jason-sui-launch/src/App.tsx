@@ -572,6 +572,18 @@ function findCreatorAddress(value: unknown): string | undefined {
   return undefined;
 }
 
+function parseTraceInput(value: string) {
+  const normalized = value.trim().replace(/\s+/g, '');
+  if (/^0x[0-9a-fA-F]{1,64}$/.test(normalized)) {
+    return { address: normalized, moveType: undefined as string | undefined };
+  }
+  const moveTypeMatch = normalized.match(/^(0x[0-9a-fA-F]{1,64})::[A-Za-z_][A-Za-z0-9_]*::[A-Za-z_][A-Za-z0-9_<>:,]*$/);
+  if (moveTypeMatch) {
+    return { address: moveTypeMatch[1], moveType: normalized };
+  }
+  return undefined;
+}
+
 function buildScamSignals(target: SuiAddressReport['target'], balances: SuiBalance[], outgoing: SuiTransactionQuery, affected: SuiTransactionQuery) {
   const signals: SuiAddressReport['signals'] = [];
   const type = target?.type || '';
@@ -1490,11 +1502,12 @@ function JasonsLabs() {
   };
 
   const runScamTrace = async () => {
-    const nextAddress = traceAddress.trim();
-    if (!/^0x[0-9a-fA-F]{1,64}$/.test(nextAddress)) {
-      setError('Paste a valid public Sui wallet, object, or package address. No names or personal information.');
+    const parsedTraceInput = parseTraceInput(traceAddress);
+    if (!parsedTraceInput) {
+      setError('Paste a wallet, token type, contract object, package ID, or full Move type.');
       return;
     }
+    const nextAddress = parsedTraceInput.address;
     setLoading(true);
     setError('');
     setNotice('');
@@ -1565,7 +1578,7 @@ function JasonsLabs() {
           ? {
               address: packageTarget.address || nextAddress,
               kind: 'package' as const,
-              type: 'Published Move package',
+              type: parsedTraceInput.moveType || 'Published Move package',
               creator: undefined as string | undefined,
               creatorSource: undefined as string | undefined,
               previousTransaction: packageTarget.previousTransaction?.digest,
@@ -1631,13 +1644,13 @@ function JasonsLabs() {
       const saved = await saveFlaggedCase(report);
       setNotice(target
         ? reportTarget?.creator
-          ? `Contract ${target.kind} resolved. Creator wallet evidence loaded through Sui GraphQL.${saved ? ' Flagged case saved to the archive.' : ''}`
-          : `Contract ${target.kind} loaded, but no creator wallet could be attributed from public GraphQL data.${saved ? ' Flagged case saved to the archive.' : ''}`
+          ? `${parsedTraceInput.moveType ? 'Token/contract type' : `Contract ${target.kind}`} resolved. Creator wallet evidence loaded through Sui GraphQL.${saved ? ' Flagged case saved to the archive.' : ''}`
+          : `${parsedTraceInput.moveType ? 'Token/contract type' : `Contract ${target.kind}`} loaded, but no creator wallet could be attributed from public GraphQL data.${saved ? ' Flagged case saved to the archive.' : ''}`
         : `Public wallet evidence loaded from Sui mainnet through GraphQL. Activity is grouped as SENT and AFFECTED by the API.${saved ? ' Flagged case saved to the archive.' : ''}`);
       trackConversion('jasons_labs_scam_trace');
     } catch (graphqlError) {
       setAddressReport(null);
-      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not read that public wallet from Sui GraphQL.');
+      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not read that public Sui address or Move type from GraphQL.');
     } finally {
       setLoading(false);
     }
@@ -1815,13 +1828,13 @@ function JasonsLabs() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <span className="mono text-[9px] text-[#ff6955]">05 / CASE FILE 001 / PUBLIC EVIDENCE</span>
-                    <h3 className="mt-2 text-2xl text-[#f7f8ff]">Trace the wallet. Never dox the human.</h3>
+                    <h3 className="mt-2 text-2xl text-[#f7f8ff]">Trace the address. Read the evidence.</h3>
                   </div>
                   <ShieldAlert className="text-[#ff6955]" size={22} />
                 </div>
-                 <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Paste a public wallet, contract object, or published package. GraphQL resolves a contract’s creator when the chain exposes one, then checks that public wallet for activity and review signals. It cannot prove who controls a wallet or why they acted.</p>
+                  <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Paste a public wallet, token type, contract object, package ID, or full Move type. GraphQL shows transaction details, object provenance, balances, and review signals without making claims about a person.</p>
                 <div className="labs-form-row mt-5 flex flex-col gap-3 sm:flex-row">
-                   <input value={traceAddress} onChange={(event) => setTraceAddress(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="0x... wallet, contract object, or package" aria-label="Public Sui wallet, contract object, or package address" data-testid="input-labs-trace-address" />
+                    <input value={traceAddress} onChange={(event) => setTraceAddress(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="0x... wallet, token type, contract, or package" aria-label="Public Sui wallet, token type, contract, or package address" data-testid="input-labs-trace-address" />
                   <button type="button" onClick={runScamTrace} disabled={loading} className="labs-action inline-flex items-center justify-center gap-2 border border-[#ff6955] bg-[#ff6955] px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#050817] transition-transform hover:-translate-y-1 disabled:opacity-60" data-testid="button-labs-scam-trace">
                     {loading ? 'Tracing…' : 'Open case file'} <Radio size={14} />
                   </button>
@@ -1833,7 +1846,7 @@ function JasonsLabs() {
                        <div>
                          <span className="mono text-[8px] text-[#ff6955]">{addressReport.target ? `${addressReport.target.kind.toUpperCase()} / CREATOR TRACE` : 'SUBJECT / PUBLIC ADDRESS ONLY'}</span>
                          <p className="mt-2 break-all text-sm text-[#f7f8ff]">{addressReport.address}</p>
-                         {addressReport.target && <p className="mt-2 break-all text-[10px] leading-relaxed text-[#a8b2d0]">Target: {addressReport.target.address} · {addressReport.target.creator ? `creator from ${addressReport.target.creatorSource}` : 'creator wallet not attributed'}</p>}
+                          {addressReport.target && <p className="mt-2 break-all text-[10px] leading-relaxed text-[#a8b2d0]">Target: {addressReport.target.address}{addressReport.target.type ? ` · Type: ${addressReport.target.type}` : ''} · {addressReport.target.creator ? `creator from ${addressReport.target.creatorSource}` : 'creator wallet not attributed'}</p>}
                        </div>
                        <div className="flex flex-wrap gap-3">
                          {addressReport.target && <a href={`${suiVisionObjectUrl}${addressReport.target.address}`} target="_blank" rel="noreferrer" className="mono shrink-0 text-[9px] text-[#67c7ff] hover:underline">Open target explorer <ArrowUpRight size={12} className="inline" /></a>}
@@ -1887,7 +1900,7 @@ function JasonsLabs() {
                     <p className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">Report public on-chain evidence through the relevant platform or explorer. Do not publish private information, threaten an owner, or call a wallet “a scammer” based on transaction activity alone.</p>
                   </div>
                 )}
-                 {!addressReport && !loading && <div className="labs-empty mt-5"><span className="labs-empty-label">No subject under review</span><p className="labs-empty-copy">Paste a public Sui address to open a case file. Human identity is never inferred from a wallet address.</p></div>}
+                  {!addressReport && !loading && <div className="labs-empty mt-5"><span className="labs-empty-label">No public address under review</span><p className="labs-empty-copy">Paste a wallet, token type, contract object, package ID, or full Move type to open an on-chain evidence file.</p></div>}
                  {savedCases.length > 0 && (
                    <div className="mt-6 border border-[#ddff3f]/30 bg-[#0b1230] p-4" data-testid="panel-labs-saved-cases">
                      <div className="flex flex-wrap items-center justify-between gap-3">
