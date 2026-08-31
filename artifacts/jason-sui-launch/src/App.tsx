@@ -36,6 +36,26 @@ const marketSnapshot = {
   target: '9.00k SUI',
   venue: 'Cetus',
 };
+const tokenEvidence = [
+  {
+    label: 'Dev sold',
+    status: 'NOT PROVEN',
+    copy: 'No verified dev-sale event is returned by the public data shown here. Wallet activity alone is not enough to label a sale.',
+    color: '#ff6955',
+  },
+  {
+    label: 'Bundled transactions',
+    status: 'NOT CLASSIFIED',
+    copy: 'The app can inspect commands and object changes, but it does not claim bundled trading without a verified transaction pattern.',
+    color: '#67c7ff',
+  },
+  {
+    label: 'Locked tokens',
+    status: 'NOT RETURNED',
+    copy: 'No vesting contract, lock object, or allocation schedule is surfaced in this public snapshot. Treat the lock state as unknown.',
+    color: '#ff2dbd',
+  },
+];
 const communityMissionItems = [
   {
     label: 'Find your crew',
@@ -68,6 +88,50 @@ const communityMissionItems = [
     color: '#ff2dbd',
   },
 ];
+const labBriefs = {
+  crime: {
+    index: '01',
+    title: 'Execution map',
+    reads: 'Transaction digest, sender, effects, commands, gas, objects, events, and balance deltas.',
+    returns: 'A normalized evidence packet linked back to Sui Vision.',
+    boundary: 'Shows what executed; it does not explain intent or identify a developer.',
+  },
+  autopsy: {
+    index: '02',
+    title: 'State history',
+    reads: 'Current object content, owner, version, previous transaction, and prior object versions.',
+    returns: 'A version-by-version chain trail with the returned JSON state.',
+    boundary: 'Shows state transitions; it does not recover fields the API did not return.',
+  },
+  museum: {
+    index: '03',
+    title: 'Consumed state',
+    reads: 'Deleted, wrapped, and other terminal object changes from the loaded transaction.',
+    returns: 'An exhibit list with last known versions, types, and source checkpoint.',
+    boundary: 'A consumed object is not automatically destroyed, stolen, or suspicious.',
+  },
+  capability: {
+    index: '04',
+    title: 'Published bytecode',
+    reads: 'A published Move package ID, module metadata, functions, structs, friends, and disassembly.',
+    returns: 'A package structure map that can be inspected before any wallet action.',
+    boundary: 'Readable bytecode is not a safety audit and does not authorize a call.',
+  },
+  trace: {
+    index: '05',
+    title: 'Public provenance',
+    reads: 'Wallet, token type, object, or package address activity and creator evidence.',
+    returns: 'Sampled balances, sent/affected transactions, creator attribution, and review signals.',
+    boundary: 'Activity signals are not a verdict about a person, team, or project.',
+  },
+  signals: {
+    index: '06',
+    title: 'Token risk signals',
+    reads: 'The loaded transaction response plus the public token evidence states shown in this app.',
+    returns: 'Explicit dev-sale, bundle, and lock/vesting statuses with the reason for each.',
+    boundary: 'No label is upgraded to proven without a verifiable on-chain role or contract.',
+  },
+} as const;
 type Mission = {
   id: string;
   category: string;
@@ -1406,6 +1470,18 @@ function BatchTransactionLab() {
             <div className="mt-7 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-batch-lab-disclosure">
               <strong className="text-[#ff6955]">Important:</strong> all commands target one shared bonding curve, so they are not truly independent parallel trades. Sui can batch them, but the curve state still creates contention and price impact.
             </div>
+             <div className="mt-3 grid gap-3 sm:grid-cols-2">
+               <div className="border border-[#67c7ff]/25 bg-[#67c7ff]/[.04] p-4" data-testid="status-batch-bundle">
+                 <span className="mono text-[8px] text-[#67c7ff]">BUNDLE CLASSIFICATION</span>
+                 <p className="mt-2 text-sm text-[#f7f8ff]">NOT PROVEN</p>
+                 <p className="mt-2 text-[10px] leading-relaxed text-[#9eadaf]">This is a local packed plan, not evidence that live trades were bundled or executed.</p>
+               </div>
+               <div className="border border-[#ff2dbd]/25 bg-[#ff2dbd]/[.04] p-4" data-testid="status-batch-chain">
+                 <span className="mono text-[8px] text-[#ff2dbd]">ON-CHAIN STATUS</span>
+                 <p className="mt-2 text-sm text-[#f7f8ff]">NOT SENT</p>
+                 <p className="mt-2 text-[10px] leading-relaxed text-[#9eadaf]">No wallet, signature, gas payment, or transaction digest is created by this experiment.</p>
+               </div>
+             </div>
           </div>
 
           <div className="border border-[#ff2dbd]/35 bg-[#0b1230] p-5 sm:p-7">
@@ -1455,7 +1531,7 @@ function BatchTransactionLab() {
 }
 
 function JasonsLabs() {
-  const [activeLab, setActiveLab] = useState<'crime' | 'autopsy' | 'museum' | 'capability' | 'trace'>('crime');
+  const [activeLab, setActiveLab] = useState<keyof typeof labBriefs>('crime');
   const [digest, setDigest] = useState('');
   const [objectId, setObjectId] = useState(jasonCurveId);
   const [packageId, setPackageId] = useState('');
@@ -2015,16 +2091,42 @@ function JasonsLabs() {
     return counts;
   }, {});
   const moduleNames = packageModules?.map((module) => module.name || module.fullyQualifiedName || 'unnamed module') || [];
+  const packageModuleList = packageModules || [];
   const museumTypeCounts = deadObjects.reduce<Record<string, number>>((counts, change) => {
     const type = change.objectType || 'Type not returned';
     counts[type] = (counts[type] || 0) + 1;
     return counts;
   }, {});
+  const returnedSignalText = [
+    ...objectChanges.map((change) => `${change.objectType || ''} ${change.objectId || ''}`),
+    ...(crimeScene?.commands || []).map((command) => `${command.kind || ''} ${command.moveCall?.fullyQualifiedName || ''}`),
+  ].join(' ');
+  const lockSignalHits = (returnedSignalText.match(/\b(lock|locked|vesting|cliff|linear|unlock)\b/gi) || []).length;
+  const activeBrief = labBriefs[activeLab];
   return (
-    <section id="jasons-labs" className="labs-desk scroll-mt-24 border-y border-white/10 py-16 sm:py-24" data-testid="section-jasons-labs">
+    <section id="jasons-labs" className="labs-desk labs-console-page scroll-mt-24 border-y border-white/10 py-16 sm:py-24" data-testid="section-jasons-labs">
       <div className="labs-background" style={{ backgroundImage: `url(${jasonLabsBackground})` }} aria-hidden="true" />
       <div className="section-wrap">
-        <div className="crew-ledger mb-12 border border-[#ddff3f]/35 bg-[#0b1230]/95 p-5 sm:p-7" data-testid="panel-crew-ledger">
+        <header className="labs-console-header" data-testid="panel-labs-console-header">
+          <div className="labs-console-heading">
+            <div className="labs-console-kicker"><span className="labs-console-signal" /> JASON / FIELD OPERATIONS / 06</div>
+            <h1 className="labs-console-title">FORENSIC<br /><span>CONTROL.</span></h1>
+            <p className="labs-console-lede">A read-only evidence desk for the Sui mainnet. Inspect execution, object history, consumed state, published modules, and public address signals without guessing past the chain response.</p>
+          </div>
+          <div className="labs-console-status" aria-label="Labs console status">
+            <div className="labs-console-status-top"><span className="labs-console-status-dot" /> CONSOLE READY</div>
+            <div className="labs-console-status-grid">
+              <div><span>NETWORK</span><strong>SUI / MAINNET</strong></div>
+              <div><span>SOURCE</span><strong>GRAPHQL</strong></div>
+              <div><span>MODE</span><strong>READ ONLY</strong></div>
+              <div><span>SIGNATURE</span><strong>NOT REQUIRED</strong></div>
+            </div>
+            <div className="labs-console-status-foot"><span>PUBLIC DATA ONLY</span><span className="labs-console-status-rule" /><span>NO WALLET CONNECT</span></div>
+          </div>
+          <div className="labs-console-rail" aria-hidden="true"><span>CASEWORK / LIVE SURFACE</span><span>OBJECTS · EFFECTS · PROVENANCE</span><span>JASON.SUI / LABS</span></div>
+        </header>
+
+        <div className="crew-ledger labs-crew-ledger mb-12 border border-[#ddff3f]/35 bg-[#0b1230]/95 p-5 sm:p-7" data-testid="panel-crew-ledger">
           <div className="flex flex-col justify-between gap-6 border-b border-white/10 pb-6 lg:flex-row lg:items-end">
             <div>
               <div className="flex items-center gap-3">
@@ -2103,7 +2205,9 @@ function JasonsLabs() {
                 ['01', 'Crime scene', 'Transaction effects'],
                 ['02', 'Autopsy', 'Object history'],
                 ['03', 'Museum', 'Consumed objects'],
-                ['04', 'Trace', 'Public evidence'],
+                 ['04', 'Capability', 'Published Move'],
+                 ['05', 'Trace', 'Public evidence'],
+                 ['06', 'Token signals', 'Risk boundaries'],
               ].map(([number, title, copy]) => (
                 <div key={number} className="border border-white/10 bg-white/[.03] p-4">
                   <span className="mono text-[8px] text-[#67c7ff]">{number}</span>
@@ -2122,6 +2226,7 @@ function JasonsLabs() {
                 ['museum', 'Resurrection Museum'],
                 ['capability', 'Capability Exchange'],
                 ['trace', 'Scam Trace'],
+                ['signals', 'Token Signals'],
               ] as const).map(([key, label]) => (
                 <button
                   key={key}
@@ -2138,6 +2243,16 @@ function JasonsLabs() {
             </div>
 
             <div className="labs-panel">
+            <div className="labs-section-brief" data-testid="panel-labs-section-brief">
+              <div>
+                <span className="mono text-[8px] text-[#ddff3f]">OPERATOR BRIEF / {activeBrief.index} / {activeBrief.title}</span>
+                <p className="mt-2 text-xs leading-relaxed text-[#d8daeb]">{activeBrief.reads}</p>
+              </div>
+              <div className="labs-section-brief-grid">
+                <div><span>RETURNS</span><strong>{activeBrief.returns}</strong></div>
+                <div><span>BOUNDARY</span><strong>{activeBrief.boundary}</strong></div>
+              </div>
+            </div>
             {loading && (
               <div className="labs-loading" role="status" aria-live="polite" data-testid="status-labs-loading">
                 <span className="labs-loading-line" /><span className="labs-loading-line" /><span className="labs-loading-line" />
@@ -2447,22 +2562,22 @@ function JasonsLabs() {
                 <div className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-labs-capability-gate">
                   <strong className="text-[#ff6955]">Not deployed yet.</strong> The capability marketplace remains a specification until its Move package ID is published. Once it exists, this same panel can verify the package before any wallet action is added.
                 </div>
-                 {packageModules?.length ? (
+                 {packageModuleList.length ? (
                    <div className="mt-5 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-package-result">
                      <div className="flex flex-wrap items-start justify-between gap-3">
-                       <div><span className="mono text-[8px] text-[#67c7ff]">PUBLISHED MOVE PACKAGE / {packageModules.length} MODULES</span><p className="mt-2 break-all text-xs text-[#f7f8ff]">{packageMeta?.address || packageId}</p></div>
+                       <div><span className="mono text-[8px] text-[#67c7ff]">PUBLISHED MOVE PACKAGE / {packageModuleList.length} MODULES</span><p className="mt-2 break-all text-xs text-[#f7f8ff]">{packageMeta?.address || packageId}</p></div>
                        <span className="mono text-[8px] text-[#ddff3f]">VERSION {packageMeta?.version ?? '—'}</span>
                      </div>
                      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                        {[
-                         ['Modules', String(packageModules.length)],
-                         ['Functions', String(packageModules.reduce((total, module) => total + (module.functions?.nodes?.length || 0), 0))],
-                         ['Structs', String(packageModules.reduce((total, module) => total + (module.structs?.nodes?.length || 0), 0))],
+                         ['Modules', String(packageModuleList.length)],
+                         ['Functions', String(packageModuleList.reduce((total, module) => total + (module.functions?.nodes?.length || 0), 0))],
+                         ['Structs', String(packageModuleList.reduce((total, module) => total + (module.structs?.nodes?.length || 0), 0))],
                          ['Package digest', packageMeta?.digest || '—'],
                        ].map(([label, value]) => <div key={label} className="border border-white/10 bg-white/[.03] p-3"><span className="mono text-[8px] text-[#73878b]">{label}</span><p className="mt-2 break-all text-xs text-[#f7f8ff]">{value}</p></div>)}
                      </div>
                      <div className="mt-5 space-y-3">
-                       {packageModules.map((module, index) => (
+                        {packageModuleList.map((module, index) => (
                          <details key={module.fullyQualifiedName || module.name || index} className="border border-white/10 bg-white/[.03] p-4" open={index === 0}>
                            <summary className="cursor-pointer list-none"><div className="flex flex-wrap items-center justify-between gap-3"><div><span className="mono text-[8px] text-[#ff2dbd]">MODULE {String(index + 1).padStart(2, '0')}</span><p className="mt-2 break-all text-sm text-[#f7f8ff]">{module.fullyQualifiedName || module.name || 'Unnamed module'}</p></div><span className="mono text-[8px] text-[#73878b]">{module.fileFormatVersion ? `BYTECODE V${module.fileFormatVersion}` : 'BYTECODE VERSION —'}</span></div></summary>
                            <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -2479,6 +2594,66 @@ function JasonsLabs() {
                  ) : !loading && <div className="labs-empty mt-5"><span className="labs-empty-label">Package gate is empty</span><p className="labs-empty-copy">No published package has been inspected. A package ID is required before module evidence can appear here.</p></div>}
                </div>}
               </>
+            )}
+
+            {activeLab === 'signals' && (
+              <div className="lab-active-panel mt-6" data-testid="panel-labs-token-signals">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <span className="mono text-[9px] text-[#ddff3f]">06 / TOKEN RISK SIGNALS / EVIDENCE BOUNDARY</span>
+                    <h3 className="mt-2 text-2xl text-[#f7f8ff]">Separate a signal from a story.</h3>
+                  </div>
+                  <ShieldAlert className="text-[#ddff3f]" size={22} />
+                </div>
+                <p className="mt-4 max-w-2xl text-xs leading-relaxed text-[#a8b2d0]">This panel is deliberately conservative. It combines the public token snapshot with the transaction evidence loaded in Move Crime Scene, then keeps every conclusion at the strongest level the returned data supports.</p>
+
+                <div className="mt-6 grid gap-3 md:grid-cols-3">
+                  <div className="border border-[#ff6955]/35 bg-[#ff6955]/[.05] p-4" data-testid="panel-labs-dev-sale-signal">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="mono text-[8px] text-[#ff6955]">DEV SOLD</span>
+                      <span className="mono text-[8px] text-[#ff6955]">NOT PROVEN</span>
+                    </div>
+                    <p className="mt-4 text-lg text-[#f7f8ff]">Role unknown</p>
+                    <p className="mt-3 text-[10px] leading-relaxed text-[#a8b2d0]">A sender, creator field, or balance delta does not establish that the wallet is the developer or that a sale occurred. No verified dev-sale event is returned here.</p>
+                  </div>
+                  <div className="border border-[#67c7ff]/35 bg-[#67c7ff]/[.05] p-4" data-testid="panel-labs-bundle-signal">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="mono text-[8px] text-[#67c7ff]">BUNDLED TX</span>
+                      <span className="mono text-[8px] text-[#67c7ff]">{crimeScene ? (crimeScene.commands && crimeScene.commands.length > 1 ? 'COMMANDS OBSERVED' : 'NOT OBSERVED') : 'AWAITING DATA'}</span>
+                    </div>
+                    <p className="mt-4 text-lg text-[#f7f8ff]">{crimeScene ? `${crimeScene.commands?.length || 0} command${crimeScene?.commands?.length === 1 ? '' : 's'} returned` : 'Load a transaction'}</p>
+                    <p className="mt-3 text-[10px] leading-relaxed text-[#a8b2d0]">Multiple commands can live inside one programmable transaction. That is not, by itself, proof of bundled trading, coordinated wallets, or a buy/sell pattern.</p>
+                  </div>
+                  <div className="border border-[#ff2dbd]/35 bg-[#ff2dbd]/[.05] p-4" data-testid="panel-labs-lock-signal">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="mono text-[8px] text-[#ff2dbd]">LOCK / VESTING</span>
+                      <span className="mono text-[8px] text-[#ff2dbd]">{crimeScene ? (lockSignalHits ? 'LOCK-LIKE TEXT' : 'NOT RETURNED') : 'AWAITING DATA'}</span>
+                    </div>
+                    <p className="mt-4 text-lg text-[#f7f8ff]">{crimeScene ? (lockSignalHits ? `${lockSignalHits} text match${lockSignalHits === 1 ? '' : 'es'}` : 'No lock object found') : 'Load a transaction'}</p>
+                    <p className="mt-3 text-[10px] leading-relaxed text-[#a8b2d0]">{crimeScene && lockSignalHits ? 'A text match is only a lead for manual inspection; it does not verify a vesting schedule or locked balance.' : 'No vesting contract, lock object, or allocation schedule is returned by the current public evidence set.'}</p>
+                  </div>
+                </div>
+
+                <div className="mt-5 border border-[#ddff3f]/25 bg-[#ddff3f]/[.04] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="mono text-[8px] text-[#ddff3f]">HOW TO UPGRADE A SIGNAL</span>
+                    <span className="mono text-[8px] text-[#73878b]">{crimeScene ? `SOURCE / ${crimeScene.digest || 'DIGEST NOT RETURNED'}` : 'SOURCE / NO DIGEST LOADED'}</span>
+                  </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                    {[
+                      ['01', 'Name the role', 'Verify the public wallet or contract role from published project evidence.'],
+                      ['02', 'Read the object', 'Inspect the exact object, type, version, and transaction that carries the state.'],
+                      ['03', 'Keep the caveat', 'Report observed facts separately from the conclusion you cannot yet prove.'],
+                    ].map(([number, title, copy]) => (
+                      <div key={number} className="border-t border-white/10 pt-3">
+                        <span className="mono text-[8px] text-[#ddff3f]">{number} / {title}</span>
+                        <p className="mt-2 text-[10px] leading-relaxed text-[#a8b2d0]">{copy}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {!crimeScene && <div className="labs-empty mt-5"><span className="labs-empty-label">Signal desk awaiting a source digest</span><p className="labs-empty-copy">Load a real transaction in Move Crime Scene to compare its returned command and object text with the conservative token evidence states above.</p></div>}
+              </div>
             )}
 
             {error && <p className="mt-4 text-xs text-[#ff6955]" role="alert" data-testid="status-labs-error">{error}</p>}
@@ -3026,6 +3201,30 @@ function Home() {
         </div>
       </div>
 
+      <section className="border-b border-white/10 bg-[#08111f] py-7" aria-label="Token evidence readout" data-testid="section-token-evidence-readout">
+        <div className="section-wrap">
+          <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="mono text-[9px] text-[#67c7ff]">Public evidence readout</p>
+              <h2 className="mt-2 text-xl text-[#f7f8ff]">What the current snapshot can—and cannot—prove.</h2>
+            </div>
+            <a href="#file" className="mono text-[9px] text-[#ddff3f] hover:underline">Open the full token file <ArrowDownRight size={13} className="inline" /></a>
+          </div>
+          <div className="mt-4 grid gap-2 md:grid-cols-3">
+            {tokenEvidence.map((item) => (
+              <div key={item.label} className="border border-white/10 bg-[#0d1c2b] p-4" data-testid={`readout-${item.label.toLowerCase().replaceAll(' ', '-')}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="mono text-[8px]" style={{ color: item.color }}>{item.label}</span>
+                  <span className="mono text-[8px] text-[#73878b]">PUBLIC READ</span>
+                </div>
+                <p className="mt-2 text-lg text-[#f7f8ff]">{item.status}</p>
+                <p className="mt-2 text-[10px] leading-relaxed text-[#9eadaf]">{item.copy}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section id="world" className="world-map scroll-mt-24 border-b border-white/10 py-20 sm:py-24" data-testid="section-world-map">
         <div className="section-wrap">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -3064,8 +3263,8 @@ function Home() {
              <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">WELCOME<br /><span className="text-[#74d5e8]">TO THE</span><br />JASON WORLD.</h2>
           </div>
           <div className="max-w-[620px]">
-             <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">GTA energy. Sui speed. A game-ready NFT with a reason to play.</p>
-             <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">$JASON brings open-world chaos, crew culture, and on-chain ownership to Sui. The JASON NFT is the game credential: a Sui-verified pass for Q5 missions, holder progression, and game-linked rewards — built to move the community from watching the story to playing a part in it.</p>
+             <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">GTA energy. Sui speed. A game-layer NFT with a reason to play.</p>
+             <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">$JASON brings open-world chaos, crew culture, and on-chain ownership to Sui. The JASON NFT is designed as a future game credential: a Sui-verifiable pass for Q5 missions, holder progression, and game-linked rewards once the official activation gate is live.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {[
                  ['The world', 'GTA-style open-world energy', '#74d5e8'],
@@ -3122,7 +3321,7 @@ function Home() {
           <div>
             <p className="mono text-[10px] text-[#74d5e8]">Evidence locker</p>
             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#ff6955]">JASON</span><br />FILE.</h2>
-              <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Live market facts, publishing commitments, and direct links to the evidence. Anything not published yet is labeled clearly.</p>
+             <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">A public token file for market context, ownership facts, and the questions that still need proof. Live-looking numbers are labeled as a snapshot; unknowns stay unknown.</p>
             <div className="stamp mt-10 inline-block px-4 py-3 text-center"><span className="display text-3xl leading-none">CLASSIFIED</span><span className="mono block text-[8px]">SUI COMMUNITY ARCHIVE</span></div>
           </div>
           <div className="border border-white/15 bg-[#0d1c2b] p-5 sm:p-8">
@@ -3137,10 +3336,39 @@ function Home() {
               <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Token page</span><strong className="max-w-[250px] break-all text-right text-sm text-[#f5efd9]" title={tokenAddress}>{tokenAddress.slice(0, 8)}...{tokenAddress.slice(-6)}</strong></div>
                <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">CA</span><strong className="max-w-[250px] break-all text-right text-sm text-[#f5efd9]" title={contractAddress}>{contractAddress}</strong></div>
               <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Status</span><strong className="text-right text-sm text-[#ddff3f]">LIVE / {marketSnapshot.curveProgress} curve progress</strong></div>
+              <div className="mt-5 border border-[#67c7ff]/25 bg-[#67c7ff]/[.04] p-4" data-testid="panel-market-snapshot">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="mono text-[9px] text-[#67c7ff]">MARKET SNAPSHOT / RECHECK BEFORE TRADING</span>
+                  <span className="mono text-[8px] text-[#73878b]">{marketSnapshot.venue}</span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    ['Price', marketSnapshot.price],
+                    ['Market cap', marketSnapshot.marketCap],
+                    ['Volume', marketSnapshot.volume],
+                    ['Trades', marketSnapshot.tradeHistory],
+                  ].map(([label, value]) => (
+                    <div key={label} className="border border-white/10 bg-white/[.03] p-3">
+                      <span className="mono text-[8px] text-[#73878b]">{label}</span>
+                      <p className="mt-2 text-sm text-[#f7f8ff]">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-4 text-[10px] leading-relaxed text-[#73878b]">Displayed values are a launch snapshot, not a price guarantee or a substitute for checking the linked venue.</p>
+              </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-3" data-testid="panel-token-evidence-status">
+                {tokenEvidence.map((item) => (
+                  <div key={item.label} className="border border-white/10 bg-[#08111f] p-4">
+                    <span className="mono text-[8px]" style={{ color: item.color }}>{item.label}</span>
+                    <p className="mt-2 text-sm font-semibold text-[#f7f8ff]">{item.status}</p>
+                    <p className="mt-3 text-[10px] leading-relaxed text-[#9eadaf]">{item.copy}</p>
+                  </div>
+                ))}
+              </div>
              <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('file_suipump_click')} className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-sui-pump">
                View launch venue <ArrowUpRight size={15} />
              </a>
-              <p className="mt-3 text-center text-xs text-[#73878b]" data-testid="status-contract">Snapshot source: the live SuiPump token page. Verify the full token identifier there before trading.</p>
+               <p className="mt-3 text-center text-xs leading-relaxed text-[#73878b]" data-testid="status-contract">Snapshot source: the linked public token page. Dev-sale, bundle, and lock labels are deliberately not inferred from this snapshot; verify the full token identifier and current data before trading.</p>
           </div>
         </div>
       </section>
@@ -3178,6 +3406,9 @@ function Home() {
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-utility">
                <strong className="text-[#ff2dbd]">Activation gate.</strong> NFT utility opens only after the official GTA 6 release and JASON/Q5 activation announcement. Never send funds or approve a claim before that signal.
             </div>
+             <div className="mt-4 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.05] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-token-lock-visibility">
+               <strong className="text-[#67c7ff]">Token lock visibility.</strong> No vesting contract, lock object, or allocation schedule is returned in this public snapshot. The NFT activation gate is separate from token lock status; neither should be inferred from the other.
+             </div>
             <a href={missionUrl} className="utility-live-card mt-4 flex items-center justify-between gap-4 border border-[#ddff3f]/45 bg-[#ddff3f]/[.06] p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="link-nft-live-rewards">
               <span>
                 <span className="mono block text-[9px] text-[#ddff3f]">LIVE NOW / COMMUNITY REWARDS</span>
@@ -3600,7 +3831,7 @@ function MissionHQ() {
               <p className="mono text-[10px] text-[#67c7ff]">Public mission board</p>
               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">PICK YOUR<br /><span className="text-[#67c7ff]">NEXT RUN.</span></h2>
             </div>
-             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">The community lane is activated. No NFT or wallet is needed to start; connect a Sui wallet only when you are ready to receive a reviewed $JASON reward.</p>
+             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">The community lane is activated and designed to be understandable without a wallet. Start a brief, complete the public work, submit proof, and connect a Sui wallet only when you are ready to receive a reviewed $JASON reward.</p>
           </div>
 
           <div className="mt-9 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Mission categories">
