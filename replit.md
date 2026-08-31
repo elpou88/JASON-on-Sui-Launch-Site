@@ -51,6 +51,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 ## Gotchas
 
 - The Vite config requires `PORT` and `BASE_PATH`; the managed Replit workflow supplies them.
+- Jason's Labs uses Sui's current mainnet GraphQL API at `https://graphql.mainnet.sui.io/graphql` for curve state, transaction forensics, object history, Move package inspection, and public wallet evidence. Do not reintroduce the deprecated fullnode JSON-RPC endpoint.
 - Railway uses the root `railway-server.mjs` for the site and `/api/news`; configure an X bearer token under `X_BEARER_TOKEN`, `TWITTER_BEARER_TOKEN`, `X_API_BEARER_TOKEN`, `TWITTER_ACCESS_TOKEN`, or `X_ACCESS_TOKEN`, or provide `TWITTER_API_KEY` plus `TWITTER_API_SECRET` so the server can exchange them for an app-only token (then redeploy so the server receives the variables).
 - Image generation requires `HUGGINGFACE_API_TOKEN`/`HF_TOKEN` and uses Hugging Face FLUX; provider failures are returned instead of silently falling back to a generic image route.
 - Admin manual dispatches accept a direct public image URL or a copied-and-pasted image; pasted images are resized, saved with the post, and override media resolved from the X post link.

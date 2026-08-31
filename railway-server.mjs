@@ -5,6 +5,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAdminPassword } from "./admin-auth.mjs";
 import { createManualNewsId, loadManualNews, saveManualNews } from "./manual-news-store.mjs";
+import { loadScamCases, upsertScamCase } from "./scam-case-store.mjs";
 import { resolveTwitterPost } from "./twitter-post.mjs";
 
 const publicDir = resolve(
@@ -151,6 +152,60 @@ async function manualNewsFromPayload(payload, existing) {
 
 function mergeNewsItems(manualItems, xItems = []) {
   return [...manualItems, ...xItems].sort((left, right) => Date.parse(right.createdAt || "") - Date.parse(left.createdAt || ""));
+}
+
+function publicScamCaseFromPayload(payload) {
+  const input = payload && typeof payload === "object" ? payload : {};
+  const address = textValue(input.address);
+  const targetAddress = textValue(input.targetAddress);
+  const creatorAddress = textValue(input.creatorAddress);
+  if (!/^0x[0-9a-fA-F]{1,64}$/.test(address)) throw new Error("A valid public Sui address is required.");
+  if (targetAddress && !/^0x[0-9a-fA-F]{1,64}$/.test(targetAddress)) throw new Error("The saved target address is invalid.");
+  if (creatorAddress && !/^0x[0-9a-fA-F]{1,64}$/.test(creatorAddress)) throw new Error("The saved creator address is invalid.");
+  const signals = Array.isArray(input.signals)
+    ? input.signals
+      .filter((signal) => Boolean(signal) && typeof signal === "object")
+      .map((signal) => ({
+        label: textValue(signal.label).slice(0, 120),
+        status: signal.status === "REVIEW" || signal.status === "OBSERVED" || signal.status === "NOT PROVEN" ? signal.status : "NOT PROVEN",
+        detail: textValue(signal.detail).slice(0, 500),
+      }))
+      .filter((signal) => signal.label && signal.detail)
+      .slice(0, 12)
+    : [];
+  if (!signals.some((signal) => signal.status === "REVIEW")) throw new Error("Only cases with a review signal are saved.");
+  return {
+    address,
+    targetAddress: targetAddress || null,
+    targetKind: input.targetKind === "package" ? "package" : input.targetKind === "object" ? "object" : null,
+    targetType: textValue(input.targetType).slice(0, 500) || null,
+    creatorAddress: creatorAddress || null,
+    creatorSource: textValue(input.creatorSource).slice(0, 120) || null,
+    previousTransaction: textValue(input.previousTransaction).slice(0, 100) || null,
+    signals,
+    balanceCount: Number.isFinite(input.balanceCount) ? Math.max(0, Math.min(50, Number(input.balanceCount))) : 0,
+    outgoingCount: Number.isFinite(input.outgoingCount) ? Math.max(0, Math.min(20, Number(input.outgoingCount))) : 0,
+    affectedCount: Number.isFinite(input.affectedCount) ? Math.max(0, Math.min(20, Number(input.affectedCount))) : 0,
+  };
+}
+
+async function handleScamCasesApi(request, response) {
+  if (request.method === "GET") {
+    sendJson(response, 200, { cases: await loadScamCases() });
+    return true;
+  }
+  if (request.method !== "POST") {
+    response.writeHead(405, { Allow: "GET, POST" });
+    response.end("Method Not Allowed");
+    return true;
+  }
+  try {
+    const caseFile = await upsertScamCase(publicScamCaseFromPayload(await readJson(request)));
+    sendJson(response, 201, { caseFile });
+  } catch (error) {
+    sendJson(response, 400, { error: error instanceof Error ? error.message : "Could not save this case." });
+  }
+  return true;
 }
 
 async function handleAdminApi(request, response, requestPath) {
@@ -694,6 +749,10 @@ function sendFile(response, filePath) {
 const server = createServer(async (request, response) => {
   const requestPath = decodeURIComponent((request.url || "/").split("?")[0]);
   if (await handleAdminApi(request, response, requestPath)) {
+    return;
+  }
+  if (requestPath === "/api/scam-cases") {
+    await handleScamCasesApi(request, response);
     return;
   }
   if (requestPath === "/api/news") {

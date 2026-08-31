@@ -275,14 +275,13 @@ const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const labsUrl = `${import.meta.env.BASE_URL}labs`;
 const homeUrl = import.meta.env.BASE_URL;
 const jasonCurveId = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
-const jasonCurveApiUrl = `https://suipump-main-web.onrender.com/token/${jasonCurveId}`;
-const suiRpcUrl = 'https://fullnode.mainnet.sui.io:443';
+const suiGraphqlUrl = 'https://graphql.mainnet.sui.io/graphql';
 const suiVisionTxUrl = 'https://suivision.xyz/txblock/';
 const suiVisionObjectUrl = 'https://suivision.xyz/object/';
 
-type SuiRpcEnvelope<T> = {
-  result?: T;
-  error?: { code?: number; message?: string; data?: unknown };
+type SuiGraphqlResponse<T> = {
+  data?: T;
+  errors?: Array<{ message?: string }>;
 };
 
 type SuiObjectChange = {
@@ -329,7 +328,7 @@ type SuiObjectResult = {
 };
 
 type SuiTransactionQuery = {
-  data?: Array<{ digest?: string; checkpoint?: string; timestampMs?: string }>;
+  data?: Array<{ digest?: string; checkpoint?: string; timestampMs?: string; version?: string }>;
   nextCursor?: unknown;
   hasNextPage?: boolean;
 };
@@ -343,21 +342,288 @@ type SuiAddressReport = {
   address: string;
   balances: SuiBalance[];
   outgoing: SuiTransactionQuery;
-  incoming: SuiTransactionQuery;
+  affected: SuiTransactionQuery;
+  target?: {
+    address: string;
+    kind: 'object' | 'package';
+    type?: string;
+    creator?: string;
+    creatorSource?: string;
+    previousTransaction?: string;
+  };
+  signals: Array<{
+    label: string;
+    status: 'REVIEW' | 'OBSERVED' | 'NOT PROVEN';
+    detail: string;
+  }>;
 };
 
-async function callSuiRpc<T>(method: string, params: unknown[]) {
-  const response = await fetch(suiRpcUrl, {
+type SavedScamCase = {
+  id: string;
+  address: string;
+  targetAddress?: string | null;
+  targetKind?: 'object' | 'package' | null;
+  targetType?: string | null;
+  creatorAddress?: string | null;
+  creatorSource?: string | null;
+  previousTransaction?: string | null;
+  signals: Array<{ label: string; status: 'REVIEW' | 'OBSERVED' | 'NOT PROVEN'; detail: string }>;
+  balanceCount: number;
+  outgoingCount: number;
+  affectedCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  scanCount: number;
+};
+
+type GraphqlObjectState = {
+  address?: string;
+  version?: number;
+  digest?: string;
+  owner?: {
+    address?: { address?: string };
+    initialSharedVersion?: number;
+    startVersion?: number;
+  } | null;
+  previousTransaction?: { digest?: string; sender?: { address?: string } | null } | null;
+  asMoveObject?: { contents?: { type?: { repr?: string }; json?: unknown } | null } | null;
+  asMovePackage?: { modules?: { nodes?: Array<{ name?: string; fullyQualifiedName?: string; disassembly?: string }> } } | null;
+};
+
+type GraphqlObjectChange = {
+  address?: string;
+  inputState?: GraphqlObjectState | null;
+  outputState?: GraphqlObjectState | null;
+  idCreated?: boolean;
+  idDeleted?: boolean;
+};
+
+type GraphqlTransaction = {
+  digest?: string;
+  effects?: {
+    checkpoint?: { sequenceNumber?: number } | null;
+    status?: string;
+    executionError?: { message?: string } | null;
+    timestamp?: string | null;
+    objectChanges?: { nodes?: GraphqlObjectChange[] } | null;
+    events?: { nodes?: Array<{ sender?: { address?: string } | null; contents?: { type?: { repr?: string }; json?: unknown } | null }> } | null;
+    balanceChanges?: { nodes?: Array<{ owner?: { address?: string } | null; coinType?: { repr?: string } | null; amount?: string }> } | null;
+  } | null;
+};
+
+type GraphqlObjectQuery = {
+  object?: (GraphqlObjectState & {
+    asMoveObject?: { contents?: { type?: { repr?: string }; json?: unknown } | null } | null;
+    objectVersionsBefore?: { nodes?: Array<GraphqlObjectState> } | null;
+  }) | null;
+};
+
+type GraphqlPackageQuery = {
+  package?: { modules?: { nodes?: Array<{ name?: string; fullyQualifiedName?: string; disassembly?: string }> } } | null;
+};
+
+type GraphqlCurveQuery = {
+  object?: { asMoveObject?: { contents?: { json?: unknown } | null } | null } | null;
+};
+
+type GraphqlAddressQuery = {
+  address?: {
+    balances?: { nodes?: Array<{ coinType?: { repr?: string } | null; totalBalance?: string }> } | null;
+    outgoing?: { nodes?: GraphqlAddressTransaction[] } | null;
+    affected?: { nodes?: GraphqlAddressTransaction[] } | null;
+  } | null;
+};
+
+type GraphqlAddressTransaction = {
+  digest?: string;
+  effects?: { checkpoint?: { sequenceNumber?: number } | null; timestamp?: string | null } | null;
+};
+
+type GraphqlLatestTransactionQuery = {
+  transactions?: { nodes?: Array<{ digest?: string }> } | null;
+};
+
+type GraphqlScamTraceQuery = {
+  address?: GraphqlAddressQuery['address'];
+  object?: (GraphqlObjectState & {
+    objectVersionsBefore?: { nodes?: GraphqlObjectState[] } | null;
+  }) | null;
+  package?: {
+    address?: string;
+    previousTransaction?: { digest?: string; sender?: { address?: string } | null } | null;
+    packageVersionsBefore?: { nodes?: GraphqlObjectState[] } | null;
+  } | null;
+};
+
+async function callSuiGraphql<T>(query: string, variables: Record<string, unknown> = {}) {
+  const response = await fetch(suiGraphqlUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
+    body: JSON.stringify({ query, variables }),
   });
-  const payload = await response.json() as SuiRpcEnvelope<T>;
-  if (!response.ok || payload.error) {
-    throw new Error(payload.error?.message || `Sui RPC returned ${response.status}`);
+  const payload = await response.json() as SuiGraphqlResponse<T>;
+  if (!response.ok || payload.errors?.length) {
+    const message = payload.errors?.map((error) => error.message).filter(Boolean).join('; ');
+    throw new Error(message || `Sui GraphQL returned ${response.status}`);
   }
-  if (!payload.result) throw new Error('Sui returned an empty result.');
-  return payload.result;
+  if (!payload.data) throw new Error('Sui GraphQL returned an empty result.');
+  return payload.data;
+}
+
+function graphqlNumber(value: unknown) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function normalizeObjectChange(change: GraphqlObjectChange): SuiObjectChange {
+  const inputState = change.inputState;
+  const outputState = change.outputState;
+  const type = change.idDeleted || (!outputState && inputState)
+    ? 'deleted'
+    : change.idCreated || (!inputState && outputState)
+      ? 'created'
+      : 'mutated';
+  const state = outputState || inputState;
+  return {
+    type,
+    objectId: change.address,
+    objectType: state?.asMoveObject?.contents?.type?.repr,
+    version: state?.version === undefined ? undefined : String(state.version),
+    digest: state?.digest,
+  };
+}
+
+function normalizeGraphqlTransaction(transaction: GraphqlTransaction | null): SuiTransactionResult {
+  if (!transaction?.digest) throw new Error('Sui GraphQL returned no transaction for that digest.');
+  const effects = transaction.effects;
+  const timestamp = effects?.timestamp ? Date.parse(effects.timestamp) : Number.NaN;
+  return {
+    digest: transaction.digest,
+    checkpoint: effects?.checkpoint?.sequenceNumber === undefined ? undefined : String(effects.checkpoint.sequenceNumber),
+    timestampMs: Number.isNaN(timestamp) ? undefined : String(timestamp),
+    effects: {
+      status: { status: effects?.status, error: effects?.executionError?.message },
+    },
+    objectChanges: effects?.objectChanges?.nodes?.map(normalizeObjectChange),
+    events: effects?.events?.nodes?.map((event) => ({
+      type: event.contents?.type?.repr,
+      parsedJson: event.contents?.json,
+    })),
+    balanceChanges: effects?.balanceChanges?.nodes?.map((change) => ({
+      owner: change.owner?.address,
+      coinType: change.coinType?.repr,
+      amount: change.amount,
+    })),
+  };
+}
+
+function normalizeGraphqlOwner(owner: GraphqlObjectState['owner']) {
+  if (!owner) return undefined;
+  if (owner.address?.address) return { AddressOwner: owner.address.address };
+  if (owner.initialSharedVersion !== undefined) return { Shared: owner.initialSharedVersion };
+  if (owner.startVersion !== undefined) return { ConsensusAddressOwner: owner.startVersion };
+  return undefined;
+}
+
+function normalizeGraphqlObject(object: GraphqlObjectQuery['object']): SuiObjectResult {
+  if (!object?.address) throw new Error('Sui GraphQL returned no current object state. It may be historical or consumed.');
+  const contents = object.asMoveObject?.contents;
+  return {
+    data: {
+      objectId: object.address,
+      version: object.version === undefined ? undefined : String(object.version),
+      digest: object.digest,
+      type: contents?.type?.repr,
+      owner: normalizeGraphqlOwner(object.owner),
+      previousTransaction: object.previousTransaction?.digest,
+      content: contents ? {
+        dataType: 'moveObject',
+        type: contents.type?.repr,
+        fields: contents.json && typeof contents.json === 'object' ? contents.json as Record<string, unknown> : undefined,
+      } : undefined,
+    },
+  };
+}
+
+function normalizeGraphqlHistory(nodes: GraphqlObjectState[] | undefined): SuiTransactionQuery {
+  return {
+    data: nodes?.map((entry) => ({
+      digest: entry.previousTransaction?.digest,
+      version: entry.version === undefined ? undefined : String(entry.version),
+    })),
+  };
+}
+
+function findCreatorAddress(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const creator = findCreatorAddress(entry);
+      if (creator) return creator;
+    }
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of ['creator', 'creator_address', 'creatorAddress', 'created_by', 'createdBy']) {
+    const candidate = record[key];
+    if (typeof candidate === 'string' && /^0x[0-9a-fA-F]{1,64}$/.test(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+function buildScamSignals(target: SuiAddressReport['target'], balances: SuiBalance[], outgoing: SuiTransactionQuery, affected: SuiTransactionQuery) {
+  const signals: SuiAddressReport['signals'] = [];
+  const type = target?.type || '';
+  if (type && /(TreasuryCap|UpgradeCap|AdminCap|Publisher|Witness|Cap<)/i.test(type)) {
+    signals.push({
+      label: 'Control capability language',
+      status: 'REVIEW',
+      detail: 'The object type contains a capability pattern. Verify the published package and entry points before signing anything.',
+    });
+  }
+  if (target?.creatorSource === 'creation transaction sender') {
+    signals.push({
+      label: 'Creator was inferred',
+      status: 'REVIEW',
+      detail: 'The object did not expose a creator field; the creator shown is the sender of its first recorded transaction.',
+    });
+  }
+  if (target?.kind === 'object' && !target.creator) {
+    signals.push({
+      label: 'Creator not exposed',
+      status: 'REVIEW',
+      detail: 'This object did not expose a creator field or a usable creation sender, so no creator wallet was attributed.',
+    });
+  }
+  if (balances.length > 3) {
+    signals.push({
+      label: 'Multiple asset types',
+      status: 'REVIEW',
+      detail: `${balances.length} coin types are visible on the traced wallet. This is a review cue, not proof of malicious behavior.`,
+    });
+  }
+  if (outgoing.data?.length) {
+    signals.push({
+      label: target?.creator ? 'Creator wallet has outgoing activity' : 'Wallet has outgoing activity',
+      status: 'OBSERVED',
+      detail: `${outgoing.data.length} recent SENT transactions were returned by Sui GraphQL.`,
+    });
+  }
+  if (affected.data?.length) {
+    signals.push({
+      label: target?.creator ? 'Creator wallet is chain-active' : 'Wallet is chain-active',
+      status: 'OBSERVED',
+      detail: `${affected.data.length} recent AFFECTED transactions were returned by Sui GraphQL.`,
+    });
+  }
+  if (!signals.length) {
+    signals.push({
+      label: 'No automatic red flag',
+      status: 'NOT PROVEN',
+      detail: 'The available public data does not prove a scam or a clean project. Review the package, sources, and transaction intent yourself.',
+    });
+  }
+  return signals;
 }
 
 function txObjectId(change: { objectId?: string; reference?: { objectId?: string } }) {
@@ -834,9 +1100,7 @@ function MemeLab() {
 type JasonCurveSnapshot = {
   name?: string;
   symbol?: string;
-  last_price?: number;
   reserve_sui?: number;
-  trades?: number;
   grad_threshold_sui?: number;
   graduated?: boolean;
 };
@@ -859,18 +1123,40 @@ function BatchTransactionLab() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(jasonCurveApiUrl, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(`SuiPump returned ${response.status}`);
-        return response.json() as Promise<JasonCurveSnapshot>;
+    callSuiGraphql<GraphqlCurveQuery>(`
+      query JasonCurveSnapshot($address: SuiAddress!) {
+        object(address: $address) {
+          asMoveObject {
+            contents {
+              json
+            }
+          }
+        }
+      }
+    `, { address: jasonCurveId })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const json = data.object?.asMoveObject?.contents?.json;
+        if (!json || typeof json !== 'object') throw new Error('The JASON curve object did not return readable state.');
+        const state = json as Record<string, unknown>;
+        const snapshot: JasonCurveSnapshot = {
+          name: typeof state.name === 'string' ? state.name : undefined,
+          symbol: typeof state.symbol === 'string' ? state.symbol : undefined,
+          reserve_sui: graphqlNumber(state.sui_reserve) / 1_000_000_000,
+          grad_threshold_sui: graphqlNumber(state.current_grad_threshold || state.graduation_target) / 1_000_000_000,
+          graduated: state.graduated === true,
+        };
+        return snapshot;
       })
       .then((data) => {
+        if (!data || controller.signal.aborted) return;
         setSnapshot(data);
         setSnapshotError('');
       })
       .catch((error) => {
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setSnapshotError(error instanceof Error ? error.message : 'Could not read the live curve.');
+        if (controller.signal.aborted) return;
+        setSnapshotError(error instanceof Error ? error.message : 'Could not read the live curve through Sui GraphQL.');
       })
       .finally(() => setIsLoading(false));
     return () => controller.abort();
@@ -985,9 +1271,52 @@ function JasonsLabs() {
   const [autopsy, setAutopsy] = useState<{ object: SuiObjectResult; history: SuiTransactionQuery | null } | null>(null);
   const [packageModules, setPackageModules] = useState<Record<string, unknown> | null>(null);
   const [addressReport, setAddressReport] = useState<SuiAddressReport | null>(null);
+  const [savedCases, setSavedCases] = useState<SavedScamCase[]>([]);
+  const [caseSaveState, setCaseSaveState] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const scamCasesApiUrl = `${import.meta.env.BASE_URL}api/scam-cases`;
+
+  useEffect(() => {
+    void fetch(scamCasesApiUrl, { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() as Promise<{ cases?: SavedScamCase[] }> : Promise.reject(new Error('Case archive unavailable')))
+      .then((payload) => setSavedCases(Array.isArray(payload.cases) ? payload.cases : []))
+      .catch(() => undefined);
+  }, [scamCasesApiUrl]);
+
+  const saveFlaggedCase = async (report: SuiAddressReport) => {
+    if (!report.signals.some((signal) => signal.status === 'REVIEW')) return false;
+    setCaseSaveState('Saving flagged case…');
+    try {
+      const response = await fetch(scamCasesApiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          address: report.address,
+          targetAddress: report.target?.address,
+          targetKind: report.target?.kind,
+          targetType: report.target?.type,
+          creatorAddress: report.target?.creator,
+          creatorSource: report.target?.creatorSource,
+          previousTransaction: report.target?.previousTransaction,
+          signals: report.signals,
+          balanceCount: report.balances.length,
+          outgoingCount: report.outgoing.data?.length || 0,
+          affectedCount: report.affected.data?.length || 0,
+        }),
+      });
+      const payload = await response.json().catch(() => ({})) as { caseFile?: SavedScamCase; error?: string };
+      if (!response.ok || !payload.caseFile) throw new Error(payload.error || 'The case archive could not save this result.');
+      setSavedCases((current) => [payload.caseFile!, ...current.filter((entry) => entry.id !== payload.caseFile!.id)]);
+      setCaseSaveState(`Saved case ${payload.caseFile.id}.`);
+      return true;
+    } catch (saveError) {
+      setCaseSaveState(saveError instanceof Error ? saveError.message : 'The case archive is unavailable.');
+      return false;
+    }
+  };
 
   const runCrimeScene = async (nextDigest = digest.trim()) => {
     if (!nextDigest) {
@@ -998,18 +1327,58 @@ function JasonsLabs() {
     setError('');
     setNotice('');
     try {
-      const result = await callSuiRpc<SuiTransactionResult>('sui_getTransactionBlock', [
-        nextDigest,
-        { showInput: true, showEffects: true, showEvents: true, showObjectChanges: true, showBalanceChanges: true },
-      ]);
+      const data = await callSuiGraphql<{ transaction?: GraphqlTransaction | null }>(`
+        query JasonTransactionEvidence($digest: String!) {
+          transaction(digest: $digest) {
+            digest
+            effects {
+              checkpoint { sequenceNumber }
+              status
+              executionError { message }
+              timestamp
+              objectChanges(first: 50) {
+                nodes {
+                  address
+                  idCreated
+                  idDeleted
+                  inputState {
+                    version
+                    digest
+                    asMoveObject { contents { type { repr } } }
+                  }
+                  outputState {
+                    version
+                    digest
+                    asMoveObject { contents { type { repr } } }
+                  }
+                }
+              }
+              events(first: 50) {
+                nodes {
+                  contents { type { repr } json }
+                  sender { address }
+                }
+              }
+              balanceChanges(first: 50) {
+                nodes {
+                  amount
+                  coinType { repr }
+                  owner { address }
+                }
+              }
+            }
+          }
+        }
+      `, { digest: nextDigest });
+      const result = normalizeGraphqlTransaction(data.transaction || null);
       setDigest(nextDigest);
       setCrimeScene(result);
       setActiveLab('crime');
-      setNotice('Transaction evidence loaded directly from Sui mainnet.');
+      setNotice('Transaction evidence loaded from Sui mainnet through GraphQL.');
       trackConversion('jasons_labs_crime_scene');
-    } catch (rpcError) {
+    } catch (graphqlError) {
       setCrimeScene(null);
-      setError(rpcError instanceof Error ? rpcError.message : 'Could not read that transaction from Sui.');
+      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not read that transaction from Sui GraphQL.');
     } finally {
       setLoading(false);
     }
@@ -1020,17 +1389,18 @@ function JasonsLabs() {
     setError('');
     setNotice('');
     try {
-      const result = await callSuiRpc<SuiTransactionQuery>('suix_queryTransactionBlocks', [
-        { filter: { ChangedObject: jasonCurveId }, options: { showEffects: true } },
-        null,
-        1,
-        true,
-      ]);
-      const latestDigest = result.data?.[0]?.digest;
+      const data = await callSuiGraphql<GraphqlLatestTransactionQuery>(`
+        query LatestJasonTransaction($object: SuiAddress!) {
+          transactions(first: 1, filter: { affectedObject: $object }) {
+            nodes { digest }
+          }
+        }
+      `, { object: jasonCurveId });
+      const latestDigest = data.transactions?.nodes?.[0]?.digest;
       if (!latestDigest) throw new Error('No recent JASON curve transaction was returned.');
       await runCrimeScene(latestDigest);
-    } catch (rpcError) {
-      setError(rpcError instanceof Error ? rpcError.message : 'Could not find a recent JASON transaction.');
+    } catch (graphqlError) {
+      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not find a recent JASON transaction through GraphQL.');
       setLoading(false);
     }
   };
@@ -1045,28 +1415,41 @@ function JasonsLabs() {
     setError('');
     setNotice('');
     try {
-      const [objectResult, historyResult] = await Promise.all([
-        callSuiRpc<SuiObjectResult>('sui_getObject', [
-          nextObjectId,
-          { showType: true, showOwner: true, showPreviousTransaction: true, showContent: true, showDisplay: true },
-        ]),
-        callSuiRpc<SuiTransactionQuery>('suix_queryTransactionBlocks', [
-          { filter: { ChangedObject: nextObjectId }, options: { showEffects: true } },
-          null,
-          20,
-          true,
-        ]).catch(() => null),
-      ]);
-      if (!objectResult.data) {
-        throw new Error(objectResult.error?.code || 'Sui returned no current object state. It may be a historical or consumed object.');
-      }
+      const data = await callSuiGraphql<GraphqlObjectQuery>(`
+        query JasonObjectAutopsy($address: SuiAddress!) {
+          object(address: $address) {
+            address
+            version
+            digest
+            owner {
+              ... on AddressOwner { address { address } }
+              ... on Shared { initialSharedVersion }
+              ... on ConsensusAddressOwner { startVersion address { address } }
+              ... on Immutable { _ }
+            }
+            previousTransaction { digest }
+            asMoveObject {
+              contents { type { repr } json }
+            }
+            objectVersionsBefore(first: 20) {
+              nodes {
+                version
+                digest
+                previousTransaction { digest }
+              }
+            }
+          }
+        }
+      `, { address: nextObjectId });
+      const objectResult = normalizeGraphqlObject(data.object || null);
+      const historyResult = normalizeGraphqlHistory(data.object?.objectVersionsBefore?.nodes);
       setAutopsy({ object: objectResult, history: historyResult });
       setActiveLab('autopsy');
-      setNotice(historyResult ? 'Current object state and historical touches loaded from Sui.' : 'Current object state loaded; history query was unavailable.');
+      setNotice('Current object state and historical versions loaded from Sui GraphQL.');
       trackConversion('jasons_labs_object_autopsy');
-    } catch (rpcError) {
+    } catch (graphqlError) {
       setAutopsy(null);
-      setError(rpcError instanceof Error ? rpcError.message : 'Could not read that object from Sui.');
+      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not read that object from Sui GraphQL.');
     } finally {
       setLoading(false);
     }
@@ -1082,14 +1465,24 @@ function JasonsLabs() {
     setError('');
     setNotice('');
     try {
-      const modules = await callSuiRpc<Record<string, unknown>>('sui_getNormalizedMoveModulesByPackage', [nextPackageId]);
-      setPackageModules(modules);
+      const data = await callSuiGraphql<GraphqlPackageQuery>(`
+        query JasonMovePackage($address: SuiAddress!) {
+          package(address: $address) {
+            modules(first: 50) {
+              nodes { name fullyQualifiedName disassembly }
+            }
+          }
+        }
+      `, { address: nextPackageId });
+      const modules = data.package?.modules?.nodes || [];
+      if (!modules.length) throw new Error('Sui GraphQL returned no modules for that package.');
+      setPackageModules(Object.fromEntries(modules.map((module, index) => [module.name || module.fullyQualifiedName || `module-${index + 1}`, module])));
       setActiveLab('capability');
-      setNotice('Published Move package inspected directly from Sui mainnet.');
+      setNotice('Published Move package inspected from Sui mainnet through GraphQL.');
       trackConversion('jasons_labs_capability_inspector');
-    } catch (rpcError) {
+    } catch (graphqlError) {
       setPackageModules(null);
-      setError(rpcError instanceof Error ? rpcError.message : 'Could not inspect that Move package.');
+      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not inspect that Move package through Sui GraphQL.');
     } finally {
       setLoading(false);
     }
@@ -1098,35 +1491,152 @@ function JasonsLabs() {
   const runScamTrace = async () => {
     const nextAddress = traceAddress.trim();
     if (!/^0x[0-9a-fA-F]{1,64}$/.test(nextAddress)) {
-      setError('Paste a valid public Sui wallet address. No names or personal information.');
+      setError('Paste a valid public Sui wallet, object, or package address. No names or personal information.');
       return;
     }
     setLoading(true);
     setError('');
     setNotice('');
     try {
-      const [balances, outgoing, incoming] = await Promise.all([
-        callSuiRpc<SuiBalance[]>('suix_getAllBalances', [nextAddress]),
-        callSuiRpc<SuiTransactionQuery>('suix_queryTransactionBlocks', [
-          { filter: { FromAddress: nextAddress }, options: { showEffects: true } },
-          null,
-          20,
-          true,
-        ]),
-        callSuiRpc<SuiTransactionQuery>('suix_queryTransactionBlocks', [
-          { filter: { ToAddress: nextAddress }, options: { showEffects: true } },
-          null,
-          20,
-          true,
-        ]),
-      ]);
-      setAddressReport({ address: nextAddress, balances, outgoing, incoming });
+      const data = await callSuiGraphql<GraphqlScamTraceQuery>(`
+        query JasonScamTraceTarget($address: SuiAddress!) {
+          address(address: $address) {
+            balances(first: 50) {
+              nodes { coinType { repr } totalBalance }
+            }
+            outgoing: transactions(first: 20, relation: SENT) {
+              nodes {
+                digest
+                effects { checkpoint { sequenceNumber } timestamp }
+              }
+            }
+            affected: transactions(first: 20, relation: AFFECTED) {
+              nodes {
+                digest
+                effects { checkpoint { sequenceNumber } timestamp }
+              }
+            }
+          }
+          object(address: $address) {
+            address
+            owner {
+              ... on AddressOwner { address { address } }
+              ... on Shared { initialSharedVersion }
+              ... on ConsensusAddressOwner { startVersion address { address } }
+              ... on Immutable { _ }
+            }
+            previousTransaction { digest sender { address } }
+            asMoveObject {
+              contents { type { repr } json }
+            }
+            objectVersionsBefore(first: 1) {
+              nodes {
+                version
+                previousTransaction { digest sender { address } }
+              }
+            }
+          }
+          package(address: $address) {
+            address
+            previousTransaction { digest sender { address } }
+            packageVersionsBefore(first: 1) {
+              nodes {
+                version
+                previousTransaction { digest sender { address } }
+              }
+            }
+          }
+        }
+      `, { address: nextAddress });
+
+      const objectTarget = data.object;
+      const packageTarget = data.package;
+      const target = objectTarget
+        ? {
+            address: objectTarget.address || nextAddress,
+            kind: 'object' as const,
+            type: objectTarget.asMoveObject?.contents?.type?.repr,
+            creator: findCreatorAddress(objectTarget.asMoveObject?.contents?.json),
+            creatorSource: undefined as string | undefined,
+            previousTransaction: objectTarget.previousTransaction?.digest,
+          }
+        : packageTarget
+          ? {
+              address: packageTarget.address || nextAddress,
+              kind: 'package' as const,
+              type: 'Published Move package',
+              creator: undefined as string | undefined,
+              creatorSource: undefined as string | undefined,
+              previousTransaction: packageTarget.previousTransaction?.digest,
+            }
+          : undefined;
+      if (target) {
+        const firstRecordedVersion = objectTarget?.objectVersionsBefore?.nodes?.[0] || packageTarget?.packageVersionsBefore?.nodes?.[0];
+        const creationSender = firstRecordedVersion?.previousTransaction?.sender?.address
+          || objectTarget?.previousTransaction?.sender?.address
+          || packageTarget?.previousTransaction?.sender?.address;
+        if (!target.creator && creationSender) {
+          target.creator = creationSender;
+          target.creatorSource = firstRecordedVersion ? 'first recorded version sender' : 'latest transaction sender';
+        } else if (target.creator) {
+          target.creatorSource = 'object creator field';
+        }
+      }
+      const walletAddress = target?.creator || nextAddress;
+      const walletData = target?.creator && target.creator !== nextAddress
+        ? await callSuiGraphql<GraphqlAddressQuery>(`
+            query JasonCreatorWalletTrace($address: SuiAddress!) {
+              address(address: $address) {
+                balances(first: 50) {
+                  nodes { coinType { repr } totalBalance }
+                }
+                outgoing: transactions(first: 20, relation: SENT) {
+                  nodes { digest effects { checkpoint { sequenceNumber } timestamp } }
+                }
+                affected: transactions(first: 20, relation: AFFECTED) {
+                  nodes { digest effects { checkpoint { sequenceNumber } timestamp } }
+                }
+              }
+            }
+          `, { address: walletAddress })
+        : data;
+      if (!walletData.address && !target) throw new Error('Sui GraphQL returned no public address, object, or package record.');
+      const toTransactionQuery = (nodes: GraphqlAddressTransaction[] | undefined): SuiTransactionQuery => ({
+        data: nodes?.map((entry) => ({
+          digest: entry.digest,
+          checkpoint: entry.effects?.checkpoint?.sequenceNumber === undefined ? undefined : String(entry.effects.checkpoint.sequenceNumber),
+          timestampMs: entry.effects?.timestamp ? String(Date.parse(entry.effects.timestamp)) : undefined,
+        })),
+      });
+      const balances = walletData.address?.balances?.nodes?.map((balance) => ({
+        coinType: balance.coinType?.repr,
+        totalBalance: balance.totalBalance,
+      })) || [];
+      const outgoing = toTransactionQuery(walletData.address?.outgoing?.nodes);
+      const affected = toTransactionQuery(walletData.address?.affected?.nodes);
+      const reportTarget = target
+        ? { ...target, creator: target.creator || undefined }
+        : undefined;
+      const report: SuiAddressReport = {
+        address: walletAddress,
+        balances,
+        outgoing,
+        affected,
+        target: reportTarget,
+        signals: buildScamSignals(reportTarget, balances, outgoing, affected),
+      };
+      setAddressReport(report);
       setActiveLab('trace');
-      setNotice('Public wallet evidence loaded directly from Sui mainnet.');
+      const saved = await saveFlaggedCase(report);
+      setNotice(target
+        ? reportTarget?.creator
+          ? `Contract ${target.kind} resolved. Creator wallet evidence loaded through Sui GraphQL.${saved ? ' Flagged case saved to the archive.' : ''}`
+          : `Contract ${target.kind} loaded, but no creator wallet could be attributed from public GraphQL data.${saved ? ' Flagged case saved to the archive.' : ''}`
+        : `Public wallet evidence loaded from Sui mainnet through GraphQL. Activity is grouped as SENT and AFFECTED by the API.${saved ? ' Flagged case saved to the archive.' : ''}`);
       trackConversion('jasons_labs_scam_trace');
-    } catch (rpcError) {
+    } catch (graphqlError) {
       setAddressReport(null);
-      setError(rpcError instanceof Error ? rpcError.message : 'Could not read that public wallet from Sui.');
+      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not read that public wallet from Sui GraphQL.');
     } finally {
       setLoading(false);
     }
@@ -1150,7 +1660,7 @@ function JasonsLabs() {
           <div>
             <div className="flex items-center gap-3">
               <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-              <p className="mono text-[10px] text-[#ddff3f]">JASON'S LABS / SUI MAINNET READS</p>
+               <p className="mono text-[10px] text-[#ddff3f]">JASON'S LABS / SUI GRAPHQL READS</p>
             </div>
             <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE CHAIN<br /><span className="text-[#ddff3f]">LEAVES</span><br />CLUES.</h2>
             <p className="mt-7 max-w-lg text-sm leading-relaxed text-[#a8b2d0]">
@@ -1257,8 +1767,8 @@ function JasonsLabs() {
                       <div className="border-t border-white/10 pt-3"><span className="mono text-[8px] text-[#73878b]">PREVIOUS TRANSACTION</span><p className="mt-1 break-all text-[#d8daeb]">{autopsy.object.data.previousTransaction || 'Not returned'}</p></div>
                     </div>
                     <div className="mt-5 border-t border-white/10 pt-4">
-                      <span className="mono text-[8px] text-[#ddff3f]">HISTORY / LAST 20 TOUCHES</span>
-                      {autopsy.history?.data?.length ? <div className="mt-3 space-y-2">{autopsy.history.data.map((entry, index) => <div key={`${entry.digest}-${index}`} className="flex items-center justify-between gap-3 text-xs"><span className="break-all text-[#d8daeb]">{entry.digest}</span><span className="mono shrink-0 text-[8px] text-[#73878b]">{entry.checkpoint || '—'}</span></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No history rows returned by the node.</p>}
+                       <span className="mono text-[8px] text-[#ddff3f]">HISTORY / LAST 20 VERSIONS</span>
+                       {autopsy.history?.data?.length ? <div className="mt-3 space-y-2">{autopsy.history.data.map((entry, index) => <div key={`${entry.digest}-${index}`} className="flex items-center justify-between gap-3 text-xs"><span className="break-all text-[#d8daeb]">{entry.digest || 'Transaction not returned'}</span><span className="mono shrink-0 text-[8px] text-[#73878b]">V{entry.version || '—'}</span></div>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No historical versions returned by Sui GraphQL.</p>}
                     </div>
                   </div>
                 )}
@@ -1299,24 +1809,49 @@ function JasonsLabs() {
                   </div>
                   <ShieldAlert className="text-[#ff6955]" size={22} />
                 </div>
-                <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Inspect a public Sui address for transaction flow, balances, and explorer links. This is an evidence desk, not an identity finder: the chain cannot prove who controls a wallet or why they acted.</p>
+                 <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Paste a public wallet, contract object, or published package. GraphQL resolves a contract’s creator when the chain exposes one, then checks that public wallet for activity and review signals. It cannot prove who controls a wallet or why they acted.</p>
                 <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                  <input value={traceAddress} onChange={(event) => setTraceAddress(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="0x... public Sui wallet address" aria-label="Public Sui wallet address" data-testid="input-labs-trace-address" />
+                   <input value={traceAddress} onChange={(event) => setTraceAddress(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="0x... wallet, contract object, or package" aria-label="Public Sui wallet, contract object, or package address" data-testid="input-labs-trace-address" />
                   <button type="button" onClick={runScamTrace} disabled={loading} className="inline-flex items-center justify-center gap-2 border border-[#ff6955] bg-[#ff6955] px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#050817] transition-transform hover:-translate-y-1 disabled:opacity-60" data-testid="button-labs-scam-trace">
                     {loading ? 'Tracing…' : 'Open case file'} <Radio size={14} />
                   </button>
                 </div>
+                 <p className="mt-3 text-[10px] leading-relaxed text-[#73878b]">Read-only mainnet check: no wallet connection, signature, or transfer is requested.</p>
                 {addressReport && (
                   <div className="mt-6 border border-[#ff6955]/50 bg-[#120e24] p-4" data-testid="panel-labs-trace-result">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ff6955]/20 pb-4">
-                      <div><span className="mono text-[8px] text-[#ff6955]">SUBJECT / PUBLIC ADDRESS ONLY</span><p className="mt-2 break-all text-sm text-[#f7f8ff]">{addressReport.address}</p></div>
-                      <a href={`https://suivision.xyz/account/${addressReport.address}`} target="_blank" rel="noreferrer" className="mono shrink-0 text-[9px] text-[#ddff3f] hover:underline">Open wallet explorer <ArrowUpRight size={12} className="inline" /></a>
+                       <div>
+                         <span className="mono text-[8px] text-[#ff6955]">{addressReport.target ? `${addressReport.target.kind.toUpperCase()} / CREATOR TRACE` : 'SUBJECT / PUBLIC ADDRESS ONLY'}</span>
+                         <p className="mt-2 break-all text-sm text-[#f7f8ff]">{addressReport.address}</p>
+                         {addressReport.target && <p className="mt-2 break-all text-[10px] leading-relaxed text-[#a8b2d0]">Target: {addressReport.target.address} · {addressReport.target.creator ? `creator from ${addressReport.target.creatorSource}` : 'creator wallet not attributed'}</p>}
+                       </div>
+                       <div className="flex flex-wrap gap-3">
+                         {addressReport.target && <a href={`${suiVisionObjectUrl}${addressReport.target.address}`} target="_blank" rel="noreferrer" className="mono shrink-0 text-[9px] text-[#67c7ff] hover:underline">Open target explorer <ArrowUpRight size={12} className="inline" /></a>}
+                         {(!addressReport.target || addressReport.target.creator) && <a href={`https://suivision.xyz/account/${addressReport.address}`} target="_blank" rel="noreferrer" className="mono shrink-0 text-[9px] text-[#ddff3f] hover:underline">Open wallet explorer <ArrowUpRight size={12} className="inline" /></a>}
+                       </div>
                     </div>
+                     <div className="mt-4 border border-[#ff6955]/25 bg-[#ff6955]/[.05] p-4" data-testid="panel-labs-scam-signals">
+                       <div className="flex items-center justify-between gap-3">
+                         <span className="mono text-[8px] text-[#ff6955]">AUTOMATIC REVIEW SIGNALS / NOT A VERDICT</span>
+                         <ShieldAlert size={14} className="text-[#ff6955]" />
+                       </div>
+                       <div className="mt-3 space-y-3">
+                         {addressReport.signals.map((signal, index) => (
+                           <div key={`${signal.label}-${index}`} className="border-t border-white/10 pt-3">
+                             <div className="flex flex-wrap items-center justify-between gap-3">
+                               <span className="text-xs text-[#d8daeb]">{signal.label}</span>
+                               <span className={`mono text-[8px] ${signal.status === 'REVIEW' ? 'text-[#ff6955]' : signal.status === 'OBSERVED' ? 'text-[#67c7ff]' : 'text-[#ddff3f]'}`}>{signal.status}</span>
+                             </div>
+                             <p className="mt-1 text-[10px] leading-relaxed text-[#9eadaf]">{signal.detail}</p>
+                           </div>
+                         ))}
+                       </div>
+                     </div>
                     <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {[
                         ['Assets', String(addressReport.balances.length)],
                         ['Outgoing sampled', String(addressReport.outgoing.data?.length || 0)],
-                        ['Incoming sampled', String(addressReport.incoming.data?.length || 0)],
+                         ['Affected sampled', String(addressReport.affected.data?.length || 0)],
                         ['Identity', 'Unknown'],
                       ].map(([label, value]) => <div key={label} className="border border-white/10 bg-white/[.03] p-3"><span className="mono text-[8px] text-[#73878b]">{label}</span><p className="mt-2 text-sm text-[#f7f8ff]">{value}</p></div>)}
                     </div>
@@ -1325,7 +1860,7 @@ function JasonsLabs() {
                         <span className="mono text-[8px] text-[#ff6955]">RED-FLAG SIGNALS / NOT A VERDICT</span>
                         <div className="mt-3 space-y-3 text-xs">
                           <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><span className="text-[#d8daeb]">Public wallet has outgoing activity</span><span className="mono text-[8px] text-[#ff6955]">{addressReport.outgoing.data?.length ? 'OBSERVED' : 'NONE SAMPLE'}</span></div>
-                          <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><span className="text-[#d8daeb]">Public wallet has incoming activity</span><span className="mono text-[8px] text-[#67c7ff]">{addressReport.incoming.data?.length ? 'OBSERVED' : 'NONE SAMPLE'}</span></div>
+                           <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><span className="text-[#d8daeb]">Public wallet has affected activity</span><span className="mono text-[8px] text-[#67c7ff]">{addressReport.affected.data?.length ? 'OBSERVED' : 'NONE SAMPLE'}</span></div>
                           <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3"><span className="text-[#d8daeb]">Human identity proven</span><span className="mono text-[8px] text-[#ddff3f]">NO</span></div>
                         </div>
                       </div>
@@ -1338,9 +1873,33 @@ function JasonsLabs() {
                       <span className="mono text-[8px] text-[#ddff3f]">RECENT OUTGOING DIGESTS</span>
                       {addressReport.outgoing.data?.length ? <div className="mt-3 space-y-2">{addressReport.outgoing.data.slice(0, 8).map((entry, index) => <a key={`${entry.digest}-${index}`} href={`${suiVisionTxUrl}${entry.digest}`} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs hover:text-[#ddff3f]"><span className="break-all text-[#d8daeb]">{entry.digest}</span><span className="mono shrink-0 text-[8px] text-[#73878b]">{entry.checkpoint || '—'} ↗</span></a>)}</div> : <p className="mt-3 text-xs text-[#73878b]">No outgoing digests returned in the sample.</p>}
                     </div>
+                     {caseSaveState && <p className="mt-4 text-[10px] text-[#ddff3f]" role="status" data-testid="status-labs-case-save">{caseSaveState}</p>}
                     <p className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">Report public on-chain evidence through the relevant platform or explorer. Do not publish private information, threaten an owner, or call a wallet “a scammer” based on transaction activity alone.</p>
                   </div>
                 )}
+                 {savedCases.length > 0 && (
+                   <div className="mt-6 border border-[#ddff3f]/30 bg-[#0b1230] p-4" data-testid="panel-labs-saved-cases">
+                     <div className="flex flex-wrap items-center justify-between gap-3">
+                       <div><span className="mono text-[8px] text-[#ddff3f]">CASE ARCHIVE / PUBLIC EVIDENCE</span><p className="mt-2 text-sm text-[#f7f8ff]">{savedCases.length} flagged case{savedCases.length === 1 ? '' : 's'} saved</p></div>
+                       <span className="mono text-[8px] text-[#73878b]">REVIEW SIGNALS ONLY</span>
+                     </div>
+                     <div className="mt-4 space-y-3">
+                       {savedCases.slice(0, 8).map((savedCase) => (
+                         <div key={savedCase.id} className="border-t border-white/10 pt-3">
+                           <div className="flex flex-wrap items-start justify-between gap-3">
+                             <div>
+                               <p className="break-all text-xs text-[#d8daeb]">{savedCase.targetAddress || savedCase.address}</p>
+                               <p className="mt-1 break-all text-[10px] text-[#73878b]">{savedCase.creatorAddress ? `Creator: ${savedCase.creatorAddress}` : 'Creator not attributed'} · {savedCase.signals.filter((signal) => signal.status === 'REVIEW').length} review signal{savedCase.signals.filter((signal) => signal.status === 'REVIEW').length === 1 ? '' : 's'}</p>
+                             </div>
+                             <span className="mono shrink-0 text-[8px] text-[#ff6955]">{savedCase.scanCount} scan{savedCase.scanCount === 1 ? '' : 's'}</span>
+                           </div>
+                           <p className="mt-2 text-[10px] text-[#9eadaf]">Last seen {new Date(savedCase.lastSeenAt).toLocaleString()} · {savedCase.targetKind || 'wallet'} · evidence archive</p>
+                         </div>
+                       ))}
+                     </div>
+                     <p className="mt-4 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.05] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">Saved records contain public on-chain evidence only. They are not proof that a person or project is fraudulent.</p>
+                   </div>
+                 )}
               </div>
             )}
 
@@ -1364,8 +1923,8 @@ function JasonsLabs() {
 
             {error && <p className="mt-4 text-xs text-[#ff6955]" role="alert" data-testid="status-labs-error">{error}</p>}
             {notice && <p className="mt-4 text-xs text-[#67c7ff]" role="status" data-testid="status-labs-notice">{notice}</p>}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-              <span className="mono text-[9px] text-[#ddff3f]">MAINNET / READ-ONLY / NO SIGNATURE</span>
+             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
+               <span className="mono text-[9px] text-[#ddff3f]">MAINNET / GRAPHQL / READ-ONLY / NO SIGNATURE</span>
               <a href="https://suivision.xyz/" target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] hover:underline">SuiVision explorer <ArrowUpRight size={12} className="inline" /></a>
             </div>
           </div>

@@ -8,6 +8,7 @@ import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAdminPassword } from '../../admin-auth.mjs';
 import { createManualNewsId, loadManualNews, saveManualNews } from '../../manual-news-store.mjs';
+import { loadScamCases, upsertScamCase } from '../../scam-case-store.mjs';
 import { resolveTwitterPost } from '../../twitter-post.mjs';
 
 const rawPort = process.env.PORT;
@@ -211,6 +212,58 @@ async function handleAdminApi(request: IncomingMessage, response: ServerResponse
   response.writeHead(405, { Allow: 'GET, PUT, PATCH, DELETE' });
   response.end('Method Not Allowed');
   return true;
+}
+
+function publicScamCaseFromPayload(payload: Record<string, unknown>) {
+  const address = textValue(payload.address);
+  const targetAddress = textValue(payload.targetAddress);
+  const creatorAddress = textValue(payload.creatorAddress);
+  if (!/^0x[0-9a-fA-F]{1,64}$/.test(address)) throw new Error('A valid public Sui address is required.');
+  if (targetAddress && !/^0x[0-9a-fA-F]{1,64}$/.test(targetAddress)) throw new Error('The saved target address is invalid.');
+  if (creatorAddress && !/^0x[0-9a-fA-F]{1,64}$/.test(creatorAddress)) throw new Error('The saved creator address is invalid.');
+  const signals = Array.isArray(payload.signals)
+    ? payload.signals
+      .filter((signal): signal is Record<string, unknown> => Boolean(signal) && typeof signal === 'object')
+      .map((signal) => ({
+        label: textValue(signal.label).slice(0, 120),
+        status: signal.status === 'REVIEW' || signal.status === 'OBSERVED' || signal.status === 'NOT PROVEN' ? signal.status : 'NOT PROVEN',
+        detail: textValue(signal.detail).slice(0, 500),
+      }))
+      .filter((signal) => signal.label && signal.detail)
+      .slice(0, 12)
+    : [];
+  if (!signals.some((signal) => signal.status === 'REVIEW')) throw new Error('Only cases with a review signal are saved.');
+  return {
+    address,
+    targetAddress: targetAddress || null,
+    targetKind: payload.targetKind === 'package' ? 'package' : payload.targetKind === 'object' ? 'object' : null,
+    targetType: textValue(payload.targetType).slice(0, 500) || null,
+    creatorAddress: creatorAddress || null,
+    creatorSource: textValue(payload.creatorSource).slice(0, 120) || null,
+    previousTransaction: textValue(payload.previousTransaction).slice(0, 100) || null,
+    signals,
+    balanceCount: Number.isFinite(payload.balanceCount) ? Math.max(0, Math.min(50, Number(payload.balanceCount))) : 0,
+    outgoingCount: Number.isFinite(payload.outgoingCount) ? Math.max(0, Math.min(20, Number(payload.outgoingCount))) : 0,
+    affectedCount: Number.isFinite(payload.affectedCount) ? Math.max(0, Math.min(20, Number(payload.affectedCount))) : 0,
+  };
+}
+
+async function handleScamCasesApi(request: IncomingMessage, response: ServerResponse) {
+  if (request.method === 'GET') {
+    sendJson(response, 200, { cases: await loadScamCases() });
+    return;
+  }
+  if (request.method !== 'POST') {
+    response.writeHead(405, { Allow: 'GET, POST' });
+    response.end('Method Not Allowed');
+    return;
+  }
+  try {
+    const caseFile = await upsertScamCase(publicScamCaseFromPayload(await readJson(request)));
+    sendJson(response, 201, { caseFile });
+  } catch (error) {
+    sendJson(response, 400, { error: error instanceof Error ? error.message : 'Could not save this case.' });
+  }
 }
 
 type XPost = {
@@ -581,6 +634,18 @@ const pollinationsDevApi: Plugin = {
   },
 };
 
+const scamCasesDevApi: Plugin = {
+  name: 'scam-cases-dev-api',
+  configureServer(server) {
+    server.middlewares.use('/api/scam-cases', (request, response) => {
+      void handleScamCasesApi(request, response).catch((error) => {
+        console.error('Scam case API failed', error);
+        sendJson(response, 500, { error: 'The scam case archive is unavailable.' });
+      });
+    });
+  },
+};
+
 const adminApi: Plugin = {
   name: 'manual-admin-api',
   configureServer(server) {
@@ -664,6 +729,7 @@ export default defineConfig({
     runtimeErrorOverlay(),
     adminApi,
     pollinationsDevApi,
+    scamCasesDevApi,
     xNewsDevApi,
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
