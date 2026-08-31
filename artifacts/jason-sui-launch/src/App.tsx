@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, 
 import jasonLogo from '@assets/image_1787753128912.png';
 import jasonCharacterReference from '@assets/image_1788105509304.png';
 import jasonTrenches from '@assets/image_1788112594280.png';
+import jasonLabsBackground from '@assets/image_1788186485926.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -1650,14 +1651,12 @@ function JasonsLabs() {
     return counts;
   }, {});
   const moduleNames = packageModules ? Object.keys(packageModules) : [];
-  const activeTabClass = 'border-[#ddff3f] bg-[#ddff3f] text-[#050817]';
-  const inactiveTabClass = 'border-white/15 text-[#a8b2d0] hover:border-[#67c7ff] hover:text-[#67c7ff]';
-
   return (
-    <section id="jasons-labs" className="scroll-mt-24 border-y border-white/10 bg-[#050817] py-20 sm:py-28" data-testid="section-jasons-labs">
+    <section id="jasons-labs" className="labs-desk scroll-mt-24 border-y border-white/10 py-16 sm:py-24" data-testid="section-jasons-labs">
+      <div className="labs-background" style={{ backgroundImage: `url(${jasonLabsBackground})` }} aria-hidden="true" />
       <div className="section-wrap">
-        <div className="grid gap-10 lg:grid-cols-[.78fr_1.22fr] lg:items-start lg:gap-20">
-          <div>
+        <div className="labs-intro-grid grid gap-10 lg:grid-cols-[.78fr_1.22fr] lg:items-start lg:gap-20">
+          <div className="labs-intro">
             <div className="flex items-center gap-3">
               <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
                <p className="mono text-[10px] text-[#ddff3f]">JASON'S LABS / SUI GRAPHQL READS</p>
@@ -1682,8 +1681,8 @@ function JasonsLabs() {
             </div>
           </div>
 
-          <div className="border border-[#67c7ff]/35 bg-[#0b1230] p-5 sm:p-7">
-            <div className="flex flex-wrap gap-2 border-b border-white/10 pb-5" role="tablist" aria-label="JASON Labs">
+          <div className="labs-shell">
+            <div className="labs-tabs" role="tablist" aria-label="JASON Labs">
               {([
                 ['crime', 'Move Crime Scene'],
                 ['autopsy', 'Object Autopsy'],
@@ -1697,7 +1696,7 @@ function JasonsLabs() {
                   role="tab"
                   aria-selected={activeLab === key}
                   onClick={() => { setActiveLab(key); setError(''); setNotice(''); }}
-                  className={`border px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em] transition-colors ${activeLab === key ? activeTabClass : inactiveTabClass}`}
+                  className={`labs-tab ${activeLab === key ? 'labs-tab-active' : ''}`}
                   data-testid={`tab-labs-${key}`}
                 >
                   {label}
@@ -1705,13 +1704,21 @@ function JasonsLabs() {
               ))}
             </div>
 
+            <div className="labs-panel">
+            {loading && (
+              <div className="labs-loading" role="status" aria-live="polite" data-testid="status-labs-loading">
+                <span className="labs-loading-line" /><span className="labs-loading-line" /><span className="labs-loading-line" />
+                <span className="mono text-[8px] text-[#67c7ff]">QUERYING SUI GRAPHQL / READ-ONLY EVIDENCE</span>
+              </div>
+            )}
+
             {activeLab === 'crime' && (
-              <div className="mt-6">
+              <div className="lab-active-panel mt-6">
                 <span className="mono text-[9px] text-[#ddff3f]">01 / TRANSACTION FORENSICS</span>
                 <h3 className="mt-2 text-2xl text-[#f7f8ff]">Every Sui transaction leaves evidence.</h3>
-                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <div className="labs-form-row mt-5 flex flex-col gap-3 sm:flex-row">
                   <input value={digest} onChange={(event) => setDigest(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="Paste a transaction digest" aria-label="Sui transaction digest" data-testid="input-labs-digest" />
-                  <button type="button" onClick={() => runCrimeScene()} disabled={loading} className="lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:cursor-wait disabled:opacity-60" data-testid="button-labs-crime-scene">
+                  <button type="button" onClick={() => runCrimeScene()} disabled={loading} className="labs-action lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:cursor-wait disabled:opacity-60" data-testid="button-labs-crime-scene">
                     {loading ? 'Reading…' : 'Dissect transaction'} <Zap size={14} />
                   </button>
                 </div>
@@ -1742,16 +1749,17 @@ function JasonsLabs() {
                     </div>
                   </div>
                 )}
+                {!crimeScene && !loading && <div className="labs-empty"><span className="labs-empty-label">Awaiting a digest</span><p className="labs-empty-copy">No transaction has been loaded. Paste a real Sui digest or use the latest JASON curve transaction shortcut.</p></div>}
               </div>
             )}
 
             {activeLab === 'autopsy' && (
-              <div className="mt-6">
+              <div className="lab-active-panel mt-6">
                 <span className="mono text-[9px] text-[#ddff3f]">02 / OBJECT FORENSICS</span>
                 <h3 className="mt-2 text-2xl text-[#f7f8ff]">Read an object’s current state and chain trail.</h3>
-                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <div className="labs-form-row mt-5 flex flex-col gap-3 sm:flex-row">
                   <input value={objectId} onChange={(event) => setObjectId(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="0x... object ID" aria-label="Sui object ID" data-testid="input-labs-object-id" />
-                  <button type="button" onClick={runAutopsy} disabled={loading} className="lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:opacity-60" data-testid="button-labs-autopsy">
+                  <button type="button" onClick={runAutopsy} disabled={loading} className="labs-action lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:opacity-60" data-testid="button-labs-autopsy">
                     {loading ? 'Reading…' : 'Run autopsy'} <Radio size={14} />
                   </button>
                 </div>
@@ -1772,11 +1780,12 @@ function JasonsLabs() {
                     </div>
                   </div>
                 )}
+                {!autopsy && !loading && <div className="labs-empty"><span className="labs-empty-label">Object table is clear</span><p className="labs-empty-copy">The current object ID is prefilled for a fast start, but no object state has been queried in this session.</p></div>}
               </div>
             )}
 
             {activeLab === 'museum' && (
-              <div className="mt-6">
+              <div className="lab-active-panel mt-6">
                 <span className="mono text-[9px] text-[#ddff3f]">03 / OBJECT ARCHAEOLOGY</span>
                 <h3 className="mt-2 text-2xl text-[#f7f8ff]">Nothing disappears. It changes form.</h3>
                 <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Load a transaction in Move Crime Scene first. The museum extracts objects the chain marked deleted, wrapped, or consumed and reconstructs their last known evidence.</p>
@@ -1792,8 +1801,9 @@ function JasonsLabs() {
                     ))}
                   </div>
                 ) : (
-                  <div className="mt-5 border border-white/10 bg-white/[.03] p-5 text-xs leading-relaxed text-[#73878b]">
-                    {crimeScene ? 'This transaction has no deleted or wrapped objects in the returned object-change set. Try another digest.' : 'No transaction loaded yet. Open Move Crime Scene and load a real digest to populate the museum.'}
+                  <div className="labs-empty mt-5">
+                    <span className="labs-empty-label">{crimeScene ? 'No exhibits returned' : 'Museum doors are closed'}</span>
+                    <p className="labs-empty-copy">{crimeScene ? 'This transaction has no deleted or wrapped objects in the returned object-change set. Try another digest.' : 'No transaction loaded yet. Open Move Crime Scene and load a real digest to populate the museum.'}</p>
                   </div>
                 )}
                 {crimeScene && <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">{Object.entries(changeCounts).map(([type, count]) => <div key={type} className="border border-white/10 bg-white/[.03] p-3"><span className="mono text-[8px] text-[#73878b]">{type}</span><p className="mt-2 text-2xl text-[#f7f8ff]">{count}</p></div>)}</div>}
@@ -1801,7 +1811,7 @@ function JasonsLabs() {
             )}
 
             {activeLab === 'trace' && (
-              <div className="mt-6">
+              <div className="lab-active-panel mt-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <span className="mono text-[9px] text-[#ff6955]">05 / CASE FILE 001 / PUBLIC EVIDENCE</span>
@@ -1810,9 +1820,9 @@ function JasonsLabs() {
                   <ShieldAlert className="text-[#ff6955]" size={22} />
                 </div>
                  <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">Paste a public wallet, contract object, or published package. GraphQL resolves a contract’s creator when the chain exposes one, then checks that public wallet for activity and review signals. It cannot prove who controls a wallet or why they acted.</p>
-                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <div className="labs-form-row mt-5 flex flex-col gap-3 sm:flex-row">
                    <input value={traceAddress} onChange={(event) => setTraceAddress(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="0x... wallet, contract object, or package" aria-label="Public Sui wallet, contract object, or package address" data-testid="input-labs-trace-address" />
-                  <button type="button" onClick={runScamTrace} disabled={loading} className="inline-flex items-center justify-center gap-2 border border-[#ff6955] bg-[#ff6955] px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#050817] transition-transform hover:-translate-y-1 disabled:opacity-60" data-testid="button-labs-scam-trace">
+                  <button type="button" onClick={runScamTrace} disabled={loading} className="labs-action inline-flex items-center justify-center gap-2 border border-[#ff6955] bg-[#ff6955] px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#050817] transition-transform hover:-translate-y-1 disabled:opacity-60" data-testid="button-labs-scam-trace">
                     {loading ? 'Tracing…' : 'Open case file'} <Radio size={14} />
                   </button>
                 </div>
@@ -1877,6 +1887,7 @@ function JasonsLabs() {
                     <p className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-[10px] leading-relaxed text-[#a8b2d0]">Report public on-chain evidence through the relevant platform or explorer. Do not publish private information, threaten an owner, or call a wallet “a scammer” based on transaction activity alone.</p>
                   </div>
                 )}
+                 {!addressReport && !loading && <div className="labs-empty mt-5"><span className="labs-empty-label">No subject under review</span><p className="labs-empty-copy">Paste a public Sui address to open a case file. Human identity is never inferred from a wallet address.</p></div>}
                  {savedCases.length > 0 && (
                    <div className="mt-6 border border-[#ddff3f]/30 bg-[#0b1230] p-4" data-testid="panel-labs-saved-cases">
                      <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1904,20 +1915,20 @@ function JasonsLabs() {
             )}
 
             {activeLab === 'capability' && (
-              <div className="mt-6">
+              <div className="lab-active-panel mt-6">
                 <span className="mono text-[9px] text-[#ff6955]">04 / MOVE PACKAGE GATE</span>
                 <h3 className="mt-2 text-2xl text-[#f7f8ff]">Ownership and permission are different.</h3>
                 <p className="mt-4 text-xs leading-relaxed text-[#a8b2d0]">A real capability exchange needs a published Move package. This inspector reads a package’s normalized modules from mainnet; it will not invent a marketplace or ask you to sign against an unknown contract.</p>
-                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <div className="labs-form-row mt-5 flex flex-col gap-3 sm:flex-row">
                   <input value={packageId} onChange={(event) => setPackageId(event.target.value)} className="meme-input min-w-0 flex-1 text-xs" placeholder="Paste a published Move package ID" aria-label="Move package ID" data-testid="input-labs-package-id" />
-                  <button type="button" onClick={inspectPackage} disabled={loading} className="outline-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:opacity-60" data-testid="button-labs-inspect-package">
+                  <button type="button" onClick={inspectPackage} disabled={loading} className="labs-action outline-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] disabled:opacity-60" data-testid="button-labs-inspect-package">
                     {loading ? 'Reading…' : 'Inspect package'} <ShieldAlert size={14} />
                   </button>
                 </div>
                 <div className="mt-5 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-labs-capability-gate">
                   <strong className="text-[#ff6955]">Not deployed yet.</strong> The capability marketplace remains a specification until its Move package ID is published. Once it exists, this same panel can verify the package before any wallet action is added.
                 </div>
-                {moduleNames.length > 0 && <div className="mt-5 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-package-result"><span className="mono text-[8px] text-[#67c7ff]">PUBLISHED MODULES / {moduleNames.length}</span><div className="mt-3 grid gap-2 sm:grid-cols-2">{moduleNames.map((moduleName) => <div key={moduleName} className="border border-white/10 bg-white/[.03] p-3 text-xs text-[#f7f8ff]">{moduleName}</div>)}</div></div>}
+                {moduleNames.length > 0 ? <div className="mt-5 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-package-result"><span className="mono text-[8px] text-[#67c7ff]">PUBLISHED MODULES / {moduleNames.length}</span><div className="mt-3 grid gap-2 sm:grid-cols-2">{moduleNames.map((moduleName) => <div key={moduleName} className="border border-white/10 bg-white/[.03] p-3 text-xs text-[#f7f8ff]">{moduleName}</div>)}</div></div> : !loading && <div className="labs-empty mt-5"><span className="labs-empty-label">Package gate is empty</span><p className="labs-empty-copy">No published package has been inspected. A package ID is required before module evidence can appear here.</p></div>}
               </div>
             )}
 
@@ -1926,6 +1937,7 @@ function JasonsLabs() {
              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
                <span className="mono text-[9px] text-[#ddff3f]">MAINNET / GRAPHQL / READ-ONLY / NO SIGNATURE</span>
               <a href="https://suivision.xyz/" target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] hover:underline">SuiVision explorer <ArrowUpRight size={12} className="inline" /></a>
+            </div>
             </div>
           </div>
         </div>
