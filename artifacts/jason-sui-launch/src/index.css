@@ -1716,6 +1716,7 @@
 .casino-slot-reel-overlay {
   position: absolute;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
 }
 .casino-slot-reel-window {
@@ -1726,9 +1727,9 @@
   height: 23.9%;
   place-items: center;
   overflow: hidden;
-  border: 1px solid rgba(92,137,194,.94);
-  background: transparent;
-  box-shadow: inset 0 0 25px rgba(103,199,255,.12), 0 0 16px rgba(255,45,189,.12);
+  border: 1px solid rgba(92,137,194,.78);
+  background: linear-gradient(180deg, rgba(24,49,89,.3), rgba(5,13,31,.3));
+  box-shadow: inset 0 0 25px rgba(103,199,255,.08), 0 0 16px rgba(255,45,189,.1);
 }
 .casino-slot-reel-window:nth-child(1) { left: 25.7%; }
 .casino-slot-reel-window:nth-child(2) { left: 47.1%; }
