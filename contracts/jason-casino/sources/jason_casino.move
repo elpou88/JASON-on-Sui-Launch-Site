@@ -232,5 +232,5 @@ fun wheel_payout_for_test(slot: u8): u64 {
 }
 
 fun dice_payout_for_test(target: u8): u64 {
-    9_800 / ((100 - target) as u64)
+    9_800 / (target as u64)
 }
