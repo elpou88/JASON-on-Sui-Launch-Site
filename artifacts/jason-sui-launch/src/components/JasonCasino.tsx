@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, CircleDollarSign, Dices, Gamepad2, RefreshCw, ShieldAlert, Sparkles, WalletCards, X, Zap } from 'lucide-react';
 import { useCurrentNetwork, useDAppKit, useWalletConnection, useWallets } from '@mysten/dapp-kit-react';
 import { coinWithBalance, Transaction } from '@mysten/sui/transactions';
@@ -59,10 +59,34 @@ export default function JasonCasino() {
   const [diceAbove, setDiceAbove] = useState(false);
   const [wheelRotation, setWheelRotation] = useState(0);
   const [submittedRounds, setSubmittedRounds] = useState<SubmittedRound[]>([]);
+  const [slotSymbols, setSlotSymbols] = useState(['7', '7', '7']);
+  const [slotSpinning, setSlotSpinning] = useState(false);
+  const slotTimer = useRef<number | null>(null);
 
   const activeOption = gameOptions.find((game) => game.id === activeGame) || gameOptions[0];
   const walletLabel = account ? `${connection.wallet?.name || 'Sui wallet'} · ${shortenAddress(account.address)}` : 'Connect a Sui wallet';
   const mistStake = Math.round(Number(stake) * mistPerSui);
+
+  const stopSlotSpin = (symbols: string[]) => {
+    if (slotTimer.current !== null) {
+      window.clearInterval(slotTimer.current);
+      slotTimer.current = null;
+    }
+    setSlotSpinning(false);
+    setSlotSymbols(symbols);
+  };
+
+  const startSlotSpin = () => {
+    if (slotTimer.current !== null) window.clearInterval(slotTimer.current);
+    setSlotSpinning(true);
+    slotTimer.current = window.setInterval(() => {
+      setSlotSymbols(() => Array.from({ length: 3 }, () => String(Math.floor(Math.random() * 10))));
+    }, 85);
+  };
+
+  useEffect(() => () => {
+    if (slotTimer.current !== null) window.clearInterval(slotTimer.current);
+  }, []);
 
   const refreshBalance = async (address = account?.address) => {
     if (!address) {
@@ -121,7 +145,8 @@ export default function JasonCasino() {
       return;
     }
 
-    setIsSubmitting(true);
+     setIsSubmitting(true);
+     if (activeGame === 'jackpot') startSlotSpin();
     setNotice('Build complete. Approve the exact SUI transaction in your wallet.');
     try {
       const tx = new Transaction();
@@ -142,10 +167,31 @@ export default function JasonCasino() {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the transaction.');
       }
       const digest = result.Transaction.digest;
+       let confirmedSlotSymbols: string[] | null = null;
+       if (activeGame === 'jackpot') {
+         try {
+           const confirmation = await dAppKit.getClient(expectedNetwork).waitForTransaction({
+             digest,
+             include: { events: true },
+           });
+           if ('Transaction' in confirmation) {
+             const transaction = confirmation.Transaction;
+             const playEvent = transaction?.events?.find((event) => event.eventType.endsWith('::PlayEvent'));
+             const outcome = playEvent?.json?.outcome;
+             if (typeof outcome === 'number' || typeof outcome === 'string') {
+               confirmedSlotSymbols = String(outcome).padStart(3, '0').slice(-3).split('');
+             }
+           }
+         } catch {
+           confirmedSlotSymbols = null;
+         }
+         stopSlotSpin(confirmedSlotSymbols || ['?', '?', '?']);
+       }
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
-      setNotice(`Round confirmed on ${expectedNetwork}. Inspect the PlayEvent and payout in Sui Vision.`);
+       setNotice(confirmedSlotSymbols ? `Round confirmed on ${expectedNetwork}. Reels settled from the on-chain PlayEvent.` : `Round confirmed on ${expectedNetwork}. Inspect the PlayEvent and payout in Sui Vision.`);
       window.setTimeout(() => void refreshBalance(account.address), 1500);
     } catch (error) {
+       if (activeGame === 'jackpot') stopSlotSpin(['7', '7', '7']);
       setNotice(formatError(error));
     } finally {
       setIsSubmitting(false);
@@ -192,7 +238,7 @@ export default function JasonCasino() {
 
           <div className="casino-console mt-6 grid gap-8 border border-[#67c7ff]/30 p-5 sm:p-8 lg:grid-cols-[1.1fr_.9fr]">
             <div><div className="flex items-center justify-between gap-4 border-b border-white/10 pb-5"><div><span className="mono text-[9px] text-[#67c7ff]">{activeOption.kicker}</span><h3 className="display mt-2 text-5xl text-[#f7f8ff]">{activeOption.label}</h3></div><span className="casino-live-dot mono text-[8px] text-[#ffdf5d]"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ffdf5d]" /> ON-CHAIN</span></div>
-               {activeGame === 'jackpot' && <figure className="casino-slot-stage"><img className="casino-slot-art" src={`${import.meta.env.BASE_URL}casino-slot-art.png`} alt="Jackpot Jason slot machine artwork with three sevens and SUI wager controls" draggable="false" /><figcaption className="sr-only">Jackpot slot artwork. Use the signed wager controls beside this image to place a real SUI round.</figcaption></figure>}
+               {activeGame === 'jackpot' && <figure className="casino-slot-stage"><div className="casino-slot-art-frame"><img className="casino-slot-art" src={`${import.meta.env.BASE_URL}casino-slot-art.png`} alt="Jackpot slot machine artwork with three reel windows and SUI wager controls" draggable="false" /><div className="casino-slot-reel-overlay" aria-live="polite" aria-label={slotSpinning ? 'Slot reels spinning' : `Slot result ${slotSymbols.join(' ')}`}>{slotSymbols.map((symbol, index) => <div className={`casino-slot-reel-window ${slotSpinning ? 'casino-slot-reel-window-spinning' : ''}`} key={index}><span className="casino-slot-digit" key={`${index}-${symbol}`}>{symbol}</span></div>)}</div></div><figcaption className="sr-only">Jackpot slot artwork with live reel overlays. Use the signed wager controls beside this image to place a real SUI round.</figcaption></figure>}
               {activeGame === 'wheel' && <div className="flex flex-col items-center py-8"><div className="casino-wheel-wrap"><div className="casino-wheel-pointer" /><div className="casino-wheel" style={{ transform: `rotate(${wheelRotation}deg)` }}>{wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} style={{ backgroundColor: segment.color, transform: `rotate(${index * 30}deg) skewY(-60deg)` }} />)}<div className="casino-wheel-center"><span className="display text-2xl text-[#050817]">SUI</span></div></div></div><span className="mono mt-6 text-[10px] text-[#ffdf5d]">Outcome selected by Move / Random</span></div>}
               {activeGame === 'dice' && <div className="py-10"><div className="casino-dice-result"><span className="mono text-[9px] text-[#73878b]">TARGET</span><strong>{diceLine}</strong><span className="mono text-[9px] text-[#67c7ff]">/ 100</span></div><div className="mt-8"><div className="flex items-center justify-between gap-4"><span className="mono text-[9px] text-[#73878b]">ROLL {diceAbove ? 'ABOVE' : 'UNDER'} {diceLine}</span><span className="mono text-[9px] text-[#ffdf5d]">MOVE DECIDES</span></div><input aria-label="Dice line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => setDiceLine(Number(event.target.value))} className="casino-range mt-5 w-full" /><div className="mt-3 flex justify-between text-[9px] text-[#73878b]"><span>5</span><span>50</span><span>95</span></div><button type="button" onClick={() => setDiceAbove((current) => !current)} disabled={isSubmitting} className="outline-button mt-6 w-full px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Roll {diceAbove ? 'above' : 'under'} the line</button></div></div>}
             </div>
