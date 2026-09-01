@@ -28,6 +28,9 @@ const MAX_ALLOWED_BET: u64 = 100_000_000_000;
 const MAX_ALLOWED_PAYOUT_BPS: u64 = 2_500;
 const REVENUE_FEE_BPS: u64 = 250;
 const BASIS_POINTS: u64 = 10_000;
+const JASON_DECIMALS: u8 = 6;
+const JASON_MIN_BET: u64 = 1_000_000;
+const JASON_MAX_BET: u64 = 10_000_000_000;
 const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4;
 
 /// The shared house object owns the SUI vault and enforces every game rule.
@@ -231,8 +234,8 @@ public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
     transfer::share_object(JasonHouse {
         id: object::new(ctx),
         vault: balance::zero<SUIPUMP>(),
-        min_bet: 1_000_000,
-        max_bet: 10_000_000_000,
+        min_bet: JASON_MIN_BET,
+        max_bet: JASON_MAX_BET,
         max_payout_bps: 1_960,
         paused: true,
         round: 0,
@@ -287,9 +290,9 @@ public entry fun set_jason_limits(
     _: &AdminCap,
 ) {
     assert!(
-        min_bet >= 1_000_000
+        min_bet >= JASON_MIN_BET
             && max_bet >= min_bet
-            && max_bet <= 10_000_000_000
+            && max_bet <= JASON_MAX_BET
             && max_payout_bps > 0
             && max_payout_bps <= MAX_ALLOWED_PAYOUT_BPS,
         E_INVALID_LIMITS,

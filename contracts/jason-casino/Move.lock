@@ -19,6 +19,12 @@ deps = { MoveStdlib = "MoveStdlib" }
 [pinned.mainnet.jason_casino]
 source = { root = true }
 use_environment = "mainnet"
+manifest_digest = "52FC58B8DC0EB1E1706340164EEEF2BF2E3F4CE23779C4892EDBD4C7F6951C3A"
+deps = { std = "MoveStdlib", sui = "Sui", suipump = "suipump" }
+
+[pinned.mainnet.suipump]
+source = { local = "../suipump" }
+use_environment = "mainnet"
 manifest_digest = "E41BBD67BE8940D26C79D78B028477EF5B33BA217A1282C78ACB344CF8A5ECF6"
 deps = { std = "MoveStdlib", sui = "Sui" }
 

@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v3**. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
+This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v4**. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
 
 ## Contract guarantees
 
@@ -52,7 +52,7 @@ sui client call --package <PACKAGE_ID> --module casino --function set_jason_paus
   --args <JASON_HOUSE_ID> false <ADMIN_CAP_ID> --gas-budget 100000000
 ```
 
-The v3 RevenueConfig hardcodes the recipient and 2.5% fee in Move bytecode. Do not accept a browser-supplied fee or recipient. Fund the House only after the package and payout policy have been reviewed:
+The v4 RevenueConfig hardcodes the recipient and 2.5% fee in Move bytecode. Do not accept a browser-supplied fee or recipient. Fund either House only after the package and payout policy have been reviewed:
 
 ```sh
 sui client call --package <PACKAGE_ID> --module casino --function deposit \
@@ -83,18 +83,24 @@ pnpm --filter @workspace/scripts run test:casino
 
 The live cases require `SUI_CASINO_RUN_LIVE_TESTS=1`, a fresh testnet package/House/underfunded House/RevenueConfig, an AdminCap, a deposit coin, a wrong RevenueConfig fixture, two player SUI coins, and dedicated testnet Ed25519 keys in `SUI_CASINO_TEST_PRIVATE_KEY` and `SUI_CASINO_TEST_SECOND_PRIVATE_KEY`. They cover wrong RevenueConfig, preservation of rejected user stake coins, underfunded play, paused play, unpaused withdrawal, invalid limits, invalid dice targets, SUI-only deposit/play, and two funded rounds from independent users. Each successful round asserts both the `RevenueEvent` and the actual balance change crediting exactly 2.5% to the fixed revenue recipient. Never point these variables at mainnet.
 
-## Confirmed mainnet v3 deployment
+## Confirmed mainnet v4 deployment
 
-The v3 upgrade was executed successfully with Sui CLI `1.78.1`:
+The v4 upgrade was executed successfully with Sui CLI `1.78.1`:
 
-- Package ID: `0xe07386582cc5da5599b117c74db32d39ee8ff8b894780da97b058fce69d9d033`
-- Upgrade transaction: `AsFSHJuJ7TPveyar58BfSy6VksGfASkCbqs9C3jvnpuw`
+- Package ID: `0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b`
+- Upgrade transaction: `4sC7SQS2t2Wbmn5e6QSrDdeV4WQLDEzSejgeaHhVfNYa`
 - Original package ID: `0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4`
 - UpgradeCap: `0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b`
 - Shared House: `0xe3d7a8dd7bbf3c838e974a9726f6a3e2efff602a5465249d5fd8a664429c3e2b`
 - Shared RevenueConfig: `0x1e521a7c78f8f2150c0e8d912b9641ebf49d4a6765093ed10a748f891ccc6e89`
 
-The House was unpaused and empty at upgrade time (`round = 0`, `vault = 0`). Keep it paused or unconfigured until it has enough liquidity for the maximum advertised payout plus the 2.5% fee on each wager.
+The new JasonHouse was created paused in transaction `HsSQ1ki23DhFskRBs6HBvQr7EFNZcTqEj1GZsu6kgRih`:
+
+- JasonHouse: `0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8`
+- Initial shared version: `3`
+- Status: paused and unfunded
+
+The existing SUI House was unpaused and empty at upgrade time (`round = 0`, `vault = 0`). Keep both Houses paused or unconfigured until each has enough liquidity for the maximum advertised payout plus the 2.5% fee on each wager.
 
 ## Upgrade and release controls
 

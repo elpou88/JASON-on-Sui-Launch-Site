@@ -22,7 +22,7 @@ export type ValidatedHouse = {
 };
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
-const knownMainnetPackage = '0xe07386582cc5da5599b117c74db32d39ee8ff8b894780da97b058fce69d9d033';
+const knownMainnetPackage = '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
 
 function isSuiId(value: string) {
