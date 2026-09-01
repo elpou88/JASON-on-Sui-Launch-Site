@@ -6,9 +6,11 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "test:batch": "node ./src/jason-batch-test.mjs",
+    "test:casino": "tsx ./src/jason-casino-transaction-tests.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@mysten/sui": "^2.27.1",
     "@types/node": "catalog:",
     "tsx": "catalog:"
   }

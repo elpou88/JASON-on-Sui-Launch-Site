@@ -79,6 +79,25 @@ public struct HouseWithdrawalEvent has copy, drop {
     amount: u64,
 }
 
+public struct DepositEvent has copy, drop {
+    amount: u64,
+    vault_balance: u64,
+}
+
+public struct PauseChangeEvent has copy, drop {
+    old_paused: bool,
+    new_paused: bool,
+}
+
+public struct LimitChangeEvent has copy, drop {
+    old_min_bet: u64,
+    old_max_bet: u64,
+    old_max_payout_bps: u64,
+    new_min_bet: u64,
+    new_max_bet: u64,
+    new_max_payout_bps: u64,
+}
+
 fun init(ctx: &mut TxContext) {
     let sender = tx_context::sender(ctx);
     let house = House {
@@ -97,7 +116,12 @@ fun init(ctx: &mut TxContext) {
 /// Fund the shared vault. This is deliberately capability-gated so users
 /// cannot accidentally deposit into an unverified house.
 public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
+    let amount = coin::value(&funds);
     balance::join(&mut house.vault, coin::into_balance(funds));
+    event::emit(DepositEvent {
+        amount,
+        vault_balance: balance::value(&house.vault),
+    });
 }
 
 /// Withdraw only an explicit amount. This does not bypass the play limits;
@@ -114,7 +138,14 @@ public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mu
 }
 
 public entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
+    let old_paused = house.paused;
     house.paused = paused;
+    if (old_paused != paused) {
+        event::emit(PauseChangeEvent {
+            old_paused,
+            new_paused: paused,
+        });
+    };
 }
 
 /// Limits are bounded by immutable safety ceilings. The package upgrade
@@ -135,9 +166,20 @@ public entry fun set_limits(
             && max_payout_bps <= MAX_ALLOWED_PAYOUT_BPS,
         E_INVALID_LIMITS,
     );
+    let old_min_bet = house.min_bet;
+    let old_max_bet = house.max_bet;
+    let old_max_payout_bps = house.max_payout_bps;
     house.min_bet = min_bet;
     house.max_bet = max_bet;
     house.max_payout_bps = max_payout_bps;
+    event::emit(LimitChangeEvent {
+        old_min_bet,
+        old_max_bet,
+        old_max_payout_bps,
+        new_min_bet: min_bet,
+        new_max_bet: max_bet,
+        new_max_payout_bps: max_payout_bps,
+    });
 }
 
 /// Create the on-chain configuration required by the fee-enabled play path.
@@ -192,9 +234,16 @@ entry fun play_with_revenue(
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     };
 
-    balance::join(&mut house.vault, coin::into_balance(stake));
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
+    let worst_case_payout_bps = worst_case_payout_bps(game, target, above, house.max_payout_bps);
+    let required_liquidity = amount * worst_case_payout_bps / 100 + fee;
+    assert!(
+        balance::value(&house.vault) >= required_liquidity,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    balance::join(&mut house.vault, coin::into_balance(stake));
     let mut generator = random::new_generator(randomness, ctx);
     let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
     let payout_bps = if (payout_bps > house.max_payout_bps) {
@@ -236,6 +285,28 @@ entry fun play_with_revenue(
         fee,
         round: house.round,
     });
+}
+
+/// Reserve the maximum payout for this wager before accepting its stake.
+/// The incoming stake is intentionally excluded from the reserve check: a
+/// wager must be backed by pre-existing house liquidity, not by itself.
+fun worst_case_payout_bps(
+    game: u8,
+    target: u8,
+    above: bool,
+    max_payout_bps: u64,
+): u64 {
+    let game_payout_bps = if (game == GAME_JACKPOT || game == GAME_WHEEL) {
+        500
+    } else {
+        let chance = if (above) { 100 - target } else { target };
+        9_800 / (chance as u64)
+    };
+    if (game_payout_bps > max_payout_bps) {
+        max_payout_bps
+    } else {
+        game_payout_bps
+    }
 }
 
 fun resolve_round(
@@ -317,6 +388,15 @@ fun test_jackpot_payouts() {
 fun test_revenue_fee_rounding() {
     assert!(revenue_fee_for_test(1_000_000) == 25_000, 13);
     assert!(revenue_fee_for_test(1_234_567) == 30_864, 14);
+}
+
+#[test]
+fun test_worst_case_liquidity_math() {
+    assert!(worst_case_payout_bps(GAME_JACKPOT, 0, false, 1_960) == 500, 15);
+    assert!(worst_case_payout_bps(GAME_WHEEL, 0, false, 1_960) == 500, 16);
+    assert!(worst_case_payout_bps(GAME_DICE, 50, false, 1_960) == 196, 17);
+    assert!(worst_case_payout_bps(GAME_DICE, 5, false, 1_960) == 1_960, 18);
+    assert!(worst_case_payout_bps(GAME_DICE, 95, true, 1_960) == 1_960, 19);
 }
 
 fun wheel_payout_for_test(slot: u8): u64 {

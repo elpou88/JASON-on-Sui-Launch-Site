@@ -34,6 +34,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 - Keep the imported React/Vite structure and use the existing `/missions` route rather than introducing a second app.
 - Community missions are open without wallet gating; a Sui wallet is only needed when a participant is ready to receive an eligible reward.
 - The browser supports current Sui dApp Kit wallet discovery and transaction signing. Casino play remains disabled until a published package and shared House object are configured through `VITE_JASON_CASINO_PACKAGE_ID` and `VITE_JASON_CASINO_HOUSE_ID`.
+- Casino play now also requires `VITE_JASON_CASINO_NETWORK`, `VITE_JASON_CASINO_REVENUE_CONFIG_ID`, and (for upgraded packages whose object type keeps the original package ID) `VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID`. The browser reads and validates the published package, House, and RevenueConfig on the same configured network before enabling play; missing or mismatched values fail closed.
 - Mission progress remains local to the current browser because there is no server-side mission registry or payout contract yet.
 - Manual dispatch posts, crew leaderboard records, and saved scam-case proof now persist in PostgreSQL through the shared `DATABASE_URL`.
 
@@ -58,6 +59,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 - Admin manual dispatches accept a direct public image URL or a copied-and-pasted image; pasted images are resized, saved with the post, and override media resolved from the X post link.
 - Manual dispatch history is not auto-trimmed; publishing never removes older posts, and only the authenticated Admin Delete action removes a stored dispatch.
 - The on-chain casino package lives in `contracts/jason-casino`; mainnet v3 is deployed with Sui protocol randomness, capability-gated treasury controls, bounded payouts, and public round events. Keep wagering disabled until independently audited, custody is verified, and the House is funded under the documented controls.
+- `pnpm --filter @workspace/scripts run test:casino` runs deterministic casino safety tests. The testnet transaction suite is opt-in only: set `SUI_CASINO_RUN_LIVE_TESTS=1` plus the documented `SUI_CASINO_TEST_*` variables for a fresh funded testnet deployment; it never uses the browser or a mainnet object automatically.
 - Never ask participants for seed phrases or private keys.
 
 ## Pointers

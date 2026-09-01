@@ -12,6 +12,8 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 - `play_with_revenue` charges exactly 250 true basis points (2.5%) of every stake, calculated with integer MIST arithmetic, and transfers that fee atomically to the package-fixed revenue address `0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4`.
 - A failed or underfunded payout or fee transfer aborts the whole transaction, so the stake is not silently accepted without settlement.
 - `PlayEvent`, `RevenueEvent`, and `HouseWithdrawalEvent` provide public audit trails for games, fees, and treasury withdrawals.
+- `DepositEvent`, `PauseChangeEvent`, and `LimitChangeEvent` provide public audit trails for funding and operator configuration changes.
+- `play_with_revenue` checks the existing vault against the selected wager's worst-case payout plus its 2.5% fee before accepting the stake. The wager itself is not counted as pre-existing reserve liquidity.
 
 ## Build and publish
 
@@ -45,7 +47,21 @@ VITE_JASON_CASINO_NETWORK=mainnet
 VITE_JASON_CASINO_PACKAGE_ID=<PACKAGE_ID>
 VITE_JASON_CASINO_HOUSE_ID=<HOUSE_ID>
 VITE_JASON_CASINO_REVENUE_CONFIG_ID=<REVENUE_CONFIG_ID>
+# Required when an upgraded object's type uses the original package ID:
+VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<ORIGINAL_PACKAGE_ID>
 ```
+
+The browser validates all three objects through the same network client before enabling play. A RevenueConfig from another package, a package/House lineage mismatch, an invalid network, or missing configuration disables casino play.
+
+## Transaction test suite
+
+The repository includes a deterministic safety suite and an opt-in testnet transaction suite:
+
+```sh
+pnpm --filter @workspace/scripts run test:casino
+```
+
+The live cases require `SUI_CASINO_RUN_LIVE_TESTS=1`, a fresh testnet package/House/underfunded House/RevenueConfig, an AdminCap, a deposit coin, a wrong RevenueConfig fixture, two player SUI coins, and dedicated testnet Ed25519 keys in `SUI_CASINO_TEST_PRIVATE_KEY` and `SUI_CASINO_TEST_SECOND_PRIVATE_KEY`. They cover wrong RevenueConfig, preservation of rejected user stake coins, underfunded play, paused play, unpaused withdrawal, invalid limits, invalid dice targets, SUI-only deposit/play, and two funded rounds from independent users. Each successful round asserts both the `RevenueEvent` and the actual balance change crediting exactly 2.5% to the fixed revenue recipient. Never point these variables at mainnet.
 
 ## Confirmed mainnet v3 deployment
 

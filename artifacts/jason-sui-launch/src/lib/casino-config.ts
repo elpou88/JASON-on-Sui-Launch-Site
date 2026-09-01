@@ -1,0 +1,137 @@
+export type CasinoNetwork = 'testnet' | 'devnet' | 'mainnet';
+
+export type CasinoConfig = {
+  network: CasinoNetwork | null;
+  packageId: string;
+  originalPackageId: string;
+  houseId: string;
+  revenueConfigId: string;
+  enabled: boolean;
+  error: string | null;
+};
+
+export type ValidatedHouse = {
+  minBet: bigint;
+  maxBet: bigint;
+  maxPayoutBps: bigint;
+  paused: boolean;
+  round: bigint;
+  vaultMist: bigint;
+};
+
+const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
+const knownMainnetPackage = '0xe07386582cc5da5599b117c74db32d39ee8ff8b894780da97b058fce69d9d033';
+const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
+
+function isSuiId(value: string) {
+  return /^0x[0-9a-f]{1,64}$/i.test(value);
+}
+
+function readId(env: Record<string, unknown>, key: string) {
+  return typeof env[key] === 'string' ? env[key].trim() : '';
+}
+
+const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env || {};
+
+export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
+  const rawNetwork = typeof env.VITE_JASON_CASINO_NETWORK === 'string'
+    ? env.VITE_JASON_CASINO_NETWORK.trim().toLowerCase()
+    : '';
+  const network = networks.has(rawNetwork as CasinoNetwork) ? rawNetwork as CasinoNetwork : null;
+  const packageId = readId(env, 'VITE_JASON_CASINO_PACKAGE_ID');
+  const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID');
+  const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID');
+  const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
+  const originalPackageId = configuredOriginalPackage
+    || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
+  const missing: string[] = [];
+
+  if (!network) missing.push('VITE_JASON_CASINO_NETWORK must be testnet, devnet, or mainnet');
+  if (!isSuiId(packageId)) missing.push('VITE_JASON_CASINO_PACKAGE_ID is missing or invalid');
+  if (!isSuiId(originalPackageId)) missing.push('VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID is missing or invalid');
+  if (!isSuiId(houseId)) missing.push('VITE_JASON_CASINO_HOUSE_ID is missing or invalid');
+  if (!isSuiId(revenueConfigId)) missing.push('VITE_JASON_CASINO_REVENUE_CONFIG_ID is missing or invalid');
+
+  return {
+    network,
+    packageId,
+    originalPackageId,
+    houseId,
+    revenueConfigId,
+    enabled: missing.length === 0,
+    error: missing.length ? missing.join('. ') : null,
+  } satisfies CasinoConfig;
+}
+
+export function expectedStructType(
+  config: Pick<CasinoConfig, 'packageId' | 'originalPackageId'>,
+  structName: 'House' | 'RevenueConfig',
+) {
+  return (type: string) => {
+    const [packageId, moduleName, name] = type.split('::');
+    return (
+      (packageId?.toLowerCase() === config.packageId.toLowerCase()
+        || packageId?.toLowerCase() === config.originalPackageId.toLowerCase())
+      && moduleName === 'casino'
+      && name === structName
+    );
+  };
+}
+
+function parseUint(value: unknown, field: string) {
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    throw new Error(`House field ${field} is missing or malformed.`);
+  }
+  try {
+    const parsed = BigInt(value);
+    if (parsed < 0n) throw new Error();
+    return parsed;
+  } catch {
+    throw new Error(`House field ${field} is missing or malformed.`);
+  }
+}
+
+export function parseHouseObject(json: Record<string, unknown> | null | undefined): ValidatedHouse {
+  if (!json || typeof json !== 'object') {
+    throw new Error('House content is unavailable.');
+  }
+  if (typeof json.paused !== 'boolean') {
+    throw new Error('House field paused is missing or malformed.');
+  }
+  const house = {
+    minBet: parseUint(json.min_bet, 'min_bet'),
+    maxBet: parseUint(json.max_bet, 'max_bet'),
+    maxPayoutBps: parseUint(json.max_payout_bps, 'max_payout_bps'),
+    paused: json.paused,
+    round: parseUint(json.round, 'round'),
+    vaultMist: parseUint(json.vault, 'vault'),
+  };
+  if (house.minBet < 1_000_000n || house.maxBet < house.minBet || house.maxPayoutBps < 1n) {
+    throw new Error('House limits are invalid.');
+  }
+  return house;
+}
+
+export function parseRevenueConfig(json: Record<string, unknown> | null | undefined) {
+  if (!json || typeof json !== 'object') throw new Error('RevenueConfig content is unavailable.');
+  if (typeof json.recipient !== 'string' || !isSuiId(json.recipient)) {
+    throw new Error('RevenueConfig recipient is missing or malformed.');
+  }
+  const feeBps = parseUint(json.fee_bps, 'fee_bps');
+  if (feeBps !== 250n) throw new Error('RevenueConfig fee must be the fixed 2.5% protocol fee.');
+  return { recipient: json.recipient, feeBps };
+}
+
+export function worstCasePayoutPercent(game: 'jackpot' | 'wheel' | 'dice', target: number, above: boolean, maxPayoutBps: bigint) {
+  if (game === 'dice' && (target < 5 || target > 95)) {
+    throw new Error('Dice targets must be between 5 and 95.');
+  }
+  const gamePayout = game === 'jackpot' || game === 'wheel'
+    ? 500n
+    : 9800n / BigInt(above ? 100 - target : target);
+  return gamePayout > maxPayoutBps ? maxPayoutBps : gamePayout;
+}
+
+export function requiredLiquidityMist(stakeMist: bigint, payoutPercent: bigint) {
+  return stakeMist * payoutPercent / 100n + stakeMist * 250n / 10_000n;
+}
