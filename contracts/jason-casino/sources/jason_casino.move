@@ -19,6 +19,7 @@ const E_PAUSED: u64 = 2;
 const E_INVALID_TARGET: u64 = 3;
 const E_INSUFFICIENT_VAULT: u64 = 4;
 const E_INVALID_LIMITS: u64 = 5;
+const E_HOUSE_NOT_PAUSED: u64 = 6;
 const E_INVALID_REVENUE_CONFIG: u64 = 7;
 
 const MIN_ALLOWED_BET: u64 = 1_000_000;
@@ -102,6 +103,7 @@ public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
 /// Withdraw only an explicit amount. This does not bypass the play limits;
 /// operators should keep enough liquidity in the vault for advertised payouts.
 public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxContext) {
+    assert!(house.paused, E_HOUSE_NOT_PAUSED);
     assert!(amount <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
     let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
     transfer::public_transfer(funds, REVENUE_RECIPIENT);

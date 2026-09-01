@@ -46,4 +46,3 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
-admin_private_key = "suiprivkey1qrjrtudvj2taaa4nr4whwevdyxfak5t3t0gnyuk7jt92w20s5j60wxnxkym"

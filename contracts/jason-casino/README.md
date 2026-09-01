@@ -8,6 +8,7 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 - The shared `House` owns a native SUI vault. Winning payouts are split from that vault in the same transaction; there is no balance table or Firebase credit ledger.
 - Bets are bounded by on-chain minimum/maximum limits. Payouts are bounded by both configured limits and an immutable maximum.
 - `AdminCap` gates funding, withdrawals, pause/unpause, limit changes, and creation of the RevenueConfig. Never place it in a browser, server environment variable, or single hot wallet.
+- Treasury withdrawals require the shared House to be paused first, preventing an operator from draining payout liquidity while rounds are active.
 - `play_with_revenue` charges exactly 250 true basis points (2.5%) of every stake, calculated with integer MIST arithmetic, and transfers that fee atomically to the package-fixed revenue address `0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4`.
 - A failed or underfunded payout or fee transfer aborts the whole transaction, so the stake is not silently accepted without settlement.
 - `PlayEvent`, `RevenueEvent`, and `HouseWithdrawalEvent` provide public audit trails for games, fees, and treasury withdrawals.
