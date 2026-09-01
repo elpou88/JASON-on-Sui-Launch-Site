@@ -4,7 +4,7 @@ use sui::balance::{Self, Balance};
 use sui::coin::{Self, Coin};
 use sui::event;
 use sui::object::{Self, UID};
-use sui::random::{Self, Random};
+use sui::random::{Self, Random, RandomGenerator};
 use sui::sui::SUI;
 use sui::transfer;
 use sui::tx_context::{Self, TxContext};
@@ -19,11 +19,14 @@ const E_PAUSED: u64 = 2;
 const E_INVALID_TARGET: u64 = 3;
 const E_INSUFFICIENT_VAULT: u64 = 4;
 const E_INVALID_LIMITS: u64 = 5;
-const E_PAYOUT_TOO_LARGE: u64 = 6;
+const E_INVALID_REVENUE_CONFIG: u64 = 7;
 
 const MIN_ALLOWED_BET: u64 = 1_000_000;
 const MAX_ALLOWED_BET: u64 = 100_000_000_000;
 const MAX_ALLOWED_PAYOUT_BPS: u64 = 2_500;
+const REVENUE_FEE_BPS: u64 = 250;
+const BASIS_POINTS: u64 = 10_000;
+const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4;
 
 /// The shared house object owns the SUI vault and enforces every game rule.
 /// The frontend never chooses the outcome or payout.
@@ -43,6 +46,14 @@ public struct AdminCap has key {
     id: UID,
 }
 
+/// The active fee configuration is discoverable on-chain. The recipient and
+/// fee are fixed in package bytecode and cannot be supplied by the browser.
+public struct RevenueConfig has key {
+    id: UID,
+    recipient: address,
+    fee_bps: u64,
+}
+
 public struct PlayEvent has copy, drop {
     player: address,
     game: u8,
@@ -51,6 +62,20 @@ public struct PlayEvent has copy, drop {
     payout: u64,
     won: bool,
     round: u64,
+}
+
+public struct RevenueEvent has copy, drop {
+    player: address,
+    recipient: address,
+    game: u8,
+    stake: u64,
+    fee: u64,
+    round: u64,
+}
+
+public struct HouseWithdrawalEvent has copy, drop {
+    recipient: address,
+    amount: u64,
 }
 
 fun init(ctx: &mut TxContext) {
@@ -79,7 +104,11 @@ public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
 public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxContext) {
     assert!(amount <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
     let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
-    transfer::public_transfer(funds, tx_context::sender(ctx));
+    transfer::public_transfer(funds, REVENUE_RECIPIENT);
+    event::emit(HouseWithdrawalEvent {
+        recipient: REVENUE_RECIPIENT,
+        amount,
+    });
 }
 
 public entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
@@ -109,11 +138,39 @@ public entry fun set_limits(
     house.max_payout_bps = max_payout_bps;
 }
 
-/// Play one round using Sui's protocol randomness. The stake is joined into
-/// the house before a payout is split, so a winning payout is always funded by
-/// the shared vault and no client can mint or settle a result.
+/// Create the on-chain configuration required by the fee-enabled play path.
+/// The recipient and fee are fixed in package bytecode and cannot be supplied
+/// by a browser or changed through a public function.
+public entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
+    transfer::share_object(RevenueConfig {
+        id: object::new(ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    });
+}
+
+/// The pre-upgrade entry point is intentionally disabled. Keeping this
+/// signature prevents callers from using the old no-fee path after upgrade.
 public entry fun play(
+    _house: &mut House,
+    _randomness: &Random,
+    _game: u8,
+    _target: u8,
+    _above: bool,
+    _stake: Coin<SUI>,
+    _ctx: &mut TxContext,
+) {
+    abort E_PAUSED
+}
+
+/// Play one round using Sui's protocol randomness and pay a fixed 2.5% fee
+/// atomically to the package-configured revenue recipient. The payout is
+/// calculated from the full stake; the fee is an additional, explicit house
+/// outflow. If either payout or fee is underfunded, the whole transaction
+/// aborts and the wager is not accepted.
+entry fun play_with_revenue(
     house: &mut House,
+    revenue: &RevenueConfig,
     randomness: &Random,
     game: u8,
     target: u8,
@@ -122,6 +179,10 @@ public entry fun play(
     ctx: &mut TxContext,
 ) {
     assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
     assert!(game <= GAME_DICE, E_GAME_NOT_SUPPORTED);
@@ -130,11 +191,61 @@ public entry fun play(
     };
 
     balance::join(&mut house.vault, coin::into_balance(stake));
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
     let mut generator = random::new_generator(randomness, ctx);
-    let (outcome, won, payout_bps) = if (game == GAME_JACKPOT) {
-        let first = random::generate_u8_in_range(&mut generator, 0, 9);
-        let second = random::generate_u8_in_range(&mut generator, 0, 9);
-        let third = random::generate_u8_in_range(&mut generator, 0, 9);
+    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
+    let payout_bps = if (payout_bps > house.max_payout_bps) {
+        house.max_payout_bps
+    } else {
+        payout_bps
+    };
+    let payout = if (won) {
+        amount * payout_bps / 100
+    } else {
+        0
+    };
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= vault_value, E_INSUFFICIENT_VAULT);
+    assert!(fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+
+    house.round = house.round + 1;
+    if (payout > 0) {
+        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
+        transfer::public_transfer(winnings, tx_context::sender(ctx));
+    };
+    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(revenue_coin, revenue.recipient);
+
+    event::emit(PlayEvent {
+        player: tx_context::sender(ctx),
+        game,
+        outcome,
+        stake: amount,
+        payout,
+        won,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player: tx_context::sender(ctx),
+        recipient: revenue.recipient,
+        game,
+        stake: amount,
+        fee,
+        round: house.round,
+    });
+}
+
+fun resolve_round(
+    generator: &mut RandomGenerator,
+    game: u8,
+    target: u8,
+    above: bool,
+): (u64, bool, u64) {
+    if (game == GAME_JACKPOT) {
+        let first = random::generate_u8_in_range(generator, 0, 9);
+        let second = random::generate_u8_in_range(generator, 0, 9);
+        let third = random::generate_u8_in_range(generator, 0, 9);
         let matched = first == second && second == third;
         let pair = first == second || second == third || first == third;
         let sequence = (first + 1) % 10 == second && (second + 1) % 10 == third;
@@ -151,7 +262,7 @@ public entry fun play(
         };
         ((first as u64) * 100 + (second as u64) * 10 + (third as u64), payout > 0, payout)
     } else if (game == GAME_WHEEL) {
-        let slot = random::generate_u8_in_range(&mut generator, 0, 11);
+        let slot = random::generate_u8_in_range(generator, 0, 11);
         let payout = if (slot == 0 || slot == 8) {
             150
         } else if (slot == 2) {
@@ -167,40 +278,12 @@ public entry fun play(
         };
         (slot as u64, payout > 0, payout)
     } else {
-        let roll = random::generate_u8_in_range(&mut generator, 1, 100);
+        let roll = random::generate_u8_in_range(generator, 1, 100);
         let chance = if (above) { 100 - target } else { target };
         let payout = 9_800 / (chance as u64);
         let won = if (above) { roll > target } else { roll <= target };
         (roll as u64, won, payout)
-    };
-
-    let payout_bps = if (payout_bps > house.max_payout_bps) {
-        house.max_payout_bps
-    } else {
-        payout_bps
-    };
-    let payout = if (won) {
-        amount * payout_bps / 100
-    } else {
-        0
-    };
-    assert!(payout <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
-
-    house.round = house.round + 1;
-    if (payout > 0) {
-        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-        transfer::public_transfer(winnings, tx_context::sender(ctx));
-    };
-
-    event::emit(PlayEvent {
-        player: tx_context::sender(ctx),
-        game,
-        outcome,
-        stake: amount,
-        payout,
-        won,
-        round: house.round,
-    });
+    }
 }
 
 #[test]
@@ -211,8 +294,27 @@ fun test_wheel_payouts() {
 
 #[test]
 fun test_dice_probability_bound() {
-    assert!(dice_payout_for_test(50) == 196, 2);
-    assert!(dice_payout_for_test(5) == 1_960, 3);
+    assert!(dice_payout_for_test(50, false) == 196, 2);
+    assert!(dice_payout_for_test(50, true) == 196, 3);
+    assert!(dice_payout_for_test(5, false) == 1_960, 4);
+    assert!(dice_payout_for_test(5, true) == 103, 5);
+    assert!(dice_payout_for_test(95, false) == 103, 6);
+    assert!(dice_payout_for_test(95, true) == 1_960, 7);
+}
+
+#[test]
+fun test_jackpot_payouts() {
+    assert!(jackpot_payout_for_test(7, 7, 7) == 500, 8);
+    assert!(jackpot_payout_for_test(4, 4, 4) == 200, 9);
+    assert!(jackpot_payout_for_test(4, 4, 9) == 50, 10);
+    assert!(jackpot_payout_for_test(1, 2, 3) == 33, 11);
+    assert!(jackpot_payout_for_test(1, 2, 4) == 0, 12);
+}
+
+#[test]
+fun test_revenue_fee_rounding() {
+    assert!(revenue_fee_for_test(1_000_000) == 25_000, 13);
+    assert!(revenue_fee_for_test(1_234_567) == 30_864, 14);
 }
 
 fun wheel_payout_for_test(slot: u8): u64 {
@@ -231,6 +333,28 @@ fun wheel_payout_for_test(slot: u8): u64 {
     }
 }
 
-fun dice_payout_for_test(target: u8): u64 {
-    9_800 / (target as u64)
+fun dice_payout_for_test(target: u8, above: bool): u64 {
+    let chance = if (above) { 100 - target } else { target };
+    9_800 / (chance as u64)
+}
+
+fun jackpot_payout_for_test(first: u8, second: u8, third: u8): u64 {
+    let matched = first == second && second == third;
+    let pair = first == second || second == third || first == third;
+    let sequence = (first + 1) % 10 == second && (second + 1) % 10 == third;
+    if (matched && first == 7) {
+        500
+    } else if (matched) {
+        200
+    } else if (pair) {
+        50
+    } else if (sequence) {
+        33
+    } else {
+        0
+    }
+}
+
+fun revenue_fee_for_test(amount: u64): u64 {
+    amount * REVENUE_FEE_BPS / BASIS_POINTS
 }

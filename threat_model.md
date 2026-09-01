@@ -2,12 +2,13 @@
 
 ## Project Overview
 
-Jason Labs is a public React/Vite Sui experience with an optional on-chain casino surface. The casino frontend discovers a Sui wallet through the current dApp Kit, reads the connected account's native SUI balance through Sui gRPC, and asks the wallet to sign a Move transaction. The Move package owns a shared SUI vault and uses Sui protocol randomness to settle jackpot, wheel, and high/low rounds.
+Jason Labs is a public React/Vite Sui experience with an on-chain casino surface. The casino frontend discovers a Sui wallet through the current dApp Kit, reads the connected account's native SUI balance through Sui gRPC, and asks the wallet to sign a Move transaction. The Move package owns a shared SUI vault, uses Sui protocol randomness to settle jackpot, wheel, and high/low rounds, and routes a fixed 2.5% stake fee to a package-fixed revenue address.
 
 ## Assets
 
 - **Player SUI** — wagered coins and winning payouts. Loss or unauthorized transfer is the primary financial impact.
 - **House vault** — shared native SUI liquidity used to fund payouts. Its solvency and withdrawal authority must be protected.
+- **Revenue fees** — 250 basis points of every accepted stake, transferred atomically to the package-fixed revenue recipient and recorded by `RevenueEvent`.
 - **AdminCap and UpgradeCap** — control treasury funding, withdrawals, pause state, limits, and package evolution. These must never enter browser or server storage.
 - **Round events and package identity** — public evidence used to reconcile a player's wager, outcome, and payout with the published code.
 - **Wallet connection state** — public addresses and transaction requests. No seed phrase, private key, or wallet credential belongs in this app.
@@ -16,16 +17,16 @@ Jason Labs is a public React/Vite Sui experience with an optional on-chain casin
 
 - **Browser to wallet** — the browser may construct an intent, but the wallet must show and authorize the exact transaction.
 - **Browser to Sui network** — RPC/gRPC responses are untrusted display data; settlement is accepted only from transaction effects and on-chain events.
-- **Player to shared House object** — any player may attempt a round, but the Move package alone enforces game, stake, target, payout, pause, and vault rules.
+- **Player to shared House and RevenueConfig objects** — any player may attempt a round, but the Move package alone enforces game, stake, target, payout, pause, vault, fee, and recipient rules.
 - **Admin to House and package** — only the capability holder can change treasury controls; the upgrade capability is separate from normal gameplay.
 - **Published package to upgrade authority** — future code must preserve storage and public-call compatibility under a controlled upgrade policy.
 
 ## Scan Anchors
 
-- `contracts/jason-casino/sources/jason_casino.move` — highest-risk settlement, randomness, treasury, and capability surface.
+- `contracts/jason-casino/sources/jason_casino.move` — highest-risk settlement, randomness, fee routing, treasury, and capability surface.
 - `artifacts/jason-sui-launch/src/components/JasonCasino.tsx` — wallet connection, transaction construction, and user-facing transaction status.
 - `artifacts/jason-sui-launch/src/lib/dapp-kit.ts` — wallet/client network configuration.
-- Public `/casino` route — user-facing financial interaction; it must remain disabled until package and house IDs are configured.
+- Public `/casino` route — user-facing financial interaction; it must remain disabled until package, House, and RevenueConfig IDs are configured and the House has verified liquidity.
 
 ## Threat Categories
 
@@ -35,11 +36,11 @@ The application must use the wallet account selected by dApp Kit and must never 
 
 ### Tampering
 
-The client is untrusted. It must not choose outcomes, payouts, balances, or settlement results. Move must validate all game parameters, stake bounds, target bounds, pause state, payout caps, and vault liquidity. The frontend must treat transaction effects and emitted events as the source of truth.
+The client is untrusted. It must not choose outcomes, payouts, balances, settlement results, fee percentages, or revenue recipients. Move must validate all game parameters, stake bounds, target bounds, pause state, payout caps, fee arithmetic, fixed recipient, and vault liquidity. Player payout and revenue transfer must remain atomic; if either is underfunded, the whole transaction must abort. The frontend must treat transaction effects and emitted events as the source of truth.
 
 ### Repudiation
 
-Every round must emit a `PlayEvent` containing player, game, outcome, stake, payout, win state, and monotonic round number. The UI should retain the digest and link to a public explorer, but the chain event remains authoritative.
+Every accepted round must emit a `PlayEvent` containing player, game, outcome, stake, payout, win state, and monotonic round number, plus a matching `RevenueEvent` for the 2.5% fee. House withdrawals must emit `HouseWithdrawalEvent`. The UI should retain the digest and link to a public explorer, but chain events remain authoritative.
 
 ### Information Disclosure
 
@@ -47,8 +48,8 @@ Wallet addresses and public round events are expected public data. Private keys,
 
 ### Denial of Service
 
-Shared-object contention and insufficient vault liquidity can make play transactions fail. The contract should keep game execution bounded, use no unbounded storage loops, enforce finite limits, and expose pause controls. The UI must show a failed transaction instead of retrying automatically.
+Shared-object contention and insufficient vault liquidity can make play transactions fail. The contract should keep game execution bounded, use no unbounded storage loops, enforce finite limits, and expose pause controls. The UI must show a failed transaction instead of retrying automatically. Operators must keep enough liquidity for the maximum payout plus the fee outflow.
 
 ### Elevation of Privilege
 
-Treasury operations, limit changes, pause state, and upgrades require object capabilities. The AdminCap and UpgradeCap should be held by separate multisig/timelock policies before any mainnet launch. Mainnet wagering additionally requires independent Move audit and legal/compliance review.
+Treasury operations, limit changes, pause state, RevenueConfig creation, and upgrades require object capabilities. The RevenueConfig recipient and fee are fixed in package bytecode, but the UpgradeCap can change future rules and therefore must be held by a separate multisig/timelock policy from the AdminCap before funding. Mainnet wagering additionally requires independent Move audit and legal/compliance review.
