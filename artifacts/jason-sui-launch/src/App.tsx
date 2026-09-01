@@ -6,6 +6,7 @@ import jasonCharacterReference from '@assets/image_1788105509304.png';
 import jasonTrenches from '@assets/image_1788112594280.png';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
 import { ErrorBoundary } from '@/components/error-boundary';
+import JasonCasino from '@/components/JasonCasino';
 import JasonDuvalGame from '@/components/JasonDuvalGame';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -21,6 +22,7 @@ const navItems = [
   { label: 'News', href: '#news' },
   { label: 'Community', href: '#crew' },
   { label: 'Generator', href: '#generator' },
+  { label: 'Casino', href: `${import.meta.env.BASE_URL}casino` },
 ];
 
 const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is live on the SuiPump bonding curve.';
@@ -340,6 +342,7 @@ const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
 const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const labsUrl = `${import.meta.env.BASE_URL}labs`;
 const homeUrl = import.meta.env.BASE_URL;
+const casinoUrl = `${import.meta.env.BASE_URL}casino`;
 const jasonCurveId = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
 const suiGraphqlUrl = 'https://graphql.mainnet.sui.io/graphql';
 const suiVisionTxUrl = 'https://suivision.xyz/txblock/';
@@ -995,6 +998,7 @@ const worldDestinations = [
   { label: 'News', kicker: 'Daily dispatch', title: 'The latest', copy: 'Catch up before the next run.', href: '#news', icon: FileText, color: '#f5efd9' },
   { label: 'Community', kicker: 'Find your crew', title: 'Mission Control', copy: 'Pick a public run and join in.', href: missionUrl, icon: Sparkles, color: '#ddff3f' },
   { label: 'Generator', kicker: 'Make something', title: 'Signal Generator', copy: 'Generate a transmission worth sharing.', href: '#generator', icon: Gamepad2, color: '#67c7ff' },
+  { label: 'Casino', kicker: 'Sui on-chain', title: '$JASON Casino', copy: 'Sign a real testnet round.', href: casinoUrl, icon: Gamepad2, color: '#ff2dbd' },
 ];
 
 function trackConversion(event: string) {
@@ -4102,6 +4106,7 @@ function Router() {
         <Route path="/" component={Home} />
         <Route path="/missions" component={MissionHQ} />
         <Route path="/labs" component={JasonsLabs} />
+        <Route path="/casino" component={JasonCasino} />
         <Route path="/admin" component={AdminPage} />
         <Route component={NotFound} />
       </Switch>

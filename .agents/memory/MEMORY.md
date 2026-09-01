@@ -2,3 +2,4 @@
 - [Railway service variables](railway-service-variables.md) — Runtime variables are scoped to the service and environment serving the public route.
 - [Live site verification](live-site-verification.md) — Public bundle checks confirm section changes when SPA hash screenshots stay at the hero.
 - [Pollinations image generation](pollinations-image-generation.md) — Legacy public image generation works for prototypes but is rate-limited; current unified API requires authentication.
+- [Imported artifact registration](imported-artifact-registration.md) — An imported app may have a valid artifact.toml and workflow but still be absent from the artifact registry/presentation pane.

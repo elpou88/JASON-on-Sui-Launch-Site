@@ -73,5 +73,9 @@
     "vite": "catalog:",
     "wouter": "^3.3.5",
     "zod": "catalog:"
+  },
+  "dependencies": {
+    "@mysten/dapp-kit-react": "^2.1.22",
+    "@mysten/sui": "^2.27.1"
   }
 }

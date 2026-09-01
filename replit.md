@@ -33,7 +33,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 
 - Keep the imported React/Vite structure and use the existing `/missions` route rather than introducing a second app.
 - Community missions are open without wallet gating; a Sui wallet is only needed when a participant is ready to receive an eligible reward.
-- The browser supports an injected Sui wallet connection when available, but the UI does not fabricate an on-chain payout without a published reward contract.
+- The browser supports current Sui dApp Kit wallet discovery and transaction signing. Casino play remains disabled until a published package and shared House object are configured through `VITE_JASON_CASINO_PACKAGE_ID` and `VITE_JASON_CASINO_HOUSE_ID`.
 - Mission progress remains local to the current browser because there is no server-side mission registry or payout contract yet.
 - Manual dispatch posts, crew leaderboard records, and saved scam-case proof now persist in PostgreSQL through the shared `DATABASE_URL`.
 
@@ -57,7 +57,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 - Image generation requires `HUGGINGFACE_API_TOKEN`/`HF_TOKEN` and uses Hugging Face FLUX; provider failures are returned instead of silently falling back to a generic image route.
 - Admin manual dispatches accept a direct public image URL or a copied-and-pasted image; pasted images are resized, saved with the post, and override media resolved from the X post link.
 - Manual dispatch history is not auto-trimmed; publishing never removes older posts, and only the authenticated Admin Delete action removes a stored dispatch.
-- No live game backend, proof review service, or reward contract is present in the imported project yet; do not describe local mission progress as on-chain settlement.
+- The on-chain casino package lives in `contracts/jason-casino`; it uses Sui protocol randomness, capability-gated treasury controls, bounded payouts, and public round events. Keep it testnet-first until independently audited and deployed with multisig custody.
 - Never ask participants for seed phrases or private keys.
 
 ## Pointers
