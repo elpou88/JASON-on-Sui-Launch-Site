@@ -7,7 +7,6 @@ import jasonTrenches from '@assets/image_1788112594280.png';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import JasonCasino from '@/components/JasonCasino';
-import JasonDuvalGame from '@/components/JasonDuvalGame';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -1536,7 +1535,7 @@ function BatchTransactionLab() {
 }
 
 function JasonsLabs() {
-  const [activeLab, setActiveLab] = useState<keyof typeof labBriefs | 'games'>('crime');
+  const [activeLab, setActiveLab] = useState<keyof typeof labBriefs>('crime');
   const [digest, setDigest] = useState('');
   const [objectId, setObjectId] = useState(jasonCurveId);
   const [packageId, setPackageId] = useState('');
@@ -2107,7 +2106,7 @@ function JasonsLabs() {
     ...(crimeScene?.commands || []).map((command) => `${command.kind || ''} ${command.moveCall?.fullyQualifiedName || ''}`),
   ].join(' ');
   const lockSignalHits = (returnedSignalText.match(/\b(lock|locked|vesting|cliff|linear|unlock)\b/gi) || []).length;
-  const activeBrief = activeLab === 'games' ? null : labBriefs[activeLab];
+  const activeBrief = labBriefs[activeLab];
   return (
     <section id="jasons-labs" className="labs-desk labs-console-page scroll-mt-24 border-y border-white/10 py-16 sm:py-24" data-testid="section-jasons-labs">
       <div className="labs-background" style={{ backgroundImage: `url(${jasonLabsBackground})` }} aria-hidden="true" />
@@ -2212,8 +2211,7 @@ function JasonsLabs() {
                 ['03', 'Museum', 'Consumed objects'],
                  ['04', 'Capability', 'Published Move'],
                  ['05', 'Trace', 'Public evidence'],
-                 ['06', 'Token signals', 'Risk boundaries'],
-                 ['07', 'Games', 'Live physics'],
+                  ['06', 'Token signals', 'Risk boundaries'],
               ].map(([number, title, copy]) => (
                 <div key={number} className="border border-white/10 bg-white/[.03] p-4">
                   <span className="mono text-[8px] text-[#67c7ff]">{number}</span>
@@ -2233,7 +2231,6 @@ function JasonsLabs() {
                 ['capability', 'Capability Exchange'],
                 ['trace', 'Scam Trace'],
                 ['signals', 'Token Signals'],
-                  ['games', 'Games'],
               ] as const).map(([key, label]) => (
                 <button
                   key={key}
@@ -2250,8 +2247,7 @@ function JasonsLabs() {
             </div>
 
             <div className="labs-panel">
-            {activeBrief ? (
-              <div className="labs-section-brief" data-testid="panel-labs-section-brief">
+            <div className="labs-section-brief" data-testid="panel-labs-section-brief">
                 <div>
                   <span className="mono text-[8px] text-[#ddff3f]">OPERATOR BRIEF / {activeBrief.index} / {activeBrief.title}</span>
                   <p className="mt-2 text-xs leading-relaxed text-[#d8daeb]">{activeBrief.reads}</p>
@@ -2260,19 +2256,7 @@ function JasonsLabs() {
                   <div><span>RETURNS</span><strong>{activeBrief.returns}</strong></div>
                   <div><span>BOUNDARY</span><strong>{activeBrief.boundary}</strong></div>
                 </div>
-              </div>
-            ) : (
-              <div className="labs-section-brief labs-game-brief" data-testid="panel-labs-games-brief">
-                <div>
-                  <span className="mono text-[8px] text-[#ddff3f]">OPERATOR BRIEF / 07 / JASON DUVAL PINBALL</span>
-                  <p className="mt-2 text-xs leading-relaxed text-[#d8daeb]">A live arcade simulation inside the lab. Pull power, set the vector, and let the ball write its own route through the cabinet.</p>
-                </div>
-                <div className="labs-section-brief-grid">
-                  <div><span>INPUT</span><strong>POINTER / TOUCH / KEYBOARD</strong></div>
-                  <div><span>BOUNDARY</span><strong>NO WALLET / NO REWARDS</strong></div>
-                </div>
-              </div>
-            )}
+            </div>
             {loading && (
               <div className="labs-loading" role="status" aria-live="polite" data-testid="status-labs-loading">
                 <span className="labs-loading-line" /><span className="labs-loading-line" /><span className="labs-loading-line" />
@@ -2675,8 +2659,6 @@ function JasonsLabs() {
                 {!crimeScene && <div className="labs-empty mt-5"><span className="labs-empty-label">Signal desk awaiting a source digest</span><p className="labs-empty-copy">Load a real transaction in Move Crime Scene to compare its returned command and object text with the conservative token evidence states above.</p></div>}
               </div>
             )}
-
-             {activeLab === 'games' && <JasonDuvalGame />}
 
             {error && <p className="mt-4 text-xs text-[#ff6955]" role="alert" data-testid="status-labs-error">{error}</p>}
             {notice && <p className="mt-4 text-xs text-[#67c7ff]" role="status" data-testid="status-labs-notice">{notice}</p>}
