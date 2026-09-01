@@ -8,6 +8,7 @@ use sui::random::{Self, Random, RandomGenerator};
 use sui::sui::SUI;
 use sui::transfer;
 use sui::tx_context::{Self, TxContext};
+use suipump::suipump::SUIPUMP;
 
 const GAME_JACKPOT: u8 = 0;
 const GAME_WHEEL: u8 = 1;
@@ -27,6 +28,9 @@ const MAX_ALLOWED_BET: u64 = 100_000_000_000;
 const MAX_ALLOWED_PAYOUT_BPS: u64 = 2_500;
 const REVENUE_FEE_BPS: u64 = 250;
 const BASIS_POINTS: u64 = 10_000;
+const JASON_DECIMALS: u8 = 6;
+const JASON_MIN_BET: u64 = 1_000_000;
+const JASON_MAX_BET: u64 = 10_000_000_000;
 const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4;
 
 /// The shared house object owns the SUI vault and enforces every game rule.
@@ -34,6 +38,18 @@ const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc8101
 public struct House has key {
     id: UID,
     vault: Balance<SUI>,
+    min_bet: u64,
+    max_bet: u64,
+    max_payout_bps: u64,
+    paused: bool,
+    round: u64,
+}
+
+/// A separate shared house owns the JASON vault. Keeping this as a new object
+/// preserves the layout and storage of the existing SUI House on upgrade.
+public struct JasonHouse has key {
+    id: UID,
+    vault: Balance<SUIPUMP>,
     min_bet: u64,
     max_bet: u64,
     max_payout_bps: u64,
@@ -90,6 +106,25 @@ public struct PauseChangeEvent has copy, drop {
 }
 
 public struct LimitChangeEvent has copy, drop {
+    old_min_bet: u64,
+    old_max_bet: u64,
+    old_max_payout_bps: u64,
+    new_min_bet: u64,
+    new_max_bet: u64,
+    new_max_payout_bps: u64,
+}
+
+public struct JasonDepositEvent has copy, drop {
+    amount: u64,
+    vault_balance: u64,
+}
+
+public struct JasonPauseChangeEvent has copy, drop {
+    old_paused: bool,
+    new_paused: bool,
+}
+
+public struct JasonLimitChangeEvent has copy, drop {
     old_min_bet: u64,
     old_max_bet: u64,
     old_max_payout_bps: u64,
@@ -190,6 +225,168 @@ public entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
         id: object::new(ctx),
         recipient: REVENUE_RECIPIENT,
         fee_bps: REVENUE_FEE_BPS,
+    });
+}
+
+/// Create the JASON House after this package is upgraded. It starts paused so
+/// funding, limits, and custody can be reviewed before the first round.
+public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
+    transfer::share_object(JasonHouse {
+        id: object::new(ctx),
+        vault: balance::zero<SUIPUMP>(),
+        min_bet: JASON_MIN_BET,
+        max_bet: JASON_MAX_BET,
+        max_payout_bps: 1_960,
+        paused: true,
+        round: 0,
+    });
+}
+
+public entry fun deposit_jason(
+    house: &mut JasonHouse,
+    funds: Coin<SUIPUMP>,
+    _: &AdminCap,
+) {
+    let amount = coin::value(&funds);
+    balance::join(&mut house.vault, coin::into_balance(funds));
+    event::emit(JasonDepositEvent {
+        amount,
+        vault_balance: balance::value(&house.vault),
+    });
+}
+
+public entry fun withdraw_jason(
+    house: &mut JasonHouse,
+    amount: u64,
+    _: &AdminCap,
+    ctx: &mut TxContext,
+) {
+    assert!(house.paused, E_HOUSE_NOT_PAUSED);
+    assert!(amount <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
+    transfer::public_transfer(funds, REVENUE_RECIPIENT);
+    event::emit(HouseWithdrawalEvent {
+        recipient: REVENUE_RECIPIENT,
+        amount,
+    });
+}
+
+public entry fun set_jason_paused(house: &mut JasonHouse, paused: bool, _: &AdminCap) {
+    let old_paused = house.paused;
+    house.paused = paused;
+    if (old_paused != paused) {
+        event::emit(JasonPauseChangeEvent {
+            old_paused,
+            new_paused: paused,
+        });
+    };
+}
+
+public entry fun set_jason_limits(
+    house: &mut JasonHouse,
+    min_bet: u64,
+    max_bet: u64,
+    max_payout_bps: u64,
+    _: &AdminCap,
+) {
+    assert!(
+        min_bet >= JASON_MIN_BET
+            && max_bet >= min_bet
+            && max_bet <= JASON_MAX_BET
+            && max_payout_bps > 0
+            && max_payout_bps <= MAX_ALLOWED_PAYOUT_BPS,
+        E_INVALID_LIMITS,
+    );
+    let old_min_bet = house.min_bet;
+    let old_max_bet = house.max_bet;
+    let old_max_payout_bps = house.max_payout_bps;
+    house.min_bet = min_bet;
+    house.max_bet = max_bet;
+    house.max_payout_bps = max_payout_bps;
+    event::emit(JasonLimitChangeEvent {
+        old_min_bet,
+        old_max_bet,
+        old_max_payout_bps,
+        new_min_bet: min_bet,
+        new_max_bet: max_bet,
+        new_max_payout_bps: max_payout_bps,
+    });
+}
+
+/// Play with a JASON coin. The same on-chain random outcome, payout cap,
+/// pre-existing-liquidity check, and fixed 2.5% fee apply as for SUI.
+entry fun play_jason_with_revenue(
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    game: u8,
+    target: u8,
+    above: bool,
+    stake: Coin<SUIPUMP>,
+    ctx: &mut TxContext,
+) {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let amount = coin::value(&stake);
+    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
+    assert!(game <= GAME_DICE, E_GAME_NOT_SUPPORTED);
+    if (game == GAME_DICE) {
+        assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
+    };
+
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    let worst_case_payout_bps = worst_case_payout_bps(game, target, above, house.max_payout_bps);
+    let required_liquidity = amount * worst_case_payout_bps / 100 + fee;
+    assert!(
+        balance::value(&house.vault) >= required_liquidity,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    balance::join(&mut house.vault, coin::into_balance(stake));
+    let mut generator = random::new_generator(randomness, ctx);
+    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
+    let payout_bps = if (payout_bps > house.max_payout_bps) {
+        house.max_payout_bps
+    } else {
+        payout_bps
+    };
+    let payout = if (won) {
+        amount * payout_bps / 100
+    } else {
+        0
+    };
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= vault_value, E_INSUFFICIENT_VAULT);
+    assert!(fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+
+    house.round = house.round + 1;
+    if (payout > 0) {
+        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
+        transfer::public_transfer(winnings, tx_context::sender(ctx));
+    };
+    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(revenue_coin, revenue.recipient);
+
+    event::emit(PlayEvent {
+        player: tx_context::sender(ctx),
+        game,
+        outcome,
+        stake: amount,
+        payout,
+        won,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player: tx_context::sender(ctx),
+        recipient: revenue.recipient,
+        game,
+        stake: amount,
+        fee,
+        round: house.round,
     });
 }
 

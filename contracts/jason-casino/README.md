@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v3**. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round.
+This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v3**. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
 
 ## Contract guarantees
 
@@ -14,6 +14,7 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 - `PlayEvent`, `RevenueEvent`, and `HouseWithdrawalEvent` provide public audit trails for games, fees, and treasury withdrawals.
 - `DepositEvent`, `PauseChangeEvent`, and `LimitChangeEvent` provide public audit trails for funding and operator configuration changes.
 - `play_with_revenue` checks the existing vault against the selected wager's worst-case payout plus its 2.5% fee before accepting the stake. The wager itself is not counted as pre-existing reserve liquidity.
+- `JasonHouse` uses the published `0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP` type, six decimals, a default 1 JASON minimum, and a default 10,000 JASON maximum. It starts paused and has separate capability-gated funding, limits, withdrawal, and play entrypoints.
 
 ## Build and publish
 
@@ -33,6 +34,24 @@ sui client call --package <PACKAGE_ID> --module casino --function create_revenue
   --args <ADMIN_CAP_ID> --gas-budget 100000000
 ```
 
+After the additive upgrade, create the separate JASON House. The transaction result will contain the newly shared `JasonHouse` object:
+
+```sh
+sui client call --package <PACKAGE_ID> --module casino --function create_jason_house \
+  --args <ADMIN_CAP_ID> --gas-budget 100000000
+```
+
+Keep the new House paused while funding it with SUIPUMP. The JASON amount is in base units, so 10,000 JASON is `10000000000`:
+
+```sh
+sui client call --package <PACKAGE_ID> --module casino --function deposit_jason \
+  --args <JASON_HOUSE_ID> <SUIPUMP_COIN_ID> <ADMIN_CAP_ID> --gas-budget 100000000
+sui client call --package <PACKAGE_ID> --module casino --function set_jason_limits \
+  --args <JASON_HOUSE_ID> 1000000 10000000000 1960 <ADMIN_CAP_ID> --gas-budget 100000000
+sui client call --package <PACKAGE_ID> --module casino --function set_jason_paused \
+  --args <JASON_HOUSE_ID> false <ADMIN_CAP_ID> --gas-budget 100000000
+```
+
 The v3 RevenueConfig hardcodes the recipient and 2.5% fee in Move bytecode. Do not accept a browser-supplied fee or recipient. Fund the House only after the package and payout policy have been reviewed:
 
 ```sh
@@ -46,6 +65,7 @@ Set the frontend variables for the network you are targeting:
 VITE_JASON_CASINO_NETWORK=mainnet
 VITE_JASON_CASINO_PACKAGE_ID=<PACKAGE_ID>
 VITE_JASON_CASINO_HOUSE_ID=<HOUSE_ID>
+VITE_JASON_CASINO_JASON_HOUSE_ID=<JASON_HOUSE_ID>
 VITE_JASON_CASINO_REVENUE_CONFIG_ID=<REVENUE_CONFIG_ID>
 # Required when an upgraded object's type uses the original package ID:
 VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<ORIGINAL_PACKAGE_ID>

@@ -1,0 +1,79 @@
+You’re right that JASON is present in the project—but it is present as the SuiPump token, not as a supported casino wager asset.
+
+I checked again in three places:
+
+App.tsx contains the JASON token type: 0x4ddc...e8dab::suipump::SUIPUMP
+The deployed casino package’s live bytecode contains:
+Balance<SUI>
+Coin<SUI>
+The deployed v3 package disassembly contains no SUIPUMP reference and no JASON wager function.
+The live v3 function is definitively SUI-only:
+
+play_with_revenue(..., Coin<0x2::sui::SUI>, ...)
+
+So the likely confusion is between:
+
+JASON’s token contract/version
+the casino package’s v3 upgrade/version
+They are separate packages.
+
+To make your requested setup real, the casino needs a new Move deployment/upgrade that adds a JASON path, likely:
+
+JasonHouse {
+  vault: Balance<SUIPUMP>,
+  ...
+}
+play_jason_with_revenue(..., Coin<SUIPUMP>, ...)
+
+Then we can:
+
+keep the current SUI House paused
+set the JASON max stake to 10,000 JASON
+account for 6 decimals: 10,000,000,000 base units
+show both JASON and SUI options in the UI
+keep SUI visibly paused
+fund the JASON House separately
+The current v3 package cannot perform that operation, so I’m not going to submit a transaction pretending it can.
+
+
+
+Worked for 23 seconds
+0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP - make updragede for me plz make sur enothing missing
+
+Free
+2 minutes ago
+
+3 actions
+I can build the JASON upgrade, but I’m going to preserve the current SUI package and add a separate JASON House/play path rather than mutate the existing SUI House. First I’m checking the deployed SUIPUMP type’s exact on-chain definition and then I’ll compile the upgrade locally before any mainnet broadcast. I will not fund, unpause, or run a canary until the new package actually compiles and its signer/upgrade capability checks pass.
+
+
+
+Show less
+
+Ran a Python script
+
+Processed text
+
+Ran sui
+Planning the upgrade
+
+Planning the upgrade
+Planning the upgrade
+
+I see that we need to implement an upgrade, as the user is insisting on it. I should start working on the code changes. It seems I’ll need to use the Sui CLI build for this, and I want to inspect the package dependencies along with the on-chain SUIPUMP module details. First, I should query the corrected GraphQL for datatypes, especially focusing on abilities related to scalars and disassembly.
+
+
+Ran a Python script
+$ python - <<'PY' import json, urllib.request url='https://graphql.mainnet.sui.io/graphql' package='0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab' q='''query($id:SuiAddress!){ object(address:$id){ asMovePackage { modules { nodes { name datatypes { nodes { name fullyQualifiedName abilities } } } } } } }''' data=json.dumps({'query':q,'variables':{'id':package}}).encode(); req=urllib.request.Request(url,data=data,headers={'content-type':'application/json'}) with urllib.request.urlopen(req,timeout=30) as r: print(r.read().decode()) PY
+
+Creating a local dependency package
+
+Creating a local dependency package
+The second verification confirms the JASON coin type is a real deployed package and its SUIPUMP struct has the expected drop ability. The missing piece is not the token—it is that the casino package has no dependency or function referencing it. I’m prototyping the dependency and JASON House locally in a temporary copy first, so the working contract is not changed until the Move compiler accepts the exact type.
+
+
+
+Show less
+
+Deleted files
+The compiler probe found a dependency naming issue, not a contract issue. The CLI also auto-created a temporary default wallet because the probe was not isolated; I’m removing that generated local config and rerunning the probe in a fully isolated temp directory. No project files or mainnet objects were changed.

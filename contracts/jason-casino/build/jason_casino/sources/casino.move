@@ -8,6 +8,7 @@ use sui::random::{Self, Random, RandomGenerator};
 use sui::sui::SUI;
 use sui::transfer;
 use sui::tx_context::{Self, TxContext};
+use suipump::suipump::SUIPUMP;
 
 const GAME_JACKPOT: u8 = 0;
 const GAME_WHEEL: u8 = 1;
@@ -34,6 +35,18 @@ const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc8101
 public struct House has key {
     id: UID,
     vault: Balance<SUI>,
+    min_bet: u64,
+    max_bet: u64,
+    max_payout_bps: u64,
+    paused: bool,
+    round: u64,
+}
+
+/// A separate shared house owns the JASON vault. Keeping this as a new object
+/// preserves the layout and storage of the existing SUI House on upgrade.
+public struct JasonHouse has key {
+    id: UID,
+    vault: Balance<SUIPUMP>,
     min_bet: u64,
     max_bet: u64,
     max_payout_bps: u64,
@@ -79,6 +92,44 @@ public struct HouseWithdrawalEvent has copy, drop {
     amount: u64,
 }
 
+public struct DepositEvent has copy, drop {
+    amount: u64,
+    vault_balance: u64,
+}
+
+public struct PauseChangeEvent has copy, drop {
+    old_paused: bool,
+    new_paused: bool,
+}
+
+public struct LimitChangeEvent has copy, drop {
+    old_min_bet: u64,
+    old_max_bet: u64,
+    old_max_payout_bps: u64,
+    new_min_bet: u64,
+    new_max_bet: u64,
+    new_max_payout_bps: u64,
+}
+
+public struct JasonDepositEvent has copy, drop {
+    amount: u64,
+    vault_balance: u64,
+}
+
+public struct JasonPauseChangeEvent has copy, drop {
+    old_paused: bool,
+    new_paused: bool,
+}
+
+public struct JasonLimitChangeEvent has copy, drop {
+    old_min_bet: u64,
+    old_max_bet: u64,
+    old_max_payout_bps: u64,
+    new_min_bet: u64,
+    new_max_bet: u64,
+    new_max_payout_bps: u64,
+}
+
 fun init(ctx: &mut TxContext) {
     let sender = tx_context::sender(ctx);
     let house = House {
@@ -97,7 +148,12 @@ fun init(ctx: &mut TxContext) {
 /// Fund the shared vault. This is deliberately capability-gated so users
 /// cannot accidentally deposit into an unverified house.
 public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
+    let amount = coin::value(&funds);
     balance::join(&mut house.vault, coin::into_balance(funds));
+    event::emit(DepositEvent {
+        amount,
+        vault_balance: balance::value(&house.vault),
+    });
 }
 
 /// Withdraw only an explicit amount. This does not bypass the play limits;
@@ -114,7 +170,14 @@ public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mu
 }
 
 public entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
+    let old_paused = house.paused;
     house.paused = paused;
+    if (old_paused != paused) {
+        event::emit(PauseChangeEvent {
+            old_paused,
+            new_paused: paused,
+        });
+    };
 }
 
 /// Limits are bounded by immutable safety ceilings. The package upgrade
@@ -135,9 +198,20 @@ public entry fun set_limits(
             && max_payout_bps <= MAX_ALLOWED_PAYOUT_BPS,
         E_INVALID_LIMITS,
     );
+    let old_min_bet = house.min_bet;
+    let old_max_bet = house.max_bet;
+    let old_max_payout_bps = house.max_payout_bps;
     house.min_bet = min_bet;
     house.max_bet = max_bet;
     house.max_payout_bps = max_payout_bps;
+    event::emit(LimitChangeEvent {
+        old_min_bet,
+        old_max_bet,
+        old_max_payout_bps,
+        new_min_bet: min_bet,
+        new_max_bet: max_bet,
+        new_max_payout_bps: max_payout_bps,
+    });
 }
 
 /// Create the on-chain configuration required by the fee-enabled play path.
@@ -148,6 +222,168 @@ public entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
         id: object::new(ctx),
         recipient: REVENUE_RECIPIENT,
         fee_bps: REVENUE_FEE_BPS,
+    });
+}
+
+/// Create the JASON House after this package is upgraded. It starts paused so
+/// funding, limits, and custody can be reviewed before the first round.
+public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
+    transfer::share_object(JasonHouse {
+        id: object::new(ctx),
+        vault: balance::zero<SUIPUMP>(),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000_000,
+        max_payout_bps: 1_960,
+        paused: true,
+        round: 0,
+    });
+}
+
+public entry fun deposit_jason(
+    house: &mut JasonHouse,
+    funds: Coin<SUIPUMP>,
+    _: &AdminCap,
+) {
+    let amount = coin::value(&funds);
+    balance::join(&mut house.vault, coin::into_balance(funds));
+    event::emit(JasonDepositEvent {
+        amount,
+        vault_balance: balance::value(&house.vault),
+    });
+}
+
+public entry fun withdraw_jason(
+    house: &mut JasonHouse,
+    amount: u64,
+    _: &AdminCap,
+    ctx: &mut TxContext,
+) {
+    assert!(house.paused, E_HOUSE_NOT_PAUSED);
+    assert!(amount <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
+    transfer::public_transfer(funds, REVENUE_RECIPIENT);
+    event::emit(HouseWithdrawalEvent {
+        recipient: REVENUE_RECIPIENT,
+        amount,
+    });
+}
+
+public entry fun set_jason_paused(house: &mut JasonHouse, paused: bool, _: &AdminCap) {
+    let old_paused = house.paused;
+    house.paused = paused;
+    if (old_paused != paused) {
+        event::emit(JasonPauseChangeEvent {
+            old_paused,
+            new_paused: paused,
+        });
+    };
+}
+
+public entry fun set_jason_limits(
+    house: &mut JasonHouse,
+    min_bet: u64,
+    max_bet: u64,
+    max_payout_bps: u64,
+    _: &AdminCap,
+) {
+    assert!(
+        min_bet >= 1_000_000
+            && max_bet >= min_bet
+            && max_bet <= 10_000_000_000
+            && max_payout_bps > 0
+            && max_payout_bps <= MAX_ALLOWED_PAYOUT_BPS,
+        E_INVALID_LIMITS,
+    );
+    let old_min_bet = house.min_bet;
+    let old_max_bet = house.max_bet;
+    let old_max_payout_bps = house.max_payout_bps;
+    house.min_bet = min_bet;
+    house.max_bet = max_bet;
+    house.max_payout_bps = max_payout_bps;
+    event::emit(JasonLimitChangeEvent {
+        old_min_bet,
+        old_max_bet,
+        old_max_payout_bps,
+        new_min_bet: min_bet,
+        new_max_bet: max_bet,
+        new_max_payout_bps: max_payout_bps,
+    });
+}
+
+/// Play with a JASON coin. The same on-chain random outcome, payout cap,
+/// pre-existing-liquidity check, and fixed 2.5% fee apply as for SUI.
+entry fun play_jason_with_revenue(
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    game: u8,
+    target: u8,
+    above: bool,
+    stake: Coin<SUIPUMP>,
+    ctx: &mut TxContext,
+) {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let amount = coin::value(&stake);
+    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
+    assert!(game <= GAME_DICE, E_GAME_NOT_SUPPORTED);
+    if (game == GAME_DICE) {
+        assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
+    };
+
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    let worst_case_payout_bps = worst_case_payout_bps(game, target, above, house.max_payout_bps);
+    let required_liquidity = amount * worst_case_payout_bps / 100 + fee;
+    assert!(
+        balance::value(&house.vault) >= required_liquidity,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    balance::join(&mut house.vault, coin::into_balance(stake));
+    let mut generator = random::new_generator(randomness, ctx);
+    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
+    let payout_bps = if (payout_bps > house.max_payout_bps) {
+        house.max_payout_bps
+    } else {
+        payout_bps
+    };
+    let payout = if (won) {
+        amount * payout_bps / 100
+    } else {
+        0
+    };
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= vault_value, E_INSUFFICIENT_VAULT);
+    assert!(fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+
+    house.round = house.round + 1;
+    if (payout > 0) {
+        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
+        transfer::public_transfer(winnings, tx_context::sender(ctx));
+    };
+    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(revenue_coin, revenue.recipient);
+
+    event::emit(PlayEvent {
+        player: tx_context::sender(ctx),
+        game,
+        outcome,
+        stake: amount,
+        payout,
+        won,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player: tx_context::sender(ctx),
+        recipient: revenue.recipient,
+        game,
+        stake: amount,
+        fee,
+        round: house.round,
     });
 }
 
@@ -192,9 +428,16 @@ entry fun play_with_revenue(
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     };
 
-    balance::join(&mut house.vault, coin::into_balance(stake));
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
+    let worst_case_payout_bps = worst_case_payout_bps(game, target, above, house.max_payout_bps);
+    let required_liquidity = amount * worst_case_payout_bps / 100 + fee;
+    assert!(
+        balance::value(&house.vault) >= required_liquidity,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    balance::join(&mut house.vault, coin::into_balance(stake));
     let mut generator = random::new_generator(randomness, ctx);
     let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
     let payout_bps = if (payout_bps > house.max_payout_bps) {
@@ -236,6 +479,28 @@ entry fun play_with_revenue(
         fee,
         round: house.round,
     });
+}
+
+/// Reserve the maximum payout for this wager before accepting its stake.
+/// The incoming stake is intentionally excluded from the reserve check: a
+/// wager must be backed by pre-existing house liquidity, not by itself.
+fun worst_case_payout_bps(
+    game: u8,
+    target: u8,
+    above: bool,
+    max_payout_bps: u64,
+): u64 {
+    let game_payout_bps = if (game == GAME_JACKPOT || game == GAME_WHEEL) {
+        500
+    } else {
+        let chance = if (above) { 100 - target } else { target };
+        9_800 / (chance as u64)
+    };
+    if (game_payout_bps > max_payout_bps) {
+        max_payout_bps
+    } else {
+        game_payout_bps
+    }
 }
 
 fun resolve_round(
@@ -317,6 +582,15 @@ fun test_jackpot_payouts() {
 fun test_revenue_fee_rounding() {
     assert!(revenue_fee_for_test(1_000_000) == 25_000, 13);
     assert!(revenue_fee_for_test(1_234_567) == 30_864, 14);
+}
+
+#[test]
+fun test_worst_case_liquidity_math() {
+    assert!(worst_case_payout_bps(GAME_JACKPOT, 0, false, 1_960) == 500, 15);
+    assert!(worst_case_payout_bps(GAME_WHEEL, 0, false, 1_960) == 500, 16);
+    assert!(worst_case_payout_bps(GAME_DICE, 50, false, 1_960) == 196, 17);
+    assert!(worst_case_payout_bps(GAME_DICE, 5, false, 1_960) == 1_960, 18);
+    assert!(worst_case_payout_bps(GAME_DICE, 95, true, 1_960) == 1_960, 19);
 }
 
 fun wheel_payout_for_test(slot: u8): u64 {

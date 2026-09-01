@@ -37,5 +37,11 @@ deps = { MoveStdlib = "MoveStdlib" }
 [pinned.testnet.jason_casino]
 source = { root = true }
 use_environment = "testnet"
+manifest_digest = "CED1311E6CFC99D4FB9EFB6F1C6B3A6C1B0025158AAA8882EA88103DE2B2548F"
+deps = { std = "MoveStdlib", sui = "Sui", suipump = "suipump" }
+
+[pinned.testnet.suipump]
+source = { local = "../suipump" }
+use_environment = "testnet"
 manifest_digest = "5745706258F61D6CE210904B3E6AE87A73CE9D31A6F93BE4718C442529332A87"
 deps = { std = "MoveStdlib", sui = "Sui" }
