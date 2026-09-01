@@ -57,7 +57,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 - Image generation requires `HUGGINGFACE_API_TOKEN`/`HF_TOKEN` and uses Hugging Face FLUX; provider failures are returned instead of silently falling back to a generic image route.
 - Admin manual dispatches accept a direct public image URL or a copied-and-pasted image; pasted images are resized, saved with the post, and override media resolved from the X post link.
 - Manual dispatch history is not auto-trimmed; publishing never removes older posts, and only the authenticated Admin Delete action removes a stored dispatch.
-- The on-chain casino package lives in `contracts/jason-casino`; it uses Sui protocol randomness, capability-gated treasury controls, bounded payouts, and public round events. Keep it testnet-first until independently audited and deployed with multisig custody.
+- The on-chain casino package lives in `contracts/jason-casino`; mainnet v3 is deployed with Sui protocol randomness, capability-gated treasury controls, bounded payouts, and public round events. Keep wagering disabled until independently audited, custody is verified, and the House is funded under the documented controls.
 - Never ask participants for seed phrases or private keys.
 
 ## Pointers

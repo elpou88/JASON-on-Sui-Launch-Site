@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v2**. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round.
+This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v3**. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round.
 
 ## Contract guarantees
 
@@ -24,30 +24,41 @@ sui client switch --env mainnet
 sui client upgrade --upgrade-capability <UPGRADE_CAP_ID> --gas-budget 100000000 .
 ```
 
-After the initial publish, record the package ID, shared `House` object ID, `AdminCap`, and `UpgradeCap`. After upgrading to v2, create exactly one shared RevenueConfig with the AdminCap:
+After the initial publish, record the package ID, shared `House` object ID, `AdminCap`, and `UpgradeCap`. Create exactly one shared `RevenueConfig` with the `AdminCap`; the current mainnet deployment already has one:
 
 ```sh
 sui client call --package <PACKAGE_ID> --module casino --function create_revenue_config \
   --args <ADMIN_CAP_ID> --gas-budget 100000000
 ```
 
-The v2 RevenueConfig hardcodes the recipient and 2.5% fee in Move bytecode. Do not accept a browser-supplied fee or recipient. Fund the House only after the package and payout policy have been reviewed:
+The v3 RevenueConfig hardcodes the recipient and 2.5% fee in Move bytecode. Do not accept a browser-supplied fee or recipient. Fund the House only after the package and payout policy have been reviewed:
 
 ```sh
 sui client call --package <PACKAGE_ID> --module casino --function deposit \
   --args <HOUSE_ID> <SUI_COIN_ID> <ADMIN_CAP_ID> --gas-budget 100000000
 ```
 
-Set the frontend variables:
+Set the frontend variables for the network you are targeting:
 
 ```sh
-VITE_JASON_CASINO_NETWORK=testnet
+VITE_JASON_CASINO_NETWORK=mainnet
 VITE_JASON_CASINO_PACKAGE_ID=<PACKAGE_ID>
 VITE_JASON_CASINO_HOUSE_ID=<HOUSE_ID>
 VITE_JASON_CASINO_REVENUE_CONFIG_ID=<REVENUE_CONFIG_ID>
 ```
 
-For the current mainnet deployment, the package and shared object IDs are recorded in the deployment runbook, not in frontend source. The House must remain paused or unconfigured until it has enough liquidity for the maximum advertised payout plus the 2.5% fee on each wager.
+## Confirmed mainnet v3 deployment
+
+The v3 upgrade was executed successfully with Sui CLI `1.78.1`:
+
+- Package ID: `0xe07386582cc5da5599b117c74db32d39ee8ff8b894780da97b058fce69d9d033`
+- Upgrade transaction: `AsFSHJuJ7TPveyar58BfSy6VksGfASkCbqs9C3jvnpuw`
+- Original package ID: `0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4`
+- UpgradeCap: `0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b`
+- Shared House: `0xe3d7a8dd7bbf3c838e974a9726f6a3e2efff602a5465249d5fd8a664429c3e2b`
+- Shared RevenueConfig: `0x1e521a7c78f8f2150c0e8d912b9641ebf49d4a6765093ed10a748f891ccc6e89`
+
+The House was unpaused and empty at upgrade time (`round = 0`, `vault = 0`). Keep it paused or unconfigured until it has enough liquidity for the maximum advertised payout plus the 2.5% fee on each wager.
 
 ## Upgrade and release controls
 
