@@ -1790,6 +1790,13 @@
   transform-origin: center;
   transition: transform 1.8s cubic-bezier(.12,.72,.12,1);
 }
+.casino-wheel-spin-window-active {
+  animation: casino-wheel-spin-live 1s linear infinite;
+}
+@keyframes casino-wheel-spin-live {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
 .casino-wheel-spin-art {
   position: absolute;
   top: -14%;
@@ -1943,6 +1950,7 @@
 @media (prefers-reduced-motion: reduce) {
   .casino-scanline { animation: none; }
   .casino-wheel-spin-window { transition: none; }
+  .casino-wheel-spin-window-active { animation: none; }
   .casino-dice-art-frame-rolling { animation: none; }
   .casino-slot-reel-window-spinning .casino-slot-digit { animation: none; }
 }
