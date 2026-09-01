@@ -1727,7 +1727,7 @@
   place-items: center;
   overflow: hidden;
   border: 1px solid rgba(92,137,194,.94);
-  background: linear-gradient(180deg, rgba(24,49,89,.985), rgba(5,13,31,.99));
+  background: transparent;
   box-shadow: inset 0 0 25px rgba(103,199,255,.12), 0 0 16px rgba(255,45,189,.12);
 }
 .casino-slot-reel-window:nth-child(1) { left: 25.7%; }
@@ -1753,7 +1753,51 @@
   from { transform: translateY(-13%) scaleY(.92); }
   to { transform: translateY(13%) scaleY(1.08); }
 }
-.casino-wheel-wrap { position: relative; width: min(76vw, 300px); aspect-ratio: 1; }
+.casino-wheel-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: clamp(.5rem, 2vw, 1.25rem);
+  border: 1px solid rgba(255,45,189,.35);
+  background:
+    radial-gradient(circle at 50% 25%, rgba(255,45,189,.12), transparent 48%),
+    #070b20;
+  box-shadow: inset 0 0 46px rgba(103,199,255,.08), 0 0 30px rgba(255,45,189,.08);
+}
+.casino-wheel-art-frame {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  overflow: hidden;
+}
+.casino-wheel-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.casino-wheel-spin-window {
+  position: absolute;
+  top: 8.7%;
+  left: 35.4%;
+  z-index: 1;
+  width: 50.5%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  transform-origin: center;
+  transition: transform 1.8s cubic-bezier(.12,.72,.12,1);
+}
+.casino-wheel-spin-art {
+  position: absolute;
+  top: -14%;
+  left: -68%;
+  width: 194%;
+  max-width: none;
+  height: auto;
+  user-select: none;
+}
 .casino-wheel {
   position: relative;
   width: 100%;
@@ -1786,9 +1830,10 @@
 }
 .casino-wheel-pointer {
   position: absolute;
-  top: -13px;
-  left: calc(50% - 12px);
+  top: 5%;
+  left: 60.6%;
   z-index: 2;
+  transform: translateX(-50%);
   width: 0;
   height: 0;
   border-left: 12px solid transparent;
@@ -1813,6 +1858,70 @@
   line-height: .8;
   text-shadow: 0 0 24px rgba(255,223,93,.5);
 }
+.casino-dice-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: clamp(.5rem, 2vw, 1.25rem);
+  border: 1px solid rgba(255,45,189,.35);
+  background:
+    radial-gradient(circle at 50% 25%, rgba(255,45,189,.12), transparent 48%),
+    #070b20;
+  box-shadow: inset 0 0 46px rgba(103,199,255,.08), 0 0 30px rgba(255,45,189,.08);
+}
+.casino-dice-art-frame {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  overflow: hidden;
+}
+.casino-dice-art-frame-rolling {
+  animation: casino-dice-art-roll .75s ease-in-out infinite;
+}
+.casino-dice-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.casino-dice-art-target {
+  position: absolute;
+  top: 19%;
+  left: 31%;
+  display: flex;
+  width: 55%;
+  height: 39%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  border: 1px solid rgba(255,45,189,.42);
+  background: rgba(5,8,23,.24);
+  text-shadow: 0 0 18px rgba(255,223,93,.65);
+}
+.casino-dice-art-target strong {
+  color: #ffdf5d;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: clamp(4rem, 12vw, 7rem);
+  line-height: .76;
+}
+.casino-dice-art-mode {
+  position: absolute;
+  bottom: 7.5%;
+  left: 5%;
+  color: #ff2dbd;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: clamp(.9rem, 2.1vw, 1.35rem);
+  letter-spacing: .04em;
+  text-shadow: 0 0 14px rgba(255,45,189,.7);
+}
+@keyframes casino-dice-art-roll {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0); }
+  25% { transform: translate3d(-.35%, -.25%, 0) rotate(-.35deg); }
+  50% { transform: translate3d(.35%, .25%, 0) rotate(.35deg); }
+  75% { transform: translate3d(-.2%, .15%, 0) rotate(-.2deg); }
+}
 .casino-range { accent-color: #ff2dbd; }
 .casino-live-dot { white-space: nowrap; }
 .meme-icon-button {
@@ -1832,6 +1941,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .casino-scanline { animation: none; }
-  .casino-wheel { transition: none; }
+  .casino-wheel-spin-window { transition: none; }
+  .casino-dice-art-frame-rolling { animation: none; }
   .casino-slot-reel-window-spinning .casino-slot-digit { animation: none; }
 }
