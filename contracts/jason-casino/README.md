@@ -98,9 +98,11 @@ The new JasonHouse was created paused in transaction `HsSQ1ki23DhFskRBs6HBvQr7EF
 
 - JasonHouse: `0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8`
 - Initial shared version: `3`
-- Status: paused and unfunded
+- Deposit transaction: `7StJ1b46HkY7kSvivHcfv8e6CozWSBz3CvXty82bVkP3`
+- Vault balance: `1,462,947.508740 JASON`
+- Status: funded but paused
 
-The existing SUI House was unpaused and empty at upgrade time (`round = 0`, `vault = 0`). Keep both Houses paused or unconfigured until each has enough liquidity for the maximum advertised payout plus the 2.5% fee on each wager.
+The existing SUI House was unpaused and empty at upgrade time (`round = 0`, `vault = 0`). The JASON House is funded but remains paused until testnet validation, independent review and an explicit enablement decision are complete. Keep both Houses paused or unconfigured until each has enough liquidity for the maximum advertised payout plus the 2.5% fee on each wager.
 
 ## Upgrade and release controls
 
