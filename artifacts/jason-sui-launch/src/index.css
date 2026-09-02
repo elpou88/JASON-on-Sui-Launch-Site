@@ -1819,7 +1819,7 @@ mysten-dapp-kit-connect-modal {
   content: "";
   position: absolute;
   top: 10.15%;
-  left: 34.2%;
+  left: 36.25%;
   z-index: 1;
   width: 51.8%;
   aspect-ratio: 1;
@@ -1830,7 +1830,7 @@ mysten-dapp-kit-connect-modal {
 .casino-wheel-spin-window {
   position: absolute;
   top: 11.15%;
-  left: 35.3%;
+  left: 37.3%;
   z-index: 2;
   width: 49.7%;
   aspect-ratio: 1;
@@ -1849,7 +1849,7 @@ mysten-dapp-kit-connect-modal {
 .casino-wheel-spin-art {
   position: absolute;
   top: -16.7%;
-  left: -70.7%;
+  left: -74.7%;
   width: 201%;
   max-width: none;
   height: auto;
@@ -1888,7 +1888,7 @@ mysten-dapp-kit-connect-modal {
 .casino-wheel-pointer {
   position: absolute;
   top: 5%;
-  left: 60.6%;
+  left: 62.15%;
   z-index: 3;
   transform: translateX(-50%);
   width: 0;
