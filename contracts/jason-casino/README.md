@@ -47,7 +47,7 @@ Keep the new House paused while funding it with SUIPUMP. The JASON amount is in 
 sui client call --package <PACKAGE_ID> --module casino --function deposit_jason \
   --args <JASON_HOUSE_ID> <SUIPUMP_COIN_ID> <ADMIN_CAP_ID> --gas-budget 100000000
 sui client call --package <PACKAGE_ID> --module casino --function set_jason_limits \
-  --args <JASON_HOUSE_ID> 1000000 10000000000 1960 <ADMIN_CAP_ID> --gas-budget 100000000
+  --args <JASON_HOUSE_ID> 1000000 10000000000 300 <ADMIN_CAP_ID> --gas-budget 100000000
 sui client call --package <PACKAGE_ID> --module casino --function set_jason_paused \
   --args <JASON_HOUSE_ID> false <ADMIN_CAP_ID> --gas-budget 100000000
 ```
@@ -99,10 +99,11 @@ The new JasonHouse was created paused in transaction `HsSQ1ki23DhFskRBs6HBvQr7EF
 - JasonHouse: `0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8`
 - Initial shared version: `3`
 - Deposit transaction: `7StJ1b46HkY7kSvivHcfv8e6CozWSBz3CvXty82bVkP3`
-- Vault balance: `1,462,947.508740 JASON`
-- Status: funded but paused
+- Vault balance: `1,438,888.078740 JASON`
+- Runtime payout cap: `300` payout units, which caps a 10,000 JASON stake at 30,000 JASON
+- Status: unpaused after mainnet jackpot, wheel, and dice validation
 
-The existing SUI House was unpaused and empty at upgrade time (`round = 0`, `vault = 0`). The JASON House is funded but remains paused until testnet validation, independent review and an explicit enablement decision are complete. Keep both Houses paused or unconfigured until each has enough liquidity for the maximum advertised payout plus the 2.5% fee on each wager.
+The existing SUI House was unpaused and empty at upgrade time (`round = 0`, `vault = 0`). The JASON House was kept paused during funding, parameter changes, and mainnet validation. Keep either House paused or unconfigured until it has enough liquidity for the maximum advertised payout plus the 2.5% fee on each wager.
 
 ## Upgrade and release controls
 
