@@ -122,6 +122,11 @@ function formatTokenAmount(amount: bigint, tokenDecimals: number, displayDecimal
   return `${whole.toString()}.${fraction}`;
 }
 
+function formatSignedTokenAmount(amount: bigint, tokenDecimals: number, displayDecimals = 4) {
+  const sign = amount < 0n ? '−' : amount > 0n ? '+' : '';
+  return `${sign}${formatTokenAmount(amount < 0n ? -amount : amount, tokenDecimals, displayDecimals)}`;
+}
+
 function formatStoredTokenAmount(value: string, tokenDecimals: number, displayDecimals = 4) {
   try {
     return formatTokenAmount(BigInt(value), tokenDecimals, displayDecimals);
@@ -654,10 +659,12 @@ export default function JasonCasino() {
                  </div>
                  <div className="mt-3 grid grid-cols-1 gap-3 text-[10px] sm:grid-cols-2">
                    <span className="text-[#b4bdbe]">On-chain outcome <strong className="ml-1 text-[#f7f8ff]">{lastSettlement.outcome}</strong></span>
-                    <span className="text-right text-[#b4bdbe]">Gross payout sent <strong className="ml-1 text-[#f7f8ff]">{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
-                    <span className="text-[#b4bdbe]">Net profit <strong className="ml-1 text-[#ddff3f]">+{formatTokenAmount(lastSettlement.payout > lastSettlement.stake ? lastSettlement.payout - lastSettlement.stake : 0n, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
-                    <span className="text-[#b4bdbe]">Revenue fee <strong className="ml-1 text-[#ffdf5d]">{formatTokenAmount(lastSettlement.fee, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
+                    <span className="text-right text-[#b4bdbe]">Stake sent <strong className="ml-1 text-[#ff8e8e]">−{formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
+                    <span className="text-[#b4bdbe]">Gross payout sent <strong className="ml-1 text-[#f7f8ff]">{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
+                    <span className="text-right text-[#b4bdbe]">Wallet net change <strong className={`ml-1 ${lastSettlement.payout >= lastSettlement.stake ? 'text-[#ddff3f]' : 'text-[#ff8e8e]'}`}>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
+                    <span className="text-[#b4bdbe]">Revenue fee (house) <strong className="ml-1 text-[#ffdf5d]">+{formatTokenAmount(lastSettlement.fee, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
                  </div>
+                  <p className="mono mt-3 border-t border-white/10 pt-3 text-[8px] leading-relaxed text-[#73878b]">Explorers may show the wallet net change instead of separate stake and payout rows. The gross payout above is the amount returned by the House.</p>
                </div>}
               <div className="mt-6 border-t border-white/10 pt-5"><span className="mono text-[9px] text-[#73878b]">Submitted this session</span><div className="mt-3 space-y-2">{submittedRounds.length ? submittedRounds.map((entry) => <a key={entry.digest} href={`https://suivision.xyz/txblock/${entry.digest}`} target="_blank" rel="noreferrer" className="block truncate border border-white/10 bg-white/[.02] px-3 py-2 text-[10px] text-[#67c7ff] hover:text-[#ddff3f]">{entry.game} / {entry.digest}</a>) : <p className="mt-3 text-[10px] text-[#73878b]">No signed rounds in this session.</p>}</div></div>
             </aside>
