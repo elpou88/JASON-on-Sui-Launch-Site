@@ -12,7 +12,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useCurrentNetwork, useDAppKit, useWalletConnection, useWallets } from '@mysten/dapp-kit-react';
+import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
+import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { Transaction } from '@mysten/sui/transactions';
 import {
   expectedStructType,
@@ -120,7 +121,6 @@ function statusLabel(status: HouseStatus | null, loading: boolean) {
 export default function JasonCasino() {
   const dAppKit = useDAppKit();
   const connection = useWalletConnection();
-  const wallets = useWallets();
   const currentNetwork = useCurrentNetwork();
   const account = connection.account;
   const [asset, setAsset] = useState<WagerAsset>(casinoConfig.jasonEnabled ? 'jason' : 'sui');
@@ -143,6 +143,7 @@ export default function JasonCasino() {
   const [slotSymbols, setSlotSymbols] = useState(['7', '7', '7']);
   const [slotSpinning, setSlotSpinning] = useState(false);
   const [wagerConfirmed, setWagerConfirmed] = useState(false);
+  const walletModalRef = useRef<HTMLElement | null>(null);
   const slotTimer = useRef<number | null>(null);
 
   const assetIsJason = asset === 'jason';
@@ -190,6 +191,14 @@ export default function JasonCasino() {
 
   useEffect(() => () => {
     if (slotTimer.current !== null) window.clearInterval(slotTimer.current);
+  }, []);
+
+  useEffect(() => {
+    const modal = walletModalRef.current;
+    if (!modal) return;
+    const handleClosed = () => setWalletPickerOpen(false);
+    modal.addEventListener('closed', handleClosed);
+    return () => modal.removeEventListener('closed', handleClosed);
   }, []);
 
   const refreshBalance = async (address = account?.address) => {
@@ -260,16 +269,6 @@ export default function JasonCasino() {
       window.clearInterval(interval);
     };
   }, [casinoConfig.network, casinoConfig.packageId, casinoConfig.houseId, casinoConfig.jasonHouseId, casinoConfig.revenueConfigId, asset]);
-
-  const selectWallet = async (wallet: (typeof wallets)[number]) => {
-    try {
-      await dAppKit.connectWallet({ wallet });
-      setWalletPickerOpen(false);
-      setNotice(`Connected to ${wallet.name}. The next round requires a real ${assetLabel} wager confirmation.`);
-    } catch (error) {
-      setNotice(formatError(error));
-    }
-  };
 
   const disconnect = async () => {
     await dAppKit.disconnectWallet();
@@ -429,7 +428,7 @@ export default function JasonCasino() {
           <div className="relative flex items-center gap-3">
             <span className="hidden text-right sm:block"><span className="mono block text-[8px] text-[#73878b]">Wallet / {casinoConfig.network || 'disabled'}</span><span className="text-xs text-[#d8daeb]">{walletLabel}</span></span>
             {account ? <button type="button" onClick={disconnect} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-disconnect"><X size={14} /> Disconnect</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-connect"><WalletCards size={14} /> Connect Sui</button>}
-            {walletPickerOpen && !account && <div className="absolute right-0 top-12 z-30 w-64 border border-[#67c7ff]/50 bg-[#0b1230] p-3 shadow-2xl"><div className="mb-3 flex items-center justify-between"><span className="mono text-[9px] text-[#67c7ff]">Choose wallet</span><button type="button" onClick={() => setWalletPickerOpen(false)} aria-label="Close wallet picker"><X size={14} /></button></div>{wallets.length ? wallets.map((wallet) => <button key={wallet.name} type="button" onClick={() => void selectWallet(wallet)} className="mb-2 flex w-full items-center justify-between border border-white/10 px-3 py-3 text-left text-xs hover:border-[#ff2dbd]">{wallet.name}<ArrowLeft className="rotate-180 text-[#ff2dbd]" size={14} /></button>) : <p className="text-xs leading-relaxed text-[#9eadaf]">No Sui wallet detected. Install a compatible wallet extension and refresh.</p>}</div>}
+             <ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
           </div>
         </div>
       </header>

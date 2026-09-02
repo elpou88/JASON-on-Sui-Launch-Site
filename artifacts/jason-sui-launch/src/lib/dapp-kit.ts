@@ -9,6 +9,7 @@ const grpcUrls = {
 
 export const dAppKit = createDAppKit({
   networks: ['testnet', 'devnet', 'mainnet'] as const,
+  defaultNetwork: 'mainnet',
   createClient: (network) => new SuiGrpcClient({
     network,
     baseUrl: grpcUrls[network],
