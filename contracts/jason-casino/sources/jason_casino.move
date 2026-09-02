@@ -31,6 +31,7 @@ const BASIS_POINTS: u64 = 10_000;
 const JASON_DECIMALS: u8 = 6;
 const JASON_MIN_BET: u64 = 1_000_000;
 const JASON_MAX_BET: u64 = 10_000_000_000;
+const DEFAULT_JASON_MAX_PAYOUT_BPS: u64 = 500;
 const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4;
 
 /// The shared house object owns the SUI vault and enforces every game rule.
@@ -236,7 +237,7 @@ public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
         vault: balance::zero<SUIPUMP>(),
         min_bet: JASON_MIN_BET,
         max_bet: JASON_MAX_BET,
-        max_payout_bps: 1_960,
+        max_payout_bps: DEFAULT_JASON_MAX_PAYOUT_BPS,
         paused: true,
         round: 0,
     });
@@ -516,41 +517,15 @@ fun resolve_round(
         let first = random::generate_u8_in_range(generator, 0, 9);
         let second = random::generate_u8_in_range(generator, 0, 9);
         let third = random::generate_u8_in_range(generator, 0, 9);
-        let matched = first == second && second == third;
-        let pair = first == second || second == third || first == third;
-        let sequence = (first + 1) % 10 == second && (second + 1) % 10 == third;
-        let payout = if (matched && first == 7) {
-            500
-        } else if (matched) {
-            200
-        } else if (pair) {
-            50
-        } else if (sequence) {
-            33
-        } else {
-            0
-        };
+        let payout = jackpot_payout(first, second, third);
         ((first as u64) * 100 + (second as u64) * 10 + (third as u64), payout > 0, payout)
     } else if (game == GAME_WHEEL) {
         let slot = random::generate_u8_in_range(generator, 0, 11);
-        let payout = if (slot == 0 || slot == 8) {
-            150
-        } else if (slot == 2) {
-            175
-        } else if (slot == 4) {
-            200
-        } else if (slot == 6) {
-            300
-        } else if (slot == 10) {
-            500
-        } else {
-            0
-        };
+        let payout = wheel_payout(slot);
         (slot as u64, payout > 0, payout)
     } else {
         let roll = random::generate_u8_in_range(generator, 1, 100);
-        let chance = if (above) { 100 - target } else { target };
-        let payout = 9_800 / (chance as u64);
+        let payout = dice_payout(target, above);
         let won = if (above) { roll > target } else { roll <= target };
         (roll as u64, won, payout)
     }
@@ -558,45 +533,65 @@ fun resolve_round(
 
 #[test]
 fun test_wheel_payouts() {
-    assert!(wheel_payout_for_test(10) == 500, 0);
-    assert!(wheel_payout_for_test(11) == 0, 1);
+    assert!(wheel_payout(0) == 150, 0);
+    assert!(wheel_payout(1) == 0, 1);
+    assert!(wheel_payout(2) == 175, 2);
+    assert!(wheel_payout(3) == 0, 3);
+    assert!(wheel_payout(4) == 200, 4);
+    assert!(wheel_payout(5) == 0, 5);
+    assert!(wheel_payout(6) == 300, 6);
+    assert!(wheel_payout(7) == 0, 7);
+    assert!(wheel_payout(8) == 150, 8);
+    assert!(wheel_payout(9) == 0, 9);
+    assert!(wheel_payout(10) == 500, 10);
+    assert!(wheel_payout(11) == 0, 11);
 }
 
 #[test]
 fun test_dice_probability_bound() {
-    assert!(dice_payout_for_test(50, false) == 196, 2);
-    assert!(dice_payout_for_test(50, true) == 196, 3);
-    assert!(dice_payout_for_test(5, false) == 1_960, 4);
-    assert!(dice_payout_for_test(5, true) == 103, 5);
-    assert!(dice_payout_for_test(95, false) == 103, 6);
-    assert!(dice_payout_for_test(95, true) == 1_960, 7);
+    assert!(dice_payout(50, false) == 196, 12);
+    assert!(dice_payout(50, true) == 196, 13);
+    assert!(dice_payout(5, false) == 1_960, 14);
+    assert!(dice_payout(5, true) == 103, 15);
+    assert!(dice_payout(95, false) == 103, 16);
+    assert!(dice_payout(95, true) == 1_960, 17);
 }
 
 #[test]
 fun test_jackpot_payouts() {
-    assert!(jackpot_payout_for_test(7, 7, 7) == 500, 8);
-    assert!(jackpot_payout_for_test(4, 4, 4) == 200, 9);
-    assert!(jackpot_payout_for_test(4, 4, 9) == 50, 10);
-    assert!(jackpot_payout_for_test(1, 2, 3) == 33, 11);
-    assert!(jackpot_payout_for_test(1, 2, 4) == 0, 12);
+    assert!(jackpot_payout(7, 7, 7) == 500, 18);
+    assert!(jackpot_payout(4, 4, 4) == 200, 19);
+    assert!(jackpot_payout(4, 4, 9) == 50, 20);
+    assert!(jackpot_payout(1, 2, 3) == 33, 21);
+    assert!(jackpot_payout(9, 0, 1) == 33, 22);
+    assert!(jackpot_payout(1, 2, 4) == 0, 23);
 }
 
 #[test]
 fun test_revenue_fee_rounding() {
-    assert!(revenue_fee_for_test(1_000_000) == 25_000, 13);
-    assert!(revenue_fee_for_test(1_234_567) == 30_864, 14);
+    assert!(revenue_fee_for_test(1_000_000) == 25_000, 24);
+    assert!(revenue_fee_for_test(1_234_567) == 30_864, 25);
 }
 
 #[test]
 fun test_worst_case_liquidity_math() {
-    assert!(worst_case_payout_bps(GAME_JACKPOT, 0, false, 1_960) == 500, 15);
-    assert!(worst_case_payout_bps(GAME_WHEEL, 0, false, 1_960) == 500, 16);
-    assert!(worst_case_payout_bps(GAME_DICE, 50, false, 1_960) == 196, 17);
-    assert!(worst_case_payout_bps(GAME_DICE, 5, false, 1_960) == 1_960, 18);
-    assert!(worst_case_payout_bps(GAME_DICE, 95, true, 1_960) == 1_960, 19);
+    assert!(worst_case_payout_bps(GAME_JACKPOT, 0, false, 500) == 500, 26);
+    assert!(worst_case_payout_bps(GAME_WHEEL, 0, false, 500) == 500, 27);
+    assert!(worst_case_payout_bps(GAME_DICE, 50, false, 500) == 196, 28);
+    assert!(worst_case_payout_bps(GAME_DICE, 5, false, 500) == 500, 29);
+    assert!(worst_case_payout_bps(GAME_DICE, 95, true, 500) == 500, 30);
 }
 
-fun wheel_payout_for_test(slot: u8): u64 {
+#[test]
+fun test_five_x_cap_is_allowed_for_all_games() {
+    assert!(DEFAULT_JASON_MAX_PAYOUT_BPS == 500, 31);
+    assert!(MAX_ALLOWED_PAYOUT_BPS >= 500, 32);
+    assert!(wheel_payout(10) == 500, 33);
+    assert!(jackpot_payout(7, 7, 7) == 500, 34);
+    assert!(worst_case_payout_bps(GAME_DICE, 5, false, DEFAULT_JASON_MAX_PAYOUT_BPS) == 500, 35);
+}
+
+fun wheel_payout(slot: u8): u64 {
     if (slot == 0 || slot == 8) {
         150
     } else if (slot == 2) {
@@ -612,12 +607,12 @@ fun wheel_payout_for_test(slot: u8): u64 {
     }
 }
 
-fun dice_payout_for_test(target: u8, above: bool): u64 {
+fun dice_payout(target: u8, above: bool): u64 {
     let chance = if (above) { 100 - target } else { target };
     9_800 / (chance as u64)
 }
 
-fun jackpot_payout_for_test(first: u8, second: u8, third: u8): u64 {
+fun jackpot_payout(first: u8, second: u8, third: u8): u64 {
     let matched = first == second && second == third;
     let pair = first == second || second == third || first == third;
     let sequence = (first + 1) % 10 == second && (second + 1) % 10 == third;

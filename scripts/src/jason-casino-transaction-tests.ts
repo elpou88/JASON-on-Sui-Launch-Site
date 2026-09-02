@@ -125,6 +125,13 @@ test('dice payout reserve rejects invalid targets before transaction constructio
   assert.throws(() => worstCasePayoutPercent('dice', 96, true, 1960n));
 });
 
+test('a 500% House cap covers the maximum advertised payout in every game', () => {
+  assert.equal(worstCasePayoutPercent('jackpot', 0, false, 500n), 500n);
+  assert.equal(worstCasePayoutPercent('wheel', 0, false, 500n), 500n);
+  assert.equal(worstCasePayoutPercent('dice', 5, false, 500n), 500n);
+  assert.equal(requiredLiquidityMist(10_000_000_000n, 500n), 50_250_000_000n);
+});
+
 function liveTest(name: string, handler: () => Promise<void>) {
   test(name, { skip: !LIVE }, handler);
 }
