@@ -29,6 +29,7 @@ type GameId = 'jackpot' | 'wheel' | 'dice';
 type WagerAsset = 'sui' | 'jason';
 type SubmittedRound = { game: string; digest: string };
 type PlaySettlement = {
+  digest: string;
   game: GameId;
   asset: WagerAsset;
   stake: bigint;
@@ -529,7 +530,7 @@ export default function JasonCasino() {
       }
       if (activeGame === 'dice') setDiceOutcome(confirmedOutcome);
       const revenueFee = parsedStake * 250n / 10_000n;
-      setLastSettlement({ game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won });
+      setLastSettlement({ digest, game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won });
       setWinCelebrationOpen(won);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
       let databaseNotice = '';
@@ -665,7 +666,8 @@ export default function JasonCasino() {
                     <span className="text-right text-[#b4bdbe]">Wallet net change <strong className={`ml-1 ${lastSettlement.payout >= lastSettlement.stake ? 'text-[#ddff3f]' : 'text-[#ff8e8e]'}`}>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
                     <span className="text-[#b4bdbe]">Revenue fee (house) <strong className="ml-1 text-[#ffdf5d]">+{formatTokenAmount(lastSettlement.fee, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
                  </div>
-                  <p className="mono mt-3 border-t border-white/10 pt-3 text-[8px] leading-relaxed text-[#73878b]">Wallet activity may show only the net change: gross House return minus the verified stake. Transaction details contain both sides; the revenue fee is a separate House transfer.</p>
+                  <p className="mono mt-3 border-t border-white/10 pt-3 text-[8px] leading-relaxed text-[#73878b]">Explorer balance changes may show only the net result. Check Events → PlayEvent for the exact stake and gross payout.</p>
+                  <a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer" className="mono mt-3 inline-flex text-[9px] text-[#67c7ff] underline decoration-[#67c7ff]/40 underline-offset-4 hover:text-[#ddff3f]">Open transaction details →</a>
                </div>}
               <div className="mt-6 border-t border-white/10 pt-5"><span className="mono text-[9px] text-[#73878b]">Submitted this session</span><div className="mt-3 space-y-2">{submittedRounds.length ? submittedRounds.map((entry) => <a key={entry.digest} href={`https://suivision.xyz/txblock/${entry.digest}`} target="_blank" rel="noreferrer" className="block truncate border border-white/10 bg-white/[.02] px-3 py-2 text-[10px] text-[#67c7ff] hover:text-[#ddff3f]">{entry.game} / {entry.digest}</a>) : <p className="mt-3 text-[10px] text-[#73878b]">No signed rounds in this session.</p>}</div></div>
             </aside>
