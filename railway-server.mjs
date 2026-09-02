@@ -820,6 +820,9 @@ const server = createServer(async (request, response) => {
   if (await handleAdminApi(request, response, requestPath)) {
     return;
   }
+  if (await handleCasinoApi(request, response, requestPath)) {
+    return;
+  }
   if (requestPath === "/api/scam-cases") {
     await handleScamCasesApi(request, response);
     return;
