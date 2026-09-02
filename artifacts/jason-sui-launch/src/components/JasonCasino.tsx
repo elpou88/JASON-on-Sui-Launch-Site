@@ -31,6 +31,7 @@ type SubmittedRound = { game: string; digest: string };
 type PlaySettlement = {
   game: GameId;
   asset: WagerAsset;
+  stake: bigint;
   outcome: number;
   payout: bigint;
   won: boolean;
@@ -53,6 +54,8 @@ type HouseStatus = ValidatedHouse & {
 
 const casinoConfig = loadCasinoConfig();
 const mistPerSui = 1_000_000_000n;
+const wheelSpinDurationMs = 2_400;
+const wheelSettleDurationMs = 1_900;
 const jasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const suiPlayPaused = true;
 const gameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices }> = [
@@ -419,10 +422,6 @@ export default function JasonCasino() {
 
     setIsSubmitting(true);
     if (activeGame === 'jackpot') startSlotSpin();
-    if (activeGame === 'wheel') {
-      setWheelSpinning(true);
-      setWheelRotation((current) => current + 1440 + Math.floor(Math.random() * 360));
-    }
     if (activeGame === 'dice') setDiceOutcome(null);
     setLastSettlement(null);
     setWinCelebrationOpen(false);
@@ -460,6 +459,11 @@ export default function JasonCasino() {
         throw new Error(failed?.status.error?.message || 'Sui rejected the transaction.');
       }
       const digest = result.Transaction.digest;
+      if (activeGame === 'wheel') {
+        setWheelSpinning(true);
+        setWheelRotation((current) => current + 2160 + Math.floor(Math.random() * 360));
+        setNotice(`Wallet approved. Roulette is spinning while the on-chain result settles.`);
+      }
       let confirmedOutcome: number | null = null;
       const confirmationResult = await dAppKit.getClient(network).waitForTransaction({
         digest,
@@ -473,6 +477,7 @@ export default function JasonCasino() {
       const playData = eventJson(playEvent);
       const eventGame = playData ? Number(playData.game) : NaN;
       const parsedOutcome = playData ? Number(playData.outcome) : NaN;
+      const parsedStake = playData ? parseEventBigInt(playData.stake) : null;
       const parsedPayout = playData ? parseEventBigInt(playData.payout) : null;
       const chainRound = playData ? parseEventBigInt(playData.round) : null;
       const won = playData?.won === true || playData?.won === 'true';
@@ -485,6 +490,8 @@ export default function JasonCasino() {
         eventGame !== gameCode(activeGame)
         || !Number.isInteger(parsedOutcome)
         || !outcomeInRange
+        || parsedStake === null
+        || parsedStake !== tokenStake
         || parsedPayout === null
         || (playData?.won !== true && playData?.won !== false && playData?.won !== 'true' && playData?.won !== 'false')
         || won !== (parsedPayout > 0n)
@@ -492,13 +499,13 @@ export default function JasonCasino() {
         throw new Error(`Transaction ${digest} confirmed, but the ${activeOption.label} settlement event was missing or malformed. Verify the digest before playing again.`);
       }
       confirmedOutcome = parsedOutcome;
-      setLastSettlement({ game: activeGame, asset, outcome: parsedOutcome, payout: parsedPayout, won });
-      setWinCelebrationOpen(won);
       if (activeGame === 'jackpot') {
         const confirmedSlotSymbols = confirmedOutcome === null ? null : String(confirmedOutcome).padStart(3, '0').slice(-3).split('');
         stopSlotSpin(confirmedSlotSymbols || ['?', '?', '?']);
       }
       if (activeGame === 'wheel') {
+        setNotice(`Round confirmed. Roulette is settling the on-chain result...`);
+        await new Promise((resolve) => window.setTimeout(resolve, wheelSpinDurationMs));
         setWheelSpinning(false);
         if (confirmedOutcome !== null) {
           setWheelRotation((current) => {
@@ -507,8 +514,11 @@ export default function JasonCasino() {
             return current + 1440 + targetDegrees;
           });
         }
+        await new Promise((resolve) => window.setTimeout(resolve, wheelSettleDurationMs));
       }
       if (activeGame === 'dice') setDiceOutcome(confirmedOutcome);
+      setLastSettlement({ game: activeGame, asset, stake: parsedStake, outcome: parsedOutcome, payout: parsedPayout, won });
+      setWinCelebrationOpen(won);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
       let databaseNotice = '';
       setCasinoSaveStatus('saving');
@@ -539,7 +549,9 @@ export default function JasonCasino() {
         setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled round could not be saved.');
         databaseNotice = ' The transaction is confirmed on-chain, but database sync needs attention.';
       }
-      setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `Payout sent: ${formatTokenAmount(parsedPayout, assetIsJason ? 6 : 9, 6)} ${assetLabel}.` : 'No payout on this round.'}${databaseNotice}`);
+      const grossPayoutLabel = formatTokenAmount(parsedPayout, assetIsJason ? 6 : 9, 6);
+      const netProfitLabel = formatTokenAmount(parsedPayout > tokenStake ? parsedPayout - tokenStake : 0n, assetIsJason ? 6 : 9, 6);
+      setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `Gross payout sent: ${grossPayoutLabel} ${assetLabel}. Net profit after the ${formatTokenAmount(tokenStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: +${netProfitLabel} ${assetLabel}.` : 'No payout on this round.'}${databaseNotice}`);
       setWagerConfirmed(false);
       await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
     } catch (error) {
@@ -560,7 +572,8 @@ export default function JasonCasino() {
           <div className="relative z-10">
             <div className="casino-payout-art-wrap">
               <img id="casino-payout-title" className="casino-payout-art" src={`${import.meta.env.BASE_URL}cash-out-art.png`} alt="Winner verified Jason cash-out artwork" draggable="false" />
-              <strong className="casino-payout-art-amount" aria-label={`Winning payout ${formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}>+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong>
+              <strong className="casino-payout-art-amount" aria-label={`Gross winning payout ${formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}>+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong>
+              <span className="casino-payout-art-caption">GROSS PAYOUT / STAKE + WINNINGS</span>
             </div>
           </div>
         </div>
@@ -629,7 +642,8 @@ export default function JasonCasino() {
                  </div>
                  <div className="mt-3 grid grid-cols-2 gap-3 text-[10px]">
                    <span className="text-[#b4bdbe]">On-chain outcome <strong className="ml-1 text-[#f7f8ff]">{lastSettlement.outcome}</strong></span>
-                   <span className="text-right text-[#b4bdbe]">Payout sent <strong className="ml-1 text-[#f7f8ff]">{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
+                    <span className="text-right text-[#b4bdbe]">Gross payout sent <strong className="ml-1 text-[#f7f8ff]">{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
+                    <span className="text-[#b4bdbe]">Net profit <strong className="ml-1 text-[#ddff3f]">+{formatTokenAmount(lastSettlement.payout > lastSettlement.stake ? lastSettlement.payout - lastSettlement.stake : 0n, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
                  </div>
                </div>}
               <div className="mt-6 border-t border-white/10 pt-5"><span className="mono text-[9px] text-[#73878b]">Submitted this session</span><div className="mt-3 space-y-2">{submittedRounds.length ? submittedRounds.map((entry) => <a key={entry.digest} href={`https://suivision.xyz/txblock/${entry.digest}`} target="_blank" rel="noreferrer" className="block truncate border border-white/10 bg-white/[.02] px-3 py-2 text-[10px] text-[#67c7ff] hover:text-[#ddff3f]">{entry.game} / {entry.digest}</a>) : <p className="mt-3 text-[10px] text-[#73878b]">No signed rounds in this session.</p>}</div></div>

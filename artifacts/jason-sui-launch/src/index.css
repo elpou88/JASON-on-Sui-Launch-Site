@@ -1585,6 +1585,19 @@ mysten-dapp-kit-connect-modal {
   font-size: .28em;
   letter-spacing: .12em;
 }
+.casino-payout-art-caption {
+  position: absolute;
+  top: 80%;
+  left: 10.5%;
+  width: 48%;
+  color: #ddff3f;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: clamp(.42rem, 1vw, .62rem);
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1.1;
+  text-align: center;
+}
 .casino-payout-card::before {
   content: "";
   position: absolute;
