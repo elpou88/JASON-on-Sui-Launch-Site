@@ -8,7 +8,6 @@ import {
   RefreshCw,
   ShieldAlert,
   Sparkles,
-  Trophy,
   WalletCards,
   X,
   Zap,
@@ -366,14 +365,6 @@ export default function JasonCasino() {
       return;
     }
 
-    const confirmation = window.confirm(
-      `Confirm real ${assetLabel} wager\n\nStake: ${formatTokenAmount(tokenStake, assetDecimals)} ${assetLabel}\nNetwork: ${casinoConfig.network}\nHouse fee: 2.5%\nWorst-case payout reserve: ${formatTokenAmount(currentWagerReserve, assetDecimals)} ${assetLabel}\n\nYour wallet will be asked to sign this transaction.`,
-    );
-    if (!confirmation) {
-      setNotice('Wager cancelled. No wallet signature was requested.');
-      return;
-    }
-
     setIsSubmitting(true);
     if (activeGame === 'jackpot') startSlotSpin();
     if (activeGame === 'wheel') {
@@ -485,21 +476,10 @@ export default function JasonCasino() {
           <div className="casino-payout-grid" />
           <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
           <div className="relative z-10">
-            <div className="flex items-center justify-between gap-4">
-              <span className="casino-payout-stamp mono">WINNER / VERIFIED</span>
-              <Trophy className="casino-payout-trophy" size={30} aria-hidden="true" />
+            <div className="casino-payout-art-wrap">
+              <img id="casino-payout-title" className="casino-payout-art" src={`${import.meta.env.BASE_URL}cash-out-art.png`} alt="Winner verified Jason cash-out artwork" draggable="false" />
+              <strong className="casino-payout-art-amount" aria-label={`Winning payout ${formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}>+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong>
             </div>
-            <p className="mono mt-10 text-[10px] tracking-[.28em] text-[#67c7ff]">ON-CHAIN PAYOUT CLEARED</p>
-            <h2 id="casino-payout-title" className="display mt-2 text-6xl leading-[.82] text-[#f7f8ff] sm:text-8xl">YOU<br /><span className="text-[#ddff3f]">CASHED OUT.</span></h2>
-            <div className="casino-payout-amount mt-8">
-              <span className="mono text-[10px] text-[#73878b]">FUNDS SENT TO YOUR CONNECTED WALLET</span>
-              <strong className="display mt-2 block text-5xl leading-none text-[#ddff3f] sm:text-6xl">+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small className="mono text-lg text-[#f7f8ff]">{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong>
-            </div>
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
-              <span className="mono text-[9px] text-[#b4bdbe]">{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'} / OUTCOME {lastSettlement.outcome}</span>
-              <span className="mono text-[9px] text-[#ddff3f]"><Check size={13} className="mr-1 inline" /> PLAY EVENT CONFIRMED</span>
-            </div>
-            <button type="button" className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]" onClick={() => setWinCelebrationOpen(false)}>Keep playing <Zap size={16} /></button>
           </div>
         </div>
       </div>}
