@@ -44,3 +44,18 @@ export const scamCaseTable = pgTable("scam_cases", {
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull(),
   scanCount: integer("scan_count").notNull().default(1),
 });
+
+export const casinoRoundTable = pgTable("casino_rounds", {
+  digest: text("digest").primaryKey(),
+  playerAddress: text("player_address").notNull(),
+  network: text("network").notNull(),
+  packageId: text("package_id").notNull(),
+  game: text("game").notNull(),
+  asset: text("asset").notNull(),
+  outcome: integer("outcome").notNull(),
+  stake: text("stake").notNull(),
+  payout: text("payout").notNull().default("0"),
+  won: integer("won").notNull().default(0),
+  chainRound: text("chain_round"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+});

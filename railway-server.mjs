@@ -5,6 +5,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAdminPassword } from "./admin-auth.mjs";
 import { ensureDatabaseSchema } from "./db-store.mjs";
+import { handleCasinoApi } from "./casino-store.mjs";
 import { createManualNewsId, loadManualNews, saveManualNews } from "./manual-news-store.mjs";
 import { loadScamCasesForCrew, upsertScamCase } from "./scam-case-store.mjs";
 import { getCrew, joinCrew, publicCrewSummary, recordCrewProof } from "./crew-store.mjs";

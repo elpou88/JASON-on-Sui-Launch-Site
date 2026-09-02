@@ -1,0 +1,164 @@
+import { ensureDatabaseSchema, getDatabasePool } from "./db-store.mjs";
+
+const networkPattern = /^(mainnet|testnet|devnet)$/;
+const addressPattern = /^0x[0-9a-f]{1,64}$/i;
+const amountPattern = /^\d{1,40}$/;
+const digestPattern = /^[A-Za-z0-9+/=_-]{16,120}$/;
+const gameIds = new Set(["jackpot", "wheel", "dice"]);
+const assets = new Set(["SUI", "JASON"]);
+
+function sendJson(response, status, payload) {
+  const body = JSON.stringify(payload);
+  response.writeHead(status, {
+    "Cache-Control": "no-store",
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+  });
+  response.end(body);
+}
+
+function readJson(request) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => {
+      body += chunk;
+      if (body.length > 100_000) {
+        reject(new Error("Request body is too large."));
+        request.destroy();
+      }
+    });
+    request.on("end", () => {
+      try {
+        resolve(JSON.parse(body || "{}"));
+      } catch {
+        reject(new Error("Request body must be valid JSON."));
+      }
+    });
+    request.on("error", reject);
+  });
+}
+
+function normalizeRound(payload) {
+  const round = {
+    digest: typeof payload.digest === "string" ? payload.digest.trim() : "",
+    playerAddress: typeof payload.playerAddress === "string" ? payload.playerAddress.trim().toLowerCase() : "",
+    network: typeof payload.network === "string" ? payload.network.trim().toLowerCase() : "",
+    packageId: typeof payload.packageId === "string" ? payload.packageId.trim().toLowerCase() : "",
+    game: typeof payload.game === "string" ? payload.game.trim().toLowerCase() : "",
+    asset: typeof payload.asset === "string" ? payload.asset.trim().toUpperCase() : "",
+    outcome: Number.isInteger(payload.outcome) ? payload.outcome : Number(payload.outcome),
+    stake: typeof payload.stake === "string" ? payload.stake.trim() : String(payload.stake ?? ""),
+    payout: typeof payload.payout === "string" ? payload.payout.trim() : String(payload.payout ?? ""),
+    won: payload.won === true,
+    round: typeof payload.round === "string" ? payload.round.trim() : String(payload.round ?? ""),
+  };
+
+  if (!digestPattern.test(round.digest)) throw new Error("A valid transaction digest is required.");
+  if (!addressPattern.test(round.playerAddress)) throw new Error("A valid public Sui address is required.");
+  if (!networkPattern.test(round.network)) throw new Error("The casino network is invalid.");
+  if (!addressPattern.test(round.packageId)) throw new Error("A valid casino package ID is required.");
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+  if (!assets.has(round.asset)) throw new Error("The wager asset is invalid.");
+  if (!Number.isInteger(round.outcome) || round.outcome < 0 || round.outcome > 99_999) throw new Error("The casino outcome is invalid.");
+  if (!amountPattern.test(round.stake) || !amountPattern.test(round.payout)) throw new Error("Stake and payout must be non-negative integer amounts.");
+  if (!round.stake || BigInt(round.stake) <= 0n) throw new Error("The stake must be greater than zero.");
+  if (BigInt(round.payout) > 0n && !round.won) throw new Error("A payout can only be recorded for a winning round.");
+  if (round.won && BigInt(round.payout) <= 0n) throw new Error("A winning round must include a positive payout.");
+  if (round.round && !/^\d{1,40}$/.test(round.round)) throw new Error("The casino round number is invalid.");
+  return round;
+}
+
+export async function recordCasinoRound(payload) {
+  const round = normalizeRound(payload);
+  await ensureDatabaseSchema();
+  const result = await getDatabasePool().query(
+    `INSERT INTO casino_rounds
+      (digest, player_address, network, package_id, game, asset, outcome, stake, payout, won, chain_round, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9::numeric, $10, NULLIF($11, '')::numeric, NOW())
+     ON CONFLICT (digest) DO NOTHING
+     RETURNING digest`,
+    [
+      round.digest,
+      round.playerAddress,
+      round.network,
+      round.packageId,
+      round.game,
+      round.asset,
+      round.outcome,
+      round.stake,
+      round.payout,
+      round.won,
+      round.round,
+    ],
+  );
+  return { recorded: result.rowCount > 0, digest: round.digest };
+}
+
+export async function loadCasinoLeaderboard({ network, asset, limit = 50 } = {}) {
+  const normalizedNetwork = typeof network === "string" && networkPattern.test(network) ? network : "testnet";
+  const normalizedAsset = typeof asset === "string" && assets.has(asset.toUpperCase()) ? asset.toUpperCase() : "SUI";
+  await ensureDatabaseSchema();
+  const result = await getDatabasePool().query(
+    `SELECT
+       player_address,
+       COUNT(*)::int AS games_played,
+       COUNT(*) FILTER (WHERE won)::int AS wins,
+       COALESCE(SUM(stake), 0)::text AS total_staked,
+       COALESCE(SUM(payout), 0)::text AS total_payout,
+       COALESCE(MAX(payout), 0)::text AS best_payout,
+       MAX(created_at) AS last_played_at
+     FROM casino_rounds
+     WHERE network = $1 AND asset = $2
+     GROUP BY player_address
+     ORDER BY total_payout::numeric DESC, wins DESC, games_played ASC, last_played_at ASC
+     LIMIT $3`,
+    [normalizedNetwork, normalizedAsset, Math.min(Math.max(Number(limit) || 50, 1), 100)],
+  );
+  return {
+    network: normalizedNetwork,
+    asset: normalizedAsset,
+    entries: result.rows.map((row, index) => ({
+      rank: index + 1,
+      playerAddress: row.player_address,
+      gamesPlayed: Number(row.games_played),
+      wins: Number(row.wins),
+      winRate: row.games_played ? Math.round((Number(row.wins) / Number(row.games_played)) * 100) : 0,
+      totalStaked: String(row.total_staked),
+      totalPayout: String(row.total_payout),
+      bestPayout: String(row.best_payout),
+      lastPlayedAt: row.last_played_at instanceof Date ? row.last_played_at.toISOString() : row.last_played_at,
+    })),
+  };
+}
+
+export async function handleCasinoApi(request, response, requestPath) {
+  if (requestPath === "/api/casino/leaderboard") {
+    if (request.method !== "GET") {
+      response.writeHead(405, { Allow: "GET" });
+      response.end("Method Not Allowed");
+      return true;
+    }
+    const url = new URL(request.url || requestPath, "http://localhost");
+    const payload = await loadCasinoLeaderboard({
+      network: url.searchParams.get("network") || "testnet",
+      asset: url.searchParams.get("asset") || "SUI",
+      limit: url.searchParams.get("limit") || 50,
+    });
+    sendJson(response, 200, payload);
+    return true;
+  }
+
+  if (requestPath === "/api/casino/rounds") {
+    if (request.method !== "POST") {
+      response.writeHead(405, { Allow: "POST" });
+      response.end("Method Not Allowed");
+      return true;
+    }
+    const payload = await readJson(request);
+    sendJson(response, 201, await recordCasinoRound(payload));
+    return true;
+  }
+
+  return false;
+}

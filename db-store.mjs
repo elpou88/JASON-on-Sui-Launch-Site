@@ -72,9 +72,26 @@ export async function ensureDatabaseSchema() {
         scan_count INTEGER NOT NULL DEFAULT 1
       );
 
+      CREATE TABLE IF NOT EXISTS casino_rounds (
+        digest TEXT PRIMARY KEY,
+        player_address TEXT NOT NULL,
+        network TEXT NOT NULL,
+        package_id TEXT NOT NULL,
+        game TEXT NOT NULL,
+        asset TEXT NOT NULL,
+        outcome INTEGER NOT NULL,
+        stake NUMERIC(40, 0) NOT NULL,
+        payout NUMERIC(40, 0) NOT NULL DEFAULT 0,
+        won BOOLEAN NOT NULL DEFAULT FALSE,
+        chain_round NUMERIC(40, 0),
+        created_at TIMESTAMPTZ NOT NULL
+      );
+
       CREATE INDEX IF NOT EXISTS scam_cases_crew_id_idx ON scam_cases (crew_id);
       CREATE INDEX IF NOT EXISTS scam_cases_last_seen_at_idx ON scam_cases (last_seen_at DESC);
       CREATE INDEX IF NOT EXISTS manual_news_created_at_idx ON manual_news (created_at DESC);
+      CREATE INDEX IF NOT EXISTS casino_rounds_leaderboard_idx
+        ON casino_rounds (network, asset, player_address, payout DESC);
     `).then(() => undefined).catch((error) => {
       schemaReady = undefined;
       throw error;
