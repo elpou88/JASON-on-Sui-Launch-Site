@@ -111,7 +111,7 @@ export async function loadCasinoLeaderboard({ network, asset, limit = 50 } = {})
      FROM casino_rounds
      WHERE network = $1 AND asset = $2
      GROUP BY player_address
-     ORDER BY total_payout::numeric DESC, wins DESC, games_played ASC, last_played_at ASC
+     ORDER BY COALESCE(SUM(payout), 0) DESC, COUNT(*) FILTER (WHERE won) DESC, COUNT(*) ASC, MAX(created_at) DESC
      LIMIT $3`,
     [normalizedNetwork, normalizedAsset, Math.min(Math.max(Number(limit) || 50, 1), 100)],
   );

@@ -10,6 +10,7 @@ import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAd
 import { createManualNewsId, loadManualNews, saveManualNews } from '../../manual-news-store.mjs';
 import { loadScamCasesForCrew, upsertScamCase } from '../../scam-case-store.mjs';
 import { getCrew, joinCrew, loadCrewRegistry, publicCrewSummary, recordCrewProof } from '../../crew-store.mjs';
+import { handleCasinoApi } from '../../casino-store.mjs';
 import { resolveTwitterPost } from '../../twitter-post.mjs';
 
 const rawPort = process.env.PORT;
@@ -723,6 +724,23 @@ const crewDevApi: Plugin = {
   },
 };
 
+const casinoDevApi: Plugin = {
+  name: 'casino-ledger-api',
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      const requestPath = new URL(request.url || '/', 'http://localhost').pathname;
+      if (!requestPath.startsWith('/api/casino/')) {
+        next();
+        return;
+      }
+      void handleCasinoApi(request, response, requestPath).catch((error) => {
+        console.error('Casino ledger API failed', error);
+        sendJson(response, 500, { error: 'The casino ledger is unavailable.' });
+      });
+    });
+  },
+};
+
 const adminApi: Plugin = {
   name: 'manual-admin-api',
   configureServer(server) {
@@ -808,6 +826,7 @@ export default defineConfig({
     pollinationsDevApi,
     scamCasesDevApi,
     crewDevApi,
+    casinoDevApi,
     xNewsDevApi,
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined

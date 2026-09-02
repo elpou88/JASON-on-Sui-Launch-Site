@@ -35,6 +35,17 @@ type PlaySettlement = {
   payout: bigint;
   won: boolean;
 };
+type CasinoLeaderboardEntry = {
+  rank: number;
+  playerAddress: string;
+  gamesPlayed: number;
+  wins: number;
+  winRate: number;
+  totalStaked: string;
+  totalPayout: string;
+  bestPayout: string;
+  lastPlayedAt: string;
+};
 type HouseStatus = ValidatedHouse & {
   checkedNetwork: string;
   checkedAt: Date;
@@ -107,6 +118,14 @@ function formatTokenAmount(amount: bigint, tokenDecimals: number, displayDecimal
   return `${whole.toString()}.${fraction}`;
 }
 
+function formatStoredTokenAmount(value: string, tokenDecimals: number, displayDecimals = 4) {
+  try {
+    return formatTokenAmount(BigInt(value), tokenDecimals, displayDecimals);
+  } catch {
+    return '—';
+  }
+}
+
 function formatError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   const normalized = message.toLowerCase();
@@ -174,6 +193,10 @@ export default function JasonCasino() {
   const [slotSymbols, setSlotSymbols] = useState(['7', '7', '7']);
   const [slotSpinning, setSlotSpinning] = useState(false);
   const [wagerConfirmed, setWagerConfirmed] = useState(false);
+  const [casinoLeaderboard, setCasinoLeaderboard] = useState<CasinoLeaderboardEntry[]>([]);
+  const [casinoLeaderboardLoading, setCasinoLeaderboardLoading] = useState(true);
+  const [casinoLeaderboardError, setCasinoLeaderboardError] = useState<string | null>(null);
+  const [casinoSaveStatus, setCasinoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const walletModalRef = useRef<HTMLElement | null>(null);
   const slotTimer = useRef<number | null>(null);
 
@@ -210,6 +233,35 @@ export default function JasonCasino() {
         label: formatTokenAmount(value, assetDecimals, assetIsJason ? 2 : 3),
       }));
   }, [assetIsJason, assetDecimals, houseStatus]);
+
+  const refreshCasinoLeaderboard = async () => {
+    if (!casinoConfig.network) {
+      setCasinoLeaderboard([]);
+      setCasinoLeaderboardLoading(false);
+      setCasinoLeaderboardError('Leaderboard unavailable until the casino network is configured.');
+      return;
+    }
+    setCasinoLeaderboardLoading(true);
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/casino/leaderboard?network=${encodeURIComponent(casinoConfig.network)}&asset=${assetIsJason ? 'JASON' : 'SUI'}`, { cache: 'no-store' });
+      const payload = await response.json() as { entries?: unknown; error?: string };
+      if (!response.ok || !Array.isArray(payload.entries)) {
+        throw new Error(payload.error || 'The saved casino leaderboard is unavailable.');
+      }
+      setCasinoLeaderboard(payload.entries as CasinoLeaderboardEntry[]);
+      setCasinoLeaderboardError(null);
+    } catch (error) {
+      setCasinoLeaderboardError(error instanceof Error ? error.message : 'The saved casino leaderboard is unavailable.');
+    } finally {
+      setCasinoLeaderboardLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshCasinoLeaderboard();
+    const interval = window.setInterval(() => void refreshCasinoLeaderboard(), 15_000);
+    return () => window.clearInterval(interval);
+  }, [asset, casinoConfig.network]);
 
   const stopSlotSpin = (symbols: string[]) => {
     if (slotTimer.current !== null) {
@@ -422,6 +474,7 @@ export default function JasonCasino() {
       const eventGame = playData ? Number(playData.game) : NaN;
       const parsedOutcome = playData ? Number(playData.outcome) : NaN;
       const parsedPayout = playData ? parseEventBigInt(playData.payout) : null;
+      const chainRound = playData ? parseEventBigInt(playData.round) : null;
       const won = playData?.won === true || playData?.won === 'true';
       const outcomeInRange = activeGame === 'jackpot'
         ? parsedOutcome >= 0 && parsedOutcome <= 999
@@ -457,7 +510,36 @@ export default function JasonCasino() {
       }
       if (activeGame === 'dice') setDiceOutcome(confirmedOutcome);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
-      setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `Payout sent: ${formatTokenAmount(parsedPayout, assetIsJason ? 6 : 9, 6)} ${assetLabel}.` : 'No payout on this round.'}`);
+      let databaseNotice = '';
+      setCasinoSaveStatus('saving');
+      try {
+        const saveResponse = await fetch(`${import.meta.env.BASE_URL}api/casino/rounds`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            digest,
+            playerAddress: account.address,
+            network,
+            packageId: casinoConfig.packageId,
+            game: activeGame,
+            asset: assetLabel,
+            outcome: parsedOutcome,
+            stake: tokenStake.toString(),
+            payout: parsedPayout.toString(),
+            won,
+            round: chainRound?.toString() || '',
+          }),
+        });
+        const savePayload = await saveResponse.json() as { error?: string };
+        if (!saveResponse.ok) throw new Error(savePayload.error || 'The settled round could not be saved.');
+        setCasinoSaveStatus('saved');
+        await refreshCasinoLeaderboard();
+      } catch (error) {
+        setCasinoSaveStatus('error');
+        setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled round could not be saved.');
+        databaseNotice = ' The transaction is confirmed on-chain, but database sync needs attention.';
+      }
+      setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `Payout sent: ${formatTokenAmount(parsedPayout, assetIsJason ? 6 : 9, 6)} ${assetLabel}.` : 'No payout on this round.'}${databaseNotice}`);
       setWagerConfirmed(false);
       await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
     } catch (error) {
@@ -552,6 +634,35 @@ export default function JasonCasino() {
                </div>}
               <div className="mt-6 border-t border-white/10 pt-5"><span className="mono text-[9px] text-[#73878b]">Submitted this session</span><div className="mt-3 space-y-2">{submittedRounds.length ? submittedRounds.map((entry) => <a key={entry.digest} href={`https://suivision.xyz/txblock/${entry.digest}`} target="_blank" rel="noreferrer" className="block truncate border border-white/10 bg-white/[.02] px-3 py-2 text-[10px] text-[#67c7ff] hover:text-[#ddff3f]">{entry.game} / {entry.digest}</a>) : <p className="mt-3 text-[10px] text-[#73878b]">No signed rounds in this session.</p>}</div></div>
             </aside>
+          </div>
+
+          <div className="casino-leaderboard mt-6 border border-[#ff2dbd]/25 bg-[#050817]/80 p-5 sm:p-7" data-testid="casino-leaderboard">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <span className="mono text-[9px] text-[#ff2dbd]">ALL THREE GAMES / {assetLabel}</span>
+                <h3 className="display mt-2 text-4xl text-[#f7f8ff]">HOUSE LEADERBOARD</h3>
+                <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#73878b]">Settled rounds saved to the Railway PostgreSQL ledger. Rankings are based on total on-chain payout.</p>
+              </div>
+              <span className={`casino-leaderboard-status mono text-[8px] ${casinoSaveStatus === 'error' || casinoLeaderboardError ? 'text-[#ff806b]' : 'text-[#ddff3f]'}`}>
+                {casinoSaveStatus === 'saving' ? 'SYNCING DATABASE' : casinoSaveStatus === 'saved' ? 'DATABASE SYNCED' : casinoSaveStatus === 'error' ? 'SYNC ERROR' : 'LIVE LEDGER'}
+              </span>
+            </div>
+            {casinoLeaderboardError && <p className="mt-4 border border-[#ff806b]/30 bg-[#ff806b]/[.06] p-3 text-[10px] leading-relaxed text-[#ffb0a3]">{casinoLeaderboardError}</p>}
+            {casinoLeaderboardLoading && !casinoLeaderboard.length && <p className="mt-5 text-xs text-[#73878b]">Reading settled rounds from the database...</p>}
+            {!casinoLeaderboardLoading && !casinoLeaderboardError && !casinoLeaderboard.length && <p className="mt-5 text-xs text-[#73878b]">No settled {assetLabel} rounds have been saved yet.</p>}
+            {casinoLeaderboard.length > 0 && <div className="mt-5 space-y-2">
+              {casinoLeaderboard.map((entry) => <div key={entry.playerAddress} className="casino-leaderboard-row grid gap-3 border border-white/10 bg-white/[.025] p-3 sm:grid-cols-[2.5rem_minmax(0,1fr)_auto] sm:items-center">
+                <span className="casino-leaderboard-rank display text-3xl text-[#67c7ff]">{String(entry.rank).padStart(2, '0')}</span>
+                <div className="min-w-0">
+                  <p className="mono truncate text-[10px] text-[#f7f8ff]">{shortenAddress(entry.playerAddress)}</p>
+                  <p className="mt-1 text-[10px] text-[#73878b]">{entry.wins} win{entry.wins === 1 ? '' : 's'} / {entry.gamesPlayed} games · {entry.winRate}% win rate</p>
+                </div>
+                <div className="text-left sm:text-right">
+                  <p className="display text-2xl text-[#ddff3f]">{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} <span className="mono text-[9px] text-[#f7f8ff]">{assetLabel}</span></p>
+                  <p className="mt-1 text-[9px] text-[#73878b]">Best payout {formatStoredTokenAmount(entry.bestPayout, assetDecimals)} {assetLabel}</p>
+                </div>
+              </div>)}
+            </div>}
           </div>
 
         </div>
