@@ -4,6 +4,7 @@ export type CasinoConfig = {
   network: CasinoNetwork | null;
   packageId: string;
   originalPackageId: string;
+  packageLineage: string[];
   houseId: string;
   jasonHouseId: string;
   revenueConfigId: string;
@@ -24,6 +25,7 @@ export type ValidatedHouse = {
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
 const knownMainnetPackage = '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
+const knownMainnetPreviousPackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
 
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
@@ -31,6 +33,15 @@ function isSuiId(value: string) {
 
 function readId(env: Record<string, unknown>, key: string) {
   return typeof env[key] === 'string' ? env[key].trim() : '';
+}
+
+function readLineage(env: Record<string, unknown>, key: string) {
+  const raw = readId(env, key);
+  return raw ? raw.split(',').map((value) => value.trim()).filter(Boolean) : [];
+}
+
+function uniqueIds(values: string[]) {
+  return [...new Map(values.map((value) => [value.toLowerCase(), value])).values()];
 }
 
 const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env || {};
@@ -47,11 +58,19 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
+  const configuredLineage = readLineage(env, 'VITE_JASON_CASINO_PACKAGE_LINEAGE');
+  const packageLineage = uniqueIds([
+    packageId,
+    originalPackageId,
+    ...(packageId.toLowerCase() === knownMainnetPackage ? [knownMainnetPreviousPackage] : []),
+    ...configuredLineage,
+  ]);
   const missing: string[] = [];
 
   if (!network) missing.push('VITE_JASON_CASINO_NETWORK must be testnet, devnet, or mainnet');
   if (!isSuiId(packageId)) missing.push('VITE_JASON_CASINO_PACKAGE_ID is missing or invalid');
   if (!isSuiId(originalPackageId)) missing.push('VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID is missing or invalid');
+  if (configuredLineage.some((value) => !isSuiId(value))) missing.push('VITE_JASON_CASINO_PACKAGE_LINEAGE contains an invalid package ID');
   if (!isSuiId(houseId)) missing.push('VITE_JASON_CASINO_HOUSE_ID is missing or invalid');
   if (!isSuiId(revenueConfigId)) missing.push('VITE_JASON_CASINO_REVENUE_CONFIG_ID is missing or invalid');
 
@@ -59,6 +78,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     network,
     packageId,
     originalPackageId,
+    packageLineage,
     houseId,
     jasonHouseId,
     revenueConfigId,
@@ -69,14 +89,16 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
 }
 
 export function expectedStructType(
-  config: Pick<CasinoConfig, 'packageId' | 'originalPackageId'>,
+  config: Pick<CasinoConfig, 'packageId' | 'originalPackageId' | 'packageLineage'>,
   structName: 'House' | 'JasonHouse' | 'RevenueConfig',
 ) {
   return (type: string) => {
-    const [packageId, moduleName, name] = type.split('::');
+    const [typePackageId, moduleName, name] = type.split('::');
+    const acceptedPackageIds = config.packageLineage.length
+      ? config.packageLineage
+      : [config.packageId, config.originalPackageId];
     return (
-      (packageId?.toLowerCase() === config.packageId.toLowerCase()
-        || packageId?.toLowerCase() === config.originalPackageId.toLowerCase())
+      acceptedPackageIds.some((acceptedPackageId) => typePackageId?.toLowerCase() === acceptedPackageId.toLowerCase())
       && moduleName === 'casino'
       && name === structName
     );

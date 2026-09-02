@@ -167,10 +167,17 @@ export default function JasonCasino() {
   const bettingBlocked = !activeHouseEnabled || !houseStatus || Boolean(houseError)
     || houseStatus.paused || houseUnderfunded || currentNetwork !== casinoConfig.network;
   const stakePresets = useMemo(() => {
-    if (!houseStatus) return [];
+    if (!houseStatus) {
+      return (assetIsJason ? ['1', '10', '100', '1000'] : ['0.001', '0.01', '0.1', '1'])
+        .map((value) => ({ value, label: value }));
+    }
     const values = [houseStatus.minBet, houseStatus.minBet * 10n, houseStatus.maxBet / 2n, houseStatus.maxBet];
-    return [...new Set(values.filter((value) => value >= houseStatus.minBet && value <= houseStatus.maxBet))];
-  }, [houseStatus]);
+    return [...new Set(values.filter((value) => value >= houseStatus.minBet && value <= houseStatus.maxBet))]
+      .map((value) => ({
+        value: formatTokenAmount(value, assetDecimals, assetDecimals),
+        label: formatTokenAmount(value, assetDecimals, assetIsJason ? 2 : 3),
+      }));
+  }, [assetIsJason, assetDecimals, houseStatus]);
 
   const stopSlotSpin = (symbols: string[]) => {
     if (slotTimer.current !== null) {
@@ -470,9 +477,9 @@ export default function JasonCasino() {
             </div>
 
             <aside className="border-l-0 border-white/10 lg:border-l lg:pl-8"><div className="flex items-center gap-2 text-[#ffdf5d]"><CircleDollarSign size={16} /><span className="mono text-[9px]">SIGN A REAL {assetLabel} WAGER</span></div><p className="mt-4 border border-[#ffdf5d]/30 bg-[#ffdf5d]/[.05] p-3 text-[10px] leading-relaxed text-[#ffdf5d]">The contract requires pre-existing liquidity for this wager’s worst-case payout plus a fixed 2.5% fee. The stake itself is not counted as House reserve.</p>
-              <label className="mt-7 block"><span className="mono text-[9px] text-[#73878b]">Stake amount / live limits</span><div className="mt-2 flex items-center border border-white/15 bg-[#050817]"><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting || !houseStatus} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} className="w-full bg-transparent px-4 py-4 text-xl text-[#f7f8ff] outline-none" /><span className="mono pr-4 text-[9px] text-[#67c7ff]">{assetLabel}</span></div></label>
+              <label className="mt-7 block"><span className="mono text-[9px] text-[#73878b]">Stake amount / {houseStatus ? 'live limits' : 'enter an amount'}</span><div className="mt-2 flex items-center border border-white/15 bg-[#050817]"><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} className="w-full bg-transparent px-4 py-4 text-xl text-[#f7f8ff] outline-none" /><span className="mono pr-4 text-[9px] text-[#67c7ff]">{assetLabel}</span></div></label>
               <div className="mt-3 flex justify-between text-[9px] text-[#73878b]"><span>MIN {houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals) : '—'}</span><span>MAX {houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals) : '—'}</span></div>
-              <div className="mt-4 grid grid-cols-4 gap-2">{stakePresets.map((amount) => <button key={amount.toString()} type="button" disabled={isSubmitting} onClick={() => { setStake(formatTokenAmount(amount, assetDecimals, assetDecimals)); setWagerConfirmed(false); }} className="border border-white/15 px-2 py-2 text-[9px] text-[#9eadaf] transition-colors hover:border-[#ff2dbd] hover:text-[#f7f8ff]">{formatTokenAmount(amount, assetDecimals, assetIsJason ? 2 : 3)}</button>)}</div>
+              <div className="mt-4 grid grid-cols-4 gap-2">{stakePresets.map((preset) => <button key={preset.value} type="button" disabled={isSubmitting} onClick={() => { setStake(preset.value); setWagerConfirmed(false); }} className="border border-white/15 px-2 py-2 text-[9px] text-[#9eadaf] transition-colors hover:border-[#ff2dbd] hover:text-[#f7f8ff]">{preset.label}</button>)}</div>
               {houseStatus && !houseStatus.paused && <label className="mt-6 flex cursor-pointer items-start gap-3 border border-[#67c7ff]/30 bg-[#67c7ff]/[.04] p-3 text-[10px] leading-relaxed text-[#d8daeb]"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} className="mt-0.5 accent-[#ff2dbd]" /><span>I understand this is a real {assetLabel} wager on <strong className="text-[#67c7ff]">{casinoConfig.network || 'an unavailable network'}</strong>. I reviewed the live limits and understand the 2.5% fee.</span></label>}
               <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (houseStatus?.paused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : 'Review & sign'} <Zap size={16} /></button>
               <p className="mt-4 min-h-[58px] text-xs leading-relaxed text-[#ddff3f]" role="status">{notice}</p>

@@ -69,9 +69,11 @@ VITE_JASON_CASINO_JASON_HOUSE_ID=<JASON_HOUSE_ID>
 VITE_JASON_CASINO_REVENUE_CONFIG_ID=<REVENUE_CONFIG_ID>
 # Required when an upgraded object's type uses the original package ID:
 VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<ORIGINAL_PACKAGE_ID>
+# Optional comma-separated intermediate published package IDs from upgrades:
+VITE_JASON_CASINO_PACKAGE_LINEAGE=<OLDER_PUBLISHED_PACKAGE_ID>,<ANOTHER_OLDER_PUBLISHED_PACKAGE_ID>
 ```
 
-The browser validates all three objects through the same network client before enabling play. A RevenueConfig from another package, a package/House lineage mismatch, an invalid network, or missing configuration disables casino play.
+The browser validates all three objects through the same network client before enabling play. It accepts only the current package, the original package, and explicitly configured intermediate published package IDs. A RevenueConfig from another package, an invalid network, or missing configuration disables casino play.
 
 ## Transaction test suite
 

@@ -4,4 +4,5 @@
 - [Pollinations image generation](pollinations-image-generation.md) — Legacy public image generation works for prototypes but is rate-limited; current unified API requires authentication.
 - [Imported artifact registration](imported-artifact-registration.md) — An imported app may have a valid artifact.toml and workflow but still be absent from the artifact registry/presentation pane.
 - [Sui upgrade signing](sui-upgrade-signing.md) — Match the CLI release to Published.toml, verify UpgradeCap ownership, dry-run, then broadcast.
+- [Sui object package lineage](sui-object-package-lineage.md) — Upgraded Move objects may retain an intermediate published package ID; validate against the explicit package lineage, not only current/original IDs.
 - [Sui gRPC consistency](sui-grpc-consistency.md) — Poll mutated object versions before dependent mainnet transactions; reads can lag finalized shared-object state.
