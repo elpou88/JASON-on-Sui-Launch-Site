@@ -1794,7 +1794,7 @@ mysten-dapp-kit-connect-modal {
 .casino-wheel-spin-art {
   position: absolute;
   top: -14%;
-  left: -68%;
+  left: -70.6%;
   width: 194%;
   max-width: none;
   height: auto;
@@ -1901,6 +1901,11 @@ mysten-dapp-kit-connect-modal {
   border: 1px solid rgba(255,45,189,.42);
   background: rgba(5,8,23,.24);
   text-shadow: 0 0 18px rgba(255,223,93,.65);
+}
+.casino-dice-art-target > span:first-child {
+  background: rgba(5,8,23,.94);
+  padding: .14rem .45rem;
+  text-shadow: none;
 }
 .casino-dice-art-target strong {
   color: #ffdf5d;
