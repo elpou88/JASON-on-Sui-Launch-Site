@@ -1924,7 +1924,44 @@ mysten-dapp-kit-connect-modal {
   50% { transform: translate3d(.35%, .25%, 0) rotate(.35deg); }
   75% { transform: translate3d(-.2%, .15%, 0) rotate(-.2deg); }
 }
-.casino-range { accent-color: #ff2dbd; }
+.casino-dice-range-wrap {
+  position: relative;
+}
+.casino-range {
+  position: relative;
+  z-index: 2;
+  accent-color: #ff2dbd;
+}
+.casino-dice-result-marker {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: flex;
+  height: 1.25rem;
+  width: 2px;
+  align-items: flex-start;
+  justify-content: center;
+  background: #ddff3f;
+  box-shadow: 0 0 12px rgba(221, 255, 63, .9);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: casino-dice-result-arrive .7s cubic-bezier(.2, .85, .25, 1.15) both;
+}
+.casino-dice-result-marker span {
+  position: absolute;
+  top: 1.1rem;
+  width: max-content;
+  color: #ddff3f;
+  font-family: 'Space Mono', monospace;
+  font-size: .55rem;
+  letter-spacing: .08em;
+  text-shadow: 0 0 10px rgba(221, 255, 63, .8);
+  white-space: nowrap;
+}
+@keyframes casino-dice-result-arrive {
+  from { opacity: 0; transform: translate(-50%, -50%) scaleY(.25); }
+  to { opacity: 1; transform: translate(-50%, -50%) scaleY(1); }
+}
 .casino-live-dot { white-space: nowrap; }
 .meme-icon-button {
   display: grid;
