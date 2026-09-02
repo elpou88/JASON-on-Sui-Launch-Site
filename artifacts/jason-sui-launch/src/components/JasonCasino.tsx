@@ -8,6 +8,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Trophy,
   WalletCards,
   X,
   Zap,
@@ -28,6 +29,13 @@ import {
 type GameId = 'jackpot' | 'wheel' | 'dice';
 type WagerAsset = 'sui' | 'jason';
 type SubmittedRound = { game: string; digest: string };
+type PlaySettlement = {
+  game: GameId;
+  asset: WagerAsset;
+  outcome: number;
+  payout: bigint;
+  won: boolean;
+};
 type HouseStatus = ValidatedHouse & {
   checkedNetwork: string;
   checkedAt: Date;
@@ -58,6 +66,27 @@ const wheelSegments = [
 
 function shortenAddress(address: string) {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+function gameCode(game: GameId) {
+  return game === 'jackpot' ? 0 : game === 'wheel' ? 1 : 2;
+}
+
+function eventJson(event: unknown) {
+  if (!event || typeof event !== 'object') return null;
+  const value = event as { json?: unknown; parsedJson?: unknown; eventJson?: unknown };
+  const json = value.json ?? value.parsedJson ?? value.eventJson;
+  return json && typeof json === 'object' ? json as Record<string, unknown> : null;
+}
+
+function parseEventBigInt(value: unknown) {
+  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
+  try {
+    const parsed = BigInt(value);
+    return parsed >= 0n ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseTokenAmount(value: string, decimals: number): bigint | null {
@@ -134,6 +163,8 @@ export default function JasonCasino() {
   const [houseStatus, setHouseStatus] = useState<HouseStatus | null>(null);
   const [houseLoading, setHouseLoading] = useState(casinoConfig.enabled);
   const [houseError, setHouseError] = useState<string | null>(null);
+  const [lastSettlement, setLastSettlement] = useState<PlaySettlement | null>(null);
+  const [winCelebrationOpen, setWinCelebrationOpen] = useState(false);
   const [diceLine, setDiceLine] = useState(50);
   const [diceAbove, setDiceAbove] = useState(false);
   const [diceOutcome, setDiceOutcome] = useState<number | null>(null);
@@ -348,6 +379,8 @@ export default function JasonCasino() {
       setWheelRotation((current) => current + 1440 + Math.floor(Math.random() * 360));
     }
     if (activeGame === 'dice') setDiceOutcome(null);
+    setLastSettlement(null);
+    setWinCelebrationOpen(false);
     setNotice(`Build complete. Approve the exact ${assetLabel} transaction in your wallet.`);
     try {
       const tx = new Transaction();
@@ -370,7 +403,7 @@ export default function JasonCasino() {
           tx.object(activeHouseId),
           tx.object(casinoConfig.revenueConfigId),
           tx.object('0x8'),
-          tx.pure.u8(activeGame === 'jackpot' ? 0 : activeGame === 'wheel' ? 1 : 2),
+          tx.pure.u8(gameCode(activeGame)),
           tx.pure.u8(diceLine),
           tx.pure.bool(diceAbove),
           wager,
@@ -387,15 +420,34 @@ export default function JasonCasino() {
         digest,
         include: { events: true },
       });
-      if ('Transaction' in confirmationResult) {
-        const transaction = confirmationResult.Transaction;
-        const playEvent = transaction?.events?.find((event) => event.eventType.endsWith('::PlayEvent'));
-        const outcome = playEvent?.json?.outcome;
-        if (typeof outcome === 'number' || typeof outcome === 'string') {
-          const parsedOutcome = Number(outcome);
-          confirmedOutcome = Number.isFinite(parsedOutcome) ? parsedOutcome : null;
-        }
+      if (!('Transaction' in confirmationResult)) {
+        throw new Error(`Transaction ${digest} was submitted, but its final status could not be read.`);
       }
+      const transaction = confirmationResult.Transaction;
+      const playEvent = transaction?.events?.find((event) => event.eventType.endsWith('::PlayEvent'));
+      const playData = eventJson(playEvent);
+      const eventGame = playData ? Number(playData.game) : NaN;
+      const parsedOutcome = playData ? Number(playData.outcome) : NaN;
+      const parsedPayout = playData ? parseEventBigInt(playData.payout) : null;
+      const won = playData?.won === true || playData?.won === 'true';
+      const outcomeInRange = activeGame === 'jackpot'
+        ? parsedOutcome >= 0 && parsedOutcome <= 999
+        : activeGame === 'wheel'
+          ? parsedOutcome >= 0 && parsedOutcome <= 11
+          : parsedOutcome >= 1 && parsedOutcome <= 100;
+      if (
+        eventGame !== gameCode(activeGame)
+        || !Number.isInteger(parsedOutcome)
+        || !outcomeInRange
+        || parsedPayout === null
+        || (playData?.won !== true && playData?.won !== false && playData?.won !== 'true' && playData?.won !== 'false')
+        || won !== (parsedPayout > 0n)
+      ) {
+        throw new Error(`Transaction ${digest} confirmed, but the ${activeOption.label} settlement event was missing or malformed. Verify the digest before playing again.`);
+      }
+      confirmedOutcome = parsedOutcome;
+      setLastSettlement({ game: activeGame, asset, outcome: parsedOutcome, payout: parsedPayout, won });
+      setWinCelebrationOpen(won);
       if (activeGame === 'jackpot') {
         const confirmedSlotSymbols = confirmedOutcome === null ? null : String(confirmedOutcome).padStart(3, '0').slice(-3).split('');
         stopSlotSpin(confirmedSlotSymbols || ['?', '?', '?']);
@@ -412,7 +464,7 @@ export default function JasonCasino() {
       }
       if (activeGame === 'dice') setDiceOutcome(confirmedOutcome);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
-      setNotice(`Round confirmed on ${casinoConfig.network}. ${assetLabel} result settled from the on-chain PlayEvent.`);
+      setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `Payout sent: ${formatTokenAmount(parsedPayout, assetIsJason ? 6 : 9, 6)} ${assetLabel}.` : 'No payout on this round.'}`);
       setWagerConfirmed(false);
       await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
     } catch (error) {
@@ -426,6 +478,29 @@ export default function JasonCasino() {
 
   return (
     <main className="casino-page min-h-[100dvh] text-[#f7f8ff]">
+      {winCelebrationOpen && lastSettlement?.won && <div className="casino-payout-celebration" role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
+        <div className="casino-payout-card">
+          <div className="casino-payout-grid" />
+          <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
+          <div className="relative z-10">
+            <div className="flex items-center justify-between gap-4">
+              <span className="casino-payout-stamp mono">WINNER / VERIFIED</span>
+              <Trophy className="casino-payout-trophy" size={30} aria-hidden="true" />
+            </div>
+            <p className="mono mt-10 text-[10px] tracking-[.28em] text-[#67c7ff]">ON-CHAIN PAYOUT CLEARED</p>
+            <h2 id="casino-payout-title" className="display mt-2 text-6xl leading-[.82] text-[#f7f8ff] sm:text-8xl">YOU<br /><span className="text-[#ddff3f]">CASHED OUT.</span></h2>
+            <div className="casino-payout-amount mt-8">
+              <span className="mono text-[10px] text-[#73878b]">FUNDS SENT TO YOUR CONNECTED WALLET</span>
+              <strong className="display mt-2 block text-5xl leading-none text-[#ddff3f] sm:text-6xl">+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small className="mono text-lg text-[#f7f8ff]">{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
+              <span className="mono text-[9px] text-[#b4bdbe]">{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'} / OUTCOME {lastSettlement.outcome}</span>
+              <span className="mono text-[9px] text-[#ddff3f]"><Check size={13} className="mr-1 inline" /> PLAY EVENT CONFIRMED</span>
+            </div>
+            <button type="button" className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]" onClick={() => setWinCelebrationOpen(false)}>Keep playing <Zap size={16} /></button>
+          </div>
+        </div>
+      </div>}
       <header className="border-b border-white/10 bg-[#070b20]/90 backdrop-blur-md">
         <div className="section-wrap flex min-h-[76px] items-center justify-between gap-5">
           <a href={import.meta.env.BASE_URL} className="flex items-center gap-3 text-[#f7f8ff]" data-testid="link-casino-home">
@@ -483,6 +558,16 @@ export default function JasonCasino() {
               {houseStatus && !houseStatus.paused && <label className="mt-6 flex cursor-pointer items-start gap-3 border border-[#67c7ff]/30 bg-[#67c7ff]/[.04] p-3 text-[10px] leading-relaxed text-[#d8daeb]"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} className="mt-0.5 accent-[#ff2dbd]" /><span>I understand this is a real {assetLabel} wager on <strong className="text-[#67c7ff]">{casinoConfig.network || 'an unavailable network'}</strong>. I reviewed the live limits and understand the 2.5% fee.</span></label>}
               <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (houseStatus?.paused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : 'Review & sign'} <Zap size={16} /></button>
               <p className="mt-4 min-h-[58px] text-xs leading-relaxed text-[#ddff3f]" role="status">{notice}</p>
+               {lastSettlement && <div className="border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-3" data-testid="status-casino-settlement">
+                 <div className="flex items-center justify-between gap-3">
+                   <span className="mono text-[9px] text-[#ddff3f]">{lastSettlement.won ? 'WIN SETTLED' : 'ROUND SETTLED'}</span>
+                   <span className="mono text-[8px] text-[#73878b]">{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'}</span>
+                 </div>
+                 <div className="mt-3 grid grid-cols-2 gap-3 text-[10px]">
+                   <span className="text-[#b4bdbe]">On-chain outcome <strong className="ml-1 text-[#f7f8ff]">{lastSettlement.outcome}</strong></span>
+                   <span className="text-right text-[#b4bdbe]">Payout sent <strong className="ml-1 text-[#f7f8ff]">{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
+                 </div>
+               </div>}
               {currentWagerReserve !== null && houseStatus && <p className="text-[10px] text-[#73878b]">This wager reserve: {formatTokenAmount(currentWagerReserve, assetDecimals)} {assetLabel} / vault: {formatTokenAmount(houseStatus.vaultMist, assetDecimals)} {assetLabel}.</p>}
               <div className="mt-6 border-t border-white/10 pt-5"><span className="mono text-[9px] text-[#73878b]">Submitted this session</span><div className="mt-3 space-y-2">{submittedRounds.length ? submittedRounds.map((entry) => <a key={entry.digest} href={`https://suivision.xyz/txblock/${entry.digest}`} target="_blank" rel="noreferrer" className="block truncate border border-white/10 bg-white/[.02] px-3 py-2 text-[10px] text-[#67c7ff] hover:text-[#ddff3f]">{entry.game} / {entry.digest}</a>) : <p className="mt-3 text-[10px] text-[#73878b]">No signed rounds in this session.</p>}</div></div>
             </aside>

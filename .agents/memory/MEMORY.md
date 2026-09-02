@@ -6,3 +6,4 @@
 - [Sui upgrade signing](sui-upgrade-signing.md) — Match the CLI release to Published.toml, verify UpgradeCap ownership, dry-run, then broadcast.
 - [Sui object package lineage](sui-object-package-lineage.md) — Upgraded Move objects may retain an intermediate published package ID; validate against the explicit package lineage, not only current/original IDs.
 - [Sui gRPC consistency](sui-grpc-consistency.md) — Poll mutated object versions before dependent mainnet transactions; reads can lag finalized shared-object state.
+- [dApp Kit theme values](dapp-kit-theme.md) — dApp Kit CSS variables need complete colors, not Tailwind-style HSL component strings.
