@@ -2,8 +2,6 @@ import { type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
-import jasonCharacterReference from '@assets/image_1788105509304.png';
-import jasonTrenches from '@assets/image_1788112594280.png';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import JasonCasino from '@/components/JasonCasino';
@@ -20,7 +18,6 @@ const navItems = [
   { label: 'Token', href: '#file' },
   { label: 'News', href: '#news' },
   { label: 'Community', href: '#crew' },
-  { label: 'Generator', href: '#generator' },
   { label: 'Casino', href: `${import.meta.env.BASE_URL}casino` },
 ];
 
@@ -1063,22 +1060,6 @@ function Nav() {
   );
 }
 
-type MemeArtwork = {
-  label: string;
-  title: string;
-  note: string;
-  image: string;
-  className: string;
-};
-
-const defaultArtwork: MemeArtwork = {
-  label: 'SUI TRENCHES',
-  title: 'Sui trenches',
-  note: 'landed in the trenches',
-  image: jasonTrenches,
-  className: 'meme-art-signal',
-};
-
 const storyBeginnings = [
   'At 2:17 a.m., Jason parked beneath the pink glow of the Vice City overpass and checked the Sui wallet on his burner phone.',
   'Jason found a dusty payphone ringing behind a closed Little Haiti laundromat; the caller ID was a SuiNS name nobody had registered.',
@@ -1129,20 +1110,8 @@ const storyVariants = storyBeginnings.flatMap((beginning, beginningIndex) =>
 
 function MemeLab() {
   const [notice, setNotice] = useState('');
-  const [generatedArtwork, setGeneratedArtwork] = useState<MemeArtwork | null>(null);
-  const [scenePrompt, setScenePrompt] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generationError, setGenerationError] = useState('');
-  const generationSequence = useRef(0);
-  const generationController = useRef<AbortController | null>(null);
   const [story, setStory] = useState(storyVariants[0].text);
   const usedStoryKeys = useRef(new Set<string>([storyVariants[0].key]));
-  const activeArtwork = generatedArtwork || defaultArtwork;
-
-  useEffect(() => () => {
-    generationController.current?.abort();
-    if (generatedArtwork?.image.startsWith('blob:')) URL.revokeObjectURL(generatedArtwork.image);
-  }, [generatedArtwork]);
 
   const showNotice = (message: string) => {
     setNotice(message);
@@ -1168,52 +1137,6 @@ function MemeLab() {
       showNotice('Copy was blocked. Select the story to copy it.');
     }
   };
-  const generateScene = async () => {
-    if (isGenerating) return;
-    const scene = scenePrompt.trim() || 'smoking outside a neon Vice City convenience store at night';
-    setIsGenerating(true);
-    setGenerationError('');
-    setNotice('Generating Jason scene…');
-    const requestId = generationSequence.current + 1;
-    generationSequence.current = requestId;
-    generationController.current?.abort();
-    const controller = new AbortController();
-    generationController.current = controller;
-    try {
-      const response = await fetch(`${import.meta.env.BASE_URL}api/generate-image`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: scene }),
-        signal: controller.signal,
-      });
-      if (!response.ok) {
-        const errorPayload = await response.json().catch(() => ({})) as { error?: string; details?: string };
-        throw new Error(errorPayload.details || errorPayload.error || 'Image route unavailable');
-      }
-      const blob = await response.blob();
-      if (!blob.type.startsWith('image/')) throw new Error('Image response was invalid');
-      if (requestId !== generationSequence.current) return;
-      setGeneratedArtwork({
-        label: 'GENERATED JASON',
-        title: scene || 'Jason in Vice City',
-        note: 'clean scene',
-        image: URL.createObjectURL(blob),
-        className: 'meme-art-generated',
-      });
-      showNotice('Jason scene generated — no words added.');
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      if (requestId !== generationSequence.current) return;
-      const message = error instanceof Error ? error.message : 'The image service could not generate that scene.';
-      setGenerationError(message);
-      showNotice('The scene was not generated. Try again in a moment.');
-    } finally {
-      if (requestId === generationSequence.current) {
-        setIsGenerating(false);
-        generationController.current = null;
-      }
-    }
-  };
   return (
     <section id="generator" className="meme-lab scroll-mt-24 border-y border-white/10 py-20 sm:py-28" data-testid="section-generator">
       <div className="meme-lab-grid absolute inset-0 -z-10" />
@@ -1228,87 +1151,12 @@ function MemeLab() {
               MAKE THE<br /><span className="text-[#ff6955]">SIGNAL</span><br /><span className="text-[#74d5e8]">SHAREABLE.</span>
             </h2>
           </div>
-          <div className="max-w-sm lg:pb-1">
-            <p className="text-xl leading-tight text-[#f5efd9]">A tiny meme garage for the people who never take the sensible exit.</p>
-             <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">Describe a scene, generate an original open-world game frame, then throw a line over it and leave the lab with something your crew will actually repost.</p>
-          </div>
+           <div className="max-w-sm lg:pb-1">
+             <p className="text-xl leading-tight text-[#f5efd9]">A late-night story room for the people who never take the sensible exit.</p>
+              <p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">Spin up a fresh Vice City transmission with Sui objects, crew signals, and enough neon trouble to keep the route moving.</p>
+           </div>
         </div>
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-[1.08fr_.92fr] lg:items-start lg:gap-12">
-          <div className="meme-preview-shell">
-            <div className="meme-preview-meta flex items-center justify-between gap-4 border-b border-white/15 px-4 py-3 sm:px-5">
-              <span className="flex items-center gap-2"><Radio size={14} className="text-[#ddff3f]" /><span className="mono text-[9px] text-[#c7cbe1]">LIVE FRAME / {activeArtwork.label}</span></span>
-              <span className="mono text-[9px] text-[#73878b]">JASON_MEME_01</span>
-            </div>
-             <div className={`meme-stage ${activeArtwork.className}`} data-testid="meme-live-preview">
-               <img
-                 key={activeArtwork.image}
-                 src={activeArtwork.image}
-                  alt={`${activeArtwork.title} — Jason from GTA`}
-                 className="meme-stage-image"
-                  data-testid="img-meme-artwork"
-                  aria-busy={isGenerating}
-                 onError={() => {
-                   if (generatedArtwork?.image === activeArtwork.image) {
-                     setGeneratedArtwork(null);
-                     setGenerationError('The image arrived but could not be displayed. Try the scene again.');
-                     showNotice('The generated image could not be displayed. Try again.');
-                   }
-                 }}
-               />
-            </div>
-            <div className="flex flex-col gap-4 border-t border-white/15 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-              <div>
-                <span className="mono text-[9px] text-[#ff6955]">{activeArtwork.label}</span>
-                <p className="mt-1 text-sm text-[#f5efd9]">{activeArtwork.title} <span className="text-[#73878b]">/ {activeArtwork.note}</span></p>
-              </div>
-            </div>
-          </div>
-
-          <div className="meme-controls border border-white/15 bg-[#0d1c2b] p-5 sm:p-7">
-            <div className="flex items-start justify-between gap-5">
-              <div>
-                <span className="mono text-[9px] text-[#74d5e8]">Transmission controls</span>
-                <h3 className="display mt-2 text-5xl leading-none text-[#f5efd9]">WRITE<br /><span className="text-[#ddff3f]">YOUR EXIT.</span></h3>
-              </div>
-              <span className="meme-control-number display text-4xl text-[#ff6955]">01</span>
-            </div>
-             <div className="mt-6 flex items-center gap-3 border border-[#ff2dbd]/30 bg-[#050817]/60 p-3">
-               <img src={jasonCharacterReference} alt="Jason character reference: backwards cap, sunglasses, white tank top, silver chain" className="h-16 w-16 rounded object-cover object-top" />
-               <div>
-                 <span className="mono block text-[8px] text-[#ff2dbd]">Identity lock</span>
-                 <p className="mt-1 text-xs leading-relaxed text-[#c7cbe1]">Same Jason every time: cap, shades, white tank, chain, black jacket.</p>
-               </div>
-             </div>
-            <div className="mt-7 space-y-5">
-               <label className="block">
-                 <span className="mono mb-2 block text-[9px] text-[#73878b]">Scene prompt</span>
-                 <textarea
-                   value={scenePrompt}
-                   onChange={(event) => setScenePrompt(event.target.value)}
-                    maxLength={12000}
-                    rows={6}
-                    className="meme-input resize-y"
-                    placeholder="Jason playing football while the sun sets over Vice City..."
-                   aria-label="Scene prompt"
-                   data-testid="input-scene-prompt"
-                 />
-               </label>
-               <button
-                 type="button"
-                 onClick={generateScene}
-                 disabled={isGenerating}
-                 className="lime-button flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[10px] font-bold uppercase tracking-[.14em] disabled:cursor-wait disabled:opacity-60"
-                 data-testid="button-generate-scene"
-               >
-                 <Sparkles size={15} /> {isGenerating ? 'Generating scene…' : 'Generate scene'}
-               </button>
-            </div>
-             <p className="mt-2 text-[11px] leading-relaxed text-[#73878b]">Add a short action or a detailed scene—up to 12,000 characters. The generator keeps the full request in view.</p>
-             {notice && <p className="mt-4 text-xs text-[#ddff3f]" role="status" data-testid="status-meme-lab">{notice}</p>}
-             {generationError && <p className="mt-2 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-meme-generation-error">{generationError}</p>}
-          </div>
-        </div>
          <div className="story-generator mt-12 border border-white/15 p-5 sm:p-8" data-testid="story-generator">
             <div className="story-console-topline flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div className="flex items-center gap-3 text-[#ff6955]">
@@ -3166,6 +3014,9 @@ function Home() {
                 GTA-style street energy meets Sui speed. Explore the story, check the live token facts, meet the crew, and take a mission when you’re ready.
             </p>
             <div className="reveal reveal-delay-3 mt-9 flex flex-wrap items-center gap-3">
+               <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('sui_pump_buy_now_home')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-buy-now">
+                   Buy now <ArrowUpRight size={16} />
+               </a>
                <a href={missionUrl} onClick={() => trackConversion('mission_control_view_home')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-mission-control">
                    Enter the world <ArrowDownRight size={16} />
                 </a>

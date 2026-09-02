@@ -2244,3 +2244,144 @@ mysten-dapp-kit-connect-modal {
   .casino-console::before { display: none; }
   .casino-table::after { right: .65rem; bottom: .65rem; width: 3rem; height: 3rem; }
 }
+
+/* Neon table pass: give the playable controls a brighter arcade identity. */
+.casino-page h2.display {
+  text-shadow:
+    0 0 12px rgba(103,199,255,.24),
+    0 0 34px rgba(255,45,189,.2);
+}
+.casino-asset-toggle {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(103,199,255,.25);
+  background:
+    linear-gradient(90deg, rgba(255,45,189,.08), transparent 42%, rgba(103,199,255,.08)),
+    rgba(5,8,23,.88);
+  box-shadow: inset 0 1px 0 rgba(247,248,255,.06), 0 0 24px rgba(103,199,255,.06);
+}
+.casino-asset-toggle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -20%;
+  width: 24%;
+  height: 1px;
+  background: #ff2dbd;
+  box-shadow: 0 0 16px 2px rgba(255,45,189,.8);
+  animation: casino-toggle-sweep 5s ease-in-out infinite;
+}
+.casino-asset-toggle button {
+  position: relative;
+  z-index: 1;
+  transition: border-color .2s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.casino-asset-toggle button:hover {
+  border-color: rgba(103,199,255,.7);
+  background: rgba(103,199,255,.08);
+  color: #f7f8ff;
+  box-shadow: 0 0 18px rgba(103,199,255,.14);
+}
+.casino-asset-toggle button.border-\[\#ff2dbd\] {
+  box-shadow: inset 0 0 16px rgba(255,45,189,.08), 0 0 18px rgba(255,45,189,.18);
+}
+@keyframes casino-toggle-sweep {
+  0%, 100% { transform: translateX(0); opacity: .35; }
+  50% { transform: translateX(490%); opacity: 1; }
+}
+.casino-game-grid {
+  position: relative;
+}
+.casino-game-button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: rgba(103,199,255,.24);
+  background:
+    linear-gradient(145deg, rgba(103,199,255,.09), transparent 44%),
+    linear-gradient(330deg, rgba(255,45,189,.06), transparent 48%),
+    rgba(11,18,48,.8);
+  box-shadow: inset 0 1px 0 rgba(247,248,255,.06), 0 12px 28px rgba(3,5,17,.18);
+}
+.casino-game-button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -30%;
+  z-index: -1;
+  width: 38%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #67c7ff, #ff2dbd, transparent);
+  box-shadow: 0 0 18px rgba(103,199,255,.72);
+  opacity: .55;
+  transform: skewX(-28deg);
+  transition: opacity .2s ease;
+}
+.casino-game-button::after {
+  content: "";
+  position: absolute;
+  right: -4rem;
+  bottom: -5rem;
+  z-index: -1;
+  width: 11rem;
+  height: 11rem;
+  border: 1px solid rgba(255,45,189,.16);
+  border-radius: 50%;
+  box-shadow: 0 0 0 12px rgba(255,45,189,.025), 0 0 0 24px rgba(103,199,255,.025);
+  transition: transform .35s ease, border-color .35s ease;
+}
+.casino-game-button:hover,
+.casino-game-button-active {
+  border-color: rgba(255,45,189,.86);
+  background:
+    linear-gradient(145deg, rgba(255,45,189,.16), rgba(103,199,255,.07) 48%, rgba(11,18,48,.92));
+  box-shadow:
+    inset 0 3px 0 #ff2dbd,
+    inset 0 0 28px rgba(255,45,189,.06),
+    0 0 0 1px rgba(255,45,189,.12),
+    0 18px 48px rgba(255,45,189,.2);
+}
+.casino-game-button:hover::before,
+.casino-game-button-active::before {
+  opacity: 1;
+  animation: casino-card-sweep 2.8s ease-in-out infinite;
+}
+.casino-game-button:hover::after,
+.casino-game-button-active::after {
+  border-color: rgba(103,199,255,.34);
+  transform: scale(1.18);
+}
+@keyframes casino-card-sweep {
+  0%, 100% { transform: translateX(0) skewX(-28deg); }
+  50% { transform: translateX(360%) skewX(-28deg); }
+}
+.casino-game-button > div:first-child svg {
+  color: #67c7ff;
+  filter: drop-shadow(0 0 8px rgba(103,199,255,.7));
+  transition: color .2s ease, filter .2s ease, transform .2s ease;
+}
+.casino-game-button:hover > div:first-child svg,
+.casino-game-button-active > div:first-child svg {
+  color: #ff2dbd;
+  filter: drop-shadow(0 0 10px rgba(255,45,189,.85));
+  transform: scale(1.12) rotate(-5deg);
+}
+.casino-game-button-active .casino-game-number {
+  border-color: rgba(255,45,189,.8);
+  background: rgba(255,45,189,.1);
+  color: #f7f8ff;
+  box-shadow: 0 0 18px rgba(255,45,189,.22);
+}
+.casino-game-button h3 {
+  text-shadow: 0 0 18px rgba(247,248,255,.12);
+}
+.casino-game-button-active h3 {
+  text-shadow: 0 0 18px rgba(255,45,189,.32);
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-asset-toggle::before,
+  .casino-game-button:hover::before,
+  .casino-game-button-active::before {
+    animation: none;
+  }
+}
