@@ -536,6 +536,15 @@ export default function JasonCasino() {
       return;
     }
 
+    // Keep one immutable amount for the complete signing flow. This prevents
+    // any later balance refresh or render from changing the value we verify,
+    // split, submit, and compare against the on-chain PlayEvent.
+    const requestedStake = tokenStake;
+    if (requestedStake === null) {
+      setNotice(`Enter a valid ${assetLabel} wager before signing.`);
+      return;
+    }
+
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -543,25 +552,25 @@ export default function JasonCasino() {
     if (activeGame === 'dice') setDiceOutcome(null);
     setLastSettlement(null);
     setWinCelebrationOpen(false);
-     setNotice(`Build complete. Review the exact ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} contract wager below. Your wallet may preview the net settlement after the simulated payout, not the stake debit.`);
+    setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(requestedStake, assetDecimals, 6)} ${assetLabel}.`);
     try {
       const tx = new Transaction();
       tx.setGasBudget(casinoGasBudgetMist);
       const client = dAppKit.getClient(network);
       const freshBalances = await readWalletBalances(client, account.address, activeCoinType);
-      if (!assetIsJason && freshBalances.asset < tokenStake) {
-        throw new Error(`The connected wallet has ${formatTokenAmount(freshBalances.asset, assetDecimals, 6)} ${assetLabel}, below the exact ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} stake.`);
+      if (!assetIsJason && freshBalances.asset < requestedStake) {
+        throw new Error(`The connected wallet has ${formatTokenAmount(freshBalances.asset, assetDecimals, 6)} ${assetLabel}, below the exact ${formatTokenAmount(requestedStake, assetDecimals, 6)} ${assetLabel} stake.`);
       }
       if (freshBalances.sui < casinoGasBudgetMist) {
         throw new Error(`Keep at least ${formatTokenAmount(casinoGasBudgetMist, 9, 3)} SUI in the wallet for casino gas before starting another round.`);
       }
-      if (!assetIsJason && tokenStake + casinoGasBudgetMist > freshBalances.sui) {
+      if (!assetIsJason && requestedStake + casinoGasBudgetMist > freshBalances.sui) {
         throw new Error(`This SUI wager leaves less than ${formatTokenAmount(casinoGasBudgetMist, 9, 3)} SUI for gas. Choose a smaller stake.`);
       }
       tx.setSender(account.address);
       let wager;
       if (!assetIsJason) {
-        [wager] = tx.splitCoins(tx.gas, [tokenStake]);
+        [wager] = tx.splitCoins(tx.gas, [requestedStake]);
       } else {
         const coins = await listAllJasonCoins(client, account.address);
         if (!coins.length) throw new Error('No JASON coins were found in the connected wallet.');
@@ -575,17 +584,17 @@ export default function JasonCasino() {
         for (const coin of sortedCoins) {
           selectedCoins.push(coin);
           selectedBalance += BigInt(coin.balance);
-          if (selectedBalance >= tokenStake) break;
+          if (selectedBalance >= requestedStake) break;
         }
-        if (selectedBalance < tokenStake) {
-          throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, assetDecimals, 6)} JASON, below the exact ${formatTokenAmount(tokenStake, assetDecimals, 6)} JASON stake.`);
+        if (selectedBalance < requestedStake) {
+          throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, assetDecimals, 6)} JASON, below the exact ${formatTokenAmount(requestedStake, assetDecimals, 6)} JASON stake.`);
         }
         const primary = tx.object(selectedCoins[0].objectId);
         const sources = selectedCoins.slice(1).map((coin) => tx.object(coin.objectId));
         if (sources.length) tx.mergeCoins(primary, sources);
-        [wager] = tx.splitCoins(primary, [tokenStake]);
+        [wager] = tx.splitCoins(primary, [requestedStake]);
       }
-      assertBuiltStakeAmount(tx, tokenStake);
+      assertBuiltStakeAmount(tx, requestedStake);
       tx.moveCall({
         target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'play_jason_with_revenue' : 'play_with_revenue'}`,
         arguments: [
@@ -638,7 +647,7 @@ export default function JasonCasino() {
         || !Number.isInteger(parsedOutcome)
         || !outcomeInRange
         || parsedStake === null
-        || parsedStake !== tokenStake
+        || parsedStake !== requestedStake
         || parsedPayout === null
         || (playData?.won !== true && playData?.won !== false && playData?.won !== 'true' && playData?.won !== 'false')
         || won !== (parsedPayout > 0n)
@@ -686,7 +695,7 @@ export default function JasonCasino() {
             game: activeGame,
             asset: assetLabel,
             outcome: parsedOutcome,
-            stake: tokenStake.toString(),
+            stake: requestedStake.toString(),
             payout: parsedPayout.toString(),
             won,
             round: chainRound?.toString() || '',
@@ -702,7 +711,7 @@ export default function JasonCasino() {
         databaseNotice = ' The transaction is confirmed on-chain, but database sync needs attention.';
       }
       const grossPayoutLabel = formatTokenAmount(parsedPayout, assetIsJason ? 6 : 9, 6);
-      const netProfitLabel = formatTokenAmount(parsedPayout > tokenStake ? parsedPayout - tokenStake : 0n, assetIsJason ? 6 : 9, 6);
+      const netProfitLabel = formatTokenAmount(parsedPayout > requestedStake ? parsedPayout - requestedStake : 0n, assetIsJason ? 6 : 9, 6);
        const wheelResultLabel = activeGame === 'wheel' && wheelSegments[parsedOutcome]
          ? `Roulette landed on slot ${parsedOutcome} / ${wheelSegments[parsedOutcome].label} ${wheelSegments[parsedOutcome].multiplier}`
          : '';
@@ -711,7 +720,7 @@ export default function JasonCasino() {
         : activeGame === 'wheel'
            ? `${wheelResultLabel}; this was a House segment, so no payout was sent.`
           : `Dice rolled ${parsedOutcome}, which did not meet the selected line, so no payout was sent.`;
-       setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(tokenStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: +${netProfitLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}${databaseNotice}`);
+      setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: +${netProfitLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}${databaseNotice}`);
       setWagerConfirmed(false);
       await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
     } catch (error) {
@@ -785,17 +794,17 @@ export default function JasonCasino() {
           <div className="casino-console mt-6 grid gap-8 border border-[#67c7ff]/30 p-5 sm:p-8 lg:grid-cols-[1.1fr_.9fr]">
              <div><div className="flex items-center justify-between gap-4 border-b border-white/10 pb-5"><div><span className="mono text-[9px] text-[#67c7ff]">{activeOption.kicker}</span><h3 className="display mt-2 text-5xl text-[#f7f8ff]">{activeOption.label}</h3></div><span className="casino-live-dot mono text-[8px] text-[#ffdf5d]"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ffdf5d]" /> {activeHousePaused ? 'PAUSED' : 'ON-CHAIN'}</span></div>
               {activeGame === 'jackpot' && <figure className="casino-slot-stage"><div className="casino-slot-art-frame"><img className="casino-slot-art" src={`${import.meta.env.BASE_URL}jackpot-jason-art.png`} alt={`Jackpot Jason artwork with three reel windows and ${assetLabel} wager controls`} draggable="false" /><div className="casino-slot-reel-overlay" aria-live="polite" aria-label={slotSpinning ? 'Slot reels spinning' : `Slot result ${slotSymbols.join(' ')}`}>{slotSymbols.map((symbol, index) => <div className={`casino-slot-reel-window ${slotSpinning ? 'casino-slot-reel-window-spinning' : ''}`} key={index}><span className="casino-slot-digit" key={`${index}-${symbol}`}>{symbol}</span></div>)}</div></div><figcaption className="sr-only">Jackpot Jason artwork with live reel overlays. Use the signed wager controls beside this image to place a real {assetLabel} round.</figcaption></figure>}
-               {activeGame === 'wheel' && <figure className="casino-wheel-stage"><div className="casino-wheel-art-frame"><img className="casino-wheel-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt={`Roulette wheel artwork with contract payout multipliers for ${assetLabel} wagers`} draggable="false" /><div className={`casino-wheel-spin-window ${wheelSpinning ? 'casino-wheel-spin-window-active' : ''}`} aria-live="polite" aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel settled from the on-chain result'} style={{ transform: `rotate(${wheelRotation}deg)` }}><img className="casino-wheel-spin-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt="" aria-hidden="true" draggable="false" /></div><div className="casino-wheel-pointer" /></div></figure>}
-              {activeGame === 'dice' && <div className="py-10"><figure className="casino-dice-stage"><div className={`casino-dice-art-frame ${isSubmitting ? 'casino-dice-art-frame-rolling' : ''}`}><img className="casino-dice-art" src={`${import.meta.env.BASE_URL}dice-run-art.png`} alt="High and low dice run artwork with a target number and Vice City scene" draggable="false" /><div className="casino-dice-art-target" aria-live="polite" aria-label={diceOutcome === null ? (isSubmitting ? 'Dice outcome pending wallet approval and on-chain settlement' : `Target ${diceLine} out of 100`) : `On-chain roll result ${diceOutcome} out of 100`}><span className="mono text-[9px] text-[#ff2dbd]">{diceOutcome === null ? (isSubmitting ? 'WAITING FOR SETTLEMENT' : 'TARGET') : 'ON-CHAIN ROLL'}</span><strong>{diceOutcome ?? (isSubmitting ? '—' : diceLine)}</strong><span className="mono text-[10px] text-[#f7f8ff]">/ 100</span></div><span className="casino-dice-art-mode">{diceAbove ? 'ROLL ABOVE' : 'ROLL UNDER'} {diceLine}</span></div><figcaption className="mono mt-6 text-center text-[10px] text-[#ffdf5d]">{isSubmitting ? 'Waiting for wallet approval and Move / Random settlement' : diceOutcome === null ? 'Choose a side, then press Review & sign' : 'Result settled from Move / Random'}</figcaption></figure><div className="mt-8"><div className="flex items-center justify-between gap-4"><span className="mono text-[9px] text-[#73878b]">BET {diceAbove ? 'ABOVE' : 'UNDER'} {diceLine}</span><span className="mono text-[9px] text-[#ffdf5d]">{isSubmitting ? 'WAITING FOR SETTLEMENT' : diceOutcome === null ? 'READY TO SIGN' : `RESULT ${diceOutcome}`}</span></div><div className="casino-dice-range-wrap mt-5"><input aria-label="Dice target line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => { setDiceLine(Number(event.target.value)); setDiceOutcome(null); setWagerConfirmed(false); }} className="casino-range w-full" />{diceOutcome !== null && <span className="casino-dice-result-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceOutcome - 5) / 90) * 100))}%` }} aria-hidden="true"><span>RESULT {diceOutcome}</span></span>}</div><div className="mt-3 flex justify-between text-[9px] text-[#73878b]"><span>5</span><span>50</span><span>95</span></div><p className="mono mt-2 text-[8px] text-[#73878b]">{diceOutcome === null ? 'Pink line = your target · the roll appears after wallet approval' : 'Pink line = target · yellow marker = on-chain result'}</p><button type="button" aria-pressed={diceAbove} onClick={() => { setDiceAbove((current) => !current); setDiceOutcome(null); setWagerConfirmed(false); }} disabled={isSubmitting} className="outline-button mt-6 w-full px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Choose {diceAbove ? 'above' : 'under'} the line</button></div></div>}
+                {activeGame === 'wheel' && <figure className="casino-wheel-stage"><div className="casino-wheel-art-frame"><div className="casino-wheel-frame-scanline" aria-hidden="true" /><img className="casino-wheel-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt={`Roulette wheel artwork with contract payout multipliers for ${assetLabel} wagers`} draggable="false" /><div className={`casino-wheel-spin-window ${wheelSpinning ? 'casino-wheel-spin-window-active' : ''}`} aria-live="polite" aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel settled from the on-chain result'} style={{ transform: `rotate(${wheelRotation}deg)` }}><img className="casino-wheel-spin-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt="" aria-hidden="true" draggable="false" /></div><div className={`casino-wheel-pointer ${wheelSpinning ? 'casino-wheel-pointer-live' : ''}`} /></div><div className="casino-wheel-telemetry" aria-live="polite"><div><span className="casino-wheel-telemetry-label mono">{wheelSpinning ? 'ROUND SIGNAL' : 'WHEEL STATUS'}</span><strong>{wheelSpinning ? 'SETTLING' : lastSettlement?.game === 'wheel' ? 'VERIFIED' : 'READY'}</strong></div><div className="casino-wheel-telemetry-result"><span className="casino-wheel-telemetry-label mono">{lastSettlement?.game === 'wheel' ? 'LAST RESULT' : 'ON-CHAIN RESULT'}</span><strong>{lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome}` : '—'}</strong><span className="mono">{lastSettlement?.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? `${wheelSegments[lastSettlement.outcome].label} / ${wheelSegments[lastSettlement.outcome].multiplier}` : 'AWAITING MOVE EVENT'}</span></div></div><figcaption className="casino-wheel-caption mono">{wheelSpinning ? 'Wallet approved / waiting for Move randomness' : lastSettlement?.game === 'wheel' ? 'Verified from the confirmed PlayEvent' : 'Choose a wager, then let the House spin'}</figcaption></figure>}
+               {activeGame === 'dice' && <div className="casino-dice-console py-10"><figure className="casino-dice-stage"><div className={`casino-dice-art-frame ${isSubmitting ? 'casino-dice-art-frame-rolling' : ''}`}><img className="casino-dice-art" src={`${import.meta.env.BASE_URL}dice-run-art.png`} alt="High and low dice run artwork with a target number and Vice City scene" draggable="false" /><div className="casino-dice-art-target" aria-live="polite" aria-label={diceOutcome === null ? (isSubmitting ? 'Dice outcome pending wallet approval and on-chain settlement' : `Target ${diceLine} out of 100`) : `On-chain roll result ${diceOutcome} out of 100`}><span className="mono text-[9px] text-[#ff2dbd]">{diceOutcome === null ? (isSubmitting ? 'WAITING FOR SETTLEMENT' : 'TARGET') : 'ON-CHAIN ROLL'}</span><strong>{diceOutcome ?? (isSubmitting ? '—' : diceLine)}</strong><span className="mono text-[10px] text-[#f7f8ff]">/ 100</span></div><span className="casino-dice-art-mode">{diceAbove ? 'ROLL ABOVE' : 'ROLL UNDER'} {diceLine}</span></div><figcaption className="casino-dice-caption mono mt-6 text-center text-[10px] text-[#ffdf5d]">{isSubmitting ? 'Waiting for wallet approval and Move / Random settlement' : diceOutcome === null ? 'Choose a side, then press Review & sign' : 'Result settled from Move / Random'}</figcaption></figure><div className="casino-dice-controls mt-8"><div className="casino-dice-readout-grid"><div className="casino-dice-readout casino-dice-readout-bet"><span className="casino-dice-readout-label mono">ACTIVE BET</span><strong>BET {diceAbove ? 'ABOVE' : 'UNDER'}</strong><span className="casino-dice-readout-value mono">LINE {diceLine} / 100</span></div><div className={`casino-dice-readout casino-dice-readout-result ${diceOutcome !== null ? 'casino-dice-readout-confirmed' : ''}`} aria-live="polite"><span className="casino-dice-readout-label mono">{isSubmitting ? 'SETTLEMENT STATUS' : diceOutcome === null ? 'ROUND STATUS' : 'CONFIRMED RESULT'}</span><strong>{isSubmitting ? 'PENDING' : diceOutcome === null ? 'READY' : `RESULT ${diceOutcome}`}</strong><span className="casino-dice-readout-value mono">{diceOutcome === null ? 'ON-CHAIN RANDOMNESS' : 'VERIFIED / MOVE EVENT'}</span></div></div><div className="casino-dice-track-panel"><div className="casino-dice-track-heading"><span className="casino-dice-readout-label mono">THRESHOLD TRACK</span><span className="casino-dice-track-mode mono">{diceAbove ? 'ROLL ABOVE LINE' : 'ROLL UNDER LINE'}</span></div><div className="casino-dice-range-wrap mt-5"><span className="casino-dice-target-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceLine - 5) / 90) * 100))}%` }} aria-hidden="true" /><input aria-label="Dice target line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => { setDiceLine(Number(event.target.value)); setDiceOutcome(null); setWagerConfirmed(false); }} className="casino-range w-full" />{diceOutcome !== null && <span className="casino-dice-result-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceOutcome - 5) / 90) * 100))}%` }} aria-hidden="true"><span>RESULT {diceOutcome}</span></span>}</div><div className="casino-dice-range-labels mono mt-3 flex justify-between text-[9px] text-[#73878b]"><span>5 / LOW</span><span>50 / MID</span><span>95 / HIGH</span></div><p className="casino-dice-track-note mono mt-3 text-[8px] text-[#73878b]">{diceOutcome === null ? 'Pink track = target line · the roll appears after wallet approval' : 'Pink track = target · yellow marker = confirmed on-chain result'}</p></div><button type="button" aria-pressed={diceAbove} onClick={() => { setDiceAbove((current) => !current); setDiceOutcome(null); setWagerConfirmed(false); }} disabled={isSubmitting} className="casino-dice-side-button outline-button mt-6 w-full px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]"><span className="casino-dice-side-button-signal" aria-hidden="true" /><span>Choose {diceAbove ? 'above' : 'under'} the line</span><span className="casino-dice-side-button-state mono" aria-hidden="true">{diceAbove ? 'ABOVE' : 'UNDER'}</span></button></div></div>}
             </div>
 
              <aside className="border-l-0 border-white/10 lg:border-l lg:pl-8">
               <label className="mt-7 block"><span className="mono text-[9px] text-[#73878b]">Stake amount / {houseStatus ? 'live limits' : 'enter an amount'}</span><div className="mt-2 flex items-center border border-white/15 bg-[#050817]"><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} className="w-full bg-transparent px-4 py-4 text-xl text-[#f7f8ff] outline-none" /><span className="mono pr-4 text-[9px] text-[#67c7ff]">{assetLabel}</span></div></label>
               <div className="mt-3 flex justify-between text-[9px] text-[#73878b]"><span>MIN {houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals) : '—'}</span><span>MAX {houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals) : '—'}</span></div>
               <div className="mt-4 grid grid-cols-4 gap-2">{stakePresets.map((preset) => <button key={preset.value} type="button" disabled={isSubmitting} onClick={() => { setStake(preset.value); setWagerConfirmed(false); }} className="border border-white/15 px-2 py-2 text-[9px] text-[#9eadaf] transition-colors hover:border-[#ff2dbd] hover:text-[#f7f8ff]">{preset.label}</button>)}</div>
-                {tokenStake !== null && <p className="mono mt-4 border border-[#ffdf5d]/25 bg-[#ffdf5d]/[.04] p-3 text-[9px] leading-relaxed text-[#ffdf5d]"><strong>Contract wager input: {formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel} exactly.</strong> The wallet approval may show a simulated net settlement instead: for example, a 3× gross return on a 10,000 JASON wager appears as +20,000 JASON net after the original stake is returned. That preview is not an additional 20,000 JASON wager.</p>}
+                 {tokenStake !== null && <p className="mono mt-4 border border-[#ffdf5d]/25 bg-[#ffdf5d]/[.04] p-3 text-[9px] leading-relaxed text-[#ffdf5d]" data-testid="casino-exact-wager"><span className="block text-[8px] tracking-[.12em] text-[#f7f8ff]">APP INPUT / ALWAYS EXACT</span><strong className="mt-1 block text-sm text-[#ffdf5d]">{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong><span className="mt-2 block">The wallet approval is a simulated balance-change preview, not the wager field. It can show a different number such as −5,000 JASON after the simulated settlement. This app blocks signing unless the transaction’s encoded stake is exactly {formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}.</span></p>}
                {houseStatus && !activeHousePaused && <label className="mt-6 flex cursor-pointer items-start gap-3 border border-[#67c7ff]/30 bg-[#67c7ff]/[.04] p-3 text-[10px] leading-relaxed text-[#d8daeb]"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} className="mt-0.5 accent-[#ff2dbd]" /><span>I understand this is a real {assetLabel} wager on <strong className="text-[#67c7ff]">{casinoConfig.network || 'an unavailable network'}</strong>. I reviewed the live limits and understand the 2.5% fee.</span></label>}
-               <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : 'Review & sign'} <Zap size={16} /></button>
+                <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>
               <p className="mt-4 min-h-[58px] text-xs leading-relaxed text-[#ddff3f]" role="status">{notice}</p>
                {lastSettlement && <div className="border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-3" data-testid="status-casino-settlement">
                  <div className="flex items-center justify-between gap-3">
