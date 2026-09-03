@@ -2875,3 +2875,307 @@ mysten-dapp-kit-connect-modal {
   .casino-dice-readout { min-height: 5.8rem; }
   .casino-dice-side-button-state { display: none; }
 }
+
+/* Mission-control finish: make the shared house readout and wager gate feel
+   like one premium instrument, while leaving every value and interaction
+   connected to the existing casino state. */
+.casino-house-card {
+  isolation: isolate;
+  min-height: 100%;
+  border-color: rgba(103,199,255,.48);
+  background:
+    linear-gradient(125deg, rgba(103,199,255,.11), transparent 34%),
+    linear-gradient(305deg, rgba(255,45,189,.09), transparent 48%),
+    repeating-linear-gradient(135deg, rgba(103,199,255,.035) 0, rgba(103,199,255,.035) 1px, transparent 1px, transparent 9px),
+    rgba(9,15,42,.9);
+  box-shadow:
+    0 30px 90px rgba(3,5,17,.48),
+    inset 0 1px 0 rgba(247,248,255,.1),
+    inset 0 -1px 0 rgba(255,45,189,.16);
+}
+.casino-house-card-grid,
+.casino-house-card-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.casino-house-card-grid {
+  opacity: .4;
+  background-image:
+    linear-gradient(rgba(103,199,255,.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103,199,255,.08) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(135deg, black, transparent 72%);
+}
+.casino-house-card-glow {
+  background:
+    radial-gradient(circle at 18% 14%, rgba(103,199,255,.14), transparent 13rem),
+    radial-gradient(circle at 92% 82%, rgba(255,45,189,.14), transparent 17rem);
+}
+.casino-house-card::before {
+  width: 46%;
+  background: linear-gradient(90deg, transparent, #67c7ff 30%, #ff2dbd 72%, transparent);
+  box-shadow: 0 0 22px rgba(255,45,189,.7);
+}
+.casino-house-card::after {
+  right: 1.25rem;
+  bottom: 1.25rem;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-color: rgba(103,199,255,.38);
+  box-shadow: 0 0 0 12px rgba(103,199,255,.025), 0 0 0 24px rgba(255,45,189,.025);
+}
+.casino-house-status {
+  border: 1px solid rgba(103,199,255,.26);
+  background: rgba(5,8,23,.58);
+  padding: .42rem .58rem;
+  box-shadow: 0 0 18px rgba(103,199,255,.08);
+  letter-spacing: .12em;
+}
+.casino-house-status svg {
+  filter: drop-shadow(0 0 7px rgba(103,199,255,.75));
+}
+.casino-house-vault {
+  position: relative;
+  border-bottom-color: rgba(247,248,255,.14);
+}
+.casino-house-vault::after {
+  content: "CAPITAL RESERVE / LIVE";
+  position: absolute;
+  right: 0;
+  bottom: .8rem;
+  color: rgba(103,199,255,.4);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: .46rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  pointer-events: none;
+}
+.casino-house-vault-amount {
+  letter-spacing: -.045em;
+  text-shadow: 0 0 16px rgba(255,223,93,.32), 0 0 42px rgba(255,45,189,.12);
+}
+.casino-house-vault-amount span {
+  letter-spacing: .02em;
+}
+.casino-house-refresh {
+  border-color: rgba(103,199,255,.38);
+  background: rgba(103,199,255,.05);
+  box-shadow: 0 0 18px rgba(103,199,255,.08);
+}
+.casino-house-refresh:hover {
+  background: rgba(255,45,189,.1);
+  box-shadow: 0 0 20px rgba(255,45,189,.18);
+}
+.casino-house-metrics {
+  position: relative;
+}
+.casino-house-metric {
+  position: relative;
+  min-height: 5.15rem;
+  overflow: hidden;
+  border-color: rgba(103,199,255,.2) !important;
+  background:
+    linear-gradient(145deg, rgba(103,199,255,.075), rgba(247,248,255,.018)),
+    rgba(5,8,23,.34) !important;
+}
+.casino-house-metric::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.25rem;
+  height: 2px;
+  background: #67c7ff;
+  box-shadow: 0 0 12px rgba(103,199,255,.8);
+}
+.casino-house-metric:nth-child(1)::before,
+.casino-house-metric:nth-child(4)::before {
+  background: #ff2dbd;
+  box-shadow: 0 0 12px rgba(255,45,189,.8);
+}
+.casino-house-metric p {
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-shadow: 0 0 16px rgba(103,199,255,.18);
+}
+.casino-wager-aside {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255,45,189,.07), transparent 23%),
+    linear-gradient(180deg, rgba(103,199,255,.035), transparent 55%);
+}
+.casino-wager-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid rgba(247,248,255,.12);
+  padding-bottom: 1.1rem;
+}
+.casino-wager-header h4 {
+  text-shadow: 0 0 20px rgba(255,45,189,.24);
+}
+.casino-wager-network {
+  border: 1px solid rgba(255,223,93,.28);
+  color: #ffdf5d;
+  padding: .42rem .55rem;
+  font-size: .48rem;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+.casino-wager-field > span {
+  color: #9eadaf;
+}
+.casino-wager-input {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(103,199,255,.34) !important;
+  background:
+    linear-gradient(90deg, rgba(103,199,255,.06), transparent 45%, rgba(255,45,189,.05)),
+    rgba(5,8,23,.86) !important;
+  box-shadow: inset 0 1px 0 rgba(247,248,255,.06), 0 0 22px rgba(103,199,255,.06);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.casino-wager-input::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3.5rem;
+  height: 2px;
+  background: #ff2dbd;
+  box-shadow: 0 0 14px rgba(255,45,189,.7);
+  pointer-events: none;
+}
+.casino-wager-input:focus-within {
+  border-color: rgba(255,45,189,.82) !important;
+  box-shadow: inset 0 1px 0 rgba(247,248,255,.08), 0 0 0 2px rgba(255,45,189,.1), 0 0 28px rgba(255,45,189,.12);
+}
+.casino-wager-input input {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.casino-stake-presets button {
+  min-height: 2.35rem;
+  border-color: rgba(103,199,255,.22);
+  background: rgba(103,199,255,.035);
+}
+.casino-stake-presets button:hover:not(:disabled) {
+  border-color: rgba(255,45,189,.74);
+  background: rgba(255,45,189,.1);
+  box-shadow: 0 0 16px rgba(255,45,189,.12);
+}
+.casino-exact-wager {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(255,223,93,.38) !important;
+  background:
+    linear-gradient(110deg, rgba(255,223,93,.09), transparent 58%),
+    rgba(255,223,93,.035) !important;
+  box-shadow: inset 0 1px 0 rgba(255,223,93,.08), 0 0 22px rgba(255,223,93,.06);
+}
+.casino-exact-wager::after {
+  content: "LOCKED";
+  position: absolute;
+  top: .65rem;
+  right: .7rem;
+  border: 1px solid rgba(255,223,93,.3);
+  padding: .22rem .34rem;
+  color: rgba(255,223,93,.72);
+  font-size: .42rem;
+  letter-spacing: .14em;
+}
+.casino-exact-wager strong {
+  text-shadow: 0 0 14px rgba(255,223,93,.4);
+}
+.casino-confirm-row {
+  border-color: rgba(103,199,255,.34) !important;
+  background:
+    linear-gradient(100deg, rgba(103,199,255,.08), transparent 70%),
+    rgba(103,199,255,.04) !important;
+  transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+.casino-confirm-row:hover,
+.casino-confirm-row:focus-within {
+  border-color: rgba(255,45,189,.58) !important;
+  background: rgba(255,45,189,.07) !important;
+  box-shadow: 0 0 20px rgba(255,45,189,.08);
+}
+.casino-confirm-row input {
+  width: .95rem;
+  height: .95rem;
+  flex: 0 0 auto;
+}
+.casino-sign-button {
+  position: relative;
+  overflow: hidden;
+  min-height: 3.7rem;
+  border: 1px solid rgba(221,255,63,.88);
+  box-shadow: 0 0 0 1px rgba(221,255,63,.1), 0 0 24px rgba(221,255,63,.16), 0 15px 35px rgba(3,5,17,.28);
+  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+}
+.casino-sign-button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -28%;
+  width: 25%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent);
+  transform: skewX(-20deg);
+  transition: transform .45s ease;
+  pointer-events: none;
+}
+.casino-sign-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: saturate(1.16);
+  box-shadow: 0 0 0 1px rgba(221,255,63,.2), 0 0 34px rgba(221,255,63,.28), 0 18px 40px rgba(3,5,17,.34);
+}
+.casino-sign-button:hover:not(:disabled)::before {
+  transform: translateX(570%) skewX(-20deg);
+}
+.casino-sign-button:disabled {
+  box-shadow: none;
+}
+.casino-notice {
+  border-left: 2px solid rgba(221,255,63,.54);
+  background: rgba(221,255,63,.035);
+  padding: .7rem .8rem;
+}
+@media (max-width: 767px) {
+  .casino-house-status {
+    position: relative;
+    top: auto;
+    right: auto;
+    display: inline-flex;
+    margin-top: .75rem;
+  }
+  .casino-house-vault-amount {
+    font-size: clamp(2.3rem, 11vw, 4rem);
+  }
+  .casino-house-vault::after {
+    display: none;
+  }
+  .casino-wager-header {
+    flex-direction: column;
+  }
+  .casino-wager-network {
+    align-self: flex-start;
+  }
+  .casino-exact-wager::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-sign-button,
+  .casino-wager-input,
+  .casino-confirm-row {
+    transition: none;
+  }
+  .casino-sign-button::before {
+    display: none;
+  }
+}
