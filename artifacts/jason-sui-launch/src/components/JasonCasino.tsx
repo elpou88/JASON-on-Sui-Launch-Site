@@ -426,14 +426,21 @@ export default function JasonCasino() {
   };
 
   const changeWallet = async () => {
-    setWalletPickerOpen(true);
     try {
       await dAppKit.disconnectWallet();
     } catch (error) {
       console.warn('Wallet disconnect was not acknowledged by the wallet extension.', error);
     } finally {
+      setWalletPickerOpen(true);
       setNotice('Select the wallet and account you want this casino to use.');
     }
+  };
+
+  const switchWalletAccount = (address: string) => {
+    const selectedAccount = connection.wallet?.accounts.find((walletAccount) => walletAccount.address === address);
+    if (!selectedAccount) return;
+    dAppKit.switchAccount({ account: selectedAccount });
+    setNotice(`Using wallet account ${shortenAddress(selectedAccount.address)}. Review the balance before signing.`);
   };
 
   const submitRound = async () => {
@@ -668,7 +675,8 @@ export default function JasonCasino() {
             <span><span className="mono block text-[8px] text-[#67c7ff]">Jason Labs / Sui on-chain</span><span className="display text-3xl tracking-wide">$JASON CASINO</span></span>
           </a>
           <div className="relative flex items-center gap-3">
-            <span className="hidden text-right sm:block"><span className="mono block text-[8px] text-[#73878b]">Wallet / {casinoConfig.network || 'disabled'}</span><span className="text-xs text-[#d8daeb]">{walletLabel}</span></span>
+             <span className="hidden text-right sm:block"><span className="mono block text-[8px] text-[#73878b]">Wallet / {casinoConfig.network || 'disabled'}</span><span className="text-xs text-[#d8daeb]" title={account?.address}>{walletLabel}</span></span>
+             {account && connection.wallet && connection.wallet.accounts.length > 1 && <select value={account.address} onChange={(event) => switchWalletAccount(event.target.value)} className="border border-white/20 bg-[#0b1028] px-2 py-2 text-[9px] text-[#d8daeb]" aria-label="Select connected wallet account">{connection.wallet.accounts.map((walletAccount) => <option key={walletAccount.address} value={walletAccount.address}>{walletAccount.label || shortenAddress(walletAccount.address)}</option>)}</select>}
              {account ? <button type="button" onClick={() => void changeWallet()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change wallet</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-connect"><WalletCards size={14} /> Connect Sui</button>}
               <ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen} />
           </div>
