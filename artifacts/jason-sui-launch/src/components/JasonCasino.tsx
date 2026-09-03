@@ -512,7 +512,7 @@ export default function JasonCasino() {
       setNotice('This wager exceeds the House liquidity reserve. Choose a smaller wager or wait for the vault to be funded.');
       return;
     }
-    if (balance !== null && tokenStake > balance) {
+    if (!assetIsJason && balance !== null && tokenStake > balance) {
       setNotice(`The connected wallet does not have enough ${assetLabel} for this stake plus gas.`);
       return;
     }
@@ -546,7 +546,7 @@ export default function JasonCasino() {
       tx.setGasBudget(casinoGasBudgetMist);
       const client = dAppKit.getClient(network);
       const freshBalances = await readWalletBalances(client, account.address, activeCoinType);
-      if (freshBalances.asset < tokenStake) {
+      if (!assetIsJason && freshBalances.asset < tokenStake) {
         throw new Error(`The connected wallet has ${formatTokenAmount(freshBalances.asset, assetDecimals, 6)} ${assetLabel}, below the exact ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} stake.`);
       }
       if (freshBalances.sui < casinoGasBudgetMist) {
@@ -563,9 +563,6 @@ export default function JasonCasino() {
         const coins = await listAllJasonCoins(client, account.address);
         if (!coins.length) throw new Error('No JASON coins were found in the connected wallet.');
         const listedBalance = coins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
-        if (listedBalance !== freshBalances.asset) {
-          throw new Error('The wallet balance is still settling after the previous round. Wait a moment, refresh the balance, and try again so the exact JASON amount can be verified.');
-        }
         const sortedCoins = [...coins].sort((left, right) => {
           const difference = BigInt(right.balance) - BigInt(left.balance);
           return difference > 0n ? 1 : difference < 0n ? -1 : 0;
