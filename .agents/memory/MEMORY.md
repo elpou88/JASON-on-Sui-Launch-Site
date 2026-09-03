@@ -6,5 +6,6 @@
 - [Sui upgrade signing](sui-upgrade-signing.md) — Match the CLI release to Published.toml, verify UpgradeCap ownership, dry-run, then broadcast.
 - [Sui object package lineage](sui-object-package-lineage.md) — Upgraded Move objects may retain an intermediate published package ID; validate against the explicit package lineage, not only current/original IDs.
 - [Sui gRPC consistency](sui-grpc-consistency.md) — Poll mutated object versions before dependent mainnet transactions; reads can lag finalized shared-object state.
+- [Sui wallet approval previews](sui-wallet-preview.md) — Wallet approval may show simulated net settlement, not the exact token amount supplied as the wager.
 - [dApp Kit theme values](dapp-kit-theme.md) — dApp Kit CSS variables need complete colors, not Tailwind-style HSL component strings.
 - [dApp Kit wallet selection](dapp-kit-wallet-selection.md) — Disable auto-reconnect and persisted wallet storage when a financial flow must never silently reuse an old account.

@@ -1868,6 +1868,67 @@ mysten-dapp-kit-connect-modal {
   height: auto;
   user-select: none;
 }
+.casino-contract-wheel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 6px solid #050817;
+  border-radius: 50%;
+  background: conic-gradient(
+    from -15deg,
+    #67c7ff 0deg 30deg,
+    #222848 30deg 60deg,
+    #4fe0a0 60deg 90deg,
+    #222848 90deg 120deg,
+    #a879ff 120deg 150deg,
+    #222848 150deg 180deg,
+    #ff6b84 180deg 210deg,
+    #222848 210deg 240deg,
+    #67c7ff 240deg 270deg,
+    #222848 270deg 300deg,
+    #ffdf5d 300deg 330deg,
+    #222848 330deg 360deg
+  );
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.45), inset 0 0 28px rgba(5,8,23,.7), 0 0 0 2px rgba(255,45,189,.7);
+}
+.casino-contract-wheel::after {
+  content: "JASON";
+  position: absolute;
+  inset: 35%;
+  display: grid;
+  place-items: center;
+  border: 3px solid #050817;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #ff2dbd, #6f164e 70%, #050817 100%);
+  box-shadow: 0 0 0 2px #67c7ff, 0 0 24px rgba(255,45,189,.6);
+  color: #f7f8ff;
+  font-family: "Bebas Neue", Impact, sans-serif;
+  font-size: clamp(.8rem, 2.5vw, 1.5rem);
+  letter-spacing: .08em;
+}
+.casino-contract-wheel-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  width: 28%;
+  transform: rotate(var(--segment-angle)) translateY(-142%) rotate(calc(var(--segment-angle) * -1));
+  transform-origin: 0 0;
+  flex-direction: column;
+  align-items: center;
+  gap: .1rem;
+  color: #f7f8ff;
+  text-align: center;
+  text-shadow: 0 1px 3px #050817, 0 0 5px #050817;
+}
+.casino-contract-wheel-label small {
+  font: 700 clamp(.45rem, 1.4vw, .75rem)/1 "IBM Plex Mono", monospace;
+  color: #ddff3f;
+}
+.casino-contract-wheel-label strong {
+  font: 700 clamp(.5rem, 1.5vw, .8rem)/1 "IBM Plex Mono", monospace;
+}
 .casino-wheel {
   position: relative;
   width: 100%;
