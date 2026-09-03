@@ -2881,7 +2881,7 @@ mysten-dapp-kit-connect-modal {
    connected to the existing casino state. */
 .casino-house-card {
   isolation: isolate;
-  min-height: 100%;
+  align-self: end;
   border-color: rgba(103,199,255,.48);
   background:
     linear-gradient(125deg, rgba(103,199,255,.11), transparent 34%),
