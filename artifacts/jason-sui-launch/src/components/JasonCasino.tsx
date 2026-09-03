@@ -421,7 +421,19 @@ export default function JasonCasino() {
 
   const disconnect = async () => {
     await dAppKit.disconnectWallet();
+    setWalletPickerOpen(false);
     setNotice('Wallet disconnected. No transaction was sent.');
+  };
+
+  const changeWallet = async () => {
+    setWalletPickerOpen(true);
+    try {
+      await dAppKit.disconnectWallet();
+    } catch (error) {
+      console.warn('Wallet disconnect was not acknowledged by the wallet extension.', error);
+    } finally {
+      setNotice('Select the wallet and account you want this casino to use.');
+    }
   };
 
   const submitRound = async () => {
@@ -657,8 +669,8 @@ export default function JasonCasino() {
           </a>
           <div className="relative flex items-center gap-3">
             <span className="hidden text-right sm:block"><span className="mono block text-[8px] text-[#73878b]">Wallet / {casinoConfig.network || 'disabled'}</span><span className="text-xs text-[#d8daeb]">{walletLabel}</span></span>
-            {account ? <button type="button" onClick={disconnect} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-disconnect"><X size={14} /> Disconnect</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-connect"><WalletCards size={14} /> Connect Sui</button>}
-             <ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
+             {account ? <button type="button" onClick={() => void changeWallet()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change wallet</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-connect"><WalletCards size={14} /> Connect Sui</button>}
+              <ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen} />
           </div>
         </div>
       </header>

@@ -7,3 +7,4 @@
 - [Sui object package lineage](sui-object-package-lineage.md) — Upgraded Move objects may retain an intermediate published package ID; validate against the explicit package lineage, not only current/original IDs.
 - [Sui gRPC consistency](sui-grpc-consistency.md) — Poll mutated object versions before dependent mainnet transactions; reads can lag finalized shared-object state.
 - [dApp Kit theme values](dapp-kit-theme.md) — dApp Kit CSS variables need complete colors, not Tailwind-style HSL component strings.
+- [dApp Kit wallet selection](dapp-kit-wallet-selection.md) — Disable auto-reconnect and persisted wallet storage when a financial flow must never silently reuse an old account.
