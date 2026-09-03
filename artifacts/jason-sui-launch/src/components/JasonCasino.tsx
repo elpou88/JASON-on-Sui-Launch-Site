@@ -95,6 +95,9 @@ const wheelSegments = [
   { label: 'YELLOW', multiplier: '5X', color: '#ffdf5d' },
   { label: 'HOUSE', multiplier: '—', color: '#222848' },
 ];
+// The original artwork has 13 visual slices (0–12), while Move generates
+// contract outcomes 0–11. Keep the artwork and rotate by its true slice size.
+const wheelArtworkSegmentDegrees = 360 / 13;
 
 function shortenAddress(address: string) {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
@@ -658,7 +661,7 @@ export default function JasonCasino() {
         if (confirmedOutcome !== null) {
           setWheelRotation((current) => {
             const currentDegrees = ((current % 360) + 360) % 360;
-            const targetDegrees = (360 - ((confirmedOutcome * 30 + currentDegrees) % 360)) % 360;
+            const targetDegrees = (360 - ((confirmedOutcome * wheelArtworkSegmentDegrees + currentDegrees) % 360)) % 360;
             return current + 1440 + targetDegrees;
           });
         }
