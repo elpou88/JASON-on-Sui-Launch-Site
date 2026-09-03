@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
+import type { SuiClientTypes } from '@mysten/sui/client';
 import { Transaction } from '@mysten/sui/transactions';
 import {
   expectedStructType,
@@ -52,6 +53,13 @@ type CasinoLeaderboardEntry = {
 type HouseStatus = ValidatedHouse & {
   checkedNetwork: string;
   checkedAt: Date;
+};
+type JasonCoin = {
+  objectId: string;
+  balance: string;
+};
+type JasonCoinClient = {
+  listCoins: (options: SuiClientTypes.ListCoinsOptions) => Promise<SuiClientTypes.ListCoinsResponse>;
 };
 
 const casinoConfig = loadCasinoConfig();
@@ -174,6 +182,46 @@ function statusLabel(status: HouseStatus | null, loading: boolean) {
   if (!status) return 'CONFIG REQUIRED';
   if (status.paused) return 'PAUSED';
   return 'LIVE READ';
+}
+
+async function listAllJasonCoins(client: JasonCoinClient, owner: string) {
+  const coins: JasonCoin[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await client.listCoins({
+      owner,
+      coinType: jasonCoinType,
+      limit: 50,
+      cursor,
+    });
+    coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
+    cursor = page.hasNextPage ? page.cursor : null;
+    if (page.hasNextPage && !cursor) {
+      throw new Error('The wallet returned an incomplete JASON coin page. No transaction was built.');
+    }
+  } while (cursor);
+  return coins;
+}
+
+function assertBuiltStakeAmount(transaction: Transaction, expected: bigint) {
+  const data = transaction.getData() as unknown as {
+    inputs?: Array<{ Pure?: { bytes?: string } }>;
+    commands?: Array<{ SplitCoins?: { amounts?: Array<{ Input?: number }> } }>;
+  };
+  const splitCommand = data.commands?.find((command) => command.SplitCoins?.amounts?.length);
+  const amountInputIndex = splitCommand?.SplitCoins?.amounts?.[0]?.Input;
+  const encodedAmount = amountInputIndex === undefined ? undefined : data.inputs?.[amountInputIndex]?.Pure?.bytes;
+  if (!encodedAmount) {
+    throw new Error('The wallet transaction did not contain a verifiable stake amount. No wager was sent.');
+  }
+  const bytes = Uint8Array.from(atob(encodedAmount), (character) => character.charCodeAt(0));
+  if (bytes.length !== 8) {
+    throw new Error('The wallet transaction stake amount was malformed. No wager was sent.');
+  }
+  const actual = bytes.reduce((value, byte, index) => value + (BigInt(byte) << BigInt(index * 8)), 0n);
+  if (actual !== expected) {
+    throw new Error(`The wallet transaction amount changed from ${expected.toString()} to ${actual.toString()} base units. No wager was sent.`);
+  }
 }
 
 export default function JasonCasino() {
@@ -432,7 +480,7 @@ export default function JasonCasino() {
     if (activeGame === 'dice') setDiceOutcome(null);
     setLastSettlement(null);
     setWinCelebrationOpen(false);
-    setNotice(`Build complete. Approve the exact ${assetLabel} transaction in your wallet.`);
+    setNotice(`Build complete. Approve the exact ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} stake in your wallet.`);
     try {
       const tx = new Transaction();
       const client = dAppKit.getClient(network);
@@ -440,19 +488,24 @@ export default function JasonCasino() {
       if (!assetIsJason) {
         [wager] = tx.splitCoins(tx.gas, [tokenStake]);
       } else {
-        const coins = await client.listCoins({ owner: account.address, coinType: jasonCoinType });
-        if (!coins.objects.length) throw new Error('No JASON coins were found in the connected wallet.');
-        const sortedCoins = [...coins.objects].sort((left, right) => Number(BigInt(right.balance) - BigInt(left.balance)));
-        const singleCoin = [...sortedCoins]
-          .filter((coin) => BigInt(coin.balance) >= tokenStake)
-          .sort((left, right) => Number(BigInt(left.balance) - BigInt(right.balance)))[0];
-        const primary = tx.object(singleCoin?.objectId || sortedCoins[0].objectId);
-        if (!singleCoin) {
-          const remaining = sortedCoins.slice(1).map((coin) => tx.object(coin.objectId));
-          if (remaining.length) tx.mergeCoins(primary, remaining);
-        }
-        [wager] = tx.splitCoins(primary, [tokenStake]);
+          const coins = await listAllJasonCoins(client, account.address);
+          if (!coins.length) throw new Error('No JASON coins were found in the connected wallet.');
+          const sortedCoins = [...coins].sort((left, right) => {
+            const difference = BigInt(right.balance) - BigInt(left.balance);
+            return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+          });
+          const totalBalance = sortedCoins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
+          if (totalBalance < tokenStake) {
+            throw new Error(`The connected wallet has ${formatTokenAmount(totalBalance, assetDecimals, 6)} JASON, below the exact ${formatTokenAmount(tokenStake, assetDecimals, 6)} JASON stake.`);
+          }
+          const primary = tx.object(sortedCoins[0].objectId);
+          if (BigInt(sortedCoins[0].balance) < tokenStake) {
+            const remaining = sortedCoins.slice(1).map((coin) => tx.object(coin.objectId));
+            if (remaining.length) tx.mergeCoins(primary, remaining);
+          }
+          [wager] = tx.splitCoins(primary, [tokenStake]);
       }
+        assertBuiltStakeAmount(tx, tokenStake);
       tx.moveCall({
         target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'play_jason_with_revenue' : 'play_with_revenue'}`,
         arguments: [
