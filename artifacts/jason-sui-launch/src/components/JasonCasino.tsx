@@ -8,12 +8,11 @@ import {
   RefreshCw,
   ShieldAlert,
   Sparkles,
-  WalletCards,
-  X,
+   WalletCards,
   Zap,
 } from 'lucide-react';
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
-import { ConnectModal } from '@mysten/dapp-kit-react/ui';
+import { ConnectButton } from '@mysten/dapp-kit-react/ui';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { Transaction } from '@mysten/sui/transactions';
 import {
