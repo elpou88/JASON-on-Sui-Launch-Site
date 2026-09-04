@@ -2173,6 +2173,11 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-blackjack-table {
   padding: clamp(1.25rem, 4vw, 3rem);
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, rgba(7,11,32,.18), rgba(7,11,32,.42)),
+    linear-gradient(90deg, rgba(5,8,23,.48), transparent 20%, transparent 80%, rgba(5,8,23,.48)),
+    url('/blackjack-hand-art.png') center / cover no-repeat;
 }
 .casino-blackjack-suit {
   position: absolute;
@@ -2206,13 +2211,14 @@ mysten-dapp-kit-connect-modal {
   flex-direction: column;
   justify-content: space-between;
   border: 1px solid rgba(255,45,189,.45);
-  background: linear-gradient(160deg, rgba(47,18,68,.9), rgba(11,18,48,.92));
+  background: linear-gradient(160deg, rgba(47,18,68,.56), rgba(11,18,48,.64));
   padding: 1rem;
-  box-shadow: 0 14px 35px rgba(3,5,17,.4);
+  box-shadow: 0 14px 35px rgba(3,5,17,.28), inset 0 0 24px rgba(255,45,189,.08);
 }
 .casino-blackjack-hand-player {
   border-color: rgba(103,199,255,.5);
-  background: linear-gradient(160deg, rgba(15,44,70,.9), rgba(11,18,48,.92));
+  background: linear-gradient(160deg, rgba(15,44,70,.56), rgba(11,18,48,.64));
+  box-shadow: 0 14px 35px rgba(3,5,17,.28), inset 0 0 24px rgba(103,199,255,.08);
 }
 .casino-blackjack-hand strong {
   color: #ffdf5d;
