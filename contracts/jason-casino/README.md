@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v4**. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
+This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v5**. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
 
 ## Contract guarantees
 
@@ -15,7 +15,7 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 - `DepositEvent`, `PauseChangeEvent`, and `LimitChangeEvent` provide public audit trails for funding and operator configuration changes.
 - `play_with_revenue` checks the existing vault against the selected wager's worst-case payout plus its 2.5% fee before accepting the stake. The wager itself is not counted as pre-existing reserve liquidity.
 - `JasonHouse` uses the published `0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP` type, six decimals, a default 1 JASON minimum, and a default 10,000 JASON maximum. It starts paused and has separate capability-gated funding, limits, withdrawal, and play entrypoints.
-- Blackjack V2 is additive: it introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
+- Blackjack V2 is an additive local-source feature that introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. It is not present in the currently published mainnet v5 ABI yet; the browser must use the published one-shot JASON Blackjack path until a later upgrade adds the V2 entrypoints. When deployed, V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
 - V2 actions include an expected `action_seq`, so a browser must refresh after a conflict instead of retrying against stale state. Anyone may call the timeout entrypoint after the on-chain turn deadline; lobby cancellation refunds are available to the host or permissionless after the lobby deadline.
 
 ## Build and publish
@@ -80,6 +80,8 @@ VITE_JASON_CASINO_PACKAGE_LINEAGE=<OLDER_PUBLISHED_PACKAGE_ID>,<ANOTHER_OLDER_PU
 The browser validates all three objects through the same network client before enabling play. It accepts only the current package, the original package, and explicitly configured intermediate published package IDs. A RevenueConfig from another package, an invalid network, or missing configuration disables casino play.
 
 ## Blackjack V2 ABI and release sequence
+
+The current mainnet v5 package does not expose `create_jason_blackjack_table_v2` or the other V2 entrypoints. Do not point a mainnet wallet at the V2 calls below until a later package upgrade is published and its live ABI is verified. Mainnet JASON Blackjack currently uses `play_jason_with_revenue` with game code `3`.
 
 V2 is a separate shared object and does not migrate or rewrite a V1 table. Publish the additive package upgrade only after Move build/tests and a funded testnet rehearsal. Then create or configure the V2 table:
 

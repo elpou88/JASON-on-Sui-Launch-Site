@@ -1,0 +1,45 @@
+{
+stack: "Error: unable to find function 0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0::casino::create_jason_blackjack_table_v2
+    at chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/cachedConnection-DSUQPdu5.js:1:153283
+    at async chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-Cz_Rg5na.js:1:27689
+    at async #g (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-Cz_Rg5na.js:1:27966)
+    at async #m (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-Cz_Rg5na.js:1:27537)
+    at async e.build (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-Cz_Rg5na.js:1:27257)
+    at async Jt (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-Cz_Rg5na.js:1:40033)
+    at async Qt (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-Cz_Rg5na.js:1:40703)
+    at async sn (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-Cz_Rg5na.js:1:42725)
+    at async chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/ConfirmTransactionSui-C4QE5GyT.js:2:4369
+    at async chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/ConfirmTransactionSui-C4QE5GyT.js:2:4316",
+message: "unable to find function 0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0::casino::create_jason_blackjack_table_v2",
+cause: {
+name: "RpcError",
+code: "INVALID_ARGUMENT",
+meta: {
+access-control-allow-credentials: "true",
+access-control-allow-headers: "*",
+access-control-allow-methods: "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
+access-control-allow-origin: "chrome-extension://fiikommddbeccaoicoejoniammnalkfa",
+access-control-max-age: "86400",
+alt-svc: "h3=":443"; ma=2592000,h3-29=":443"; ma=2592000",
+content-length: "0",
+date: "Fri, 04 Sep 2026 22:47:54 GMT",
+grpc-status-details-bin: "CAMSgwF1bmFibGUgdG8gZmluZCBmdW5jdGlvbiAweDAxODE3ODBiMGQ1NmYwOTU1NzY3OWE4ZTQ2MzM1ZWQ5NDFhNTUwZTUxMjIxNTk4YWQ4ZmE5ZTU5YTYyYTg3YTA6OmNhc2lubzo6Y3JlYXRlX2phc29uX2JsYWNramFja190YWJsZV92Mg",
+server: "nginx/1.18.0 (Ubuntu)",
+server-timing: "finish_request;dur=2",
+vary: "origin, access-control-request-method, access-control-request-headers",
+via: "1.1 google",
+x-ratelimit-limit: "120",
+x-ratelimit-remaining: "119",
+x-sui-chain: "mainnet",
+x-sui-chain-id: "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S",
+x-sui-checkpoint-height: "318813206",
+x-sui-epoch: "1240",
+x-sui-lowest-available-checkpoint: "305593075",
+x-sui-lowest-available-checkpoint-objects: "305593075",
+x-sui-timestamp: "2026-09-04T22:47:53.954Z",
+x-sui-timestamp-ms: "1788562073954"
+    },
+methodName: "SimulateTransaction",
+serviceName: "sui.rpc.v2.TransactionExecutionService"
+  }
+}
