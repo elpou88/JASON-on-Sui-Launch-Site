@@ -85,7 +85,15 @@ pnpm --filter @workspace/scripts run test:casino
 
 The live cases require `SUI_CASINO_RUN_LIVE_TESTS=1`, a fresh testnet package/House/underfunded House/RevenueConfig, an AdminCap, a deposit coin, a wrong RevenueConfig fixture, two player SUI coins, and dedicated testnet Ed25519 keys in `SUI_CASINO_TEST_PRIVATE_KEY` and `SUI_CASINO_TEST_SECOND_PRIVATE_KEY`. They cover wrong RevenueConfig, preservation of rejected user stake coins, underfunded play, paused play, unpaused withdrawal, invalid limits, invalid dice targets, SUI-only deposit/play, and two funded rounds from independent users. Each successful round asserts both the `RevenueEvent` and the actual balance change crediting exactly 2.5% to the fixed revenue recipient. Never point these variables at mainnet.
 
-## Confirmed mainnet v4 deployment
+## Confirmed mainnet v5 deployment
+
+The v5 upgrade was executed successfully with Sui CLI `1.79.0`:
+
+- Package ID: `0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0`
+- Upgrade transaction: `EZCPWykEMPKCze82s6U1WRVEdptRZ3Mswb6e4rzmwkaZ`
+- Previous package ID: `0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b`
+- Original package ID: `0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4`
+- UpgradeCap: `0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b`
 
 The v4 upgrade was executed successfully with Sui CLI `1.78.1`:
 
