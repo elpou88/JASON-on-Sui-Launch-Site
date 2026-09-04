@@ -281,17 +281,18 @@ function PlinkoStage({
 
   return (
     <div className="casino-special-console casino-plinko-console">
-      <div className="casino-plinko-board" aria-label={outcome === null ? 'Plinko board awaiting a drop' : `Plinko ball landed in bin ${outcome}`}>
+      <div className="casino-plinko-board-shell">
+        <div className="casino-plinko-board-header">
+          <span className="mono text-[9px] text-[#67c7ff]">RISK BOARD / {plinkoRiskLabels[risk]}</span>
+          <span className="mono text-[9px] text-[#ffdf5d]">{stateLabel}</span>
+        </div>
+        <div className="casino-plinko-board" aria-label={outcome === null ? 'Plinko board awaiting a drop' : `Plinko ball landed in bin ${outcome}`}>
         <img
           className="casino-plinko-board-art"
           src={`${import.meta.env.BASE_URL}plinko-board-art.png`}
           alt="Vice City Plinko board with live payout bins"
           draggable="false"
         />
-        <div className="casino-plinko-board-header">
-          <span className="mono text-[9px] text-[#67c7ff]">RISK BOARD / {plinkoRiskLabels[risk]}</span>
-          <span className="mono text-[9px] text-[#ffdf5d]">{stateLabel}</span>
-        </div>
         {outcome !== null && (
           <span
             className="casino-plinko-result-marker"
@@ -302,6 +303,7 @@ function PlinkoStage({
         <span className="sr-only" aria-live="polite">
           {outcome === null ? 'Plinko result pending.' : `Confirmed on-chain result: bin ${outcome}.`}
         </span>
+        </div>
       </div>
       <div className="casino-plinko-controls">
         <div className="casino-plinko-risk-heading">
