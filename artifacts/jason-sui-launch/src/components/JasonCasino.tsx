@@ -316,15 +316,6 @@ function BlackjackStage({
           <span className="mono text-[9px] text-[#ff2dbd]">FULL HOUSE HAND / ON-CHAIN ACTIONS</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{stateLabel}</span>
         </div>
-        <div className="casino-blackjack-table" aria-label="Vice City Blackjack table">
-          <img
-            className="casino-blackjack-table-art"
-            src={`${import.meta.env.BASE_URL}blackjack-hand-art.png`}
-            alt="Vice City sunset street Blackjack table artwork"
-            draggable="false"
-          />
-          <div className="casino-blackjack-suit" aria-hidden="true"><Spade size={34} /></div>
-        </div>
         <div className="casino-blackjack-hands" aria-live="polite">
           <div className="casino-blackjack-hand">
             <span className="mono text-[8px] text-[#73878b]">DEALER / HOUSE</span>
@@ -446,16 +437,6 @@ function JasonBlackjackTableStage({
           <span className="mono text-[9px] text-[#ff2dbd]">V2 / SIX-SEAT JASON TABLE / SHARED DEALER</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{phaseLabel}</span>
         </div>
-        <div className="casino-blackjack-table" aria-label="Six seat Jason Blackjack table">
-          <img
-            className="casino-blackjack-table-art"
-            src={`${import.meta.env.BASE_URL}blackjack-hand-art.png`}
-            alt="Vice City sunset street Blackjack table artwork"
-            draggable="false"
-          />
-          <div className="casino-blackjack-suit" aria-hidden="true"><Spade size={34} /></div>
-        </div>
-
         <div className="mt-5 grid gap-3 border border-white/10 bg-[#050817]/80 p-4 sm:grid-cols-[1fr_auto]">
           <label className="block">
             <span className="mono text-[8px] text-[#73878b]">V2 TABLE ID / SHARE THIS WITH THE OTHER WALLETS</span>
