@@ -217,11 +217,19 @@ function BlackjackStage({
 
   return (
     <div className="casino-special-console casino-blackjack-console">
-      <div className="casino-blackjack-table">
-        <div className="casino-blackjack-suit" aria-hidden="true"><Spade size={34} /></div>
+      <div className="casino-blackjack-table-shell">
         <div className="casino-blackjack-table-header">
           <span className="mono text-[9px] text-[#ff2dbd]">FULL HOUSE HAND / ON-CHAIN ACTIONS</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{stateLabel}</span>
+        </div>
+        <div className="casino-blackjack-table" aria-label="Vice City Blackjack table">
+          <img
+            className="casino-blackjack-table-art"
+            src={`${import.meta.env.BASE_URL}blackjack-hand-art.png`}
+            alt="Vice City sunset street Blackjack table artwork"
+            draggable="false"
+          />
+          <div className="casino-blackjack-suit" aria-hidden="true"><Spade size={34} /></div>
         </div>
         <div className="casino-blackjack-hands" aria-live="polite">
           <div className="casino-blackjack-hand">
