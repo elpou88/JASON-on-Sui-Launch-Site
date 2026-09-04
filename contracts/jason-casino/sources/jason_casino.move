@@ -712,7 +712,7 @@ public entry fun stand_blackjack(
         dealer_total,
         status: BLACKJACK_SETTLED,
     });
-    forfeit_blackjack_sui(
+    settle_blackjack_sui(
         BlackjackSession {
             id,
             player,
@@ -751,7 +751,7 @@ public entry fun forfeit_blackjack(
     } = session;
     let player_total = blackjack_hand_total(&player_cards);
     let dealer_total = blackjack_hand_total(&dealer_cards);
-    settle_blackjack_sui(
+    forfeit_blackjack_sui(
         BlackjackSession {
             id,
             player,
