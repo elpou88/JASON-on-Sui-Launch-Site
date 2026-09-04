@@ -3,11 +3,13 @@ import {
   ArrowLeft,
   Check,
   CircleDollarSign,
+  CircleDot,
   Dices,
   Gamepad2,
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Spade,
    WalletCards,
    X,
   Zap,
@@ -26,7 +28,8 @@ import {
   worstCasePayoutPercent,
 } from '@/lib/casino-config';
 
-type GameId = 'jackpot' | 'wheel' | 'dice';
+type GameId = 'jackpot' | 'wheel' | 'dice' | 'blackjack' | 'plinko';
+type PlinkoRisk = 'low' | 'medium' | 'high';
 type WagerAsset = 'sui' | 'jason';
 type SubmittedRound = { game: string; digest: string };
 type PlaySettlement = {
@@ -80,6 +83,8 @@ const gameOptions: Array<{ id: GameId; label: string; kicker: string; descriptio
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2 },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw },
   { id: 'dice', label: 'High / Low', kicker: '03 / dice run', description: 'Set the line, choose your side, and roll against secure Sui randomness.', icon: Dices },
+  { id: 'blackjack', label: 'Blackjack', kicker: '04 / house deal', description: 'One signed deal. A compact encoded result. No hit, stand, or second transaction.', icon: Spade },
+  { id: 'plinko', label: 'Plinko', kicker: '05 / risk board', description: 'Choose a volatility lane, release the ball, and verify the landing bin on-chain.', icon: CircleDot },
 ];
 const wheelSegments = [
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
@@ -104,7 +109,19 @@ function shortenAddress(address: string) {
 }
 
 function gameCode(game: GameId) {
-  return game === 'jackpot' ? 0 : game === 'wheel' ? 1 : 2;
+  return game === 'jackpot' ? 0 : game === 'wheel' ? 1 : game === 'dice' ? 2 : game === 'blackjack' ? 3 : 4;
+}
+
+const plinkoRiskTargets: Record<PlinkoRisk, number> = { low: 0, medium: 1, high: 2 };
+const plinkoRiskLabels: Record<PlinkoRisk, string> = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH' };
+const plinkoBins = Array.from({ length: 9 }, (_, index) => index);
+
+function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk) {
+  return game === 'dice' ? diceLine : game === 'plinko' ? plinkoRiskTargets[plinkoRisk] : 0;
+}
+
+function formatBlackjackEncoding(outcome: number) {
+  return `0x${outcome.toString(16).padStart(2, '0').toUpperCase()}`;
 }
 
 function eventJson(event: unknown) {
@@ -277,6 +294,10 @@ export default function JasonCasino() {
   const [diceLine, setDiceLine] = useState(50);
   const [diceAbove, setDiceAbove] = useState(false);
   const [diceOutcome, setDiceOutcome] = useState<number | null>(null);
+  const [blackjackOutcome, setBlackjackOutcome] = useState<number | null>(null);
+  const [blackjackDealState, setBlackjackDealState] = useState<'ready' | 'signing' | 'confirmed'>('ready');
+  const [plinkoRisk, setPlinkoRisk] = useState<PlinkoRisk>('medium');
+  const [plinkoOutcome, setPlinkoOutcome] = useState<number | null>(null);
   const [wheelRotation, setWheelRotation] = useState(0);
   const [wheelSpinning, setWheelSpinning] = useState(false);
   const [submittedRounds, setSubmittedRounds] = useState<SubmittedRound[]>([]);
@@ -304,7 +325,12 @@ export default function JasonCasino() {
   const maxReserve = houseStatus ? requiredLiquidityMist(houseStatus.maxBet, houseStatus.maxPayoutBps) : null;
   const houseUnderfunded = Boolean(houseStatus && maxReserve !== null && houseStatus.vaultMist < maxReserve);
   const currentWagerReserve = tokenStake !== null && houseStatus
-    ? requiredLiquidityMist(tokenStake, worstCasePayoutPercent(activeGame, diceLine, diceAbove, houseStatus.maxPayoutBps))
+    ? requiredLiquidityMist(
+      tokenStake,
+      activeGame === 'blackjack' || activeGame === 'plinko'
+        ? houseStatus.maxPayoutBps
+        : worstCasePayoutPercent(activeGame, diceLine, diceAbove, houseStatus.maxPayoutBps),
+    )
     : null;
   const wagerOutsideLimits = Boolean(
     houseStatus && tokenStake !== null
@@ -550,6 +576,11 @@ export default function JasonCasino() {
     setIsSubmitting(true);
     if (activeGame === 'jackpot') startSlotSpin();
     if (activeGame === 'dice') setDiceOutcome(null);
+    if (activeGame === 'blackjack') {
+      setBlackjackOutcome(null);
+      setBlackjackDealState('signing');
+    }
+    if (activeGame === 'plinko') setPlinkoOutcome(null);
     setLastSettlement(null);
     setWinCelebrationOpen(false);
     setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(requestedStake, assetDecimals, 6)} ${assetLabel}.`);
@@ -602,8 +633,8 @@ export default function JasonCasino() {
           tx.object(casinoConfig.revenueConfigId),
           tx.object('0x8'),
           tx.pure.u8(gameCode(activeGame)),
-          tx.pure.u8(diceLine),
-          tx.pure.bool(diceAbove),
+           tx.pure.u8(gameTarget(activeGame, diceLine, plinkoRisk)),
+           tx.pure.bool(activeGame === 'dice' ? diceAbove : false),
           wager,
         ],
       });
@@ -636,10 +667,14 @@ export default function JasonCasino() {
       const chainRound = playData ? parseEventBigInt(playData.round) : null;
       const won = playData?.won === true || playData?.won === 'true';
       const outcomeInRange = activeGame === 'jackpot'
-        ? parsedOutcome >= 0 && parsedOutcome <= 999
-        : activeGame === 'wheel'
-          ? parsedOutcome >= 0 && parsedOutcome <= 11
-          : parsedOutcome >= 1 && parsedOutcome <= 100;
+         ? parsedOutcome >= 0 && parsedOutcome <= 999
+         : activeGame === 'wheel'
+           ? parsedOutcome >= 0 && parsedOutcome <= 11
+           : activeGame === 'dice'
+             ? parsedOutcome >= 1 && parsedOutcome <= 100
+             : activeGame === 'blackjack'
+               ? parsedOutcome >= 0 && parsedOutcome <= 255
+               : parsedOutcome >= 0 && parsedOutcome <= 8;
       const wheelOutcomeIsWinningSlot = activeGame !== 'wheel'
         || wheelSegments[parsedOutcome]?.multiplier !== '—';
       if (
@@ -676,7 +711,12 @@ export default function JasonCasino() {
         }
         await new Promise((resolve) => window.setTimeout(resolve, wheelSettleDurationMs));
       }
-      if (activeGame === 'dice') setDiceOutcome(confirmedOutcome);
+       if (activeGame === 'dice') setDiceOutcome(confirmedOutcome);
+       if (activeGame === 'blackjack') {
+         setBlackjackOutcome(confirmedOutcome);
+         setBlackjackDealState('confirmed');
+       }
+       if (activeGame === 'plinko') setPlinkoOutcome(confirmedOutcome);
       const revenueFee = parsedStake * 250n / 10_000n;
       setLastSettlement({ digest, game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won });
       setWinCelebrationOpen(won);
@@ -719,13 +759,23 @@ export default function JasonCasino() {
         ? `Jackpot result ${String(parsedOutcome).padStart(3, '0')} did not match a winning combination, so no payout was sent.`
         : activeGame === 'wheel'
            ? `${wheelResultLabel}; this was a House segment, so no payout was sent.`
-          : `Dice rolled ${parsedOutcome}, which did not meet the selected line, so no payout was sent.`;
-      setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: +${netProfitLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}${databaseNotice}`);
+           : activeGame === 'dice'
+             ? `Dice rolled ${parsedOutcome}, which did not meet the selected line, so no payout was sent.`
+             : activeGame === 'blackjack'
+               ? `Blackjack deal confirmed with encoded result ${formatBlackjackEncoding(parsedOutcome)}; no payout was sent.`
+               : `Plinko confirmed in the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane at bin ${parsedOutcome}; no payout was sent.`;
+       const gameResultLabel = activeGame === 'blackjack'
+         ? `Blackjack deal ${formatBlackjackEncoding(parsedOutcome)}. `
+         : activeGame === 'plinko'
+           ? `Plinko landed in bin ${parsedOutcome} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. `
+           : '';
+       setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: +${netProfitLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}${databaseNotice}`);
       setWagerConfirmed(false);
       await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
     } catch (error) {
       if (activeGame === 'jackpot') stopSlotSpin(['?', '?', '?']);
       if (activeGame === 'wheel') setWheelSpinning(false);
+      if (activeGame === 'blackjack') setBlackjackDealState('ready');
       setNotice(formatError(error));
     } finally {
       submittingRef.current = false;

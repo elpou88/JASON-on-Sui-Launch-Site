@@ -13,6 +13,8 @@ use suipump::suipump::SUIPUMP;
 const GAME_JACKPOT: u8 = 0;
 const GAME_WHEEL: u8 = 1;
 const GAME_DICE: u8 = 2;
+const GAME_BLACKJACK: u8 = 3;
+const GAME_PLINKO: u8 = 4;
 
 const E_GAME_NOT_SUPPORTED: u64 = 0;
 const E_INVALID_STAKE: u64 = 1;
@@ -333,9 +335,11 @@ entry fun play_jason_with_revenue(
     );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    assert!(game <= GAME_DICE, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_PLINKO, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
+    } else if (game == GAME_PLINKO) {
+        assert!(target <= 2, E_INVALID_TARGET);
     };
 
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
@@ -427,9 +431,11 @@ entry fun play_with_revenue(
     );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    assert!(game <= GAME_DICE, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_PLINKO, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
+    } else if (game == GAME_PLINKO) {
+        assert!(target <= 2, E_INVALID_TARGET);
     };
 
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
@@ -496,6 +502,10 @@ fun worst_case_payout_bps(
 ): u64 {
     let game_payout_bps = if (game == GAME_JACKPOT || game == GAME_WHEEL) {
         500
+    } else if (game == GAME_BLACKJACK) {
+        250
+    } else if (game == GAME_PLINKO) {
+        plinko_max_payout_bps(target)
     } else {
         let chance = if (above) { 100 - target } else { target };
         9_800 / (chance as u64)
@@ -523,11 +533,115 @@ fun resolve_round(
         let slot = random::generate_u8_in_range(generator, 0, 11);
         let payout = wheel_payout(slot);
         (slot as u64, payout > 0, payout)
-    } else {
+    } else if (game == GAME_DICE) {
         let roll = random::generate_u8_in_range(generator, 1, 100);
         let payout = dice_payout(target, above);
         let won = if (above) { roll > target } else { roll <= target };
         (roll as u64, won, payout)
+    } else if (game == GAME_BLACKJACK) {
+        resolve_blackjack(generator)
+    } else {
+        resolve_plinko(generator, target)
+    }
+}
+
+/// Resolve a single-transaction Blackjack hand. The player and dealer each
+/// receive two cards; the dealer does not expose any browser-controlled state.
+/// The outcome encodes player total * 100 + dealer total.
+fun resolve_blackjack(generator: &mut RandomGenerator): (u64, bool, u64) {
+    let player_first = random::generate_u8_in_range(generator, 1, 13);
+    let player_second = random::generate_u8_in_range(generator, 1, 13);
+    let dealer_first = random::generate_u8_in_range(generator, 1, 13);
+    let dealer_second = random::generate_u8_in_range(generator, 1, 13);
+    let player_total = blackjack_total(player_first, player_second);
+    let dealer_total = blackjack_total(dealer_first, dealer_second);
+    let player_natural = player_total == 21;
+    let won = player_total <= 21 && (player_total > dealer_total || dealer_total > 21);
+    let payout = if (won) {
+        if (player_natural) { 250 } else { 200 }
+    } else {
+        0
+    };
+    (player_total * 100 + dealer_total, won, payout)
+}
+
+fun blackjack_card_value(rank: u8): u64 {
+    if (rank == 1) {
+        11
+    } else if (rank >= 10) {
+        10
+    } else {
+        rank as u64
+    }
+}
+
+fun blackjack_total(first: u8, second: u8): u64 {
+    let mut total = blackjack_card_value(first) + blackjack_card_value(second);
+    let mut aces = if (first == 1) { 1 } else { 0 };
+    if (second == 1) {
+        aces = aces + 1;
+    };
+    while (total > 21 && aces > 0) {
+        total = total - 10;
+        aces = aces - 1;
+    };
+    total
+}
+
+/// Plinko uses eight protocol-random left/right decisions. The result encodes
+/// risk * 10 + landing bin, giving the frontend an auditable bucket result.
+fun resolve_plinko(generator: &mut RandomGenerator, risk: u8): (u64, bool, u64) {
+    let mut bin = 0u8;
+    let mut step = 0u8;
+    while (step < 8) {
+        bin = bin + random::generate_u8_in_range(generator, 0, 1);
+        step = step + 1;
+    };
+    let payout = plinko_payout(risk, bin);
+    (risk as u64 * 10 + bin as u64, payout > 0, payout)
+}
+
+fun plinko_max_payout_bps(risk: u8): u64 {
+    if (risk == 0) {
+        300
+    } else {
+        500
+    }
+}
+
+fun plinko_payout(risk: u8, bin: u8): u64 {
+    if (risk == 0) {
+        if (bin == 0 || bin == 8) {
+            300
+        } else if (bin == 1 || bin == 7) {
+            150
+        } else if (bin == 2 || bin == 6) {
+            120
+        } else if (bin == 3 || bin == 5) {
+            100
+        } else {
+            80
+        }
+    } else if (risk == 1) {
+        if (bin == 0 || bin == 8) {
+            500
+        } else if (bin == 1 || bin == 7) {
+            250
+        } else if (bin == 2 || bin == 6) {
+            150
+        } else if (bin == 3 || bin == 5) {
+            75
+        } else {
+            0
+        }
+    } else if (bin == 0 || bin == 8) {
+        500
+    } else if (bin == 1 || bin == 7) {
+        300
+    } else if (bin == 2 || bin == 6) {
+        120
+    } else {
+        0
     }
 }
 
@@ -580,6 +694,9 @@ fun test_worst_case_liquidity_math() {
     assert!(worst_case_payout_bps(GAME_DICE, 50, false, 500) == 196, 28);
     assert!(worst_case_payout_bps(GAME_DICE, 5, false, 500) == 500, 29);
     assert!(worst_case_payout_bps(GAME_DICE, 95, true, 500) == 500, 30);
+    assert!(worst_case_payout_bps(GAME_BLACKJACK, 0, false, 500) == 250, 35);
+    assert!(worst_case_payout_bps(GAME_PLINKO, 0, false, 500) == 300, 36);
+    assert!(worst_case_payout_bps(GAME_PLINKO, 1, false, 500) == 500, 37);
 }
 
 #[test]
@@ -589,6 +706,19 @@ fun test_five_x_cap_is_allowed_for_all_games() {
     assert!(wheel_payout(10) == 500, 33);
     assert!(jackpot_payout(7, 7, 7) == 500, 34);
     assert!(worst_case_payout_bps(GAME_DICE, 5, false, DEFAULT_JASON_MAX_PAYOUT_BPS) == 500, 35);
+    assert!(plinko_payout(0, 4) == 80, 36);
+    assert!(plinko_payout(1, 0) == 500, 37);
+    assert!(plinko_payout(2, 4) == 0, 38);
+}
+
+#[test]
+fun test_blackjack_card_values_and_aces() {
+    assert!(blackjack_card_value(1) == 11, 39);
+    assert!(blackjack_card_value(10) == 10, 40);
+    assert!(blackjack_card_value(13) == 10, 41);
+    assert!(blackjack_total(1, 10) == 21, 42);
+    assert!(blackjack_total(1, 9) == 20, 43);
+    assert!(blackjack_total(1, 1) == 12, 44);
 }
 
 fun wheel_payout(slot: u8): u64 {
