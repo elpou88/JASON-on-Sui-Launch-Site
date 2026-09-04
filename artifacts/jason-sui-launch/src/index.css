@@ -2492,11 +2492,65 @@ mysten-dapp-kit-connect-modal {
   width: 100%;
   object-fit: cover;
 }
+.casino-plinko-payout-strip {
+  position: absolute;
+  right: 10%;
+  bottom: 5.8%;
+  left: 25.8%;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: .16rem;
+  min-height: 18.4%;
+  border: 1px solid rgba(255,45,189,.62);
+  background: rgba(5,8,23,.96);
+  box-shadow: 0 0 18px rgba(5,8,23,.8), inset 0 0 14px rgba(255,45,189,.08);
+}
+.casino-plinko-payout-bin {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .18rem;
+  border: 1px solid rgba(247,248,255,.12);
+  color: #73878b;
+  text-align: center;
+}
+.casino-plinko-payout-bin strong {
+  color: #ff2dbd;
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(.42rem, 1.05vw, .68rem);
+  line-height: 1;
+}
+.casino-plinko-payout-bin span {
+  color: #9eadaf;
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(.38rem, .8vw, .52rem);
+}
+.casino-plinko-payout-bin small {
+  max-width: 100%;
+  overflow: hidden;
+  color: #ddff3f;
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(.3rem, .62vw, .42rem);
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.casino-plinko-payout-bin-active {
+  border-color: #ddff3f;
+  background: rgba(221,255,63,.12);
+  box-shadow: inset 0 0 14px rgba(221,255,63,.14), 0 0 16px rgba(221,255,63,.25);
+}
+.casino-plinko-payout-bin-active strong {
+  color: #ddff3f;
+}
 .casino-plinko-ball {
   position: absolute;
   top: 7%;
   left: 57%;
-  z-index: 3;
+  z-index: 5;
   height: clamp(.65rem, 1.5vw, 1rem);
   width: clamp(.65rem, 1.5vw, 1rem);
   border: 2px solid #fff4a8;
@@ -2544,7 +2598,7 @@ mysten-dapp-kit-connect-modal {
 .casino-plinko-result-marker {
   position: absolute;
   bottom: 10.5%;
-  z-index: 2;
+  z-index: 5;
   height: 17%;
   width: 6.3%;
   transform: translateX(-50%);

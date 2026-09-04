@@ -76,7 +76,10 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID')
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetJasonTable : '');
   const jasonTableV2Id = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ID');
-  const jasonTableV2Enabled = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ENABLED').toLowerCase() === 'true';
+  const configuredV2Enabled = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ENABLED').toLowerCase();
+  const jasonTableV2Enabled = configuredV2Enabled
+    ? configuredV2Enabled === 'true'
+    : packageId.toLowerCase() === knownMainnetPackage;
   const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID');
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage

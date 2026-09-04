@@ -154,6 +154,20 @@ const plinkoRiskTargets: Record<PlinkoRisk, number> = { low: 0, medium: 1, high:
 const plinkoRiskLabels: Record<PlinkoRisk, string> = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH' };
 const plinkoBins = Array.from({ length: 9 }, (_, index) => index);
 
+function plinkoPayoutBps(risk: PlinkoRisk, bin: number) {
+  if (risk === 'low') {
+    return [300, 150, 120, 100, 80, 100, 120, 150, 300][bin] ?? 0;
+  }
+  if (risk === 'medium') {
+    return [500, 250, 150, 75, 0, 75, 150, 250, 500][bin] ?? 0;
+  }
+  return [500, 300, 120, 0, 0, 0, 120, 300, 500][bin] ?? 0;
+}
+
+function plinkoMultiplierLabel(risk: PlinkoRisk, bin: number) {
+  return `${(plinkoPayoutBps(risk, bin) / 100).toFixed(2)}x`;
+}
+
 function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk) {
   return game === 'dice' ? diceLine : game === 'plinko' ? plinkoRiskTargets[plinkoRisk] : 0;
 }
@@ -677,10 +691,11 @@ function PlinkoStage({
       : `LANDED IN BIN ${outcome}`;
   const ballTarget = outcome === null ? 57 : 29 + outcome * 7;
   const payoutLabel = settlement
-    ? settlement.won
-      ? `+${formatTokenAmount(settlement.payout, assetDecimals, 6)}`
-      : 'NO PAYOUT'
+    ? `${settlement.won ? '+' : ''}${formatTokenAmount(settlement.payout, assetDecimals, 6)}`
     : '—';
+  const confirmedBinAmount = settlement && outcome !== null
+    ? formatTokenAmount(settlement.payout, assetDecimals, 6)
+    : null;
 
   return (
     <div className="casino-special-console casino-plinko-console">
@@ -696,6 +711,18 @@ function PlinkoStage({
           alt="Vice City Plinko board with live payout bins"
           draggable="false"
         />
+         <div className="casino-plinko-payout-strip" aria-label={`${plinkoRiskLabels[risk]} lane payout multipliers`}>
+           {plinkoBins.map((bin) => {
+             const isSettledBin = outcome === bin && settlement !== null;
+             return (
+               <div key={bin} className={`casino-plinko-payout-bin ${isSettledBin ? 'casino-plinko-payout-bin-active' : ''}`}>
+                 <strong>{plinkoMultiplierLabel(risk, bin)}</strong>
+                 <span>{bin}</span>
+                 {isSettledBin && <small>{confirmedBinAmount} {assetLabel}</small>}
+               </div>
+             );
+           })}
+         </div>
          {(dropState === 'dropping' || outcome !== null) && (
            <span
              className={`casino-plinko-ball ${dropState === 'dropping' ? 'casino-plinko-ball-dropping' : 'casino-plinko-ball-settled'}`}
@@ -725,7 +752,7 @@ function PlinkoStage({
         </div>
         <div className={`casino-plinko-readout casino-plinko-readout-payout ${settlement?.won ? 'casino-plinko-readout-win' : ''}`}>
           <span className="casino-plinko-readout-label mono">{settlement?.won ? 'WIN PAYOUT' : 'GROSS PAYOUT'}</span>
-          <strong>{payoutLabel} <small>{settlement ? assetLabel : ''}</small></strong>
+           <strong>{payoutLabel} <small>{settlement ? assetLabel : ''}</small></strong>
           <span className="casino-plinko-readout-value mono">{settlement ? (settlement.won ? 'STAKE + WINNINGS' : 'SETTLED / HOUSE RETURN 0') : 'REVEALED AFTER LANDING'}</span>
         </div>
       </div>
