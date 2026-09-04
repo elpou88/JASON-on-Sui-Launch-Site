@@ -2153,6 +2153,184 @@ mysten-dapp-kit-connect-modal {
   from { opacity: 0; transform: translate(-50%, -50%) scaleY(.25); }
   to { opacity: 1; transform: translate(-50%, -50%) scaleY(1); }
 }
+.casino-special-console {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+}
+.casino-blackjack-table,
+.casino-plinko-board {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255,45,189,.4);
+  background:
+    radial-gradient(circle at 50% 12%, rgba(255,45,189,.18), transparent 42%),
+    linear-gradient(145deg, rgba(103,199,255,.06), transparent 55%),
+    #070b20;
+  box-shadow: inset 0 0 48px rgba(103,199,255,.08), 0 0 28px rgba(255,45,189,.08);
+}
+.casino-blackjack-table {
+  padding: clamp(1.25rem, 4vw, 3rem);
+}
+.casino-blackjack-suit {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  color: rgba(255,45,189,.55);
+}
+.casino-blackjack-table-header,
+.casino-plinko-board-header,
+.casino-plinko-risk-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.casino-blackjack-table-header {
+  border-bottom: 1px solid rgba(247,248,255,.1);
+  padding-bottom: 1rem;
+}
+.casino-blackjack-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(.8rem, 3vw, 2rem);
+  padding: clamp(2rem, 7vw, 4.5rem) 0 2rem;
+}
+.casino-blackjack-card {
+  display: flex;
+  min-height: 150px;
+  width: min(31%, 155px);
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid rgba(255,45,189,.45);
+  background: linear-gradient(160deg, rgba(47,18,68,.9), rgba(11,18,48,.92));
+  padding: 1rem;
+  box-shadow: 0 14px 35px rgba(3,5,17,.4);
+}
+.casino-blackjack-card-player {
+  border-color: rgba(103,199,255,.5);
+  background: linear-gradient(160deg, rgba(15,44,70,.9), rgba(11,18,48,.92));
+}
+.casino-blackjack-card-confirmed { box-shadow: 0 0 26px rgba(221,255,63,.16); }
+.casino-blackjack-card strong {
+  color: #ffdf5d;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: clamp(2.8rem, 8vw, 5rem);
+  line-height: 1;
+  text-align: center;
+}
+.casino-blackjack-card-player strong { color: #67c7ff; font-size: clamp(1.8rem, 5vw, 3.3rem); }
+.casino-blackjack-vs { color: #73878b; font-size: .65rem; }
+.casino-blackjack-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid rgba(247,248,255,.1);
+  padding-top: 1rem;
+}
+.casino-blackjack-readout strong {
+  color: #ddff3f;
+  font-family: 'Space Mono', monospace;
+  font-size: .9rem;
+}
+.casino-special-caption {
+  color: #73878b;
+  font-size: .58rem;
+  line-height: 1.6;
+  text-align: center;
+  letter-spacing: .08em;
+}
+.casino-plinko-board {
+  padding: 1.25rem clamp(1rem, 4vw, 2.5rem) 1.5rem;
+}
+.casino-plinko-board-header {
+  border-bottom: 1px solid rgba(247,248,255,.1);
+  padding-bottom: 1rem;
+}
+.casino-plinko-pegs {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  padding: 2rem 0 1.25rem;
+}
+.casino-plinko-peg-row {
+  display: flex;
+  justify-content: center;
+  gap: clamp(1.4rem, 5vw, 3.2rem);
+}
+.casino-plinko-peg-row span {
+  display: block;
+  height: .48rem;
+  width: .48rem;
+  border-radius: 999px;
+  background: #67c7ff;
+  box-shadow: 0 0 12px rgba(103,199,255,.8);
+}
+.casino-plinko-bins {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: .35rem;
+  border-top: 1px solid rgba(255,45,189,.55);
+  padding-top: .65rem;
+}
+.casino-plinko-bin {
+  position: relative;
+  display: grid;
+  min-height: 2.8rem;
+  place-items: end center;
+  border: 1px solid rgba(247,248,255,.13);
+  background: rgba(103,199,255,.06);
+  padding: .45rem .2rem;
+  color: #73878b;
+  transition: border-color .2s ease, color .2s ease, background-color .2s ease;
+}
+.casino-plinko-bin-active {
+  border-color: #ddff3f;
+  background: rgba(221,255,63,.12);
+  color: #ddff3f;
+  box-shadow: 0 0 18px rgba(221,255,63,.22);
+}
+.casino-plinko-bin strong { font-family: 'Space Mono', monospace; font-size: .65rem; }
+.casino-plinko-ball {
+  position: absolute;
+  top: .35rem;
+  height: .5rem;
+  width: .5rem;
+  border-radius: 999px;
+  background: #ffdf5d;
+  box-shadow: 0 0 14px rgba(255,223,93,.9);
+}
+.casino-plinko-controls { border-top: 1px solid rgba(247,248,255,.1); padding-top: 1rem; }
+.casino-plinko-risk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin-top: .85rem;
+}
+.casino-plinko-risk-button {
+  border: 1px solid rgba(247,248,255,.14);
+  background: rgba(247,248,255,.03);
+  padding: .7rem .5rem;
+  color: #73878b;
+  text-align: left;
+  transition: border-color .2s ease, color .2s ease, background-color .2s ease;
+}
+.casino-plinko-risk-button:hover,
+.casino-plinko-risk-button-active {
+  border-color: #ff2dbd;
+  background: rgba(255,45,189,.1);
+  color: #f7f8ff;
+}
+.casino-plinko-risk-button small {
+  display: block;
+  margin-top: .35rem;
+  color: #73878b;
+  font-size: .58rem;
+}
 .casino-live-dot { white-space: nowrap; }
 .meme-icon-button {
   display: grid;
@@ -2168,6 +2346,8 @@ mysten-dapp-kit-connect-modal {
 @media (max-width: 767px) {
   .casino-page .section-wrap { width: min(100% - 32px, 620px); }
   .casino-game-button { min-height: 0; }
+  .casino-blackjack-card { min-height: 120px; padding: .7rem; }
+  .casino-blackjack-readout { align-items: flex-start; flex-direction: column; gap: .45rem; }
   .casino-wheel-telemetry { grid-template-columns: 1fr; }
   .casino-wheel-telemetry-result { text-align: left; }
 }
