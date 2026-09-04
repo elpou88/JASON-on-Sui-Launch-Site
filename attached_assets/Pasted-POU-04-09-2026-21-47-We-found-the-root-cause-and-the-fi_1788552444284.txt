@@ -1,0 +1,276 @@
+POU, [04/09/2026 21:47]
+We found the root cause and the fix path: Sui recently changed native SUI so incoming transfers can merge into an address balance instead of creating spendable coin objects. Your 4.56 SUI is there; the old CLI just cannot use that address balance for this upgrade.
+
+I’m checking the current Sui CLI’s address-balance support. If it supports paying gas from the address balance, I’ll use it for the upgrade without another transfer.
+
+
+
+Checked current Sui CLI release
+
+Searched the web for "current Sui CLI address balance gas upgrade support"
+
+Show less
+
+Ran a Python script
+Installing client tools
+
+Installing client tools
+Installing client tools
+
+I'm looking into balancing CLI changes for version 1.79, particularly because the mainnet supports protocol 1239. It seems I can use the testnet v1.79 client with the mainnet environment. I need to download sui from the 1.79 tar file to $HOME/.local/bin/sui-1.79 and use curl for extraction. I’ll check the version with sui-1.79 --version and see if there are new flags like --from-address-balance. I'll also verify gas support using sui-1.79 client gas. Time to install!
+
+The current mainnet release is 1.78.1, while Sui’s address-balance tooling is in the newer 1.79 CLI line. I’m installing the newer client alongside—not replacing—the 1.78.1 build CLI, then I’ll retry the already-built package against mainnet using the address balance. Your funds stay where they are; no new transfer is needed.
+
+
+
+Show less
+
+Created a directory
+$ set -euo pipefail mkdir -p "$HOME/.cache/sui-cli-1.79.0" "$HOME/.local/bin" url='https://github.com/MystenLabs/sui/releases/download/testnet-v1.79.0/sui-testnet-v1.79.0-ubuntu-x86_64.tgz' curl -fL --retry 3 --retry-delay 2 "$url" | tar -xzf - -C "$HOME/.cache/sui-cli-1.79.0" ./sui cp "$HOME/.cache/sui-cli-1.79.0/sui" "$HOME/.local/bin/sui-1.79" chmod +x "$HOME/.local/bin/sui-1.79" "$HOME/.local/bin/sui-1.79" --version "$HOME/.local/bin/sui-1.79" client upgrade --help | rg -n "balance|gas|dry-run|sender|upgrade-capability"
+
+
+Ran sui-1.79
+$ set -euo pipefail cd contracts/jason-casino "$HOME/.local/bin/sui-1.79" client upgrade \ --upgrade-capability 0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b \ --gas-budget 100000000 \ --sender 0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4 \ --dry-run \ --json . > /tmp/jason-upgrade-1.79-dry-run.json python - <<'PY' import json x=json.load(open('/tmp/jason-upgrade-1.79-dry-run.json')) print(json.dumps({k:x.get(k) for k in ('digest','effects','balanceChanges','executionErrorSource','error') if k in x},indent=2)) PY
+
+Figuring out gas balance
+
+Figuring out gas balance
+Figuring out gas balance
+
+I'm realizing that the newer CLI is still showing insufficient gas, even though the address balance seems fine. The dry-run just creates a fake gas object, which is confusing. I need to check the documentation to see if the address balance for gas only applies to transactions that don't use the gas coin. Maybe I need to convert that balance to a coin using redeem_funds, so I'll search the docs for that command and see if withdraw_funds is included.
+
+
+Found address balance redemption guidance
+Executed action
+const r = await webSearch({ query: "Sui redeem_funds address balance convert to Coin SUI CLI", searchQueries: ["sui redeem_funds Coin SUI", "Sui address balance redeem_funds", "Sui CLI address balance withdraw coin"], count: 8, includeDomains: ["docs.sui.io", "github.com"] }); console.log(JSON.stringify(r, null, 2));
+
+
+Searched the web for "Sui redeem_funds address balance convert to Coin SUI CLI"
+Sui redeem_funds address balance convert to Coin SUI CLI
+7 sources
+sui/crates/sui-framework/docs/sui/coin.md at main · MystenLabs/sui · GitHub
+github.com
+Module sui::balance | Sui Documentation
+docs.sui.io
+Using Address Balances
+docs.sui.io
+sui/crates/sui-framework/packages/sui-framework/sources/balance.move at main · MystenLabs/sui · GitHub
+github.com
+sui/docs/content/guides/developer/getting-started/get-coins.mdx at main · MystenLabs/sui · GitHub
+github.com
+
+Show less
+Investigating GitHub Source
+
+POU, [04/09/2026 21:47]
+Investigating GitHub Source
+Investigating GitHub Source
+
+I need to continue inspecting the GitHub source, particularly the coin.move lines related to address balance functions. I might use webFetch or even curl to help with the search. It seems there are various ways to approach this, and I'm curious to see what I can uncover. Let's explore the GitHub documentation too and figure out the best path forward!
+
+POU, [04/09/2026 22:03]
+The dry-run reached mainnet and confirmed the signer and UpgradeCap, but it failed safely with InsufficientGas: the account has 4.56 SUI in its address balance and only a zero-balance gas object. I’m checking the supported Sui redemption call now so I can convert that existing balance into a spendable gas coin without requesting another transfer, then I’ll rerun the dry-run and broadcast only if it succeeds.
+
+
+
+2 actions
+
+Searched the web for "How can Sui address balances be redeemed into a spendable SUI coin for gas?"
+
+Show less
+Fetching documentation for CLI command
+
+Fetching documentation for CLI command
+
+Read Sui redemption documentation
+
+Fetched https://docs.sui.io/onchain-finance/asset-custody/address-balances/using-address-balances
+
+Fetched https://docs.sui.io/references/framework/sui_sui/coin
+
+Fetched https://docs.sui.io/references/framework/sui_sui/balance
+
+Ran sui-1.79
+Exploring Sui Client Options
+
+Exploring Sui Client Options
+Exploring Sui Client Options
+
+I'm considering the simplest use of the Sui client by checking the help command with sui client ptb --help. I want to examine the balance syntax for addresses. There's also a thought that maybe sui client ptb will support the --split-coins @balance feature, but I need to inspect that further to make sure. I’m just trying to figure it all out!
+
+
+Ran sui-1.79
+$ "$HOME/.local/bin/sui-1.79" client ptb --help | sed -n '1,260p'
+
+
+Inspected address-balance withdrawal flow
+Executed action
+const p = await webFetch({url: 'https://docs.sui.io/onchain-finance/asset-custody/address-balances'}); const text = p.markdown  ''; const terms = ['withdraw', 'redeem', 'Coin', 'TypeScript SDK', 'CLI']; for (const term of terms) { const i=text.toLowerCase().indexOf(term.toLowerCase()); console.log('\n--- '+term+' ---\n'+(i>=0 ? text.slice(Math.max(0,i-1200), i+5000) : 'not found')); }
+
+
+Fetched https://docs.sui.io/onchain-finance/asset-custody/address-balances
+
+Inspected framework coin redemption
+Executed action
+const p = await webFetch({url: 'https://docs.sui.io/references/framework/sui_sui/coin'}); const text = p.markdown  ''; for (const term of ['redeem_funds', 'from_balance', 'into_balance', 'send_funds']) { const i=text.toLowerCase().indexOf(term.toLowerCase()); console.log('\n--- '+term+' ---\n'+(i>=0 ? text.slice(Math.max(0,i-1000), i+5000) : 'not found')); }
+
+
+Fetched https://docs.sui.io/references/framework/sui_sui/coin
+Favicon
+Module sui::coin | Sui Documentation
+Skip to main content
+
+Defines the Coin type - platform wide representation of fungible
+tokens and coins. Coin can be described as a secure wrapper around
+Balance type.
+
+use std::address;
+use std::ascii;
+use std::bcs;
+use std::internal;
+use std::option;
+use std::string;
+use std::type_name;
+use std::u128;
+use std::vector;
+use sui::accumulator;
+use sui::accumulator_settlement;
+use sui::address;
+use sui::bag;
+use sui::balance;
+use sui::bcs;
+use sui::config;
+use sui::deny_list;
+use sui::dynamic_field;
+use sui::dynamic_object_field;
+use sui::event;
+use sui::funds_accumulator;
+use sui::hash;
+use sui::hex;
+use sui::object;
+use sui::party;
+use sui::protocol_config;
+use sui::table;
+use sui::transfer;
+use sui::tx_context;
+use sui::types;
+use sui::url;
+use sui::vec_map;
+use sui::vec_set;
+
+Struct Coin ​
+A coin of type T worth value. Transferable and storable
+
+public struct Coin<phantom T> has key, store
+
+Click to openFields
+
+id: sui::object::UIDbalance: sui::balance::Balance
+
+Struct CoinMetadata ​
+Each Coin type T created through create_currency function will have a
+unique instance of CoinMetadata that stores the metadata for this coin type.
+
+public struct CoinMetadata<phantom T> has key, store
+
+Click to openFields
+
+id: sui::object::UIDdecimals: u8
+Number of decimal places the coin uses.
+
+A coin with value N and decimals D should be shown as N / 10^D.
+
+E.g., a coin with value 7002 and decimals 3 should be displayed as 7.002.
+
+POU, [04/09/2026 22:03]
+This is metadata for display usage only.
+name: std::string::String
+Name for the token
+symbol: std::ascii::String
+Symbol for the token
+description: std::string::String
+Description of the token
+icon_url: std::option::Option < sui::url::Url >
+URL for the token logo
+
+Struct RegulatedCoinMetadata ​
+Similar to CoinMetadata, but created only for regulated coins that use the DenyList.
+
+This objectObject The basic unit of storage on Sui. is always immutable.
+
+public struct RegulatedCoinMetadata<phantom T> has key
+
+Click to openFields
+
+id: sui::object::UIDcoin_metadata_object: sui::object::ID
+The ID of the coin's CoinMetadata object.
+deny_cap_object: sui::object::ID
+The ID of the coin's DenyCap object.
+
+Struct Treasu
+Searching for API details
+
+Searching for API details
+
+Searched for "withdrawal(|redeem_fund…"
+
+Searched for "withdrawal(|redeem_fund…"
+
+Checked Sui SDK withdrawal support
+
+Fetched https://docs.sui.io/onchain-finance/asset-custody/address-balances/using-address-balances
+Favicon
+Using Address Balances | Sui Documentation
+Skip to main content
+
+On this page
+
+AddressAddress A unique, anonymous identity on a blockchain network. balances provide a canonical balance for each coin type tied directly to a Sui address. Funds sent through sui::coin::send_funds and sui::balance::send_funds merge automatically into a single balance per coin type, with no objectObject The basic unit of storage on Sui. management required. For the conceptual model and a comparison with coin objects, see Address Balances overview. For the full specification, see SIP-58: Sui Address Balances.
+
+Sending funds ​
+Use send_funds to deposit directly into a recipient address balance. The recipient balance increases without creating new objects, and multiple deposits from different senders all merge into one balance.
+
+TypeScript SDK ​
+To deposit tokens into a recipient's address balance use tx.balance() with balance::send_funds instead of creating a coin object:
+
+const tx = new Transaction();
+tx.moveCall({
+  target: '0x2::balance::send_funds',
+  typeArguments: ['0x2::sui::SUI'],
+  arguments: [tx.balance({ balance: 1_000_000_000n }), tx.pure.address('0xRecipientAddress')],
+});
+
+Copy Copied
+Use an Agent
+Playground
+
+Transactions built using only tx.balance() and eligible MoveMove An open source programming language used for all activity on Sui. calls like send_funds and redeem_funds might qualify for zero gasGas The computational cost of execution and object storage for a transaction. fees when the network supports it.
+
+CLI ​
+To send funds using Sui CLI:
+
+# Send from gas coin to address balance
+sui client ptb \
+    --split-coins gas '[5000000]' \
+    --assign coin \
+    --move-call 0x2::coin::send_funds '<0x2::sui::SUI>' coin @<RECIPIENT_ADDRESS>
+# Send from another coin
+sui client ptb \
+    --split-coins @<COIN_ID> '[5000000]' \
+    --assign coin \
+    --move-call 0x2::coin::send_funds '<COIN_TYPE>' coin @<RECIPIENT_ADDRESS>
+
+Copy Copied
+Use an Agent
+Playground
+
+Flag  Description
+--to  Recipient address.
+--amount  Amount to send in MISTMIST The smallest unit of SUI..
+--coin-type  Coin type to send. Defaults to 0x2::sui::SUI.
+--all-coins  Send all coin balance of the specified type. Cannot combine with --from-address-balance.
+--from-address-balance  Draw the amount from the sender's address balance rather than their coins.
+By default, the command selects coins first and falls back to address balance if coins are insufficient. With --from-address-balance, it draws exclusively from the address balance, and fails if that balance cannot cover the amount.
+
+POU, [04/09/2026 22:03]
+The network chooses gas independently of this flag: it pays gas from the sender's address balance whenever that balance covers the budget and the transactionTransaction A number of commands that execute on inputs to define the result of the transaction. does not use the gas coin, in which case the transaction carries no gas payment and gets a ValidDuring expiration for replay protection. Otherwise it pays gas from the sender's coins. So a --from-address-balancetransferTransfer Changing the owner of an asset. is usually, but not always, free of owned object inputs.
