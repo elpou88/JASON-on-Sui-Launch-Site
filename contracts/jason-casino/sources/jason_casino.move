@@ -26,6 +26,12 @@ const BLACKJACK_RESULT_WIN: u8 = 1;
 const BLACKJACK_RESULT_PUSH: u8 = 2;
 const BLACKJACK_RESULT_NATURAL: u8 = 3;
 const BLACKJACK_RESULT_FORFEIT: u8 = 4;
+const BLACKJACK_TABLE_LOBBY: u8 = 0;
+const BLACKJACK_TABLE_ACTIVE: u8 = 1;
+const BLACKJACK_TABLE_CANCELLED: u8 = 2;
+const BLACKJACK_TABLE_SEAT_ACTIVE: u8 = 0;
+const BLACKJACK_TABLE_SEAT_SETTLED: u8 = 1;
+const BLACKJACK_TABLE_MAX_SEATS: u64 = 6;
 
 const E_GAME_NOT_SUPPORTED: u64 = 0;
 const E_INVALID_STAKE: u64 = 1;
@@ -35,6 +41,10 @@ const E_INSUFFICIENT_VAULT: u64 = 4;
 const E_INVALID_LIMITS: u64 = 5;
 const E_HOUSE_NOT_PAUSED: u64 = 6;
 const E_INVALID_REVENUE_CONFIG: u64 = 7;
+const E_TABLE_NOT_AVAILABLE: u64 = 8;
+const E_TABLE_NOT_HOST: u64 = 9;
+const E_TABLE_INVALID_SEAT: u64 = 10;
+const E_TABLE_NOT_READY: u64 = 11;
 
 const MIN_ALLOWED_BET: u64 = 1_000_000;
 const MAX_ALLOWED_BET: u64 = 100_000_000_000;
@@ -108,6 +118,31 @@ public struct JasonBlackjackSession has key {
     status: u8,
 }
 
+/// A shared six-seat JASON Blackjack table. Each seat owns its wager and hand
+/// inside the table so independent wallets can join, act, and settle against
+/// one common dealer without trusting browser state.
+public struct JasonBlackjackTableSeat has store {
+    occupied: bool,
+    player: address,
+    stake: Balance<SUIPUMP>,
+    wager: u64,
+    player_cards: vector<u8>,
+    status: u8,
+    result: u8,
+    payout: u64,
+    fee: u64,
+}
+
+public struct JasonBlackjackTable has key {
+    id: UID,
+    host: address,
+    phase: u8,
+    round: u64,
+    dealer_cards: vector<u8>,
+    dealer_resolved: bool,
+    seats: vector<JasonBlackjackTableSeat>,
+}
+
 public struct PlayEvent has copy, drop {
     player: address,
     game: u8,
@@ -154,6 +189,57 @@ public struct BlackjackSettledEvent has copy, drop {
     result: u8,
     payout: u64,
     fee: u64,
+    round: u64,
+}
+
+public struct JasonBlackjackTableCreatedEvent has copy, drop {
+    table_id: object::ID,
+    host: address,
+}
+
+public struct JasonBlackjackTableJoinedEvent has copy, drop {
+    table_id: object::ID,
+    round: u64,
+    seat: u8,
+    player: address,
+    stake: u64,
+}
+
+public struct JasonBlackjackTableStartedEvent has copy, drop {
+    table_id: object::ID,
+    round: u64,
+    seat_count: u8,
+    dealer_up_card: u8,
+}
+
+public struct JasonBlackjackTableActionEvent has copy, drop {
+    table_id: object::ID,
+    round: u64,
+    seat: u8,
+    player: address,
+    action: u8,
+    card: u8,
+    player_total: u64,
+    dealer_total: u64,
+    status: u8,
+}
+
+public struct JasonBlackjackTableSettledEvent has copy, drop {
+    table_id: object::ID,
+    round: u64,
+    seat: u8,
+    player: address,
+    stake: u64,
+    player_total: u64,
+    dealer_total: u64,
+    result: u8,
+    payout: u64,
+    fee: u64,
+}
+
+public struct JasonBlackjackTableCancelledEvent has copy, drop {
+    table_id: object::ID,
+    host: address,
     round: u64,
 }
 
@@ -986,6 +1072,394 @@ entry fun play_with_revenue(
     });
 }
 
+/// Create a shared six-seat JASON Blackjack table. The creator becomes the
+/// host and may start the table after players have joined.
+public entry fun create_jason_blackjack_table(ctx: &mut TxContext) {
+    let host = tx_context::sender(ctx);
+    let table = JasonBlackjackTable {
+        id: object::new(ctx),
+        host,
+        phase: BLACKJACK_TABLE_LOBBY,
+        round: 0,
+        dealer_cards: vector::empty<u8>(),
+        dealer_resolved: false,
+        seats: vector::empty<JasonBlackjackTableSeat>(),
+    };
+    let table_id = object::uid_to_inner(&table.id);
+    event::emit(JasonBlackjackTableCreatedEvent { table_id, host });
+    transfer::share_object(table);
+}
+
+/// Join a lobby seat with an exact JASON wager. Stakes remain escrowed in the
+/// shared table until that seat settles or the host cancels the lobby.
+public entry fun join_jason_blackjack_table(
+    table: &mut JasonBlackjackTable,
+    house: &JasonHouse,
+    revenue: &RevenueConfig,
+    stake: Coin<SUIPUMP>,
+    ctx: &mut TxContext,
+) {
+    let player = tx_context::sender(ctx);
+    assert!(table.phase == BLACKJACK_TABLE_LOBBY, E_TABLE_NOT_AVAILABLE);
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let seat_index = vector::length(&table.seats);
+    assert!(seat_index < BLACKJACK_TABLE_MAX_SEATS, E_TABLE_NOT_AVAILABLE);
+    let mut index = 0u64;
+    while (index < seat_index) {
+        let existing = vector::borrow(&table.seats, index);
+        assert!(existing.player != player, E_TABLE_NOT_AVAILABLE);
+        index = index + 1;
+    };
+    let amount = coin::value(&stake);
+    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    assert!(
+        balance::value(&house.vault) >= amount * 250 / 100 + fee,
+        E_INSUFFICIENT_VAULT,
+    );
+    vector::push_back(&mut table.seats, JasonBlackjackTableSeat {
+        occupied: true,
+        player,
+        stake: coin::into_balance(stake),
+        wager: amount,
+        player_cards: vector::empty<u8>(),
+        status: BLACKJACK_TABLE_SEAT_ACTIVE,
+        result: BLACKJACK_RESULT_LOSS,
+        payout: 0,
+        fee: 0,
+    });
+    event::emit(JasonBlackjackTableJoinedEvent {
+        table_id: object::uid_to_inner(&table.id),
+        round: table.round,
+        seat: seat_index as u8,
+        player,
+        stake: amount,
+    });
+}
+
+/// The host deals one common dealer hand and two cards to every occupied seat.
+/// No player may join after this transition, so the six-seat reserve can be
+/// checked atomically before any actions are accepted.
+public entry fun start_jason_blackjack_table(
+    table: &mut JasonBlackjackTable,
+    house: &JasonHouse,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    let sender = tx_context::sender(ctx);
+    assert!(table.phase == BLACKJACK_TABLE_LOBBY, E_TABLE_NOT_AVAILABLE);
+    assert!(sender == table.host, E_TABLE_NOT_HOST);
+    assert!(vector::length(&table.seats) > 0, E_TABLE_NOT_READY);
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let mut required_liquidity = 0u64;
+    let mut index = 0u64;
+    let seat_count = vector::length(&table.seats);
+    while (index < seat_count) {
+        let seat = vector::borrow(&table.seats, index);
+        let fee = seat.wager * revenue.fee_bps / BASIS_POINTS;
+        required_liquidity = required_liquidity + seat.wager * 250 / 100 + fee;
+        index = index + 1;
+    };
+    assert!(balance::value(&house.vault) >= required_liquidity, E_INSUFFICIENT_VAULT);
+
+    let mut generator = random::new_generator(randomness, ctx);
+    vector::push_back(&mut table.dealer_cards, blackjack_draw(&mut generator));
+    vector::push_back(&mut table.dealer_cards, blackjack_draw(&mut generator));
+    index = 0;
+    while (index < seat_count) {
+        let seat = vector::borrow_mut(&mut table.seats, index);
+        vector::push_back(&mut seat.player_cards, blackjack_draw(&mut generator));
+        vector::push_back(&mut seat.player_cards, blackjack_draw(&mut generator));
+        seat.status = BLACKJACK_TABLE_SEAT_ACTIVE;
+        index = index + 1;
+    };
+    table.phase = BLACKJACK_TABLE_ACTIVE;
+    table.round = table.round + 1;
+    event::emit(JasonBlackjackTableStartedEvent {
+        table_id: object::uid_to_inner(&table.id),
+        round: table.round,
+        seat_count: seat_count as u8,
+        dealer_up_card: *vector::borrow(&table.dealer_cards, 0),
+    });
+}
+
+public entry fun hit_jason_blackjack_table(
+    table: &mut JasonBlackjackTable,
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    seat_index: u8,
+    ctx: &mut TxContext,
+) {
+    let index = seat_index as u64;
+    assert!(table.phase == BLACKJACK_TABLE_ACTIVE, E_TABLE_NOT_AVAILABLE);
+    assert!(index < vector::length(&table.seats), E_TABLE_INVALID_SEAT);
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let sender = tx_context::sender(ctx);
+    {
+        let seat = vector::borrow(&table.seats, index);
+        assert!(seat.occupied && seat.player == sender, E_TABLE_INVALID_SEAT);
+        assert!(seat.status == BLACKJACK_TABLE_SEAT_ACTIVE, E_TABLE_NOT_READY);
+    };
+    let mut generator = random::new_generator(randomness, ctx);
+    let card = blackjack_draw(&mut generator);
+    let mut player_total = 0u64;
+    let mut busted = false;
+    {
+        let seat = vector::borrow_mut(&mut table.seats, index);
+        vector::push_back(&mut seat.player_cards, card);
+        player_total = blackjack_hand_total(&seat.player_cards);
+        if (player_total > 21) {
+            seat.status = BLACKJACK_TABLE_SEAT_SETTLED;
+            seat.result = BLACKJACK_RESULT_LOSS;
+            busted = true;
+        };
+    };
+    let dealer_total = blackjack_hand_total(&table.dealer_cards);
+    event::emit(JasonBlackjackTableActionEvent {
+        table_id: object::uid_to_inner(&table.id),
+        round: table.round,
+        seat: seat_index,
+        player: sender,
+        action: if (busted) { BLACKJACK_ACTION_BUST } else { BLACKJACK_ACTION_HIT },
+        card,
+        player_total,
+        dealer_total,
+        status: if (busted) { BLACKJACK_TABLE_SEAT_SETTLED } else { BLACKJACK_TABLE_SEAT_ACTIVE },
+    });
+    if (busted) {
+        settle_jason_blackjack_table_seat(
+            table,
+            house,
+            revenue,
+            index,
+            player_total,
+            dealer_total,
+            BLACKJACK_RESULT_LOSS,
+            ctx,
+        );
+    };
+}
+
+public entry fun stand_jason_blackjack_table(
+    table: &mut JasonBlackjackTable,
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    seat_index: u8,
+    ctx: &mut TxContext,
+) {
+    let index = seat_index as u64;
+    assert!(table.phase == BLACKJACK_TABLE_ACTIVE, E_TABLE_NOT_AVAILABLE);
+    assert!(index < vector::length(&table.seats), E_TABLE_INVALID_SEAT);
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let sender = tx_context::sender(ctx);
+    {
+        let seat = vector::borrow(&table.seats, index);
+        assert!(seat.occupied && seat.player == sender, E_TABLE_INVALID_SEAT);
+        assert!(seat.status == BLACKJACK_TABLE_SEAT_ACTIVE, E_TABLE_NOT_READY);
+    };
+    if (!table.dealer_resolved) {
+        let mut generator = random::new_generator(randomness, ctx);
+        let mut dealer_total = blackjack_hand_total(&table.dealer_cards);
+        while (dealer_total < 17) {
+            vector::push_back(&mut table.dealer_cards, blackjack_draw(&mut generator));
+            dealer_total = blackjack_hand_total(&table.dealer_cards);
+        };
+        table.dealer_resolved = true;
+    };
+    let player_total = {
+        let seat = vector::borrow(&table.seats, index);
+        blackjack_hand_total(&seat.player_cards)
+    };
+    let dealer_total = blackjack_hand_total(&table.dealer_cards);
+    let result = {
+        let seat = vector::borrow(&table.seats, index);
+        blackjack_result(&seat.player_cards, player_total, &table.dealer_cards, dealer_total)
+    };
+    {
+        let seat = vector::borrow_mut(&mut table.seats, index);
+        seat.status = BLACKJACK_TABLE_SEAT_SETTLED;
+        seat.result = result;
+    };
+    event::emit(JasonBlackjackTableActionEvent {
+        table_id: object::uid_to_inner(&table.id),
+        round: table.round,
+        seat: seat_index,
+        player: sender,
+        action: BLACKJACK_ACTION_STAND,
+        card: 0,
+        player_total,
+        dealer_total,
+        status: BLACKJACK_TABLE_SEAT_SETTLED,
+    });
+    settle_jason_blackjack_table_seat(
+        table,
+        house,
+        revenue,
+        index,
+        player_total,
+        dealer_total,
+        result,
+        ctx,
+    );
+}
+
+public entry fun forfeit_jason_blackjack_table(
+    table: &mut JasonBlackjackTable,
+    house: &mut JasonHouse,
+    seat_index: u8,
+    ctx: &mut TxContext,
+) {
+    let index = seat_index as u64;
+    assert!(table.phase == BLACKJACK_TABLE_ACTIVE, E_TABLE_NOT_AVAILABLE);
+    assert!(index < vector::length(&table.seats), E_TABLE_INVALID_SEAT);
+    let sender = tx_context::sender(ctx);
+    let (player_total, dealer_total, wager, held) = {
+        let seat = vector::borrow_mut(&mut table.seats, index);
+        assert!(seat.occupied && seat.player == sender, E_TABLE_INVALID_SEAT);
+        assert!(seat.status == BLACKJACK_TABLE_SEAT_ACTIVE, E_TABLE_NOT_READY);
+        let player_total = blackjack_hand_total(&seat.player_cards);
+        let dealer_total = blackjack_hand_total(&table.dealer_cards);
+        let wager = seat.wager;
+        let held = balance::withdraw_all(&mut seat.stake);
+        seat.status = BLACKJACK_TABLE_SEAT_SETTLED;
+        seat.result = BLACKJACK_RESULT_FORFEIT;
+        (player_total, dealer_total, wager, held)
+    };
+    balance::join(&mut house.vault, held);
+    house.round = house.round + 1;
+    event::emit(JasonBlackjackTableSettledEvent {
+        table_id: object::uid_to_inner(&table.id),
+        round: table.round,
+        seat: seat_index,
+        player: sender,
+        stake: wager,
+        player_total,
+        dealer_total,
+        result: BLACKJACK_RESULT_FORFEIT,
+        payout: 0,
+        fee: 0,
+    });
+}
+
+/// Cancel an unstarted table and refund every joined seat. The shared object
+/// remains as a cancelled audit record rather than being deleted.
+public entry fun cancel_jason_blackjack_table(
+    table: &mut JasonBlackjackTable,
+    ctx: &mut TxContext,
+) {
+    let sender = tx_context::sender(ctx);
+    assert!(table.phase == BLACKJACK_TABLE_LOBBY, E_TABLE_NOT_AVAILABLE);
+    assert!(sender == table.host, E_TABLE_NOT_HOST);
+    let mut index = 0u64;
+    let seat_count = vector::length(&table.seats);
+    while (index < seat_count) {
+        {
+            let seat = vector::borrow_mut(&mut table.seats, index);
+            if (seat.occupied) {
+                let player = seat.player;
+                let held = balance::withdraw_all(&mut seat.stake);
+                seat.occupied = false;
+                seat.status = BLACKJACK_TABLE_SEAT_SETTLED;
+                transfer::public_transfer(coin::from_balance(held, ctx), player);
+            };
+        };
+        index = index + 1;
+    };
+    table.phase = BLACKJACK_TABLE_CANCELLED;
+    event::emit(JasonBlackjackTableCancelledEvent {
+        table_id: object::uid_to_inner(&table.id),
+        host: sender,
+        round: table.round,
+    });
+}
+
+fun settle_jason_blackjack_table_seat(
+    table: &mut JasonBlackjackTable,
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    index: u64,
+    player_total: u64,
+    dealer_total: u64,
+    result: u8,
+    ctx: &mut TxContext,
+) {
+    let (player, wager, held) = {
+        let seat = vector::borrow_mut(&mut table.seats, index);
+        let player = seat.player;
+        let wager = seat.wager;
+        let held = balance::withdraw_all(&mut seat.stake);
+        (player, wager, held)
+    };
+    let fee = wager * revenue.fee_bps / BASIS_POINTS;
+    let payout_bps = if (result == BLACKJACK_RESULT_NATURAL) {
+        250
+    } else if (result == BLACKJACK_RESULT_WIN) {
+        200
+    } else if (result == BLACKJACK_RESULT_PUSH) {
+        100
+    } else {
+        0
+    };
+    let payout = wager * payout_bps / 100;
+    balance::join(&mut house.vault, held);
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    if (payout > 0) {
+        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
+        transfer::public_transfer(winnings, player);
+    };
+    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(revenue_coin, revenue.recipient);
+    {
+        let seat = vector::borrow_mut(&mut table.seats, index);
+        seat.payout = payout;
+        seat.fee = fee;
+        seat.status = BLACKJACK_TABLE_SEAT_SETTLED;
+        seat.result = result;
+    };
+    event::emit(JasonBlackjackTableSettledEvent {
+        table_id: object::uid_to_inner(&table.id),
+        round: table.round,
+        seat: index as u8,
+        player,
+        stake: wager,
+        player_total,
+        dealer_total,
+        result,
+        payout,
+        fee,
+    });
+    event::emit(RevenueEvent {
+        player,
+        recipient: revenue.recipient,
+        game: GAME_BLACKJACK,
+        stake: wager,
+        fee,
+        round: house.round,
+    });
+}
+
 fun settle_blackjack_sui(
     session: BlackjackSession,
     house: &mut House,
@@ -1294,7 +1768,7 @@ fun resolve_plinko(generator: &mut RandomGenerator, risk: u8): (u64, bool, u64) 
         step = step + 1;
     };
     let payout = plinko_payout(risk, bin);
-    (risk as u64 * 10 + bin as u64, payout > 0, payout)
+    ((risk as u64) * 10 + (bin as u64), payout > 0, payout)
 }
 
 fun plinko_max_payout_bps(risk: u8): u64 {
