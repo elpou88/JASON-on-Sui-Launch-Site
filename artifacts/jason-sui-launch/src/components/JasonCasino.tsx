@@ -185,8 +185,33 @@ function playingCardLabel(rank: number) {
 }
 
 function parseCardVector(value: unknown) {
-  if (!Array.isArray(value)) throw new Error('Blackjack session cards are malformed.');
-  return value.map((card) => {
+  let cards: unknown[];
+  if (Array.isArray(value)) {
+    cards = value;
+  } else if (typeof value === 'string') {
+    if (!value) return [];
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        cards = parsed;
+      } else {
+        throw new Error();
+      }
+    } catch {
+      try {
+        const normalized = value.startsWith('0x') ? value.slice(2) : value;
+        const bytes = value.startsWith('0x')
+          ? Uint8Array.from({ length: Math.floor(normalized.length / 2) }, (_, index) => Number.parseInt(normalized.slice(index * 2, index * 2 + 2), 16))
+          : Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+        cards = [...bytes];
+      } catch {
+        throw new Error('Blackjack session cards are malformed.');
+      }
+    }
+  } else {
+    throw new Error('Blackjack session cards are malformed.');
+  }
+  return cards.map((card) => {
     const parsed = Number(card);
     if (!Number.isInteger(parsed) || parsed < 1 || parsed > 13) {
       throw new Error('Blackjack session contains an invalid card.');
@@ -1521,7 +1546,7 @@ export default function JasonCasino() {
                          : action === 'rematch'
                         ? 'rematch_jason_blackjack_table_v2'
                           : action === 'transfer'
-                            ? 'transfer_jason_blackjack_table_v2'
+                            ? 'transfer_jason_blackjack_table_v2_host'
                         : 'cancel_jason_blackjack_table_v2';
       tx.moveCall({
         target: `${casinoConfig.packageId}::casino::${functionName}`,
