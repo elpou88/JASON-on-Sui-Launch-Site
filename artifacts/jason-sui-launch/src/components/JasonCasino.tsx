@@ -282,25 +282,26 @@ function PlinkoStage({
   return (
     <div className="casino-special-console casino-plinko-console">
       <div className="casino-plinko-board" aria-label={outcome === null ? 'Plinko board awaiting a drop' : `Plinko ball landed in bin ${outcome}`}>
+        <img
+          className="casino-plinko-board-art"
+          src={`${import.meta.env.BASE_URL}plinko-board-art.png`}
+          alt="Vice City Plinko board with live payout bins"
+          draggable="false"
+        />
         <div className="casino-plinko-board-header">
           <span className="mono text-[9px] text-[#67c7ff]">RISK BOARD / {plinkoRiskLabels[risk]}</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{stateLabel}</span>
         </div>
-        <div className="casino-plinko-pegs" aria-hidden="true">
-          {Array.from({ length: 5 }, (_, row) => (
-            <div className="casino-plinko-peg-row" key={row}>
-              {Array.from({ length: row + 3 }, (_, peg) => <span key={peg} />)}
-            </div>
-          ))}
-        </div>
-        <div className="casino-plinko-bins" aria-live="polite">
-          {plinkoBins.map((bin) => (
-            <div className={`casino-plinko-bin ${outcome === bin ? 'casino-plinko-bin-active' : ''}`} key={bin}>
-              {outcome === bin && <span className="casino-plinko-ball" aria-hidden="true" />}
-              <strong>{bin}</strong>
-            </div>
-          ))}
-        </div>
+        {outcome !== null && (
+          <span
+            className="casino-plinko-result-marker"
+            style={{ left: `${29 + outcome * 7}%` }}
+            aria-hidden="true"
+          />
+        )}
+        <span className="sr-only" aria-live="polite">
+          {outcome === null ? 'Plinko result pending.' : `Confirmed on-chain result: bin ${outcome}.`}
+        </span>
       </div>
       <div className="casino-plinko-controls">
         <div className="casino-plinko-risk-heading">
