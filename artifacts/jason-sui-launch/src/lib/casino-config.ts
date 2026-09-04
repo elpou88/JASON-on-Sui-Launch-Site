@@ -8,6 +8,7 @@ export type CasinoConfig = {
   houseId: string;
   jasonHouseId: string;
   jasonTableId: string;
+  jasonTableV2Id: string;
   revenueConfigId: string;
   enabled: boolean;
   jasonEnabled: boolean;
@@ -58,6 +59,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID');
   const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID')
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetJasonTable : '');
+  const jasonTableV2Id = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ID');
   const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID');
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
@@ -86,6 +88,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     houseId,
     jasonHouseId,
     jasonTableId,
+    jasonTableV2Id,
     revenueConfigId,
     enabled: missing.length === 0,
     jasonEnabled: missing.length === 0 && isSuiId(jasonHouseId),
@@ -95,7 +98,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
 
 export function expectedStructType(
   config: Pick<CasinoConfig, 'packageId' | 'originalPackageId' | 'packageLineage'>,
-  structName: 'House' | 'JasonHouse' | 'RevenueConfig' | 'JasonBlackjackTable',
+  structName: 'House' | 'JasonHouse' | 'RevenueConfig' | 'JasonBlackjackTable' | 'JasonBlackjackTableV2',
 ) {
   return (type: string) => {
     const [typePackageId, moduleName, name] = type.split('::');

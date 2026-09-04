@@ -15,6 +15,8 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 - `DepositEvent`, `PauseChangeEvent`, and `LimitChangeEvent` provide public audit trails for funding and operator configuration changes.
 - `play_with_revenue` checks the existing vault against the selected wager's worst-case payout plus its 2.5% fee before accepting the stake. The wager itself is not counted as pre-existing reserve liquidity.
 - `JasonHouse` uses the published `0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP` type, six decimals, a default 1 JASON minimum, and a default 10,000 JASON maximum. It starts paused and has separate capability-gated funding, limits, withdrawal, and play entrypoints.
+- Blackjack V2 is additive: it introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
+- V2 actions include an expected `action_seq`, so a browser must refresh after a conflict instead of retrying against stale state. Anyone may call the timeout entrypoint after the on-chain turn deadline; lobby cancellation refunds are available to the host or permissionless after the lobby deadline.
 
 ## Build and publish
 
@@ -67,6 +69,8 @@ VITE_JASON_CASINO_PACKAGE_ID=<PACKAGE_ID>
 VITE_JASON_CASINO_HOUSE_ID=<HOUSE_ID>
 VITE_JASON_CASINO_JASON_HOUSE_ID=<JASON_HOUSE_ID>
 VITE_JASON_CASINO_REVENUE_CONFIG_ID=<REVENUE_CONFIG_ID>
+# Optional shared V2 table object. Leave empty to create one from the browser.
+VITE_JASON_CASINO_JASON_TABLE_V2_ID=<JASON_BLACKJACK_TABLE_V2_ID>
 # Required when an upgraded object's type uses the original package ID:
 VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<ORIGINAL_PACKAGE_ID>
 # Optional comma-separated intermediate published package IDs from upgrades:
@@ -74,6 +78,33 @@ VITE_JASON_CASINO_PACKAGE_LINEAGE=<OLDER_PUBLISHED_PACKAGE_ID>,<ANOTHER_OLDER_PU
 ```
 
 The browser validates all three objects through the same network client before enabling play. It accepts only the current package, the original package, and explicitly configured intermediate published package IDs. A RevenueConfig from another package, an invalid network, or missing configuration disables casino play.
+
+## Blackjack V2 ABI and release sequence
+
+V2 is a separate shared object and does not migrate or rewrite a V1 table. Publish the additive package upgrade only after Move build/tests and a funded testnet rehearsal. Then create or configure the V2 table:
+
+```sh
+# The create entrypoint takes the shared Clock object and emits
+# JasonBlackjackTableV2CreatedEvent with the new table ID.
+sui client call --package <PACKAGE_ID> --module casino \
+  --function create_jason_blackjack_table_v2 \
+  --args 0x6 --gas-budget 100000000
+```
+
+The browser calls these V2 entrypoints with the arguments below:
+
+- `join_jason_blackjack_table_v2(table, jason_house, revenue_config, stake)`
+- `set_jason_blackjack_table_v2_ready(table, ready)`
+- `transfer_jason_blackjack_table_v2_host(table, new_host)`
+- `start_jason_blackjack_table_v2(table, jason_house, revenue_config, random 0x8, clock 0x6)`
+- `hit_jason_blackjack_table_v2(table, jason_house, revenue_config, random 0x8, clock 0x6, seat, expected_action_seq)`
+- `stand_jason_blackjack_table_v2(table, jason_house, revenue_config, random 0x8, clock 0x6, seat, expected_action_seq)`
+- `forfeit_jason_blackjack_table_v2(table, jason_house, revenue_config, random 0x8, clock 0x6, seat, expected_action_seq)`
+- `timeout_jason_blackjack_table_v2(table, jason_house, revenue_config, random 0x8, clock 0x6, expected_action_seq)`
+- `cancel_jason_blackjack_table_v2(table)` or `cancel_expired_jason_blackjack_table_v2(table, clock 0x6)`
+- `rematch_jason_blackjack_table_v2(table, clock 0x6)`
+
+The V2 table must have at least two occupied seats marked ready before the host can start. The active turn, deadline, sequence, six-seat records, and final payout events are read from the confirmed shared object; clients must not infer them from local UI state.
 
 ## Transaction test suite
 
