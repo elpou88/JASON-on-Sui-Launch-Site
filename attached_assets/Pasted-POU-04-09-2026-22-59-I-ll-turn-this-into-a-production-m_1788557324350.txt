@@ -1,0 +1,114 @@
+POU, [04/09/2026 22:59]
+I’ll turn this into a production multiplayer Blackjack pass: first I’m mapping the current Move table state machine, tests, and UI transaction flow; then I’ll implement the on-chain safety changes before adding the table UX. The on-chain contract work is the critical path because timers, turn order, dealer resolution, and refunds cannot be secured in React alone.
+
+
+
+15 actions
+The existing shared-table object cannot safely be mutated into a richer state shape because it is already live on mainnet. I’m preserving that table for compatibility and adding a new versioned table object/state machine instead of risking stored-object corruption. I’m also checking the exact Sui upgrade constraints before touching the published package.
+
+
+
+Show less
+
+Reviewed safe upgrade design
+
+Subagent: Inspect the current Sui Move Blackjack table in contracts/jason-casino/sources/jason_casino.move and propose a safe additive v2 design for turn order, clock-based deadlines, dealer resolution after all seats, lobby cancellation/refunds, and rematch. Do not edit files. Cite concrete functions and compatibility risks.
+
+Subagent: Inspect the current frontend Blackjack table implementation and list the exact transaction builders, object parsing, and UI states that must change to support a versioned on-chain multiplayer table with turn indicators, timers, and action buttons. Do not edit files.
+Task
+Inspect the current frontend Blackjack table implementation and list the exact transaction builders, object parsing, and UI states that must change to support a versioned on-chain multiplayer table with turn indicators, timers, and action buttons. Do not edit files.
+
+Show less
+Locating files
+
+Locating files
+
+Ran pwd
+
+Searched for "blackjack|black jack|ta…"
+
+Searched for "artifacts/jason-sui-lau…"
+
+Searched for "blackjack|jason.*table|…"
+
+Searched for "Transaction|tx.moveCall…"
+
+Opened JasonCasino.tsx
+
+Opened JasonCasino.tsx
+
+Opened jason_casino.move
+
+Opened jason_casino.move
+
+Opened JasonCasino.tsx
+
+Opened JasonCasino.tsx
+
+Opened jason_casino.move
+
+Opened jason_casino.move
+
+Searched for "function JasonBlackjack…"
+
+Opened JasonCasino.tsx
+Exploring transaction builders
+
+Exploring transaction builders
+
+Opened jason_casino.move
+Considering package versioning
+
+Considering package versioning
+
+Opened casino-config.ts
+
+Opened JasonCasino.tsx
+
+Searched for "version|packageId|expec…"
+$ rg -n "version|packageId|expectedStructType|jasonTableId" artifacts/jason-sui-launch/src/lib/casino-config.ts artifacts/jason-sui-launch/src/components/JasonCasino.tsx contracts/jason-casino/README.md
+
+
+Opened JasonCasino.tsx
+Working
+Result
+Frontend is artifacts/jason-sui-launch/src/components/JasonCasino.tsx; config/type validation is artifacts/jason-sui-launch/src/lib/casino-config.ts; current on-chain table schema/entrypoints are contracts/jason-casino/sources/jason_casino.move.
+
+CURRENT TRANSACTION BUILDERS (all must be version-aware):
+
+POU, [04/09/2026 22:59]
+submitJasonTableAction at JasonCasino.tsx:1130-1266 builds six operations: create_jason_blackjack_table (no args, :1205-1207/:1218-1220); join_jason_blackjack_table(table, jasonHouse, revenue, wager) (:1208-1210/:1221); start_jason_blackjack_table(table, jasonHouse, revenue, 0x8) (:1211-1212/:1222-1223); hit_jason_blackjack_table(table, jasonHouse, revenue, 0x8, seatIndex) (:1215-1216/:1224-1225); stand_jason_blackjack_table with same args (:1215-1216/:1226-1227); forfeit_jason_blackjack_table(table, jasonHouse, seatIndex) (:1213-1214/:1228). It hard-codes max seat index 5 (:1154), gas budget (:1167-1169), JASON coin merge/split (:1173-1203), and random object 0x8. Add the table version/round nonce expected by the new Move signatures, and if action authorization changes to explicit turn claims, add turn/seat/expected-version args. Reject stale object/version before signing and validate emitted table events (currently only create event is inspected; join/start/action/settlement events are not parsed, :1237-1259).
+Existing single-player builder submitBlackjackAction (:986-1128) is separate and must not be reused for multiplayer; it targets hit/stand/forfeit_(jason_)blackjack with session object rather than shared table (:1006-1021). Keep it for SUI/owned sessions or remove from the JASON table path.
+Generic one-shot play_jason_with_revenue/play_with_revenue at :1364-1416 is also unrelated to the table and must remain excluded from multiplayer.
+Create currently has no configured table object and relies on JasonBlackjackTableCreatedEvent to set jasonTableId (:1243-1250). Versioned table creation should verify event version/schema and refresh the returned object.
+CURRENT OBJECT PARSING (must add version/turn/timer fields and be backward/schema strict):
+
+JasonBlackjackTableView only has id/host/phase/round/dealerCards/dealerResolved/seats (:63-71). Add version (or schema version), active turn/seat/player, turn deadline/server timestamp, action nonce/sequence, and any table-level timer/timeout state. Keep round as bigint but distinguish it from optimistic object version and per-action sequence.
+JasonBlackjackTableSeatView only has occupied/player/stake/playerCards/status/result/payout/fee (:53-61). Add seat turn state if represented per seat, last action/sequence, deadline, and timeout/auto-stand status; parse all integer/u64 values through parseTableUint (:206-216), validate addresses, seat bounds, enum values, and deadline units.
+parseJasonBlackjackTable (:218-255) currently validates phase [0,1,2], dealer_resolved boolean, seats array, max six, and computes no version/turn/timer semantics. It must require/validate the new fields, reject mismatched schema versions, and preserve hidden dealer cards until dealer resolution. Do not derive turn from array position or local state.
+refreshJasonBlackjackTable (:892-915) only checks expectedStructType(..., 'JasonBlackjackTable') and reads JSON. It needs accepted versioned struct/type handling, object version/digest if returned, and stale-read protection. expectedStructType (:96-110) accepts package lineage IDs but only JasonBlackjackTable name; extend it for the new versioned type/name or explicit schema discriminator while retaining package lineage safety.
+casino-config.ts:003-015, 051-093 has package lineage/original IDs but no table schema/version config. Add configured table version (and likely supported versions) and ensure package/table/House/RevenueConfig are from a compatible lineage/version. Current README identifies package v4, but UI does not expose/check a table schema version.
+Current parser accepts seats.length <= 6 but does not require exactly six or normalize vacant seat records. Decide contract schema (fixed six slots vs vector of occupied seats) and parse accordingly; current UI synthesizes six cards with Array.from({length:6}) (:422-451).
+CURRENT UI STATES/LOGIC THAT MUST CHANGE:
+
+POU, [04/09/2026 22:59]
+State is only jasonTableId, jasonTable, jasonTableError, jasonTableLoading (:718-721), with global isSubmitting (:702) and 3-second polling (:933-938). Add observed table version, current turn, deadline, countdown, clock-sync/server-time offset, per-action pending state/digest, stale/conflict state, event-confirmation state, and timeout/auto-resolution state. Polling should stop/slow while signing but resume and reconcile by object version/event sequence.
+JasonBlackjackTableStage (:345-474) derives mySeat by address (:372-373), canAct as phase active + own seat status active (:377), and canStart from host/lobby/seats (:378). This currently lets every active seat act concurrently; it has no turn indicator or timer. Replace canAct with table.activeSeat/activePlayer === mySeat/account, version freshness, deadline > now, no pending action, and valid seat status. Display “YOUR TURN”, “WAITING FOR ”, “TIMED OUT”, “ACTION CONFIRMED”, etc.; highlight active seat and show a countdown with an expired/unknown-clock state.
+Seat cards currently show only ACTIVE/SETTLED/EMPTY (:428-435), cards/total/stake (:436-442), and Hit/Stand/Forfeit for any own active seat (:444-448). Buttons must be disabled unless it is the authoritative player turn, deadline is live, table version is current, wallet/network/config are valid, and no action is pending. Add action labels/loading states, expected-version conflict retry/refresh, timeout/auto-stand indication, and accessible aria-live turn/timer status.
+Header phase label (:379-385, rendered :391-393) only supports TABLE ID REQUIRED, LOBBY/JOIN OPEN, ROUND LIVE, CANCELLED. Add version/schema, round, turn, timer, joining/deal/action/settling/complete/error/stale states. Dealer display (:454-462) needs dealer-hidden vs resolved plus table phase/round consistency.
+Join/deal controls (:464-466) only use lobby and seat presence. Add join lock once dealing begins, version-aware start eligibility, full-table/empty-table/cancelled states, and host controls for cancel/timeout if contract exposes them. Current action set includes forfeit but no timeout/claim action.
+Table refresh errors are stored (setJasonTableError) but this stage does not render jasonTableError; expose loading/error/stale/version mismatch UI near the table ID and keep prior confirmed state rather than silently replacing it with null.
+Notice after non-create action says generic confirmation and immediately refreshes (:1251-1260); it must wait for/verify the specific table event (Joined, Started, Action, Settled, cancellation/timeout), compare table ID + round + seat + version/sequence, then update controls/timer. Existing create-only event parsing is insufficient.
+Contract reality driving these changes: JasonBlackjackTable currently contains only id, host, phase, round, dealer_cards, dealer_resolved, seats (jason_casino.move:136-144); constants have lobby/active/cancelled and seat active/settled (:29-34). hit/stand authorize sender owns seat and seat is active (:1113-1134, :1175-1195) but do not enforce ordering/turn/deadline. Therefore frontend-only changes cannot make multiplayer turn-safe: Move must add authoritative version/turn/deadline fields and checks, increment action/version, and emit them in table events (:195-244), including timeout/auto-stand behavior. The frontend builders/parsers/UI above then consume those authoritative values rather than inventing timers locally.
+
+Deciding next steps
+
+Deciding next steps
+Loaded skill delegation
+I’m delegating the isolated Move-contract implementation so the main work can proceed in parallel on the UI. The contract worker will add a versioned table rather than altering the live v1 table, and will stop at local build/tests—no mainnet broadcast without my verification.
+
+
+
+Show less
+
+Started versioned Blackjack contract
