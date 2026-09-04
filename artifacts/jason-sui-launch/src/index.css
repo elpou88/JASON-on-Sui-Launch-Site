@@ -2192,14 +2192,14 @@ mysten-dapp-kit-connect-modal {
   border-bottom: 1px solid rgba(247,248,255,.1);
   padding-bottom: 1rem;
 }
-.casino-blackjack-cards {
+.casino-blackjack-hands {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: clamp(.8rem, 3vw, 2rem);
   padding: clamp(2rem, 7vw, 4.5rem) 0 2rem;
 }
-.casino-blackjack-card {
+.casino-blackjack-hand {
   display: flex;
   min-height: 150px;
   width: min(31%, 155px);
@@ -2210,19 +2210,41 @@ mysten-dapp-kit-connect-modal {
   padding: 1rem;
   box-shadow: 0 14px 35px rgba(3,5,17,.4);
 }
-.casino-blackjack-card-player {
+.casino-blackjack-hand-player {
   border-color: rgba(103,199,255,.5);
   background: linear-gradient(160deg, rgba(15,44,70,.9), rgba(11,18,48,.92));
 }
-.casino-blackjack-card-confirmed { box-shadow: 0 0 26px rgba(221,255,63,.16); }
-.casino-blackjack-card strong {
+.casino-blackjack-hand strong {
   color: #ffdf5d;
   font-family: 'Bebas Neue', Impact, sans-serif;
-  font-size: clamp(2.8rem, 8vw, 5rem);
+  font-size: clamp(1.5rem, 4vw, 2.4rem);
   line-height: 1;
   text-align: center;
 }
-.casino-blackjack-card-player strong { color: #67c7ff; font-size: clamp(1.8rem, 5vw, 3.3rem); }
+.casino-blackjack-hand-player strong { color: #67c7ff; }
+.casino-blackjack-playing-cards {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  margin: .75rem 0;
+}
+.casino-playing-card {
+  display: grid;
+  height: 2.8rem;
+  min-width: 2rem;
+  place-items: center;
+  border: 1px solid rgba(247,248,255,.35);
+  background: rgba(5,8,23,.9);
+  color: #f7f8ff;
+  font-family: 'Space Mono', monospace;
+  font-size: .7rem;
+  font-weight: 700;
+}
+.casino-playing-card-house { border-color: rgba(255,45,189,.65); color: #ffdf5d; }
+.casino-playing-card-player { border-color: rgba(103,199,255,.65); color: #67c7ff; }
+.casino-playing-card-hidden { border-style: dashed; color: #ff2dbd; }
 .casino-blackjack-vs { color: #73878b; font-size: .65rem; }
 .casino-blackjack-readout {
   display: flex;
@@ -2236,6 +2258,13 @@ mysten-dapp-kit-connect-modal {
   color: #ddff3f;
   font-family: 'Space Mono', monospace;
   font-size: .9rem;
+}
+.casino-blackjack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .65rem;
+  margin-top: 1.25rem;
 }
 .casino-special-caption {
   color: #73878b;
@@ -2346,7 +2375,7 @@ mysten-dapp-kit-connect-modal {
 @media (max-width: 767px) {
   .casino-page .section-wrap { width: min(100% - 32px, 620px); }
   .casino-game-button { min-height: 0; }
-  .casino-blackjack-card { min-height: 120px; padding: .7rem; }
+  .casino-blackjack-hand { min-height: 120px; padding: .7rem; }
   .casino-blackjack-readout { align-items: flex-start; flex-direction: column; gap: .45rem; }
   .casino-wheel-telemetry { grid-template-columns: 1fr; }
   .casino-wheel-telemetry-result { text-align: left; }

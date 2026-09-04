@@ -15,6 +15,17 @@ const GAME_WHEEL: u8 = 1;
 const GAME_DICE: u8 = 2;
 const GAME_BLACKJACK: u8 = 3;
 const GAME_PLINKO: u8 = 4;
+const BLACKJACK_ACTIVE: u8 = 0;
+const BLACKJACK_SETTLED: u8 = 1;
+const BLACKJACK_FORFEITED: u8 = 2;
+const BLACKJACK_ACTION_HIT: u8 = 0;
+const BLACKJACK_ACTION_STAND: u8 = 1;
+const BLACKJACK_ACTION_BUST: u8 = 2;
+const BLACKJACK_RESULT_LOSS: u8 = 0;
+const BLACKJACK_RESULT_WIN: u8 = 1;
+const BLACKJACK_RESULT_PUSH: u8 = 2;
+const BLACKJACK_RESULT_NATURAL: u8 = 3;
+const BLACKJACK_RESULT_FORFEIT: u8 = 4;
 
 const E_GAME_NOT_SUPPORTED: u64 = 0;
 const E_INVALID_STAKE: u64 = 1;
@@ -74,6 +85,29 @@ public struct RevenueConfig has key {
     fee_bps: u64,
 }
 
+/// An owned, multi-transaction Blackjack hand. The wager remains in this
+/// object until stand, bust, or forfeit; the browser never owns settlement.
+public struct BlackjackSession has key {
+    id: UID,
+    player: address,
+    stake: Balance<SUI>,
+    wager: u64,
+    player_cards: vector<u8>,
+    dealer_cards: vector<u8>,
+    status: u8,
+}
+
+/// JASON uses a separate session type because Sui Move balances are typed.
+public struct JasonBlackjackSession has key {
+    id: UID,
+    player: address,
+    stake: Balance<SUIPUMP>,
+    wager: u64,
+    player_cards: vector<u8>,
+    dealer_cards: vector<u8>,
+    status: u8,
+}
+
 public struct PlayEvent has copy, drop {
     player: address,
     game: u8,
@@ -89,6 +123,36 @@ public struct RevenueEvent has copy, drop {
     recipient: address,
     game: u8,
     stake: u64,
+    fee: u64,
+    round: u64,
+}
+
+public struct BlackjackOpenedEvent has copy, drop {
+    session_id: object::ID,
+    player: address,
+    stake: u64,
+    player_total: u64,
+    dealer_up_card: u8,
+}
+
+public struct BlackjackActionEvent has copy, drop {
+    session_id: object::ID,
+    player: address,
+    action: u8,
+    card: u8,
+    player_total: u64,
+    dealer_total: u64,
+    status: u8,
+}
+
+public struct BlackjackSettledEvent has copy, drop {
+    session_id: object::ID,
+    player: address,
+    stake: u64,
+    player_total: u64,
+    dealer_total: u64,
+    result: u8,
+    payout: u64,
     fee: u64,
     round: u64,
 }
@@ -395,6 +459,437 @@ entry fun play_jason_with_revenue(
     });
 }
 
+/// Open a full Blackjack hand. The session is owned by the player, while the
+/// wager is held in Move until the player stands, busts, or forfeits.
+public entry fun open_blackjack(
+    house: &mut House,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    stake: Coin<SUI>,
+    ctx: &mut TxContext,
+) {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let amount = coin::value(&stake);
+    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    assert!(
+        balance::value(&house.vault) >= amount * 250 / 100 + fee,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    let sender = tx_context::sender(ctx);
+    let mut generator = random::new_generator(randomness, ctx);
+    let mut player_cards = vector::empty<u8>();
+    let mut dealer_cards = vector::empty<u8>();
+    vector::push_back(&mut player_cards, blackjack_draw(&mut generator));
+    vector::push_back(&mut player_cards, blackjack_draw(&mut generator));
+    vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
+    vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
+    let player_total = blackjack_hand_total(&player_cards);
+    let session = BlackjackSession {
+        id: object::new(ctx),
+        player: sender,
+        stake: coin::into_balance(stake),
+        wager: amount,
+        player_cards,
+        dealer_cards,
+        status: BLACKJACK_ACTIVE,
+    };
+    let session_id = object::uid_to_inner(&session.id);
+    event::emit(BlackjackOpenedEvent {
+        session_id,
+        player: sender,
+        stake: amount,
+        player_total,
+        dealer_up_card: *vector::borrow(&session.dealer_cards, 0),
+    });
+    transfer::transfer(session, sender);
+}
+
+/// Draw one card. A bust settles immediately; otherwise the owned session is
+/// returned to the player for another hit or a stand.
+public entry fun hit_blackjack(
+    session: BlackjackSession,
+    house: &mut House,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
+    assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    let BlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        mut player_cards,
+        dealer_cards,
+        status: _,
+    } = session;
+    let mut generator = random::new_generator(randomness, ctx);
+    let card = blackjack_draw(&mut generator);
+    vector::push_back(&mut player_cards, card);
+    let player_total = blackjack_hand_total(&player_cards);
+    let dealer_total = blackjack_hand_total(&dealer_cards);
+    let session_id = object::uid_to_inner(&id);
+    if (player_total > 21) {
+        let closed_session = BlackjackSession {
+            id,
+            player,
+            stake,
+            wager,
+            player_cards,
+            dealer_cards,
+            status: BLACKJACK_SETTLED,
+        };
+        event::emit(BlackjackActionEvent {
+            session_id,
+            player,
+            action: BLACKJACK_ACTION_BUST,
+            card,
+            player_total,
+            dealer_total,
+            status: BLACKJACK_SETTLED,
+        });
+        settle_blackjack_sui(
+            closed_session,
+            house,
+            revenue,
+            player_total,
+            dealer_total,
+            BLACKJACK_RESULT_LOSS,
+            ctx,
+        );
+    } else {
+        let active_session = BlackjackSession {
+            id,
+            player,
+            stake,
+            wager,
+            player_cards,
+            dealer_cards,
+            status: BLACKJACK_ACTIVE,
+        };
+        event::emit(BlackjackActionEvent {
+            session_id,
+            player,
+            action: BLACKJACK_ACTION_HIT,
+            card,
+            player_total,
+            dealer_total,
+            status: BLACKJACK_ACTIVE,
+        });
+        transfer::transfer(active_session, player);
+    };
+}
+
+/// Stand and let the on-chain dealer draw until 17 or higher, then settle the
+/// session atomically with the house payout and protocol fee.
+public entry fun stand_blackjack(
+    session: BlackjackSession,
+    house: &mut House,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
+    assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    let BlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        player_cards,
+        mut dealer_cards,
+        status: _,
+    } = session;
+    let player_total = blackjack_hand_total(&player_cards);
+    let mut generator = random::new_generator(randomness, ctx);
+    let mut dealer_total = blackjack_hand_total(&dealer_cards);
+    while (dealer_total < 17) {
+        vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
+        dealer_total = blackjack_hand_total(&dealer_cards);
+    };
+    let result = blackjack_result(&player_cards, player_total, &dealer_cards, dealer_total);
+    let session_id = object::uid_to_inner(&id);
+    event::emit(BlackjackActionEvent {
+        session_id,
+        player,
+        action: BLACKJACK_ACTION_STAND,
+        card: 0,
+        player_total,
+        dealer_total,
+        status: BLACKJACK_SETTLED,
+    });
+    forfeit_blackjack_sui(
+        BlackjackSession {
+            id,
+            player,
+            stake,
+            wager,
+            player_cards,
+            dealer_cards,
+            status: BLACKJACK_SETTLED,
+        },
+        house,
+        revenue,
+        player_total,
+        dealer_total,
+        result,
+        ctx,
+    );
+}
+
+/// Close an abandoned hand without paying a win. This prevents an owned
+/// session from locking the player's wager forever.
+public entry fun forfeit_blackjack(
+    session: BlackjackSession,
+    house: &mut House,
+    ctx: &mut TxContext,
+) {
+    assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
+    assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    let BlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        player_cards,
+        dealer_cards,
+        status: _,
+    } = session;
+    let player_total = blackjack_hand_total(&player_cards);
+    let dealer_total = blackjack_hand_total(&dealer_cards);
+    settle_blackjack_sui(
+        BlackjackSession {
+            id,
+            player,
+            stake,
+            wager,
+            player_cards,
+            dealer_cards,
+            status: BLACKJACK_FORFEITED,
+        },
+        house,
+        player_total,
+        dealer_total,
+        ctx,
+    );
+}
+
+/// The JASON session entrypoints mirror the SUI flow while keeping the coin
+/// type explicit for Move's resource safety.
+public entry fun open_jason_blackjack(
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    stake: Coin<SUIPUMP>,
+    ctx: &mut TxContext,
+) {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let amount = coin::value(&stake);
+    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    assert!(
+        balance::value(&house.vault) >= amount * 250 / 100 + fee,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    let sender = tx_context::sender(ctx);
+    let mut generator = random::new_generator(randomness, ctx);
+    let mut player_cards = vector::empty<u8>();
+    let mut dealer_cards = vector::empty<u8>();
+    vector::push_back(&mut player_cards, blackjack_draw(&mut generator));
+    vector::push_back(&mut player_cards, blackjack_draw(&mut generator));
+    vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
+    vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
+    let player_total = blackjack_hand_total(&player_cards);
+    let session = JasonBlackjackSession {
+        id: object::new(ctx),
+        player: sender,
+        stake: coin::into_balance(stake),
+        wager: amount,
+        player_cards,
+        dealer_cards,
+        status: BLACKJACK_ACTIVE,
+    };
+    let session_id = object::uid_to_inner(&session.id);
+    event::emit(BlackjackOpenedEvent {
+        session_id,
+        player: sender,
+        stake: amount,
+        player_total,
+        dealer_up_card: *vector::borrow(&session.dealer_cards, 0),
+    });
+    transfer::transfer(session, sender);
+}
+
+public entry fun hit_jason_blackjack(
+    session: JasonBlackjackSession,
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
+    assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    let JasonBlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        mut player_cards,
+        dealer_cards,
+        status: _,
+    } = session;
+    let mut generator = random::new_generator(randomness, ctx);
+    let card = blackjack_draw(&mut generator);
+    vector::push_back(&mut player_cards, card);
+    let player_total = blackjack_hand_total(&player_cards);
+    let dealer_total = blackjack_hand_total(&dealer_cards);
+    let session_id = object::uid_to_inner(&id);
+    if (player_total > 21) {
+        let closed_session = JasonBlackjackSession {
+            id,
+            player,
+            stake,
+            wager,
+            player_cards,
+            dealer_cards,
+            status: BLACKJACK_SETTLED,
+        };
+        event::emit(BlackjackActionEvent {
+            session_id,
+            player,
+            action: BLACKJACK_ACTION_BUST,
+            card,
+            player_total,
+            dealer_total,
+            status: BLACKJACK_SETTLED,
+        });
+        settle_blackjack_jason(closed_session, house, revenue, player_total, dealer_total, BLACKJACK_RESULT_LOSS, ctx);
+    } else {
+        let active_session = JasonBlackjackSession {
+            id,
+            player,
+            stake,
+            wager,
+            player_cards,
+            dealer_cards,
+            status: BLACKJACK_ACTIVE,
+        };
+        event::emit(BlackjackActionEvent {
+            session_id,
+            player,
+            action: BLACKJACK_ACTION_HIT,
+            card,
+            player_total,
+            dealer_total,
+            status: BLACKJACK_ACTIVE,
+        });
+        transfer::transfer(active_session, player);
+    };
+}
+
+public entry fun stand_jason_blackjack(
+    session: JasonBlackjackSession,
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
+    assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    let JasonBlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        player_cards,
+        mut dealer_cards,
+        status: _,
+    } = session;
+    let player_total = blackjack_hand_total(&player_cards);
+    let mut generator = random::new_generator(randomness, ctx);
+    let mut dealer_total = blackjack_hand_total(&dealer_cards);
+    while (dealer_total < 17) {
+        vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
+        dealer_total = blackjack_hand_total(&dealer_cards);
+    };
+    let result = blackjack_result(&player_cards, player_total, &dealer_cards, dealer_total);
+    let session_id = object::uid_to_inner(&id);
+    event::emit(BlackjackActionEvent {
+        session_id,
+        player,
+        action: BLACKJACK_ACTION_STAND,
+        card: 0,
+        player_total,
+        dealer_total,
+        status: BLACKJACK_SETTLED,
+    });
+    settle_blackjack_jason(
+        JasonBlackjackSession {
+            id,
+            player,
+            stake,
+            wager,
+            player_cards,
+            dealer_cards,
+            status: BLACKJACK_SETTLED,
+        },
+        house,
+        revenue,
+        player_total,
+        dealer_total,
+        result,
+        ctx,
+    );
+}
+
+public entry fun forfeit_jason_blackjack(
+    session: JasonBlackjackSession,
+    house: &mut JasonHouse,
+    ctx: &mut TxContext,
+) {
+    assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
+    assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    let JasonBlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        player_cards,
+        dealer_cards,
+        status: _,
+    } = session;
+    let result = BLACKJACK_RESULT_FORFEIT;
+    let session_id = object::uid_to_inner(&id);
+    balance::join(&mut house.vault, stake);
+    house.round = house.round + 1;
+    object::delete(id);
+    event::emit(BlackjackSettledEvent {
+        session_id,
+        player,
+        stake: wager,
+        player_total: blackjack_hand_total(&player_cards),
+        dealer_total: blackjack_hand_total(&dealer_cards),
+        result,
+        payout: 0,
+        fee: 0,
+        round: house.round,
+    });
+}
+
 /// The pre-upgrade entry point is intentionally disabled. Keeping this
 /// signature prevents callers from using the old no-fee path after upgrade.
 public entry fun play(
@@ -489,6 +984,207 @@ entry fun play_with_revenue(
         fee,
         round: house.round,
     });
+}
+
+fun settle_blackjack_sui(
+    session: BlackjackSession,
+    house: &mut House,
+    revenue: &RevenueConfig,
+    player_total: u64,
+    dealer_total: u64,
+    result: u8,
+    ctx: &mut TxContext,
+) {
+    let BlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        player_cards: _,
+        dealer_cards: _,
+        status: _,
+    } = session;
+    let session_id = object::uid_to_inner(&id);
+    let fee = wager * revenue.fee_bps / BASIS_POINTS;
+    let payout_bps = if (result == BLACKJACK_RESULT_NATURAL) {
+        250
+    } else if (result == BLACKJACK_RESULT_WIN) {
+        200
+    } else if (result == BLACKJACK_RESULT_PUSH) {
+        100
+    } else {
+        0
+    };
+    let payout = wager * payout_bps / 100;
+    balance::join(&mut house.vault, stake);
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    if (payout > 0) {
+        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
+        transfer::public_transfer(winnings, player);
+    };
+    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(revenue_coin, revenue.recipient);
+    object::delete(id);
+    event::emit(BlackjackSettledEvent {
+        session_id,
+        player,
+        stake: wager,
+        player_total,
+        dealer_total,
+        result,
+        payout,
+        fee,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player,
+        recipient: revenue.recipient,
+        game: GAME_BLACKJACK,
+        stake: wager,
+        fee,
+        round: house.round,
+    });
+}
+
+fun forfeit_blackjack_sui(
+    session: BlackjackSession,
+    house: &mut House,
+    player_total: u64,
+    dealer_total: u64,
+    ctx: &mut TxContext,
+) {
+    let BlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        player_cards: _,
+        dealer_cards: _,
+        status: _,
+    } = session;
+    let session_id = object::uid_to_inner(&id);
+    balance::join(&mut house.vault, stake);
+    house.round = house.round + 1;
+    object::delete(id);
+    event::emit(BlackjackSettledEvent {
+        session_id,
+        player,
+        stake: wager,
+        player_total,
+        dealer_total,
+        result: BLACKJACK_RESULT_FORFEIT,
+        payout: 0,
+        fee: 0,
+        round: house.round,
+    });
+}
+
+fun settle_blackjack_jason(
+    session: JasonBlackjackSession,
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    player_total: u64,
+    dealer_total: u64,
+    result: u8,
+    ctx: &mut TxContext,
+) {
+    let JasonBlackjackSession {
+        id,
+        player,
+        stake,
+        wager,
+        player_cards: _,
+        dealer_cards: _,
+        status: _,
+    } = session;
+    let session_id = object::uid_to_inner(&id);
+    let fee = wager * revenue.fee_bps / BASIS_POINTS;
+    let payout_bps = if (result == BLACKJACK_RESULT_NATURAL) {
+        250
+    } else if (result == BLACKJACK_RESULT_WIN) {
+        200
+    } else if (result == BLACKJACK_RESULT_PUSH) {
+        100
+    } else {
+        0
+    };
+    let payout = wager * payout_bps / 100;
+    balance::join(&mut house.vault, stake);
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    if (payout > 0) {
+        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
+        transfer::public_transfer(winnings, player);
+    };
+    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(revenue_coin, revenue.recipient);
+    object::delete(id);
+    event::emit(BlackjackSettledEvent {
+        session_id,
+        player,
+        stake: wager,
+        player_total,
+        dealer_total,
+        result,
+        payout,
+        fee,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player,
+        recipient: revenue.recipient,
+        game: GAME_BLACKJACK,
+        stake: wager,
+        fee,
+        round: house.round,
+    });
+}
+
+fun blackjack_draw(generator: &mut RandomGenerator): u8 {
+    random::generate_u8_in_range(generator, 1, 13)
+}
+
+fun blackjack_hand_total(cards: &vector<u8>): u64 {
+    let mut total = 0u64;
+    let mut aces = 0u64;
+    let mut index = 0u64;
+    while (index < vector::length(cards)) {
+        let rank = *vector::borrow(cards, index);
+        total = total + blackjack_card_value(rank);
+        if (rank == 1) {
+            aces = aces + 1;
+        };
+        index = index + 1;
+    };
+    while (total > 21 && aces > 0) {
+        total = total - 10;
+        aces = aces - 1;
+    };
+    total
+}
+
+fun blackjack_result(
+    player_cards: &vector<u8>,
+    player_total: u64,
+    dealer_cards: &vector<u8>,
+    dealer_total: u64,
+): u8 {
+    let player_natural = vector::length(player_cards) == 2 && player_total == 21;
+    let dealer_natural = vector::length(dealer_cards) == 2 && dealer_total == 21;
+    if (player_natural && !dealer_natural) {
+        BLACKJACK_RESULT_NATURAL
+    } else if (player_total > 21) {
+        BLACKJACK_RESULT_LOSS
+    } else if (dealer_total > 21 || player_total > dealer_total) {
+        BLACKJACK_RESULT_WIN
+    } else if (player_total == dealer_total) {
+        BLACKJACK_RESULT_PUSH
+    } else {
+        BLACKJACK_RESULT_LOSS
+    }
 }
 
 /// Reserve the maximum payout for this wager before accepting its stake.

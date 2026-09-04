@@ -42,6 +42,14 @@ type PlaySettlement = {
   payout: bigint;
   won: boolean;
 };
+type BlackjackSessionView = {
+  id: string;
+  playerCards: number[];
+  dealerCards: number[];
+  playerTotal: number;
+  dealerTotal: number;
+  status: number;
+};
 type CasinoLeaderboardEntry = {
   rank: number;
   playerAddress: string;
@@ -83,7 +91,7 @@ const gameOptions: Array<{ id: GameId; label: string; kicker: string; descriptio
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2 },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw },
   { id: 'dice', label: 'High / Low', kicker: '03 / dice run', description: 'Set the line, choose your side, and roll against secure Sui randomness.', icon: Dices },
-  { id: 'blackjack', label: 'Blackjack', kicker: '04 / house deal', description: 'One signed deal. A compact encoded result. No hit, stand, or second transaction.', icon: Spade },
+  { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Open a real hand, hit on-chain, stand when ready, and let the House settle the final result.', icon: Spade },
   { id: 'plinko', label: 'Plinko', kicker: '05 / risk board', description: 'Choose a volatility lane, release the ball, and verify the landing bin on-chain.', icon: CircleDot },
 ];
 const wheelSegments = [
@@ -138,53 +146,114 @@ function decodePlinkoOutcome(outcome: number) {
   };
 }
 
+function playingCardLabel(rank: number) {
+  if (rank === 1) return 'A';
+  if (rank === 11) return 'J';
+  if (rank === 12) return 'Q';
+  if (rank === 13) return 'K';
+  return String(rank);
+}
+
+function parseCardVector(value: unknown) {
+  if (!Array.isArray(value)) throw new Error('Blackjack session cards are malformed.');
+  return value.map((card) => {
+    const parsed = Number(card);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 13) {
+      throw new Error('Blackjack session contains an invalid card.');
+    }
+    return parsed;
+  });
+}
+
+function blackjackHandTotal(cards: number[]) {
+  let total = cards.reduce((sum, card) => sum + (card === 1 ? 11 : card >= 10 ? 10 : card), 0);
+  let aces = cards.filter((card) => card === 1).length;
+  while (total > 21 && aces > 0) {
+    total -= 10;
+    aces -= 1;
+  }
+  return total;
+}
+
+function parseBlackjackSession(id: string, json: Record<string, unknown> | null | undefined): BlackjackSessionView {
+  if (!json || typeof json !== 'object') throw new Error('Blackjack session content is unavailable.');
+  const playerCards = parseCardVector(json.player_cards);
+  const dealerCards = parseCardVector(json.dealer_cards);
+  const status = Number(json.status);
+  if (!Number.isInteger(status) || ![0, 1, 2].includes(status)) throw new Error('Blackjack session status is malformed.');
+  return { id, playerCards, dealerCards, playerTotal: blackjackHandTotal(playerCards), dealerTotal: blackjackHandTotal(dealerCards), status };
+}
+
 function BlackjackStage({
-  outcome,
-  dealState,
+  session,
+  phase,
   isSubmitting,
+  onHit,
+  onStand,
+  onForfeit,
 }: {
-  outcome: number | null;
-  dealState: 'ready' | 'signing' | 'confirmed';
+  session: BlackjackSessionView | null;
+  phase: 'ready' | 'opening' | 'active' | 'settled';
   isSubmitting: boolean;
+  onHit: () => void;
+  onStand: () => void;
+  onForfeit: () => void;
 }) {
-  const stateLabel = dealState === 'confirmed' && outcome !== null
-    ? 'DEAL CONFIRMED'
-    : dealState === 'signing' || isSubmitting
-      ? 'WAITING FOR SETTLEMENT'
-      : 'READY TO DEAL';
-  const blackjackResult = outcome === null ? null : decodeBlackjackOutcome(outcome);
-  const encodedLabel = outcome === null ? '—' : formatBlackjackEncoding(outcome);
+  const stateLabel = phase === 'active' && session
+    ? 'HAND IN PLAY'
+    : phase === 'settled'
+      ? 'HAND SETTLED'
+      : phase === 'opening' || isSubmitting
+        ? 'WAITING FOR DEAL'
+        : 'READY TO DEAL';
+  const dealerCards = session?.dealerCards || [];
+  const dealerVisible = phase === 'active' ? dealerCards.slice(0, 1) : dealerCards;
+  const playerCards = session?.playerCards || [];
 
   return (
     <div className="casino-special-console casino-blackjack-console">
       <div className="casino-blackjack-table">
         <div className="casino-blackjack-suit" aria-hidden="true"><Spade size={34} /></div>
         <div className="casino-blackjack-table-header">
-          <span className="mono text-[9px] text-[#ff2dbd]">HOUSE DEAL / SINGLE TRANSACTION</span>
+          <span className="mono text-[9px] text-[#ff2dbd]">FULL HOUSE HAND / ON-CHAIN ACTIONS</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{stateLabel}</span>
         </div>
-        <div className="casino-blackjack-cards" aria-live="polite">
-          <div className={`casino-blackjack-card ${dealState === 'confirmed' ? 'casino-blackjack-card-confirmed' : ''}`}>
-            <span className="mono text-[8px] text-[#73878b]">HOUSE</span>
-            <strong>{blackjackResult?.dealerTotal ?? '??'}</strong>
+        <div className="casino-blackjack-hands" aria-live="polite">
+          <div className="casino-blackjack-hand">
+            <span className="mono text-[8px] text-[#73878b]">DEALER / HOUSE</span>
+            <div className="casino-blackjack-playing-cards">
+              {dealerVisible.map((card, index) => <span className="casino-playing-card casino-playing-card-house" key={`${card}-${index}`}>{playingCardLabel(card)}</span>)}
+              {phase === 'active' && <span className="casino-playing-card casino-playing-card-hidden">?</span>}
+            </div>
+            <strong>{session && phase !== 'ready' ? (phase === 'active' ? `${dealerVisible.length} UP` : session.dealerTotal) : '??'}</strong>
             <span className="mono text-[8px] text-[#ff2dbd]">DEALER</span>
           </div>
           <span className="casino-blackjack-vs mono">VS</span>
-          <div className={`casino-blackjack-card casino-blackjack-card-player ${dealState === 'confirmed' ? 'casino-blackjack-card-confirmed' : ''}`}>
-            <span className="mono text-[8px] text-[#73878b]">PLAYER</span>
-            <strong>{blackjackResult?.playerTotal ?? '??'}</strong>
+          <div className="casino-blackjack-hand casino-blackjack-hand-player">
+            <span className="mono text-[8px] text-[#73878b]">YOUR HAND</span>
+            <div className="casino-blackjack-playing-cards">
+              {playerCards.map((card, index) => <span className="casino-playing-card casino-playing-card-player" key={`${card}-${index}`}>{playingCardLabel(card)}</span>)}
+            </div>
+            <strong>{session && phase !== 'ready' ? session.playerTotal : '??'}</strong>
             <span className="mono text-[8px] text-[#67c7ff]">ON-CHAIN</span>
           </div>
         </div>
         <div className="casino-blackjack-readout">
-          <span className="mono text-[9px] text-[#73878b]">ENCODED PLAYEVENT RESULT</span>
-          <strong>{encodedLabel}</strong>
+          <span className="mono text-[9px] text-[#73878b]">SESSION STATUS</span>
+          <strong>{session ? (phase === 'active' ? 'HIT OR STAND' : 'CONFIRMED') : 'NO ACTIVE HAND'}</strong>
         </div>
+        {phase === 'active' && session && <div className="casino-blackjack-actions">
+          <button type="button" className="lime-button px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onHit}>Hit / sign</button>
+          <button type="button" className="outline-button px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onStand}>Stand / settle</button>
+          <button type="button" className="border border-[#ff806b]/50 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#ff806b]" disabled={isSubmitting} onClick={onForfeit}>Forfeit</button>
+        </div>}
       </div>
       <p className="mono casino-special-caption">
-        {dealState === 'confirmed'
-          ? `Verified from the confirmed PlayEvent · ${encodedLabel}`
-          : 'One signed deal / no hit, stand, or second transaction'}
+        {phase === 'active'
+          ? 'Every hit and the final stand are separate signed Move transactions. The House card stays hidden in the UI until settlement.'
+          : phase === 'settled'
+            ? 'Final hand and payout verified from the confirmed BlackjackSettledEvent.'
+            : 'Open a wager to create an owned on-chain session. No hand is settled in the browser.'}
       </p>
     </div>
   );
@@ -426,8 +495,8 @@ export default function JasonCasino() {
   const [diceLine, setDiceLine] = useState(50);
   const [diceAbove, setDiceAbove] = useState(false);
   const [diceOutcome, setDiceOutcome] = useState<number | null>(null);
-  const [blackjackOutcome, setBlackjackOutcome] = useState<number | null>(null);
-  const [blackjackDealState, setBlackjackDealState] = useState<'ready' | 'signing' | 'confirmed'>('ready');
+  const [blackjackSession, setBlackjackSession] = useState<BlackjackSessionView | null>(null);
+  const [blackjackPhase, setBlackjackPhase] = useState<'ready' | 'opening' | 'active' | 'settled'>('ready');
   const [plinkoRisk, setPlinkoRisk] = useState<PlinkoRisk>('medium');
   const [plinkoOutcome, setPlinkoOutcome] = useState<number | null>(null);
   const [wheelRotation, setWheelRotation] = useState(0);
@@ -631,7 +700,155 @@ export default function JasonCasino() {
     }
   };
 
+  const readBlackjackSession = async (client: ReturnType<typeof dAppKit.getClient>, sessionId: string) => {
+    const response = await client.getObject({ objectId: sessionId, include: { json: true } });
+    const object = response.object as { type?: string; json?: Record<string, unknown> | null; owner?: unknown };
+    const expectedName = assetIsJason ? 'JasonBlackjackSession' : 'BlackjackSession';
+    if (!object.type?.endsWith(`::casino::${expectedName}`)) {
+      throw new Error(`The wallet session object type did not match ${expectedName}.`);
+    }
+    return parseBlackjackSession(sessionId, object.json);
+  };
+
+  const submitBlackjackAction = async (action: 'hit' | 'stand' | 'forfeit') => {
+    if (!account || !blackjackSession) {
+      setNotice('Open a Blackjack hand before using a hand action.');
+      return;
+    }
+    const network = casinoConfig.network;
+    if (!network || !activeHouseId || !activeHouseEnabled) {
+      setNotice('The configured Blackjack House is unavailable.');
+      return;
+    }
+    if (currentNetwork !== network) {
+      dAppKit.switchNetwork(network);
+      setNotice(`Your wallet is on ${currentNetwork}. Switch it to ${network}, then submit again.`);
+      return;
+    }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setNotice(`Preparing the on-chain Blackjack ${action} transaction.`);
+    try {
+      const tx = new Transaction();
+      tx.setSender(account.address);
+      tx.setGasBudget(casinoGasBudgetMist);
+      const functionName = action === 'hit'
+        ? assetIsJason ? 'hit_jason_blackjack' : 'hit_blackjack'
+        : action === 'stand'
+          ? assetIsJason ? 'stand_jason_blackjack' : 'stand_blackjack'
+          : assetIsJason ? 'forfeit_jason_blackjack' : 'forfeit_blackjack';
+      const args = [tx.object(blackjackSession.id), tx.object(activeHouseId)];
+      if (action !== 'forfeit') {
+        args.push(tx.object(casinoConfig.revenueConfigId), tx.object('0x8'));
+      }
+      tx.moveCall({
+        target: `${casinoConfig.packageId}::casino::${functionName}`,
+        arguments: args,
+      });
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the Blackjack transaction.');
+      }
+      const digest = result.Transaction.digest;
+      const confirmationResult = await dAppKit.getClient(network).waitForTransaction({
+        digest,
+        include: { events: true },
+      });
+      if (!('Transaction' in confirmationResult)) throw new Error(`Transaction ${digest} did not return a final status.`);
+      const confirmedTransaction = confirmationResult.Transaction;
+      if (!confirmedTransaction) throw new Error(`Transaction ${digest} did not include a confirmed transaction payload.`);
+      const events = confirmedTransaction.events || [];
+      const actionEvent = events.find((event) => event.eventType.endsWith('::BlackjackActionEvent'));
+      const settlementEvent = events.find((event) => event.eventType.endsWith('::BlackjackSettledEvent'));
+      const actionData = actionEvent ? eventJson(actionEvent) : null;
+      const settlementData = settlementEvent ? eventJson(settlementEvent) : null;
+      if (action === 'hit' && !settlementData) {
+        const updatedSession = await readBlackjackSession(dAppKit.getClient(network), blackjackSession.id);
+        const card = actionData ? Number(actionData.card) : NaN;
+        setBlackjackSession({
+          ...updatedSession,
+          playerCards: Number.isInteger(card) && card >= 1 && card <= 13
+            ? [...blackjackSession.playerCards, card]
+            : updatedSession.playerCards,
+        });
+        setBlackjackPhase('active');
+        setNotice(`Hit confirmed on-chain. Your hand is ${updatedSession.playerTotal}. Decide whether to hit again or stand.`);
+      } else {
+        if (!settlementData) throw new Error(`Transaction ${digest} confirmed without BlackjackSettledEvent.`);
+        const playerTotal = Number(settlementData.player_total);
+        const dealerTotal = Number(settlementData.dealer_total);
+        const parsedStake = parseEventBigInt(settlementData.stake);
+        const parsedPayout = parseEventBigInt(settlementData.payout);
+        const parsedFee = parseEventBigInt(settlementData.fee);
+        const resultCode = Number(settlementData.result);
+        if (!Number.isInteger(playerTotal) || !Number.isInteger(dealerTotal) || parsedStake === null || parsedPayout === null || parsedFee === null || ![0, 1, 2, 3, 4].includes(resultCode)) {
+          throw new Error(`Transaction ${digest} returned a malformed Blackjack settlement.`);
+        }
+        const won = resultCode === 1 || resultCode === 3;
+        const settledSession = {
+          ...blackjackSession,
+          playerTotal,
+          dealerTotal,
+          status: resultCode === 4 ? 2 : 1,
+        };
+        setBlackjackSession(settledSession);
+        setBlackjackPhase('settled');
+        setLastSettlement({
+          digest,
+          game: 'blackjack',
+          asset,
+          stake: parsedStake,
+          fee: parsedFee,
+          outcome: playerTotal * 100 + dealerTotal,
+          payout: parsedPayout,
+          won,
+        });
+        setWinCelebrationOpen(won);
+        setSubmittedRounds((current) => [{ game: `Blackjack ${action}`, digest }, ...current].slice(0, 4));
+        setCasinoSaveStatus('saving');
+        try {
+          const saveResponse = await fetch(`${import.meta.env.BASE_URL}api/casino/rounds`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              digest,
+              game: 'blackjack',
+              asset,
+              player: account.address,
+              outcome: playerTotal * 100 + dealerTotal,
+              stake: parsedStake.toString(),
+              payout: parsedPayout.toString(),
+              won,
+              round: '',
+            }),
+          });
+          if (!saveResponse.ok) throw new Error('The settled Blackjack hand could not be saved.');
+          setCasinoSaveStatus('saved');
+          await refreshCasinoLeaderboard();
+        } catch (error) {
+          setCasinoSaveStatus('error');
+          setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled Blackjack hand could not be saved.');
+          setNotice(`Blackjack settled on-chain, but leaderboard sync needs attention. ${digest}`);
+        }
+        setNotice(`Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `House return: ${formatTokenAmount(parsedPayout, assetDecimals, 6)} ${assetLabel}.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was sent.'}`);
+        setWagerConfirmed(false);
+        await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
+      }
+      setSubmittedRounds((current) => current.some((entry) => entry.digest === digest) ? current : [{ game: `Blackjack ${action}`, digest }, ...current].slice(0, 4));
+    } catch (error) {
+      setNotice(formatError(error));
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   const submitRound = async () => {
+    if (activeGame === 'blackjack' && blackjackSession) {
+      setNotice('This Blackjack hand is already open. Use Hit, Stand, or Forfeit on the table.');
+      return;
+    }
     if (!account) {
       setWalletPickerOpen(true);
       setNotice(`Connect a Sui wallet before placing an on-chain ${assetLabel} round.`);
@@ -709,8 +926,8 @@ export default function JasonCasino() {
     if (activeGame === 'jackpot') startSlotSpin();
     if (activeGame === 'dice') setDiceOutcome(null);
     if (activeGame === 'blackjack') {
-      setBlackjackOutcome(null);
-      setBlackjackDealState('signing');
+      setBlackjackPhase('opening');
+      setBlackjackSession(null);
     }
     if (activeGame === 'plinko') setPlinkoOutcome(null);
     setLastSettlement(null);
@@ -758,18 +975,30 @@ export default function JasonCasino() {
         [wager] = tx.splitCoins(primary, [requestedStake]);
       }
       assertBuiltStakeAmount(tx, requestedStake);
-      tx.moveCall({
-        target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'play_jason_with_revenue' : 'play_with_revenue'}`,
-        arguments: [
-          tx.object(activeHouseId),
-          tx.object(casinoConfig.revenueConfigId),
-          tx.object('0x8'),
-          tx.pure.u8(gameCode(activeGame)),
-           tx.pure.u8(gameTarget(activeGame, diceLine, plinkoRisk)),
-           tx.pure.bool(activeGame === 'dice' ? diceAbove : false),
-          wager,
-        ],
-      });
+      if (activeGame === 'blackjack') {
+        tx.moveCall({
+          target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'open_jason_blackjack' : 'open_blackjack'}`,
+          arguments: [
+            tx.object(activeHouseId),
+            tx.object(casinoConfig.revenueConfigId),
+            tx.object('0x8'),
+            wager,
+          ],
+        });
+      } else {
+        tx.moveCall({
+          target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'play_jason_with_revenue' : 'play_with_revenue'}`,
+          arguments: [
+            tx.object(activeHouseId),
+            tx.object(casinoConfig.revenueConfigId),
+            tx.object('0x8'),
+            tx.pure.u8(gameCode(activeGame)),
+            tx.pure.u8(gameTarget(activeGame, diceLine, plinkoRisk)),
+            tx.pure.bool(activeGame === 'dice' ? diceAbove : false),
+            wager,
+          ],
+        });
+      }
       const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
       if ('FailedTransaction' in result) {
         const failed = result.FailedTransaction;
@@ -790,6 +1019,35 @@ export default function JasonCasino() {
         throw new Error(`Transaction ${digest} was submitted, but its final status could not be read.`);
       }
       const transaction = confirmationResult.Transaction;
+      if (activeGame === 'blackjack') {
+        const openedEvent = transaction?.events?.find((event) => event.eventType.endsWith('::BlackjackOpenedEvent'));
+        const objectChanges = (transaction as unknown as { objectChanges?: Array<Record<string, unknown>> }).objectChanges || [];
+        const expectedName = assetIsJason ? 'JasonBlackjackSession' : 'BlackjackSession';
+        const createdSession = objectChanges.find((change) =>
+          change.type === 'created'
+          && typeof change.objectId === 'string'
+          && typeof change.objectType === 'string'
+          && String(change.objectType).endsWith(`::casino::${expectedName}`),
+        );
+        if (!openedEvent || !createdSession) {
+          throw new Error(`Transaction ${digest} confirmed, but the owned Blackjack session was not created.`);
+        }
+        const sessionId = String(createdSession.objectId);
+        const openedData = eventJson(openedEvent);
+        if (!openedData) throw new Error(`Transaction ${digest} returned an empty Blackjack opening event.`);
+        const openedStake = parseEventBigInt(openedData.stake);
+        if (openedStake !== requestedStake || String(openedData.player).toLowerCase() !== account.address.toLowerCase()) {
+          throw new Error(`Transaction ${digest} returned a malformed Blackjack opening event.`);
+        }
+        const session = await readBlackjackSession(dAppKit.getClient(network), sessionId);
+        setBlackjackSession(session);
+        setBlackjackPhase('active');
+        setWagerConfirmed(false);
+        setSubmittedRounds((current) => [{ game: 'Blackjack opened', digest }, ...current].slice(0, 4));
+        setNotice(`Blackjack hand opened on-chain. Your total is ${session.playerTotal}. Choose Hit or Stand.`);
+        await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
+        return;
+      }
       const playEvent = transaction?.events?.find((event) => event.eventType.endsWith('::PlayEvent'));
       const playData = eventJson(playEvent);
       const eventGame = playData ? Number(playData.game) : NaN;
@@ -798,7 +1056,6 @@ export default function JasonCasino() {
       const parsedPayout = playData ? parseEventBigInt(playData.payout) : null;
       const chainRound = playData ? parseEventBigInt(playData.round) : null;
       const won = playData?.won === true || playData?.won === 'true';
-      const blackjackResult = Number.isInteger(parsedOutcome) ? decodeBlackjackOutcome(parsedOutcome) : null;
       const plinkoResult = Number.isInteger(parsedOutcome) ? decodePlinkoOutcome(parsedOutcome) : null;
       const outcomeInRange = activeGame === 'jackpot'
          ? parsedOutcome >= 0 && parsedOutcome <= 999
@@ -806,13 +1063,9 @@ export default function JasonCasino() {
            ? parsedOutcome >= 0 && parsedOutcome <= 11
            : activeGame === 'dice'
              ? parsedOutcome >= 1 && parsedOutcome <= 100
-             : activeGame === 'blackjack'
-               ? blackjackResult !== null
-                 && blackjackResult.playerTotal >= 0 && blackjackResult.playerTotal <= 21
-                 && blackjackResult.dealerTotal >= 0 && blackjackResult.dealerTotal <= 21
-               : plinkoResult !== null
-                 && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
-                 && plinkoResult.bin >= 0 && plinkoResult.bin <= 8;
+             : plinkoResult !== null
+               && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
+               && plinkoResult.bin >= 0 && plinkoResult.bin <= 8;
       const wheelOutcomeIsWinningSlot = activeGame !== 'wheel'
         || wheelSegments[parsedOutcome]?.multiplier !== '—';
       if (
@@ -850,10 +1103,6 @@ export default function JasonCasino() {
         await new Promise((resolve) => window.setTimeout(resolve, wheelSettleDurationMs));
       }
        if (activeGame === 'dice') setDiceOutcome(confirmedOutcome);
-       if (activeGame === 'blackjack') {
-         setBlackjackOutcome(confirmedOutcome);
-         setBlackjackDealState('confirmed');
-       }
        if (activeGame === 'plinko') setPlinkoOutcome(plinkoResult?.bin ?? null);
       const revenueFee = parsedStake * 250n / 10_000n;
       setLastSettlement({ digest, game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won });
@@ -899,12 +1148,8 @@ export default function JasonCasino() {
            ? `${wheelResultLabel}; this was a House segment, so no payout was sent.`
            : activeGame === 'dice'
              ? `Dice rolled ${parsedOutcome}, which did not meet the selected line, so no payout was sent.`
-             : activeGame === 'blackjack'
-               ? `Blackjack deal confirmed with ${blackjackResult?.playerTotal} against ${blackjackResult?.dealerTotal} (${formatBlackjackEncoding(parsedOutcome)}); no payout was sent.`
-               : `Plinko confirmed in the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane at bin ${plinkoResult?.bin}; no payout was sent.`;
-       const gameResultLabel = activeGame === 'blackjack'
-         ? `Blackjack deal ${formatBlackjackEncoding(parsedOutcome)} (${blackjackResult?.playerTotal} vs ${blackjackResult?.dealerTotal}). `
-         : activeGame === 'plinko'
+             : `Plinko confirmed in the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane at bin ${plinkoResult?.bin}; no payout was sent.`;
+       const gameResultLabel = activeGame === 'plinko'
            ? `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. `
            : '';
        setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: +${netProfitLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}${databaseNotice}`);
@@ -913,7 +1158,7 @@ export default function JasonCasino() {
     } catch (error) {
       if (activeGame === 'jackpot') stopSlotSpin(['?', '?', '?']);
       if (activeGame === 'wheel') setWheelSpinning(false);
-      if (activeGame === 'blackjack') setBlackjackDealState('ready');
+      if (activeGame === 'blackjack') setBlackjackPhase('ready');
       setNotice(formatError(error));
     } finally {
       submittingRef.current = false;
@@ -979,14 +1224,14 @@ export default function JasonCasino() {
         <div className="section-wrap">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="mono text-[10px] text-[#ff2dbd]">Choose your run</p><h2 className="display mt-3 text-6xl leading-[.8] text-[#f7f8ff] sm:text-8xl">PLAY<br /><span className="text-[#67c7ff]">THE TABLE.</span></h2></div><p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Payouts, game rules, live limits, and secure randomness live in the published Move package—not in this React surface.</p></div>
              <div className="casino-asset-toggle mt-8 flex flex-wrap items-center gap-2 border border-white/10 bg-[#050817] p-2"><span className="mono px-3 text-[9px] text-[#73878b]">WAGER ASSET</span>{(['sui', ...(casinoConfig.jasonEnabled ? ['jason'] : [])] as WagerAsset[]).map((option) => <button key={option} type="button" disabled={isSubmitting} onClick={() => { setAsset(option); setStake(option === 'jason' ? '1' : '0.01'); setWagerConfirmed(false); setNotice(`${option === 'jason' ? 'JASON' : 'SUI'} House selected. Review the live limits before signing.`); }} className={`border px-4 py-2 text-[10px] font-bold uppercase tracking-[.12em] ${asset === option ? 'border-[#ff2dbd] bg-[#ff2dbd]/10 text-[#f7f8ff]' : 'border-white/10 text-[#9eadaf]'}`}>{option === 'jason' ? 'JASON / 6 decimals' : 'SUI / PAUSED'}</button>)}</div>
-            <div className="casino-game-grid mt-5 grid gap-3 md:grid-cols-3">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button text-left ${active ? 'casino-game-button-active' : ''}`} data-testid={`button-casino-game-${game.id}`}><div className="flex items-start justify-between gap-4"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={20} /></div><span className="mono mt-10 block text-[9px]">{game.kicker}</span><h3 className="display mt-2 text-4xl leading-none">{game.label}</h3><p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{game.description}</p><span className="mono mt-6 block text-[8px]">{active ? 'Table selected' : 'Open table'} {active && <Check size={12} className="ml-1 inline" />}</span></button>; })}</div>
+             <div className="casino-game-grid mt-5 grid gap-3 md:grid-cols-3">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button text-left ${active ? 'casino-game-button-active' : ''}`} data-testid={`button-casino-game-${game.id}`}><div className="flex items-start justify-between gap-4"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={20} /></div><span className="mono mt-10 block text-[9px]">{game.kicker}</span><h3 className="display mt-2 text-4xl leading-none">{game.label}</h3><p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{game.description}</p><span className="mono mt-6 block text-[8px]">{active ? 'Table selected' : 'Open table'} {active && <Check size={12} className="ml-1 inline" />}</span></button>; })}</div>
 
           <div className="casino-console mt-6 grid gap-8 border border-[#67c7ff]/30 p-5 sm:p-8 lg:grid-cols-[1.1fr_.9fr]">
              <div><div className="flex items-center justify-between gap-4 border-b border-white/10 pb-5"><div><span className="mono text-[9px] text-[#67c7ff]">{activeOption.kicker}</span><h3 className="display mt-2 text-5xl text-[#f7f8ff]">{activeOption.label}</h3></div><span className="casino-live-dot mono text-[8px] text-[#ffdf5d]"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ffdf5d]" /> {activeHousePaused ? 'PAUSED' : 'ON-CHAIN'}</span></div>
               {activeGame === 'jackpot' && <figure className="casino-slot-stage"><div className="casino-slot-art-frame"><img className="casino-slot-art" src={`${import.meta.env.BASE_URL}jackpot-jason-art.png`} alt={`Jackpot Jason artwork with three reel windows and ${assetLabel} wager controls`} draggable="false" /><div className="casino-slot-reel-overlay" aria-live="polite" aria-label={slotSpinning ? 'Slot reels spinning' : `Slot result ${slotSymbols.join(' ')}`}>{slotSymbols.map((symbol, index) => <div className={`casino-slot-reel-window ${slotSpinning ? 'casino-slot-reel-window-spinning' : ''}`} key={index}><span className="casino-slot-digit" key={`${index}-${symbol}`}>{symbol}</span></div>)}</div></div><figcaption className="sr-only">Jackpot Jason artwork with live reel overlays. Use the signed wager controls beside this image to place a real {assetLabel} round.</figcaption></figure>}
                 {activeGame === 'wheel' && <figure className="casino-wheel-stage"><div className="casino-wheel-art-frame"><div className="casino-wheel-frame-scanline" aria-hidden="true" /><img className="casino-wheel-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt={`Roulette wheel artwork with contract payout multipliers for ${assetLabel} wagers`} draggable="false" /><div className={`casino-wheel-spin-window ${wheelSpinning ? 'casino-wheel-spin-window-active' : ''}`} aria-live="polite" aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel settled from the on-chain result'} style={{ transform: `rotate(${wheelRotation}deg)` }}><img className="casino-wheel-spin-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt="" aria-hidden="true" draggable="false" /></div><div className={`casino-wheel-pointer ${wheelSpinning ? 'casino-wheel-pointer-live' : ''}`} /></div><div className="casino-wheel-telemetry" aria-live="polite"><div><span className="casino-wheel-telemetry-label mono">{wheelSpinning ? 'ROUND SIGNAL' : 'WHEEL STATUS'}</span><strong>{wheelSpinning ? 'SETTLING' : lastSettlement?.game === 'wheel' ? 'VERIFIED' : 'READY'}</strong></div><div className="casino-wheel-telemetry-result"><span className="casino-wheel-telemetry-label mono">{lastSettlement?.game === 'wheel' ? 'LAST RESULT' : 'ON-CHAIN RESULT'}</span><strong>{lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome}` : '—'}</strong><span className="mono">{lastSettlement?.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? `${wheelSegments[lastSettlement.outcome].label} / ${wheelSegments[lastSettlement.outcome].multiplier}` : 'AWAITING MOVE EVENT'}</span></div></div><figcaption className="casino-wheel-caption mono">{wheelSpinning ? 'Wallet approved / waiting for Move randomness' : lastSettlement?.game === 'wheel' ? 'Verified from the confirmed PlayEvent' : 'Choose a wager, then let the House spin'}</figcaption></figure>}
                {activeGame === 'dice' && <div className="casino-dice-console py-10"><figure className="casino-dice-stage"><div className={`casino-dice-art-frame ${isSubmitting ? 'casino-dice-art-frame-rolling' : ''}`}><img className="casino-dice-art" src={`${import.meta.env.BASE_URL}dice-run-art.png`} alt="High and low dice run artwork with a target number and Vice City scene" draggable="false" /><div className="casino-dice-art-target" aria-live="polite" aria-label={diceOutcome === null ? (isSubmitting ? 'Dice outcome pending wallet approval and on-chain settlement' : `Target ${diceLine} out of 100`) : `On-chain roll result ${diceOutcome} out of 100`}><span className="mono text-[9px] text-[#ff2dbd]">{diceOutcome === null ? (isSubmitting ? 'WAITING FOR SETTLEMENT' : 'TARGET') : 'ON-CHAIN ROLL'}</span><strong>{diceOutcome ?? (isSubmitting ? '—' : diceLine)}</strong><span className="mono text-[10px] text-[#f7f8ff]">/ 100</span></div><span className="casino-dice-art-mode">{diceAbove ? 'ROLL ABOVE' : 'ROLL UNDER'} {diceLine}</span></div><figcaption className="casino-dice-caption mono mt-6 text-center text-[10px] text-[#ffdf5d]">{isSubmitting ? 'Waiting for wallet approval and Move / Random settlement' : diceOutcome === null ? 'Choose a side, then press Review & sign' : 'Result settled from Move / Random'}</figcaption></figure><div className="casino-dice-controls mt-8"><div className="casino-dice-readout-grid"><div className="casino-dice-readout casino-dice-readout-bet"><span className="casino-dice-readout-label mono">ACTIVE BET</span><strong>BET {diceAbove ? 'ABOVE' : 'UNDER'}</strong><span className="casino-dice-readout-value mono">LINE {diceLine} / 100</span></div><div className={`casino-dice-readout casino-dice-readout-result ${diceOutcome !== null ? 'casino-dice-readout-confirmed' : ''}`} aria-live="polite"><span className="casino-dice-readout-label mono">{isSubmitting ? 'SETTLEMENT STATUS' : diceOutcome === null ? 'ROUND STATUS' : 'CONFIRMED RESULT'}</span><strong>{isSubmitting ? 'PENDING' : diceOutcome === null ? 'READY' : `RESULT ${diceOutcome}`}</strong><span className="casino-dice-readout-value mono">{diceOutcome === null ? 'ON-CHAIN RANDOMNESS' : 'VERIFIED / MOVE EVENT'}</span></div></div><div className="casino-dice-track-panel"><div className="casino-dice-track-heading"><span className="casino-dice-readout-label mono">THRESHOLD TRACK</span><span className="casino-dice-track-mode mono">{diceAbove ? 'ROLL ABOVE LINE' : 'ROLL UNDER LINE'}</span></div><div className="casino-dice-range-wrap mt-5"><span className="casino-dice-target-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceLine - 5) / 90) * 100))}%` }} aria-hidden="true" /><input aria-label="Dice target line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => { setDiceLine(Number(event.target.value)); setDiceOutcome(null); setWagerConfirmed(false); }} className="casino-range w-full" />{diceOutcome !== null && <span className="casino-dice-result-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceOutcome - 5) / 90) * 100))}%` }} aria-hidden="true"><span>RESULT {diceOutcome}</span></span>}</div><div className="casino-dice-range-labels mono mt-3 flex justify-between text-[9px] text-[#73878b]"><span>5 / LOW</span><span>50 / MID</span><span>95 / HIGH</span></div><p className="casino-dice-track-note mono mt-3 text-[8px] text-[#73878b]">{diceOutcome === null ? 'Pink track = target line · the roll appears after wallet approval' : 'Pink track = target · yellow marker = confirmed on-chain result'}</p></div><button type="button" aria-pressed={diceAbove} onClick={() => { setDiceAbove((current) => !current); setDiceOutcome(null); setWagerConfirmed(false); }} disabled={isSubmitting} className="casino-dice-side-button outline-button mt-6 w-full px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]"><span className="casino-dice-side-button-signal" aria-hidden="true" /><span>Choose {diceAbove ? 'above' : 'under'} the line</span><span className="casino-dice-side-button-state mono" aria-hidden="true">{diceAbove ? 'ABOVE' : 'UNDER'}</span></button></div></div>}
-              {activeGame === 'blackjack' && <BlackjackStage outcome={blackjackOutcome} dealState={blackjackDealState} isSubmitting={isSubmitting} />}
+              {activeGame === 'blackjack' && <BlackjackStage session={blackjackSession} phase={blackjackPhase} isSubmitting={isSubmitting} onHit={() => void submitBlackjackAction('hit')} onStand={() => void submitBlackjackAction('stand')} onForfeit={() => void submitBlackjackAction('forfeit')} />}
               {activeGame === 'plinko' && <PlinkoStage outcome={plinkoOutcome} risk={plinkoRisk} isSubmitting={isSubmitting} onRiskChange={(risk) => { setPlinkoRisk(risk); setPlinkoOutcome(null); setWagerConfirmed(false); }} />}
             </div>
 
@@ -997,7 +1242,7 @@ export default function JasonCasino() {
                <div className="casino-stake-presets mt-4 grid grid-cols-4 gap-2">{stakePresets.map((preset) => <button key={preset.value} type="button" disabled={isSubmitting} onClick={() => { setStake(preset.value); setWagerConfirmed(false); }} className="border border-white/15 px-2 py-2 text-[9px] text-[#9eadaf] transition-colors hover:border-[#ff2dbd] hover:text-[#f7f8ff]">{preset.label}</button>)}</div>
                   {tokenStake !== null && <p className="casino-exact-wager mono mt-4 border border-[#ffdf5d]/25 bg-[#ffdf5d]/[.04] p-3 text-[9px] leading-relaxed text-[#ffdf5d]" data-testid="casino-exact-wager"><span className="block text-[8px] tracking-[.12em] text-[#f7f8ff]">APP INPUT / ALWAYS EXACT</span><strong className="mt-1 block text-sm text-[#ffdf5d]">{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong><span className="mt-2 block">The wallet approval is a simulated balance-change preview, not the wager field. It can show a different number such as −5,000 JASON after the simulated settlement. This app blocks signing unless the transaction’s encoded stake is exactly {formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}.</span></p>}
                 {houseStatus && !activeHousePaused && <label className="casino-confirm-row mt-6 flex cursor-pointer items-start gap-3 border border-[#67c7ff]/30 bg-[#67c7ff]/[.04] p-3 text-[10px] leading-relaxed text-[#d8daeb]"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} className="mt-0.5 accent-[#ff2dbd]" /><span>I understand this is a real {assetLabel} wager on <strong className="text-[#67c7ff]">{casinoConfig.network || 'an unavailable network'}</strong>. I reviewed the live limits and understand the 2.5% fee.</span></label>}
-                 <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>
+               {activeGame === 'blackjack' && blackjackSession ? <div className="casino-sign-button mt-7 border border-[#67c7ff]/35 bg-[#67c7ff]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em] text-[#67c7ff]">Use Hit / Stand on the table</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>}
                <p className="casino-notice mt-4 min-h-[58px] text-xs leading-relaxed text-[#ddff3f]" role="status">{notice}</p>
                {lastSettlement && <div className="border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-3" data-testid="status-casino-settlement">
                  <div className="flex items-center justify-between gap-3">
