@@ -456,6 +456,13 @@ function JasonBlackjackTableStage({
         </div>
 
         <div className="casino-round-table mt-5" aria-label="Round multiplayer Blackjack table" aria-live="polite">
+          <img
+            className="casino-round-table-art"
+            src={`${import.meta.env.BASE_URL}jason-blackjack-table.png`}
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
           <div className="casino-round-table-glow" aria-hidden="true" />
           <div className="casino-round-dealer">
             <div className="flex items-center justify-between gap-3">
