@@ -25,14 +25,16 @@ export type ValidatedHouse = {
 };
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
-const knownMainnetPackage = '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0';
+const knownMainnetPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
-const knownMainnetPreviousPackage = '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b';
-const knownMainnetIntermediatePackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
+const knownMainnetPreviousPackage = '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0';
+const knownMainnetIntermediatePackage = '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b';
+const knownMainnetOlderPackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
 const knownMainnetJasonTable = '0xe3412f5f7f017df06ffbcf8415c7b3f86cdb2adbe97f91afa883b086abd67261';
 const knownMainnetLegacyPackages = new Set([
   knownMainnetPreviousPackage,
   knownMainnetIntermediatePackage,
+  knownMainnetOlderPackage,
 ]);
 
 function isSuiId(value: string) {
@@ -82,7 +84,9 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     packageId,
     configuredPackageId,
     originalPackageId,
-    ...(packageId.toLowerCase() === knownMainnetPackage ? [knownMainnetPreviousPackage] : []),
+     ...(packageId.toLowerCase() === knownMainnetPackage
+       ? [knownMainnetPreviousPackage, knownMainnetIntermediatePackage, knownMainnetOlderPackage]
+       : []),
     ...configuredLineage,
   ]);
   const missing: string[] = [];

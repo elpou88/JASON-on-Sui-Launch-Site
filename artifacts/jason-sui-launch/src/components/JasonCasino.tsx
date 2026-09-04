@@ -227,45 +227,54 @@ function parseTableUint(value: unknown, field: string) {
 function parseJasonBlackjackTable(id: string, objectVersion: bigint, json: Record<string, unknown> | null | undefined): JasonBlackjackTableView {
   if (!json || typeof json !== 'object') throw new Error('The shared Blackjack table content is unavailable.');
   if (typeof json.host !== 'string' || !json.host.startsWith('0x')) throw new Error('The shared Blackjack table host is malformed.');
+  const schemaVersion = parseTableUint(json.schema_version, 'schema_version');
+  if (schemaVersion !== 2n) throw new Error('The shared Blackjack table is not the V2 table.');
   const phase = Number(json.phase);
-  if (!Number.isInteger(phase) || ![0, 1, 2].includes(phase)) throw new Error('The shared Blackjack table phase is malformed.');
+  if (!Number.isInteger(phase) || ![0, 1, 2, 3].includes(phase)) throw new Error('The shared Blackjack table phase is malformed.');
   if (typeof json.dealer_resolved !== 'boolean') throw new Error('The shared Blackjack dealer state is malformed.');
-  if (!Array.isArray(json.seats)) throw new Error('The shared Blackjack table seats are malformed.');
-  if (json.seats.length > 6) throw new Error('The shared Blackjack table cannot contain more than six seats.');
+  if (!Array.isArray(json.seats) || json.seats.length !== 6) throw new Error('The shared Blackjack table must contain six seats.');
   const seats = json.seats.map((rawSeat) => {
     if (!rawSeat || typeof rawSeat !== 'object') throw new Error('A shared Blackjack seat is malformed.');
     const seat = rawSeat as Record<string, unknown>;
     if (typeof seat.player !== 'string') throw new Error('A shared Blackjack seat player is malformed.');
     const status = Number(seat.status);
     const result = Number(seat.result);
-    if (typeof seat.occupied !== 'boolean' || !Number.isInteger(status) || ![0, 1].includes(status) || !Number.isInteger(result) || ![0, 1, 2, 3, 4].includes(result)) {
+    if (
+      typeof seat.occupied !== 'boolean'
+      || typeof seat.ready !== 'boolean'
+      || typeof seat.timed_out !== 'boolean'
+      || !Number.isInteger(status)
+      || ![0, 1].includes(status)
+      || !Number.isInteger(result)
+      || ![0, 1, 2, 3, 4].includes(result)
+    ) {
       throw new Error('A shared Blackjack seat state is malformed.');
     }
     return {
       occupied: seat.occupied,
-      ready: false,
+      ready: seat.ready,
       player: seat.player,
       stake: parseTableUint(seat.stake, 'stake'),
       playerCards: parseCardVector(seat.player_cards),
       status,
       result,
+      actionSeq: parseTableUint(seat.action_seq, 'seat_action_seq'),
       payout: parseTableUint(seat.payout, 'payout'),
       fee: parseTableUint(seat.fee, 'fee'),
-      actionSeq: 0n,
-      timedOut: false,
+      timedOut: seat.timed_out,
     };
   });
   return {
     id,
     objectVersion,
-    schemaVersion: 1n,
+    schemaVersion,
     host: json.host,
     phase,
     round: parseTableUint(json.round, 'round'),
-    actionSeq: 0n,
-    turnSeat: 255,
-    turnDeadlineMs: 0n,
-    lobbyDeadlineMs: 0n,
+    actionSeq: parseTableUint(json.action_seq, 'action_seq'),
+    turnSeat: Number(parseTableUint(json.turn_seat, 'turn_seat')),
+    turnDeadlineMs: parseTableUint(json.turn_deadline_ms, 'turn_deadline_ms'),
+    lobbyDeadlineMs: parseTableUint(json.lobby_deadline_ms, 'lobby_deadline_ms'),
     dealerCards: parseCardVector(json.dealer_cards),
     dealerResolved: json.dealer_resolved,
     seats,
@@ -362,9 +371,12 @@ function JasonBlackjackTableStage({
   onCreateTable,
   onRefresh,
   onJoin,
+   onReady,
   onStart,
   onAction,
   onCancel,
+   onExpire,
+   onRematch,
 }: {
   table: JasonBlackjackTableView | null;
   tableId: string;
@@ -376,33 +388,58 @@ function JasonBlackjackTableStage({
   onCreateTable: () => void;
   onRefresh: () => void;
   onJoin: () => void;
+   onReady: (ready: boolean) => void;
   onStart: () => void;
   onAction: (seat: number, action: 'hit' | 'stand' | 'forfeit') => void;
   onCancel: () => void;
+   onExpire: () => void;
+   onRematch: () => void;
 }) {
   const normalizedAccount = accountAddress?.toLowerCase();
   const mySeat = table?.seats.findIndex((seat) => seat.occupied && seat.player.toLowerCase() === normalizedAccount);
   const dealerVisible = table?.dealerResolved ? table.dealerCards : table?.dealerCards.slice(0, 1);
   const dealerTotal = table?.dealerResolved ? blackjackHandTotal(table.dealerCards) : undefined;
   const mySeatView = mySeat !== undefined && mySeat >= 0 ? table?.seats[mySeat] : undefined;
-  const canAct = Boolean(table?.phase === 1 && mySeat !== undefined && mySeat >= 0 && mySeatView?.status === 0);
-  const canStart = Boolean(table && table.phase === 0 && table.host.toLowerCase() === normalizedAccount
-    && table.seats.some((seat) => seat.occupied));
+  const nowMs = BigInt(Date.now());
+  const lobbyExpired = Boolean(table?.phase === 0 && nowMs >= (table.lobbyDeadlineMs || 0n));
+  const turnExpired = Boolean(table?.phase === 1 && table.turnSeat !== 255 && nowMs >= (table.turnDeadlineMs || 0n));
+  const canAct = Boolean(
+    table?.phase === 1
+      && !turnExpired
+      && mySeat !== undefined
+      && mySeat >= 0
+      && table.turnSeat === mySeat
+      && mySeatView?.status === 0,
+  );
+  const occupiedSeats = table?.seats.filter((seat) => seat.occupied) || [];
+  const canStart = Boolean(
+    table
+      && table.phase === 0
+      && !lobbyExpired
+      && table.host.toLowerCase() === normalizedAccount
+      && occupiedSeats.length >= 2
+      && occupiedSeats.every((seat) => seat.ready),
+  );
   const hasJoined = Boolean(mySeatView?.occupied);
   const isHost = Boolean(table && table.host.toLowerCase() === normalizedAccount);
   const phaseLabel = !table
     ? 'TABLE ID REQUIRED'
     : table.phase === 0
-      ? 'LOBBY / JOIN SEATS'
+      ? lobbyExpired ? 'LOBBY EXPIRED' : `LOBBY / ${occupiedSeats.length} OF 6 SEATS`
       : table.phase === 1
-        ? 'ROUND LIVE / HIT OR STAND'
-        : 'TABLE CANCELLED';
+        ? turnExpired ? 'TURN DEADLINE PASSED' : 'ROUND LIVE / STRICT TURN ORDER'
+        : table.phase === 2 ? 'ROUND COMPLETE / REMATCH READY' : 'TABLE CANCELLED';
+  const deadlineLabel = table?.phase === 0
+    ? lobbyExpired ? 'EXPIRED' : `${Math.max(0, Math.ceil(Number(table.lobbyDeadlineMs - nowMs) / 1000))}s TO JOIN`
+    : table?.phase === 1
+      ? turnExpired ? 'TIMEOUT AVAILABLE' : `${Math.max(0, Math.ceil(Number(table.turnDeadlineMs - nowMs) / 1000))}s ON TURN`
+      : 'NO ACTIVE DEADLINE';
 
   return (
     <div className="casino-special-console casino-blackjack-console">
       <div className="casino-blackjack-table-shell">
         <div className="casino-blackjack-table-header">
-           <span className="mono text-[9px] text-[#ff2dbd]">SIX-SEAT JASON TABLE / SHARED DEALER</span>
+            <span className="mono text-[9px] text-[#ff2dbd]">V2 / SIX-SEAT JASON TABLE / SHARED DEALER</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{phaseLabel}</span>
         </div>
         <div className="mt-5 grid gap-3 border border-white/10 bg-[#050817]/80 p-4 sm:grid-cols-[1fr_auto]">
@@ -455,7 +492,13 @@ function JasonBlackjackTableStage({
                     <span className="mono text-[8px] text-[#73878b]">SEAT {index + 1} / {seat?.occupied ? isMine ? 'YOUR WALLET' : 'PLAYER' : 'OPEN'}</span>
                     <strong className="mt-1 block text-xs text-[#f7f8ff]">{seat?.occupied ? shortenAddress(seat.player) : 'Open seat'}</strong>
                   </div>
-                   <span className="casino-round-seat-status mono text-[8px]">{seat?.occupied ? seat.status === 0 ? 'ACTIVE' : 'SETTLED' : 'EMPTY'}</span>
+                    <span className="casino-round-seat-status mono text-[8px]">
+                      {seat?.occupied
+                        ? table?.phase === 0
+                          ? seat.ready ? 'READY' : 'NOT READY'
+                          : seat.timedOut ? 'TIMED OUT' : seat.status === 0 ? 'ACTIVE' : 'SETTLED'
+                        : 'EMPTY'}
+                    </span>
                 </div>
                 <div className="casino-blackjack-playing-cards casino-round-seat-cards mt-2 min-h-9">
                   {(seat?.playerCards || []).map((card, cardIndex) => <span className="casino-playing-card casino-playing-card-player" key={`${index}-${card}-${cardIndex}`}>{playingCardLabel(card)}</span>)}
@@ -466,7 +509,8 @@ function JasonBlackjackTableStage({
                   <span className="mono text-[8px] text-[#67c7ff]">{seat?.occupied ? `${seat.playerCards.length ? blackjackHandTotal(seat.playerCards) : '—'} · ${formatTokenAmount(seat.stake, assetDecimals, 2)} JASON` : '—'}</span>
                   {seat?.occupied && seat.status !== 0 && <span className="mono text-[8px] text-[#ffdf5d]">{seat.result === 1 || seat.result === 3 ? `PAID ${formatTokenAmount(seat.payout, assetDecimals, 2)}` : seat.result === 2 ? 'PUSH' : 'NO PAYOUT'}</span>}
                 </div>
-                 {isMine && isActive && table?.phase === 1 && <div className={`casino-round-turn mono ${canAct ? 'is-actionable' : ''}`}>{canAct ? 'YOUR SEAT · HIT OR STAND' : 'ON-CHAIN SEAT'}</div>}
+                  {isMine && table?.phase === 0 && <div className="casino-round-turn mono">{mySeatView?.ready ? 'READY TO DEAL' : 'MARK READY TO DEAL'}</div>}
+                  {isMine && isActive && table?.phase === 1 && <div className={`casino-round-turn mono ${canAct ? 'is-actionable' : ''}`}>{canAct ? 'YOUR TURN · ACTION SEQUENCE PROTECTED' : table?.turnSeat === index ? 'TURN EXPIRED · TIMEOUT AVAILABLE' : 'WAITING FOR TURN'}</div>}
                 {isMine && isActive && table?.phase === 1 && <div className="casino-round-actions mt-2">
                   <button type="button" className="lime-button" disabled={isSubmitting || !canAct} onClick={() => onAction(index, 'hit')}>Hit</button>
                   <button type="button" className="outline-button" disabled={isSubmitting || !canAct} onClick={() => onAction(index, 'stand')}>Stand</button>
@@ -478,15 +522,23 @@ function JasonBlackjackTableStage({
         </div>
 
         <div className="casino-round-table-controls mt-4">
-          <div className="flex flex-wrap gap-2 sm:justify-end">
-             {!hasJoined && table?.phase === 0 && <button type="button" className="lime-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onJoin}>Join with {stake} JASON</button>}
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+             {!hasJoined && table?.phase === 0 && !lobbyExpired && <button type="button" className="lime-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onJoin}>Join with {stake} JASON</button>}
+             {hasJoined && table?.phase === 0 && !lobbyExpired && <button type="button" className={mySeatView?.ready ? 'outline-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]' : 'lime-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]'} disabled={isSubmitting} onClick={() => onReady(!mySeatView?.ready)}>{mySeatView?.ready ? 'Unready' : 'Ready'}</button>}
              {canStart && <button type="button" className="outline-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onStart}>Deal ready seats</button>}
-             {isHost && table?.phase === 0 && <button type="button" className="border border-[#ff806b]/50 px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em] text-[#ff806b]" disabled={isSubmitting} onClick={onCancel}>Cancel + refund</button>}
+             {table?.phase === 1 && turnExpired && <button type="button" className="border border-[#ff806b]/50 px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em] text-[#ff806b]" disabled={isSubmitting} onClick={onExpire}>Timeout turn</button>}
+             {table?.phase === 0 && lobbyExpired && <button type="button" className="border border-[#ff806b]/50 px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em] text-[#ff806b]" disabled={isSubmitting} onClick={onExpire}>Expire lobby + refund</button>}
+             {isHost && table?.phase === 0 && !lobbyExpired && <button type="button" className="border border-[#ff806b]/50 px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em] text-[#ff806b]" disabled={isSubmitting} onClick={onCancel}>Cancel + refund</button>}
+             {isHost && table?.phase === 2 && <button type="button" className="lime-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onRematch}>Start rematch lobby</button>}
           </div>
+          {table && <div className="mt-3 flex flex-wrap justify-between gap-2 mono text-[8px] text-[#73878b]">
+            <span>TABLE ACTION SEQ {table.actionSeq.toString()} / ROUND {table.round.toString()}</span>
+            <span>{deadlineLabel}</span>
+          </div>}
         </div>
       </div>
       <p className="mono casino-special-caption">
-         The live v1 table keeps each wager and settlement on-chain. Every hit, stand, and fold is a separate signed transaction.
+         V2 enforces readiness, strict turn order, sequence-conflict protection, deadlines, permissionless timeouts, lobby refunds, and rematches on-chain.
       </p>
     </div>
   );
@@ -920,7 +972,7 @@ export default function JasonCasino() {
       const client = dAppKit.getClient(casinoConfig.network);
       const response = await client.getObject({ objectId: tableId, include: { json: true } });
       const object = response.object as { type?: string; version?: unknown; json?: Record<string, unknown> | null };
-      if (!object.type || !expectedStructType(casinoConfig, 'JasonBlackjackTable')(object.type)) {
+       if (!object.type || !expectedStructType(casinoConfig, 'JasonBlackjackTableV2')(object.type)) {
         throw new Error(`The configured shared table type is invalid: ${object.type || 'unknown object'}`);
       }
       const objectVersion = object.version === undefined ? 0n : parseTableUint(object.version, 'object_version');
@@ -1148,8 +1200,9 @@ export default function JasonCasino() {
   };
 
   const submitJasonTableAction = async (
-    action: 'create' | 'join' | 'start' | 'hit' | 'stand' | 'forfeit' | 'cancel',
+    action: 'create' | 'join' | 'ready' | 'start' | 'hit' | 'stand' | 'forfeit' | 'timeout' | 'cancel' | 'expire' | 'rematch',
     seatIndex?: number,
+    ready?: boolean,
   ) => {
     if (!account) {
       setWalletPickerOpen(true);
@@ -1179,6 +1232,10 @@ export default function JasonCasino() {
       setNotice('Refresh the table before signing an action.');
       return;
     }
+    if (['ready', 'start', 'timeout', 'cancel', 'expire', 'rematch'].includes(action) && !jasonTable) {
+      setNotice('Refresh the table before signing an action.');
+      return;
+    }
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -1186,6 +1243,8 @@ export default function JasonCasino() {
       ? 'Creating a six-seat Blackjack lobby.'
       : action === 'join'
         ? `Preparing wallet approval for exactly ${stake} JASON.`
+        : action === 'ready'
+          ? `${ready ? 'Marking your seat ready' : 'Clearing your ready state'} on-chain.`
         : `Preparing the shared Blackjack ${action} transaction.`);
     try {
       const tx = new Transaction();
@@ -1228,35 +1287,64 @@ export default function JasonCasino() {
 
       let tableArgs: TransactionArgument[];
       if (action === 'create') {
-        tableArgs = [];
+        tableArgs = [tx.object('0x6')];
       } else if (action === 'cancel') {
         tableArgs = [tx.object(tableId)];
+      } else if (action === 'expire' || action === 'rematch') {
+        tableArgs = [tx.object(tableId), tx.object('0x6')];
+      } else if (action === 'ready') {
+        if (ready === undefined) throw new Error('Choose whether your seat is ready.');
+        tableArgs = [tx.object(tableId), tx.pure.bool(ready)];
+      } else if (action === 'timeout') {
+        if (!jasonTable) throw new Error('The table state is stale. Refresh before timing out the turn.');
+        tableArgs = [
+          tx.object(tableId),
+          tx.object(casinoConfig.jasonHouseId),
+          tx.object(casinoConfig.revenueConfigId),
+          tx.object('0x8'),
+          tx.object('0x6'),
+          tx.pure.u64(jasonTable.actionSeq),
+        ];
       } else if (action === 'hit' || action === 'stand' || action === 'forfeit') {
         if (!jasonTable || seatIndex === undefined) throw new Error('The table state is stale. Refresh before acting.');
-        tableArgs = action === 'forfeit'
-          ? [tx.object(tableId), tx.object(casinoConfig.jasonHouseId), tx.pure.u8(seatIndex)]
-          : [tx.object(tableId), tx.object(casinoConfig.jasonHouseId), tx.object(casinoConfig.revenueConfigId), tx.object('0x8'), tx.pure.u8(seatIndex)];
+        tableArgs = [
+          tx.object(tableId),
+          tx.object(casinoConfig.jasonHouseId),
+          tx.object(casinoConfig.revenueConfigId),
+          tx.object('0x8'),
+          tx.object('0x6'),
+          tx.pure.u8(seatIndex),
+          tx.pure.u64(jasonTable.actionSeq),
+        ];
       } else if (action === 'join') {
         if (!wager) throw new Error('The JASON wager could not be built.');
         tableArgs = [tx.object(tableId), tx.object(casinoConfig.jasonHouseId), tx.object(casinoConfig.revenueConfigId), wager];
       } else if (action === 'start') {
-        tableArgs = [tx.object(tableId), tx.object(casinoConfig.jasonHouseId), tx.object(casinoConfig.revenueConfigId), tx.object('0x8')];
+        tableArgs = [tx.object(tableId), tx.object(casinoConfig.jasonHouseId), tx.object(casinoConfig.revenueConfigId), tx.object('0x8'), tx.object('0x6')];
       } else {
         tableArgs = [];
       }
       const functionName = action === 'create'
-        ? 'create_jason_blackjack_table'
+        ? 'create_jason_blackjack_table_v2'
         : action === 'join'
-          ? 'join_jason_blackjack_table'
+          ? 'join_jason_blackjack_table_v2'
+          : action === 'ready'
+            ? 'set_jason_blackjack_table_v2_ready'
           : action === 'start'
-            ? 'start_jason_blackjack_table'
+            ? 'start_jason_blackjack_table_v2'
             : action === 'hit'
-              ? 'hit_jason_blackjack_table'
+              ? 'hit_jason_blackjack_table_v2'
               : action === 'stand'
-                ? 'stand_jason_blackjack_table'
+                ? 'stand_jason_blackjack_table_v2'
                 : action === 'forfeit'
-                  ? 'forfeit_jason_blackjack_table'
-                  : 'cancel_jason_blackjack_table';
+                  ? 'forfeit_jason_blackjack_table_v2'
+                  : action === 'timeout'
+                    ? 'timeout_jason_blackjack_table_v2'
+                    : action === 'expire'
+                      ? 'cancel_expired_jason_blackjack_table_v2'
+                      : action === 'rematch'
+                        ? 'rematch_jason_blackjack_table_v2'
+                        : 'cancel_jason_blackjack_table_v2';
       tx.moveCall({
         target: `${casinoConfig.packageId}::casino::${functionName}`,
         arguments: tableArgs,
@@ -1272,7 +1360,7 @@ export default function JasonCasino() {
       }
       const events = confirmationResult.Transaction.events || [];
       if (action === 'create') {
-        const createdEvent = events.find((event) => event.eventType.endsWith('::JasonBlackjackTableCreatedEvent'));
+        const createdEvent = events.find((event) => event.eventType.endsWith('::JasonBlackjackTableV2CreatedEvent'));
         const createdData = createdEvent ? eventJson(createdEvent) : null;
         const createdId = createdData?.table_id ? String(createdData.table_id) : '';
         if (!createdId.startsWith('0x')) throw new Error(`Transaction ${digest} did not return a shared table ID.`);
@@ -1280,23 +1368,35 @@ export default function JasonCasino() {
         await refreshJasonBlackjackTable(createdId);
          setNotice(`Blackjack lobby created. Share table ID ${createdId} with the other wallets.`);
       } else {
-        const expectedEvent = action === 'join'
-           ? 'JasonBlackjackTableJoinedEvent'
-           : action === 'start'
-             ? 'JasonBlackjackTableStartedEvent'
-             : ['hit', 'stand', 'forfeit'].includes(action)
-               ? 'JasonBlackjackTableActionEvent'
-               : 'JasonBlackjackTableCancelledEvent';
+         const expectedEvent = action === 'join'
+            ? 'JasonBlackjackTableV2JoinedEvent'
+            : action === 'ready'
+              ? 'JasonBlackjackTableV2ReadyEvent'
+              : action === 'start'
+                ? 'JasonBlackjackTableV2StartedEvent'
+                : ['hit', 'stand', 'forfeit', 'timeout'].includes(action)
+                  ? 'JasonBlackjackTableV2ActionEvent'
+                  : action === 'rematch'
+                    ? 'JasonBlackjackTableV2RematchEvent'
+                    : 'JasonBlackjackTableV2CancelledEvent';
         if (!events.some((event) => event.eventType.endsWith(`::${expectedEvent}`))) {
           throw new Error(`Transaction ${digest} did not emit the expected ${expectedEvent} confirmation.`);
         }
         await refreshJasonBlackjackTable(tableId);
         setSubmittedRounds((current) => [{ game: `Blackjack table ${action}`, digest }, ...current].slice(0, 4));
          setNotice(action === 'join'
-           ? 'Seat joined on-chain. The host can deal when everyone is seated.'
-          : action === 'start'
-             ? 'The shared dealer dealt the round. Hit or stand from your seat.'
-              : `Shared Blackjack ${action} confirmed on-chain.`);
+           ? 'Seat joined on-chain. Mark ready when you are prepared.'
+           : action === 'ready'
+             ? `${ready ? 'Seat marked ready' : 'Seat marked not ready'} on-chain.`
+             : action === 'start'
+               ? 'The shared dealer dealt the round. Strict turn order is active.'
+               : action === 'timeout'
+                 ? 'Expired turn forfeited on-chain. The next seat is active.'
+                 : action === 'expire'
+                   ? 'Expired lobby refunded on-chain.'
+                   : action === 'rematch'
+                     ? 'Rematch lobby opened on-chain.'
+                     : `Shared Blackjack ${action} confirmed on-chain.`);
         await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
       }
     } catch (error) {
@@ -1689,9 +1789,12 @@ export default function JasonCasino() {
                     onCreateTable={() => void submitJasonTableAction('create')}
                     onRefresh={() => void refreshJasonBlackjackTable()}
                     onJoin={() => void submitJasonTableAction('join')}
+                    onReady={(ready) => void submitJasonTableAction('ready', undefined, ready)}
                     onStart={() => void submitJasonTableAction('start')}
                     onAction={(seat, action) => void submitJasonTableAction(action, seat)}
                     onCancel={() => void submitJasonTableAction('cancel')}
+                    onExpire={() => void submitJasonTableAction(jasonTable?.phase === 0 ? 'expire' : 'timeout')}
+                    onRematch={() => void submitJasonTableAction('rematch')}
                   />
                   : <BlackjackStage outcome={blackjackOutcome} session={blackjackSession} phase={blackjackPhase} isSubmitting={isSubmitting} onHit={() => void submitBlackjackAction('hit')} onStand={() => void submitBlackjackAction('stand')} onForfeit={() => void submitBlackjackAction('forfeit')} />)}
               {activeGame === 'plinko' && <PlinkoStage outcome={plinkoOutcome} risk={plinkoRisk} isSubmitting={isSubmitting} onRiskChange={(risk) => { setPlinkoRisk(risk); setPlinkoOutcome(null); setWagerConfirmed(false); }} />}

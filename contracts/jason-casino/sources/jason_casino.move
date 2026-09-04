@@ -1276,7 +1276,7 @@ public entry fun join_jason_blackjack_table_v2(
         seat.occupied = true;
         seat.ready = false;
         seat.player = player;
-        seat.stake = coin::into_balance(stake);
+        balance::join(&mut seat.stake, coin::into_balance(stake));
         seat.wager = amount;
         seat.status = BLACKJACK_TABLE_SEAT_ACTIVE;
         seat.result = BLACKJACK_RESULT_LOSS;
@@ -1837,13 +1837,14 @@ public entry fun timeout_jason_blackjack_table_v2(
     ctx: &mut TxContext,
 ) {
     assert!(table.turn_seat != BLACKJACK_TABLE_V2_NO_TURN, E_TABLE_NOT_READY);
+    let seat_index = table.turn_seat;
     forfeit_jason_blackjack_table_v2_internal(
         table,
         house,
         revenue,
         randomness,
         clock,
-        table.turn_seat,
+        seat_index,
         expected_action_seq,
         true,
         ctx,
