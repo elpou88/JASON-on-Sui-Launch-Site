@@ -124,6 +124,20 @@ function formatBlackjackEncoding(outcome: number) {
   return `0x${outcome.toString(16).padStart(2, '0').toUpperCase()}`;
 }
 
+function decodeBlackjackOutcome(outcome: number) {
+  return {
+    playerTotal: Math.floor(outcome / 100),
+    dealerTotal: outcome % 100,
+  };
+}
+
+function decodePlinkoOutcome(outcome: number) {
+  return {
+    risk: Math.floor(outcome / 10),
+    bin: outcome % 10,
+  };
+}
+
 function BlackjackStage({
   outcome,
   dealState,
@@ -138,7 +152,8 @@ function BlackjackStage({
     : dealState === 'signing' || isSubmitting
       ? 'WAITING FOR SETTLEMENT'
       : 'READY TO DEAL';
-  const resultLabel = outcome === null ? '—' : formatBlackjackEncoding(outcome);
+  const blackjackResult = outcome === null ? null : decodeBlackjackOutcome(outcome);
+  const encodedLabel = outcome === null ? '—' : formatBlackjackEncoding(outcome);
 
   return (
     <div className="casino-special-console casino-blackjack-console">
@@ -151,24 +166,24 @@ function BlackjackStage({
         <div className="casino-blackjack-cards" aria-live="polite">
           <div className={`casino-blackjack-card ${dealState === 'confirmed' ? 'casino-blackjack-card-confirmed' : ''}`}>
             <span className="mono text-[8px] text-[#73878b]">HOUSE</span>
-            <strong>{dealState === 'confirmed' ? 'BJ' : '??'}</strong>
+            <strong>{blackjackResult?.dealerTotal ?? '??'}</strong>
             <span className="mono text-[8px] text-[#ff2dbd]">DEALER</span>
           </div>
           <span className="casino-blackjack-vs mono">VS</span>
           <div className={`casino-blackjack-card casino-blackjack-card-player ${dealState === 'confirmed' ? 'casino-blackjack-card-confirmed' : ''}`}>
             <span className="mono text-[8px] text-[#73878b]">PLAYER</span>
-            <strong>{resultLabel}</strong>
+            <strong>{blackjackResult?.playerTotal ?? '??'}</strong>
             <span className="mono text-[8px] text-[#67c7ff]">ON-CHAIN</span>
           </div>
         </div>
         <div className="casino-blackjack-readout">
           <span className="mono text-[9px] text-[#73878b]">ENCODED PLAYEVENT RESULT</span>
-          <strong>{resultLabel}</strong>
+          <strong>{encodedLabel}</strong>
         </div>
       </div>
       <p className="mono casino-special-caption">
         {dealState === 'confirmed'
-          ? `Verified from the confirmed PlayEvent · ${resultLabel}`
+          ? `Verified from the confirmed PlayEvent · ${encodedLabel}`
           : 'One signed deal / no hit, stand, or second transaction'}
       </p>
     </div>
@@ -783,6 +798,8 @@ export default function JasonCasino() {
       const parsedPayout = playData ? parseEventBigInt(playData.payout) : null;
       const chainRound = playData ? parseEventBigInt(playData.round) : null;
       const won = playData?.won === true || playData?.won === 'true';
+      const blackjackResult = Number.isInteger(parsedOutcome) ? decodeBlackjackOutcome(parsedOutcome) : null;
+      const plinkoResult = Number.isInteger(parsedOutcome) ? decodePlinkoOutcome(parsedOutcome) : null;
       const outcomeInRange = activeGame === 'jackpot'
          ? parsedOutcome >= 0 && parsedOutcome <= 999
          : activeGame === 'wheel'
@@ -790,8 +807,12 @@ export default function JasonCasino() {
            : activeGame === 'dice'
              ? parsedOutcome >= 1 && parsedOutcome <= 100
              : activeGame === 'blackjack'
-               ? parsedOutcome >= 0 && parsedOutcome <= 255
-               : parsedOutcome >= 0 && parsedOutcome <= 8;
+               ? blackjackResult !== null
+                 && blackjackResult.playerTotal >= 0 && blackjackResult.playerTotal <= 21
+                 && blackjackResult.dealerTotal >= 0 && blackjackResult.dealerTotal <= 21
+               : plinkoResult !== null
+                 && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
+                 && plinkoResult.bin >= 0 && plinkoResult.bin <= 8;
       const wheelOutcomeIsWinningSlot = activeGame !== 'wheel'
         || wheelSegments[parsedOutcome]?.multiplier !== '—';
       if (
@@ -833,7 +854,7 @@ export default function JasonCasino() {
          setBlackjackOutcome(confirmedOutcome);
          setBlackjackDealState('confirmed');
        }
-       if (activeGame === 'plinko') setPlinkoOutcome(confirmedOutcome);
+       if (activeGame === 'plinko') setPlinkoOutcome(plinkoResult?.bin ?? null);
       const revenueFee = parsedStake * 250n / 10_000n;
       setLastSettlement({ digest, game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won });
       setWinCelebrationOpen(won);
@@ -879,12 +900,12 @@ export default function JasonCasino() {
            : activeGame === 'dice'
              ? `Dice rolled ${parsedOutcome}, which did not meet the selected line, so no payout was sent.`
              : activeGame === 'blackjack'
-               ? `Blackjack deal confirmed with encoded result ${formatBlackjackEncoding(parsedOutcome)}; no payout was sent.`
-               : `Plinko confirmed in the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane at bin ${parsedOutcome}; no payout was sent.`;
+               ? `Blackjack deal confirmed with ${blackjackResult?.playerTotal} against ${blackjackResult?.dealerTotal} (${formatBlackjackEncoding(parsedOutcome)}); no payout was sent.`
+               : `Plinko confirmed in the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane at bin ${plinkoResult?.bin}; no payout was sent.`;
        const gameResultLabel = activeGame === 'blackjack'
-         ? `Blackjack deal ${formatBlackjackEncoding(parsedOutcome)}. `
+         ? `Blackjack deal ${formatBlackjackEncoding(parsedOutcome)} (${blackjackResult?.playerTotal} vs ${blackjackResult?.dealerTotal}). `
          : activeGame === 'plinko'
-           ? `Plinko landed in bin ${parsedOutcome} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. `
+           ? `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. `
            : '';
        setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: +${netProfitLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}${databaseNotice}`);
       setWagerConfirmed(false);
