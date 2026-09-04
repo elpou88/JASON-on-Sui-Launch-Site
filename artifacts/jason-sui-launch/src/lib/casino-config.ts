@@ -9,6 +9,7 @@ export type CasinoConfig = {
   jasonHouseId: string;
   jasonTableId: string;
   jasonTableV2Id: string;
+  jasonTableV2Enabled: boolean;
   revenueConfigId: string;
   enabled: boolean;
   jasonEnabled: boolean;
@@ -75,6 +76,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID')
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetJasonTable : '');
   const jasonTableV2Id = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ID');
+  const jasonTableV2Enabled = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ENABLED').toLowerCase() === 'true';
   const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID');
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
@@ -107,6 +109,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     jasonHouseId,
     jasonTableId,
     jasonTableV2Id,
+    jasonTableV2Enabled,
     revenueConfigId,
     enabled: missing.length === 0,
     jasonEnabled: missing.length === 0 && isSuiId(jasonHouseId),
