@@ -7,6 +7,7 @@ export type CasinoConfig = {
   packageLineage: string[];
   houseId: string;
   jasonHouseId: string;
+  jasonTableId: string;
   revenueConfigId: string;
   enabled: boolean;
   jasonEnabled: boolean;
@@ -26,6 +27,7 @@ const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
 const knownMainnetPackage = '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
 const knownMainnetPreviousPackage = '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b';
+const knownMainnetJasonTable = '0xe3412f5f7f017df06ffbcf8415c7b3f86cdb2adbe97f91afa883b086abd67261';
 
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
@@ -54,6 +56,8 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const packageId = readId(env, 'VITE_JASON_CASINO_PACKAGE_ID');
   const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID');
   const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID');
+  const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID')
+    || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetJasonTable : '');
   const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID');
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
@@ -81,6 +85,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     packageLineage,
     houseId,
     jasonHouseId,
+    jasonTableId,
     revenueConfigId,
     enabled: missing.length === 0,
     jasonEnabled: missing.length === 0 && isSuiId(jasonHouseId),
@@ -90,7 +95,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
 
 export function expectedStructType(
   config: Pick<CasinoConfig, 'packageId' | 'originalPackageId' | 'packageLineage'>,
-  structName: 'House' | 'JasonHouse' | 'RevenueConfig',
+  structName: 'House' | 'JasonHouse' | 'RevenueConfig' | 'JasonBlackjackTable',
 ) {
   return (type: string) => {
     const [typePackageId, moduleName, name] = type.split('::');
