@@ -87,11 +87,23 @@ export async function ensureDatabaseSchema() {
         created_at TIMESTAMPTZ NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS live_chat_messages (
+        id BIGSERIAL PRIMARY KEY,
+        network TEXT NOT NULL,
+        asset TEXT NOT NULL,
+        wallet_address TEXT,
+        display_name TEXT NOT NULL,
+        message TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
       CREATE INDEX IF NOT EXISTS scam_cases_crew_id_idx ON scam_cases (crew_id);
       CREATE INDEX IF NOT EXISTS scam_cases_last_seen_at_idx ON scam_cases (last_seen_at DESC);
       CREATE INDEX IF NOT EXISTS manual_news_created_at_idx ON manual_news (created_at DESC);
       CREATE INDEX IF NOT EXISTS casino_rounds_leaderboard_idx
         ON casino_rounds (network, asset, player_address, payout DESC);
+      CREATE INDEX IF NOT EXISTS live_chat_messages_scope_idx
+        ON live_chat_messages (network, asset, created_at DESC, id DESC);
     `).then(() => undefined).catch((error) => {
       schemaReady = undefined;
       throw error;
