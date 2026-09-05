@@ -45,6 +45,7 @@ type PlaySettlement = {
 };
 type BlackjackSessionView = {
   id: string;
+  wager: bigint;
   playerCards: number[];
   dealerCards: number[];
   playerTotal: number;
@@ -209,6 +210,18 @@ function decodePlinkoOutcome(outcome: number) {
   };
 }
 
+const plinkoBinCenters = [29.4, 36.3, 43.2, 50.1, 57, 63.9, 70.8, 77.7, 84.6];
+
+function plinkoBinCenter(bin: number) {
+  return plinkoBinCenters[bin] ?? plinkoBinCenters[4];
+}
+
+function plinkoSettlementTone(settlement: PlaySettlement | null) {
+  if (!settlement) return 'pending';
+  const net = settlement.payout - settlement.stake;
+  return net > 0n ? 'win' : net === 0n ? 'push' : 'loss';
+}
+
 function playingCardLabel(rank: number) {
   if (rank === 1) return 'A';
   if (rank === 11) return 'J';
@@ -317,13 +330,36 @@ function blackjackHandTotal(cards: number[]) {
   return total;
 }
 
+function blackjackResultFromHands(playerCards: number[], dealerCards: number[], playerTotal: number, dealerTotal: number) {
+  const playerNatural = playerCards.length === 2 && playerTotal === 21;
+  const dealerNatural = dealerCards.length === 2 && dealerTotal === 21;
+  if (playerNatural && !dealerNatural) return 3;
+  if (playerTotal > 21) return 0;
+  if (dealerTotal > 21 || playerTotal > dealerTotal) return 1;
+  if (playerTotal === dealerTotal) return 2;
+  return 0;
+}
+
+function blackjackExpectedPayout(stake: bigint, result: number) {
+  if (result === 3) return stake * 250n / 100n;
+  if (result === 1) return stake * 200n / 100n;
+  if (result === 2) return stake;
+  return 0n;
+}
+
+function blackjackExpectedFee(stake: bigint, result: number) {
+  return result === 4 ? 0n : stake * 250n / 10_000n;
+}
+
 function parseBlackjackSession(id: string, json: Record<string, unknown> | null | undefined): BlackjackSessionView {
   if (!json || typeof json !== 'object') throw new Error('Blackjack session content is unavailable.');
   const playerCards = parseCardVector(json.player_cards);
   const dealerCards = parseCardVector(json.dealer_cards);
   const status = Number(json.status);
+  const wager = parseEventBigInt(json.wager);
   if (!Number.isInteger(status) || ![0, 1, 2].includes(status)) throw new Error('Blackjack session status is malformed.');
-  return { id, playerCards, dealerCards, playerTotal: blackjackHandTotal(playerCards), dealerTotal: blackjackHandTotal(dealerCards), status };
+  if (wager === null || wager <= 0n) throw new Error('Blackjack session wager is malformed.');
+  return { id, wager, playerCards, dealerCards, playerTotal: blackjackHandTotal(playerCards), dealerTotal: blackjackHandTotal(dealerCards), status };
 }
 
 function parseTableUint(value: unknown, field: string) {
@@ -347,6 +383,8 @@ function parseJasonBlackjackTable(id: string, objectVersion: bigint, json: Recor
   if (!Number.isInteger(phase) || ![0, 1, 2, 3].includes(phase)) throw new Error('The shared Blackjack table phase is malformed.');
   if (typeof json.dealer_resolved !== 'boolean') throw new Error('The shared Blackjack dealer state is malformed.');
   if (!Array.isArray(json.seats) || json.seats.length !== 6) throw new Error('The shared Blackjack table must contain six seats.');
+  const dealerCards = parseCardVector(json.dealer_cards);
+  const dealerTotal = blackjackHandTotal(dealerCards);
   const seats = json.seats.map((rawSeat) => {
     if (!rawSeat || typeof rawSeat !== 'object') throw new Error('A shared Blackjack seat is malformed.');
     const seat = rawSeat as Record<string, unknown>;
@@ -378,6 +416,26 @@ function parseJasonBlackjackTable(id: string, objectVersion: bigint, json: Recor
       timedOut: seat.timed_out,
     };
   });
+  if (phase === 2) {
+    if (!json.dealer_resolved || seats.some((seat) => !seat.occupied || seat.status !== 1)) {
+      throw new Error('The completed Blackjack table has unresolved seats.');
+    }
+    for (const seat of seats) {
+      const playerTotal = blackjackHandTotal(seat.playerCards);
+      const expectedResult = seat.result === 4
+        ? 4
+        : blackjackResultFromHands(seat.playerCards, dealerCards, playerTotal, dealerTotal);
+      const expectedPayout = blackjackExpectedPayout(seat.stake, expectedResult);
+      const expectedFee = blackjackExpectedFee(seat.stake, expectedResult);
+      if (
+        seat.result !== expectedResult
+        || seat.payout !== expectedPayout
+        || seat.fee !== expectedFee
+      ) {
+        throw new Error('The completed Blackjack table returned inconsistent result or payout data.');
+      }
+    }
+  }
   return {
     id,
     objectVersion,
@@ -389,7 +447,7 @@ function parseJasonBlackjackTable(id: string, objectVersion: bigint, json: Recor
     turnSeat: Number(parseTableUint(json.turn_seat, 'turn_seat')),
     turnDeadlineMs: parseTableUint(json.turn_deadline_ms, 'turn_deadline_ms'),
     lobbyDeadlineMs: parseTableUint(json.lobby_deadline_ms, 'lobby_deadline_ms'),
-    dealerCards: parseCardVector(json.dealer_cards),
+    dealerCards,
     dealerResolved: json.dealer_resolved,
     seats,
   };
@@ -858,14 +916,14 @@ function JasonBlackjackTableStage({
              <div><span className="mono">CONFIRMED ROUND PAYOUTS</span><strong>{winningSeats.length ? `${winningSeats.length} WINNING SEAT${winningSeats.length === 1 ? '' : 'S'}` : 'HOUSE HOLDS THE ROUND'}</strong></div>
              <span className="casino-settlement-stamp mono">MOVE / VERIFIED</span>
            </div>
-           <div className="casino-blackjack-settlement-grid">
+              <div className="casino-blackjack-settlement-grid">
              {settledSeats.map((seat, index) => {
                const resultMeta = blackjackTableResult(seat.result);
                return <div className={`casino-blackjack-settlement-row ${resultMeta.tone}`} key={`${seat.player}-${index}`}>
                  <span className="casino-blackjack-settlement-player"><strong>SEAT {table.seats.findIndex((candidate) => candidate.player === seat.player) + 1}</strong>{shortenAddress(seat.player)}</span>
                  <span className="mono">{resultMeta.label}</span>
-                 <strong>{formatTokenAmount(seat.payout, assetDecimals, 2)} {assetLabel}</strong>
-                 <small>NET {formatSignedTokenAmount(seat.payout - seat.stake, assetDecimals, 2)}</small>
+                 <strong>GROSS {formatTokenAmount(seat.payout, assetDecimals, 2)} {assetLabel}</strong>
+                 <small>STAKE {formatTokenAmount(seat.stake, assetDecimals, 2)} {assetLabel} · NET {formatSignedTokenAmount(seat.payout - seat.stake, assetDecimals, 2)} {assetLabel}</small>
                </div>;
              })}
            </div>
@@ -898,18 +956,19 @@ function PlinkoStage({
   assetLabel: string;
   onRiskChange: (risk: PlinkoRisk) => void;
 }) {
+  const settlementTone = plinkoSettlementTone(settlement);
   const stateLabel = dropState === 'dropping'
     ? 'BALL IN FLIGHT'
     : outcome === null
       ? isSubmitting ? 'WAITING FOR SETTLEMENT' : 'READY TO DROP'
       : `LANDED IN BIN ${outcome}`;
-  const ballTarget = outcome === null ? 57 : 29 + outcome * 7;
+  const ballTarget = outcome === null ? plinkoBinCenter(4) : plinkoBinCenter(outcome);
   const payoutLabel = settlement
-    ? `${settlement.won ? '+' : ''}${formatTokenAmount(settlement.payout, assetDecimals, 6)}`
-    : '—';
-  const confirmedBinAmount = settlement && outcome !== null
     ? formatTokenAmount(settlement.payout, assetDecimals, 6)
-    : null;
+    : '—';
+  const netPayoutLabel = settlement
+    ? formatSignedTokenAmount(settlement.payout - settlement.stake, assetDecimals, 6)
+    : '—';
   const boardArtwork = risk === 'low'
     ? 'plinko-low-risk-art.png'
     : risk === 'medium'
@@ -924,42 +983,30 @@ function PlinkoStage({
           <span className="mono text-[9px] text-[#ffdf5d]">{stateLabel}</span>
         </div>
         <div className="casino-plinko-board" aria-label={outcome === null ? 'Plinko board awaiting a drop' : `Plinko ball landed in bin ${outcome}`}>
-        <img
-          className="casino-plinko-board-art"
+          <img
+            className="casino-plinko-board-art"
             src={`${import.meta.env.BASE_URL}${boardArtwork}`}
             alt={`${plinkoRiskLabels[risk]} risk Vice City Plinko board with live payout bins`}
-          draggable="false"
-        />
-         <div className="casino-plinko-payout-strip" aria-label={`${plinkoRiskLabels[risk]} lane payout multipliers`}>
-           {plinkoBins.map((bin) => {
-             const isSettledBin = outcome === bin && settlement !== null;
-              const multiplier = plinkoMultiplierLabel(risk, bin);
-             return (
-                <div key={bin} className={`casino-plinko-payout-bin ${isSettledBin ? 'casino-plinko-payout-bin-active' : ''}`} aria-label={`BIN ${bin}: ${multiplier}`} data-testid={`plinko-payout-bin-${bin}`}>
-                  <strong>{multiplier}</strong>
-                  <span>BIN {bin}</span>
-                 {isSettledBin && <small>{confirmedBinAmount} {assetLabel}</small>}
-               </div>
-             );
-           })}
-         </div>
-         {(dropState === 'dropping' || outcome !== null) && (
-           <span
-             className={`casino-plinko-ball ${dropState === 'dropping' ? 'casino-plinko-ball-dropping' : 'casino-plinko-ball-settled'}`}
-             style={{ '--plinko-target-x': `${ballTarget}%` } as CSSProperties}
-             aria-hidden="true"
-           />
-         )}
-        {outcome !== null && (
-          <span
-            className="casino-plinko-result-marker"
-            style={{ left: `${29 + outcome * 7}%` }}
-            aria-hidden="true"
+            draggable="false"
           />
-        )}
-        <span className="sr-only" aria-live="polite">
-          {outcome === null ? 'Plinko result pending.' : `Confirmed on-chain result: bin ${outcome}.`}
-        </span>
+          {(dropState === 'dropping' || outcome !== null) && (
+            <span
+              className={`casino-plinko-ball ${dropState === 'dropping' ? 'casino-plinko-ball-dropping' : 'casino-plinko-ball-settled'}`}
+              style={{ '--plinko-target-x': `${ballTarget}%` } as CSSProperties}
+              aria-hidden="true"
+            />
+          )}
+          {outcome !== null && (
+            <span
+              className="casino-plinko-result-marker"
+              style={{ left: `${plinkoBinCenter(outcome)}%` }}
+              aria-label={`Confirmed landing in bin ${outcome}`}
+              data-testid={`plinko-result-marker-${outcome}`}
+            />
+          )}
+          <span className="sr-only" aria-live="polite">
+            {outcome === null ? 'Plinko result pending.' : `Confirmed on-chain result: bin ${outcome}.`}
+          </span>
         </div>
       </div>
       <div className="casino-plinko-readout-grid" aria-live="polite">
@@ -970,10 +1017,14 @@ function PlinkoStage({
             {dropState === 'dropping' ? 'RANDOMNESS CONFIRMED / DROPPING' : outcome === null ? 'AWAITING MOVE EVENT' : `${plinkoRiskLabels[risk]} LANE / VERIFIED`}
           </span>
         </div>
-        <div className={`casino-plinko-readout casino-plinko-readout-payout ${settlement?.won ? 'casino-plinko-readout-win' : ''}`}>
-          <span className="casino-plinko-readout-label mono">{settlement?.won ? 'WIN PAYOUT' : 'GROSS PAYOUT'}</span>
-           <strong>{payoutLabel} <small>{settlement ? assetLabel : ''}</small></strong>
-          <span className="casino-plinko-readout-value mono">{settlement ? (settlement.won ? 'STAKE + WINNINGS' : 'SETTLED / HOUSE RETURN 0') : 'REVEALED AFTER LANDING'}</span>
+        <div className={`casino-plinko-readout casino-plinko-readout-payout ${settlementTone === 'win' ? 'casino-plinko-readout-win' : ''} ${settlementTone === 'loss' ? 'casino-plinko-readout-loss' : ''}`}>
+          <span className="casino-plinko-readout-label mono">
+            {settlementTone === 'win' ? 'NET WIN / GROSS RETURN' : settlementTone === 'push' ? 'STAKE RETURNED' : settlement ? 'GROSS RETURN' : 'GROSS PAYOUT'}
+          </span>
+          <strong>{payoutLabel} <small>{settlement ? assetLabel : ''}</small></strong>
+          <span className="casino-plinko-readout-value mono">
+            {settlement ? `NET ${netPayoutLabel} ${assetLabel}` : 'REVEALED AFTER LANDING'}
+          </span>
         </div>
       </div>
       <div className="casino-plinko-controls">
@@ -1603,12 +1654,21 @@ export default function JasonCasino() {
         const parsedPayout = parseEventBigInt(settlementData.payout);
         const parsedFee = parseEventBigInt(settlementData.fee);
         const resultCode = Number(settlementData.result);
+        const settlementPlayer = settlementData.player ? String(settlementData.player) : '';
         if (!Number.isInteger(playerTotal) || !Number.isInteger(dealerTotal) || parsedStake === null || parsedPayout === null || parsedFee === null || ![0, 1, 2, 3, 4].includes(resultCode)) {
           throw new Error(`Transaction ${digest} returned a malformed Blackjack settlement.`);
         }
-        const won = resultCode === 1 || resultCode === 3;
+        if (settlementPlayer.toLowerCase() !== account.address.toLowerCase()) {
+          throw new Error(`Transaction ${digest} returned a Blackjack settlement for a different player.`);
+        }
+        if (parsedStake !== blackjackSession.wager) {
+          throw new Error(`Transaction ${digest} returned a Blackjack stake that does not match the open hand.`);
+        }
          let settledPlayerCards = blackjackSession.playerCards;
          let settledDealerCards = blackjackSession.dealerCards;
+         if (!settlementCardsData) {
+           throw new Error(`Transaction ${digest} confirmed without BlackjackSettlementCardsEvent.`);
+         }
          if (settlementCardsData) {
            const cardsSessionId = settlementCardsData.session_id ? String(settlementCardsData.session_id) : '';
            if (cardsSessionId.toLowerCase() !== blackjackSession.id.toLowerCase()) {
@@ -1623,6 +1683,19 @@ export default function JasonCasino() {
              throw new Error(`Transaction ${digest} returned Blackjack cards that do not match its settlement totals.`);
            }
          }
+        const expectedResult = resultCode === 4
+          ? 4
+          : blackjackResultFromHands(settledPlayerCards, settledDealerCards, playerTotal, dealerTotal);
+        const expectedPayout = blackjackExpectedPayout(parsedStake, expectedResult);
+        const expectedFee = blackjackExpectedFee(parsedStake, expectedResult);
+        if (
+          resultCode !== expectedResult
+          || parsedPayout !== expectedPayout
+          || parsedFee !== expectedFee
+        ) {
+          throw new Error(`Transaction ${digest} returned Blackjack result or payout values that do not match the settled hand.`);
+        }
+        const won = resultCode === 1 || resultCode === 3;
         const settledSession = {
           ...blackjackSession,
            playerCards: settledPlayerCards,
@@ -2234,9 +2307,16 @@ export default function JasonCasino() {
          setPlinkoOutcome(plinkoResult.bin);
          setPlinkoDropState('settled');
        }
+      // The Move contract marks every non-zero Plinko return as `won`, but a
+      // sub-1x result still loses money relative to the stake. Keep the raw
+      // event validation above, while making the UI and ledger use profit
+      // semantics so a 0.75x return is not presented as a win.
+      const displayWon = activeGame === 'plinko'
+        ? parsedPayout > requestedStake
+        : won;
       const revenueFee = parsedStake * 250n / 10_000n;
-      setLastSettlement({ digest, game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won });
-      setWinCelebrationOpen(won);
+      setLastSettlement({ digest, game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won: displayWon });
+      setWinCelebrationOpen(displayWon);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
       let databaseNotice = '';
       setCasinoSaveStatus('saving');
@@ -2254,7 +2334,7 @@ export default function JasonCasino() {
             outcome: parsedOutcome,
             stake: requestedStake.toString(),
             payout: parsedPayout.toString(),
-            won,
+            won: displayWon,
             round: chainRound?.toString() || '',
           }),
         });
@@ -2268,11 +2348,11 @@ export default function JasonCasino() {
         databaseNotice = ' The transaction is confirmed on-chain, but database sync needs attention.';
       }
       const grossPayoutLabel = formatTokenAmount(parsedPayout, assetIsJason ? 6 : 9, 6);
-      const netProfitLabel = formatTokenAmount(parsedPayout > requestedStake ? parsedPayout - requestedStake : 0n, assetIsJason ? 6 : 9, 6);
+      const netChangeLabel = formatSignedTokenAmount(parsedPayout - requestedStake, assetIsJason ? 6 : 9, 6);
        const wheelResultLabel = activeGame === 'wheel' && wheelSegments[parsedOutcome]
          ? `Roulette landed on slot ${parsedOutcome} / ${wheelSegments[parsedOutcome].label} ${wheelSegments[parsedOutcome].multiplier}`
          : '';
-       const lossLabel = activeGame === 'jackpot'
+      const lossLabel = activeGame === 'jackpot'
         ? `Jackpot result ${String(parsedOutcome).padStart(3, '0')} did not match a winning combination, so no payout was sent.`
         : activeGame === 'wheel'
            ? `${wheelResultLabel}; this was a House segment, so no payout was sent.`
@@ -2282,13 +2362,14 @@ export default function JasonCasino() {
                  ? blackjackComparison === 'push'
                    ? `Blackjack push: player and dealer both finished on ${blackjackResult?.playerTotal}; the stake was returned.`
                    : `Blackjack settled with player ${blackjackResult?.playerTotal} against dealer ${blackjackResult?.dealerTotal}; no payout was sent.`
-                : `Plinko confirmed in the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane at bin ${plinkoResult?.bin}; no payout was sent.`;
+                : `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. Gross return: ${grossPayoutLabel} ${assetLabel}; wallet net change: ${netChangeLabel} ${assetLabel}.`;
        const gameResultLabel = activeGame === 'blackjack'
            ? `Blackjack settled with player ${blackjackResult?.playerTotal} against dealer ${blackjackResult?.dealerTotal}. `
            : activeGame === 'plinko'
              ? `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. `
              : '';
-       setNotice(`Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: +${netProfitLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}${databaseNotice}`);
+      const plinkoNotice = `Round confirmed on ${casinoConfig.network}. ${gameResultLabel}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${netChangeLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.`;
+      setNotice(`${activeGame === 'plinko' ? plinkoNotice : `Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${formatSignedTokenAmount(parsedPayout - requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}`}${databaseNotice}`);
       setWagerConfirmed(false);
       await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
     } catch (error) {

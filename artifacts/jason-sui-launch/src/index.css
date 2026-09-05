@@ -3544,62 +3544,6 @@ mysten-dapp-kit-connect-modal {
   width: 100%;
   object-fit: cover;
 }
-.casino-plinko-payout-strip {
-  position: absolute;
-  right: 10%;
-  bottom: 5.8%;
-  left: 25.8%;
-  z-index: 4;
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: .16rem;
-  min-height: 18.4%;
-  border: 1px solid rgba(255,45,189,.62);
-  background: rgba(5,8,23,.96);
-  box-shadow: 0 0 18px rgba(5,8,23,.8), inset 0 0 14px rgba(255,45,189,.08);
-}
-.casino-plinko-payout-bin {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: .18rem;
-  border: 1px solid rgba(247,248,255,.12);
-  color: #73878b;
-  text-align: center;
-}
-.casino-plinko-payout-bin strong {
-  color: #ff2dbd;
-  font-family: 'Space Mono', monospace;
-  font-size: clamp(.42rem, 1.05vw, .68rem);
-  line-height: 1;
-}
-.casino-plinko-payout-bin span {
-  color: #f7f8ff;
-  font-family: 'Space Mono', monospace;
-  font-size: clamp(.42rem, .9vw, .58rem);
-  font-weight: 700;
-  letter-spacing: .03em;
-}
-.casino-plinko-payout-bin small {
-  max-width: 100%;
-  overflow: hidden;
-  color: #ddff3f;
-  font-family: 'Space Mono', monospace;
-  font-size: clamp(.3rem, .62vw, .42rem);
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.casino-plinko-payout-bin-active {
-  border-color: #ddff3f;
-  background: rgba(221,255,63,.12);
-  box-shadow: inset 0 0 14px rgba(221,255,63,.14), 0 0 16px rgba(221,255,63,.25);
-}
-.casino-plinko-payout-bin-active strong {
-  color: #ddff3f;
-}
 .casino-plinko-ball {
   position: absolute;
   top: 7%;
@@ -3651,15 +3595,25 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-plinko-result-marker {
   position: absolute;
-  bottom: 10.5%;
+  bottom: 11.2%;
   z-index: 5;
-  height: 17%;
-  width: 6.3%;
+  height: 19.4%;
+  width: 6.65%;
   transform: translateX(-50%);
-  border: 2px solid #ddff3f;
-  background: rgba(221,255,63,.14);
-  box-shadow: 0 0 22px rgba(221,255,63,.6), inset 0 0 18px rgba(221,255,63,.18);
+  border: 1px solid rgba(221,255,63,.92);
+  background: linear-gradient(180deg, rgba(221,255,63,.03), rgba(221,255,63,.12));
+  box-shadow: 0 0 16px rgba(221,255,63,.42), inset 0 0 12px rgba(221,255,63,.12);
   pointer-events: none;
+}
+.casino-plinko-result-marker::after {
+  position: absolute;
+  right: 12%;
+  bottom: -0.28rem;
+  left: 12%;
+  height: 2px;
+  background: #ddff3f;
+  box-shadow: 0 0 10px rgba(221,255,63,.8);
+  content: "";
 }
 .casino-plinko-readout-grid {
   display: grid;
@@ -3746,58 +3700,17 @@ mysten-dapp-kit-connect-modal {
   font-size: .52rem;
   letter-spacing: .1em;
 }
-.casino-plinko-pegs {
-  display: grid;
-  gap: 1rem;
-  justify-items: center;
-  padding: 2rem 0 1.25rem;
+.casino-plinko-readout-loss {
+  border-color: rgba(255,128,107,.62);
+  box-shadow: inset 0 0 20px rgba(255,128,107,.05);
 }
-.casino-plinko-peg-row {
-  display: flex;
-  justify-content: center;
-  gap: clamp(1.4rem, 5vw, 3.2rem);
+.casino-plinko-readout-loss::before {
+  background: #ff806b;
+  box-shadow: 0 0 12px rgba(255,128,107,.7);
 }
-.casino-plinko-peg-row span {
-  display: block;
-  height: .48rem;
-  width: .48rem;
-  border-radius: 999px;
-  background: #67c7ff;
-  box-shadow: 0 0 12px rgba(103,199,255,.8);
-}
-.casino-plinko-bins {
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: .35rem;
-  border-top: 1px solid rgba(255,45,189,.55);
-  padding-top: .65rem;
-}
-.casino-plinko-bin {
-  position: relative;
-  display: grid;
-  min-height: 2.8rem;
-  place-items: end center;
-  border: 1px solid rgba(247,248,255,.13);
-  background: rgba(103,199,255,.06);
-  padding: .45rem .2rem;
-  color: #73878b;
-  transition: border-color .2s ease, color .2s ease, background-color .2s ease;
-}
-.casino-plinko-bin-active {
-  border-color: #ddff3f;
-  background: rgba(221,255,63,.12);
-  color: #ddff3f;
-  box-shadow: 0 0 18px rgba(221,255,63,.22);
-}
-.casino-plinko-bin strong { font-family: 'Space Mono', monospace; font-size: .65rem; }
-.casino-plinko-ball {
-  position: absolute;
-  top: .35rem;
-  height: .5rem;
-  width: .5rem;
-  border-radius: 999px;
-  background: #ffdf5d;
-  box-shadow: 0 0 14px rgba(255,223,93,.9);
+.casino-plinko-readout-loss strong {
+  color: #ffb0a3;
+  text-shadow: 0 0 14px rgba(255,128,107,.35);
 }
 .casino-plinko-controls { border-top: 1px solid rgba(247,248,255,.1); padding-top: 1rem; }
 .casino-plinko-risk-grid {
