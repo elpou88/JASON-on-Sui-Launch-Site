@@ -43,6 +43,7 @@ export function LiveCasinoChat({ network, asset, walletAddress }: LiveCasinoChat
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const streamRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const activeCallsign = callsign.trim() || defaultCallsign(walletAddress);
@@ -84,7 +85,14 @@ export function LiveCasinoChat({ network, asset, walletAddress }: LiveCasinoChat
   }, [callsign]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const stream = streamRef.current;
+    if (!stream) return;
+    const distanceFromBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight;
+    // Never call scrollIntoView here: on a short/non-overflowing stream it can
+    // move the document itself while the user is reading another lobby section.
+    if (distanceFromBottom <= 48) {
+      stream.scrollTop = stream.scrollHeight;
+    }
   }, [messages]);
 
   const roomHint = useMemo(
@@ -145,7 +153,7 @@ export function LiveCasinoChat({ network, asset, walletAddress }: LiveCasinoChat
         <span className="mono"><ShieldCheck size={12} /> PUBLIC SIGNAL</span>
       </div>
 
-      <div className="casino-live-chat-stream" aria-live="polite" aria-busy={loading}>
+       <div ref={streamRef} className="casino-live-chat-stream" aria-live="polite" aria-busy={loading}>
         {loading && !messages.length && <p className="casino-live-chat-empty mono">TUNING INTO THE FLOOR…</p>}
         {!loading && !messages.length && <div className="casino-live-chat-empty"><strong>NO SIGNALS YET</strong><span>Drop the first message and set the room tone.</span></div>}
         {messages.map((entry) => {
