@@ -200,6 +200,52 @@ function playingCardLabel(rank: number) {
   return String(rank);
 }
 
+function playingCardDescriptor(rank: number) {
+  if (rank === 1) return 'ACE';
+  if (rank === 11) return 'JACK';
+  if (rank === 12) return 'QUEEN';
+  if (rank === 13) return 'KING';
+  return `RANK ${rank}`;
+}
+
+function BlackjackPlayingCard({
+  rank,
+  variant,
+  hidden = false,
+}: {
+  rank?: number;
+  variant: 'house' | 'player';
+  hidden?: boolean;
+}) {
+  if (hidden) {
+    return (
+      <span className="casino-playing-card casino-playing-card-hidden" aria-label="Hidden dealer card">
+        <span className="casino-playing-card-back-mark" aria-hidden="true">?</span>
+        <small className="casino-playing-card-back-label mono">HOUSE</small>
+      </span>
+    );
+  }
+
+  if (rank === undefined) return null;
+  const label = playingCardLabel(rank);
+  return (
+    <span className={`casino-playing-card casino-playing-card-${variant}`} aria-label={`${playingCardDescriptor(rank)} card`}>
+      <span className="casino-playing-card-corner casino-playing-card-corner-top" aria-hidden="true">
+        <strong>{label}</strong>
+        <small>{variant === 'house' ? 'H' : 'P'}</small>
+      </span>
+      <span className="casino-playing-card-center" aria-hidden="true">
+        <strong>{label}</strong>
+        <i />
+      </span>
+      <span className="casino-playing-card-corner casino-playing-card-corner-bottom" aria-hidden="true">
+        <strong>{label}</strong>
+        <small>{variant === 'house' ? 'H' : 'P'}</small>
+      </span>
+    </span>
+  );
+}
+
 function blackjackTableResult(result: number) {
   if (result === 3) return { label: 'NATURAL WIN', tone: 'winner' as const, payoutLabel: 'BLACKJACK' };
   if (result === 1) return { label: 'WINNER', tone: 'winner' as const, payoutLabel: 'PAID' };
@@ -697,8 +743,8 @@ function JasonBlackjackTableStage({
               <span className="mono text-[8px] text-[#ffdf5d]">{dealerTotal === undefined ? 'HIDDEN' : `TOTAL ${dealerTotal}`}</span>
             </div>
             <div className="casino-blackjack-playing-cards mt-2">
-              {(dealerVisible || []).map((card, index) => <span className="casino-playing-card casino-playing-card-house" key={`dealer-${card}-${index}`}>{playingCardLabel(card)}</span>)}
-              {table?.phase === 1 && !table.dealerResolved && <span className="casino-playing-card casino-playing-card-hidden">?</span>}
+              {(dealerVisible || []).map((card, index) => <BlackjackPlayingCard key={`dealer-${card}-${index}`} rank={card} variant="house" />)}
+              {table?.phase === 1 && !table.dealerResolved && <BlackjackPlayingCard variant="house" hidden />}
             </div>
           </div>
 
@@ -723,8 +769,8 @@ function JasonBlackjackTableStage({
                         : 'EMPTY'}
                     </span>
                 </div>
-                <div className="casino-blackjack-playing-cards casino-round-seat-cards mt-2 min-h-9">
-                  {(seat?.playerCards || []).map((card, cardIndex) => <span className="casino-playing-card casino-playing-card-player" key={`${index}-${card}-${cardIndex}`}>{playingCardLabel(card)}</span>)}
+                 <div className="casino-blackjack-playing-cards casino-round-seat-cards mt-2 min-h-9">
+                   {(seat?.playerCards || []).map((card, cardIndex) => <BlackjackPlayingCard key={`${index}-${card}-${cardIndex}`} rank={card} variant="player" />)}
                   {seat?.occupied && !seat.playerCards.length && <span className="mono text-[8px] text-[#73878b]">WAITING</span>}
                    {!seat?.occupied && table?.phase === 0 && !lobbyExpired
                      ? <button type="button" className="casino-seat-placeholder" disabled={isSubmitting || hasJoined} onClick={onJoin} aria-label={`Join open seat ${index + 1}`}>+</button>

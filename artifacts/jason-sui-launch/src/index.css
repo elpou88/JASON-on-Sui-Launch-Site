@@ -2727,20 +2727,142 @@ mysten-dapp-kit-connect-modal {
   margin: .45rem 0;
 }
 .casino-playing-card {
-  display: grid;
-  height: 2.35rem;
-  min-width: 1.7rem;
-  place-items: center;
-  border: 1px solid rgba(247,248,255,.35);
-  background: rgba(5,8,23,.9);
-  color: #f7f8ff;
+  position: relative;
+  display: block;
+  height: 3.35rem;
+  width: 2.35rem;
+  min-width: 2.35rem;
+  overflow: hidden;
+  border: 1px solid rgba(247,248,255,.88);
+  border-radius: .38rem .38rem .48rem .48rem;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.99), rgba(225,235,241,.96) 64%, rgba(190,207,218,.94)),
+    #f7f8ff;
+  color: #081426;
   font-family: 'Space Mono', monospace;
-  font-size: .7rem;
-  font-weight: 700;
+  box-shadow: 0 7px 14px rgba(3,5,17,.34), inset 0 0 0 1px rgba(7,16,31,.18);
+  transform: rotate(-1.5deg);
+  transition: transform .2s ease, box-shadow .2s ease;
 }
-.casino-playing-card-house { border-color: rgba(255,45,189,.65); color: #ffdf5d; }
-.casino-playing-card-player { border-color: rgba(103,199,255,.65); color: #67c7ff; }
-.casino-playing-card-hidden { border-style: dashed; color: #ff2dbd; }
+.casino-playing-card:nth-child(even) { transform: rotate(1.5deg) translateY(.12rem); }
+.casino-playing-card:hover {
+  z-index: 2;
+  box-shadow: 0 10px 20px rgba(3,5,17,.44), 0 0 18px rgba(103,199,255,.16), inset 0 0 0 1px rgba(7,16,31,.18);
+  transform: translateY(-.18rem) rotate(0);
+}
+.casino-playing-card::before {
+  position: absolute;
+  inset: .18rem;
+  border: 1px solid rgba(7,16,31,.1);
+  border-radius: .2rem .2rem .28rem .28rem;
+  content: '';
+  pointer-events: none;
+}
+.casino-playing-card-corner {
+  position: absolute;
+  z-index: 1;
+  top: .3rem;
+  left: .34rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .08rem;
+  color: #081426;
+  line-height: 1;
+}
+.casino-playing-card-corner strong {
+  font-size: .9rem;
+  letter-spacing: -.08em;
+}
+.casino-playing-card-corner small {
+  color: #627480;
+  font-size: .3rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.casino-playing-card-corner-bottom {
+  top: auto;
+  right: .34rem;
+  bottom: .3rem;
+  left: auto;
+  transform: rotate(180deg);
+}
+.casino-playing-card-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  height: 1.7rem;
+  width: 1.7rem;
+  place-items: center;
+  border: 1px solid rgba(8,20,38,.16);
+  border-radius: 50%;
+  color: #081426;
+  transform: translate(-50%, -50%);
+}
+.casino-playing-card-center strong {
+  position: relative;
+  z-index: 1;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: .02em;
+  line-height: 1;
+}
+.casino-playing-card-center i {
+  position: absolute;
+  height: .28rem;
+  width: .28rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: .3;
+}
+.casino-playing-card-house {
+  border-color: rgba(255,45,189,.88);
+  box-shadow: 0 7px 14px rgba(3,5,17,.34), 0 0 12px rgba(255,45,189,.12), inset 0 0 0 1px rgba(255,45,189,.18);
+}
+.casino-playing-card-house .casino-playing-card-center {
+  border-color: rgba(255,45,189,.35);
+  color: #9e155f;
+}
+.casino-playing-card-player {
+  border-color: rgba(103,199,255,.92);
+  box-shadow: 0 7px 14px rgba(3,5,17,.34), 0 0 12px rgba(103,199,255,.12), inset 0 0 0 1px rgba(103,199,255,.18);
+}
+.casino-playing-card-player .casino-playing-card-center {
+  border-color: rgba(103,199,255,.38);
+  color: #075b83;
+}
+.casino-playing-card-hidden {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  border-style: dashed;
+  border-color: rgba(255,45,189,.72);
+  background:
+    linear-gradient(135deg, rgba(255,45,189,.13), rgba(5,8,23,.9)),
+    repeating-linear-gradient(45deg, transparent 0 .25rem, rgba(255,255,255,.05) .26rem .3rem);
+  color: #ff2dbd;
+  transform: rotate(1.5deg);
+}
+.casino-playing-card-hidden::before {
+  border-color: rgba(255,45,189,.36);
+}
+.casino-playing-card-back-mark {
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 1.45rem;
+  line-height: 1;
+  text-shadow: 0 0 12px rgba(255,45,189,.4);
+}
+.casino-playing-card-back-label {
+  color: #ffdf5d;
+  font-size: .32rem;
+  letter-spacing: .12em;
+}
+.casino-playing-card-hidden:hover {
+  transform: translateY(-.18rem) rotate(0);
+}
 .casino-blackjack-vs { color: #73878b; font-size: .65rem; }
 .casino-blackjack-readout {
   display: flex;
@@ -2865,6 +2987,25 @@ mysten-dapp-kit-connect-modal {
   padding: .75rem;
   transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
 }
+.casino-round-seat::before {
+  position: absolute;
+  top: 0;
+  right: .8rem;
+  left: .8rem;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(103,199,255,.75), transparent);
+  content: '';
+  opacity: .6;
+}
+.casino-round-seat::after {
+  position: absolute;
+  right: .75rem;
+  bottom: .72rem;
+  left: .75rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(247,248,255,.16), transparent);
+  content: '';
+}
 .casino-round-seat-0 { top: 37%; left: 2.8%; }
 .casino-round-seat-1 { top: 65%; left: 14.5%; }
 .casino-round-seat-2 { right: 27%; bottom: 2.8%; }
@@ -2874,9 +3015,13 @@ mysten-dapp-kit-connect-modal {
 .casino-round-seat.is-empty {
   border-style: dashed;
   border-color: rgba(103,199,255,.22);
-  background: rgba(5,8,23,.42);
+  background:
+    linear-gradient(145deg, rgba(103,199,255,.045), rgba(5,8,23,.55)),
+    rgba(5,8,23,.42);
   box-shadow: none;
 }
+.casino-round-seat.is-empty::before,
+.casino-round-seat.is-empty::after { opacity: .3; }
 .casino-round-seat.is-mine {
   border-color: rgba(103,199,255,.8);
   background:
@@ -2941,25 +3086,70 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-round-seat-status {
   flex: 0 0 auto;
+  border: 1px solid rgba(255,223,93,.25);
+  border-radius: 999px;
+  padding: .22rem .35rem;
   color: #ffdf5d;
+  font-size: .46rem !important;
+  letter-spacing: .08em;
 }
 .casino-round-seat-cards {
   justify-content: flex-start;
-  min-height: 2.8rem;
-  margin: .35rem 0 .15rem;
+  min-height: 4rem;
+  margin: .45rem -.15rem .15rem;
   overflow: hidden;
+  border: 1px solid rgba(247,248,255,.1);
+  border-radius: .42rem;
+  background:
+    linear-gradient(135deg, rgba(5,8,23,.32), rgba(103,199,255,.04)),
+    rgba(5,8,23,.32);
+  padding: .32rem .35rem;
 }
 .casino-round-seat-cards .casino-playing-card {
   flex: 0 0 auto;
+  height: 2.85rem;
+  width: 2rem;
+  min-width: 2rem;
+}
+.casino-round-seat-cards .casino-playing-card-corner {
+  top: .22rem;
+  left: .25rem;
+}
+.casino-round-seat-cards .casino-playing-card-corner-bottom {
+  right: .25rem;
+  bottom: .22rem;
+  left: auto;
+}
+.casino-round-seat-cards .casino-playing-card-corner strong {
+  font-size: .72rem;
+}
+.casino-round-seat-cards .casino-playing-card-corner small {
+  font-size: .23rem;
+}
+.casino-round-seat-cards .casino-playing-card-center {
+  height: 1.35rem;
+  width: 1.35rem;
+}
+.casino-round-seat-cards .casino-playing-card-center strong {
+  font-size: 1.05rem;
 }
 .casino-seat-placeholder {
   display: grid;
-  height: 2.35rem;
-  width: 1.7rem;
+  height: 2.85rem;
+  width: 2rem;
   place-items: center;
-  border: 1px dashed rgba(103,199,255,.4);
+  border: 1px dashed rgba(103,199,255,.46);
+  border-radius: .35rem;
+  background: rgba(103,199,255,.035);
   color: rgba(103,199,255,.7);
-  font-size: 1rem;
+  font-size: 1.15rem;
+  transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.casino-seat-placeholder:hover {
+  border-color: #ddff3f;
+  background: rgba(221,255,63,.08);
+  color: #ddff3f;
+  transform: translateY(-2px);
 }
 .casino-round-seat .casino-round-actions {
   display: grid;
@@ -4562,5 +4752,153 @@ mysten-dapp-kit-connect-modal {
   }
   .casino-sign-button::before {
     display: none;
+  }
+}
+
+/* Blackjack mobile composition: keep the table compact, legible, and easy to scan. */
+@media (max-width: 767px) {
+  .casino-blackjack-console {
+    overflow: hidden;
+  }
+  .casino-blackjack-table-shell {
+    gap: .65rem;
+  }
+  .casino-round-table {
+    min-height: 720px;
+    margin-top: .25rem;
+    border-radius: 34px;
+  }
+  .casino-round-table-art {
+    opacity: .72;
+    object-position: center 64%;
+  }
+  .casino-round-table-glow {
+    top: 16%;
+    width: 78%;
+    height: 62%;
+  }
+  .casino-round-dealer {
+    width: min(68%, 300px);
+    min-height: 92px;
+    padding: .65rem .7rem;
+  }
+  .casino-round-seat {
+    width: min(43%, 240px);
+    min-height: 154px;
+    padding: .65rem;
+  }
+  .casino-round-seat-top strong {
+    font-size: .7rem;
+  }
+  .casino-round-seat-cards {
+    min-height: 3.65rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .casino-round-table {
+    min-height: 960px;
+    border-radius: 28px;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(17,106,85,.28), transparent 58%),
+      linear-gradient(145deg, #092b35, #071824 62%, #08102a);
+  }
+  .casino-round-table-art {
+    opacity: .56;
+    object-position: 46% 50%;
+    filter: saturate(.88) contrast(1.04);
+  }
+  .casino-round-table-glow {
+    top: 8%;
+    width: 92%;
+    height: 78%;
+    opacity: .65;
+  }
+  .casino-round-dealer {
+    top: 1rem;
+    width: calc(100% - 2rem);
+    min-height: 86px;
+    border-radius: 12px;
+    padding: .6rem .65rem;
+  }
+  .casino-round-dealer .casino-blackjack-playing-cards {
+    justify-content: flex-start;
+    margin-top: .35rem;
+  }
+  .casino-round-seat {
+    width: calc(100% - 2rem);
+    min-height: 126px;
+    border-radius: 12px;
+    padding: .6rem;
+  }
+  .casino-round-seat-0 { top: 16%; }
+  .casino-round-seat-1 { top: 30%; }
+  .casino-round-seat-2 { top: 44%; }
+  .casino-round-seat-3 { top: 58%; }
+  .casino-round-seat-4 { top: 72%; }
+  .casino-round-seat-5 { top: 86%; }
+  .casino-round-seat-top strong {
+    font-size: .68rem;
+  }
+  .casino-round-seat-status {
+    padding: .18rem .3rem;
+    font-size: .42rem !important;
+  }
+  .casino-round-seat-cards {
+    min-height: 3.1rem;
+    gap: .2rem;
+    margin: .3rem -.1rem .1rem;
+    padding: .24rem .3rem;
+  }
+  .casino-round-seat-cards .casino-playing-card {
+    height: 2.35rem;
+    width: 1.65rem;
+    min-width: 1.65rem;
+    border-radius: .3rem .3rem .38rem .38rem;
+  }
+  .casino-round-seat-cards .casino-playing-card-corner {
+    top: .18rem;
+    left: .2rem;
+  }
+  .casino-round-seat-cards .casino-playing-card-corner-bottom {
+    right: .2rem;
+    bottom: .18rem;
+  }
+  .casino-round-seat-cards .casino-playing-card-corner strong {
+    font-size: .6rem;
+  }
+  .casino-round-seat-cards .casino-playing-card-corner small {
+    font-size: .2rem;
+  }
+  .casino-round-seat-cards .casino-playing-card-center {
+    height: 1.1rem;
+    width: 1.1rem;
+  }
+  .casino-round-seat-cards .casino-playing-card-center strong {
+    font-size: .88rem;
+  }
+  .casino-seat-placeholder {
+    height: 2.35rem;
+    width: 1.65rem;
+    font-size: 1rem;
+  }
+  .casino-round-seat > .mt-2.flex.items-end {
+    margin-top: .2rem !important;
+  }
+  .casino-round-seat-payout {
+    max-width: 48%;
+  }
+  .casino-round-seat-payout span {
+    font-size: .52rem;
+  }
+  .casino-round-seat-payout small {
+    font-size: .42rem;
+  }
+  .casino-round-turn {
+    margin-top: .3rem;
+    padding-top: .3rem;
+  }
+  .casino-blackjack-turn-actions button {
+    min-height: 2.85rem;
   }
 }

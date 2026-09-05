@@ -14,3 +14,9 @@ Shared settlement is atomic on-chain, so every seated observer should poll the t
 **Why:** Non-signing wallets otherwise remained on the previous turn or showed a broken winner image even though the settlement and payout were already finalized.
 
 **How to apply:** Treat phase 2 and its settled seat results as the shared reveal source; keep the normal payout artwork first, with Blackjack and Plinko board fallbacks for routed or stale asset paths.
+
+The shared Blackjack object exposes ranks but not suits, so card visuals should emphasize rank hierarchy and table context without implying suit data that was never provided by the contract.
+
+**Why:** A more realistic card face improves legibility, but fabricated suits would make the UI communicate unsupported game state.
+
+**How to apply:** Use rank-forward face cards with clear dealer/player styling, and keep the seat hand tray compact enough for multiple ranks.
