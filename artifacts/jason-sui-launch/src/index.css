@@ -3003,6 +3003,11 @@ mysten-dapp-kit-connect-modal {
     #050817;
   padding: 1rem;
   box-shadow: inset 0 0 32px rgba(221,255,63,.04);
+  animation: casino-blackjack-settlement-reveal .7s ease both;
+}
+@keyframes casino-blackjack-settlement-reveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .casino-blackjack-settlement-header {
   display: flex;

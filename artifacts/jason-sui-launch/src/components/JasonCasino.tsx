@@ -115,6 +115,8 @@ const mistPerSui = 1_000_000_000n;
 const casinoGasBudgetMist = 100_000_000n;
 const wheelSpinDurationMs = 2_400;
 const wheelSettleDurationMs = 1_900;
+const sharedBlackjackLobbyPollMs = 4_000;
+const sharedBlackjackLivePollMs = 750;
 const jasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const suiPlayPaused = true;
 const gameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices }> = [
@@ -1346,7 +1348,11 @@ export default function JasonCasino() {
   useEffect(() => {
     void refreshJasonBlackjackTable();
     if (!jasonTableV2Enabled || !jasonTableId.trim() || isSubmitting) return;
-    const interval = window.setInterval(() => void refreshJasonBlackjackTable(), jasonTable?.phase === 1 ? 1_000 : 4_000);
+    // Keep live and settled table reads on the same cadence so seated
+    // observers reveal the dealer hand and winning seats shortly after the
+    // final action, instead of waiting on the lobby poll interval.
+    const pollMs = jasonTable?.phase === 0 ? sharedBlackjackLobbyPollMs : sharedBlackjackLivePollMs;
+    const interval = window.setInterval(() => void refreshJasonBlackjackTable(), pollMs);
     return () => window.clearInterval(interval);
   }, [jasonTableV2Enabled, jasonTableId, jasonTable?.phase, casinoConfig.network, casinoConfig.packageId, isSubmitting]);
 
@@ -1736,6 +1742,7 @@ export default function JasonCasino() {
         await refreshJasonBlackjackTable(createdId);
          setNotice(`Blackjack lobby created. Share table ID ${createdId} with the other wallets.`);
       } else {
+        let settlementNotice: string | null = null;
          const expectedEvent = action === 'join'
             ? 'JasonBlackjackTableV2JoinedEvent'
             : action === 'ready'
@@ -1813,7 +1820,7 @@ export default function JasonCasino() {
              setCasinoSaveStatus('error');
              setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled shared Blackjack hand could not be saved.');
            }
-           setNotice(`Shared Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `House return: ${formatTokenAmount(parsedPayout, 6, 6)} JASON.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was sent.'}`);
+          settlementNotice = `Shared Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `House return: ${formatTokenAmount(parsedPayout, 6, 6)} JASON.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was sent.'}`;
          }
         await refreshJasonBlackjackTable(tableId);
         setSubmittedRounds((current) => [{ game: `Blackjack table ${action}`, digest }, ...current].slice(0, 4));
@@ -1831,7 +1838,8 @@ export default function JasonCasino() {
                      ? 'Rematch lobby opened on-chain.'
                       : action === 'transfer'
                         ? 'Host authority transferred on-chain.'
-                     : `Shared Blackjack ${action} confirmed on-chain.`);
+                     : settlementNotice || `Shared Blackjack ${action} confirmed on-chain.`
+                     );
         await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
       }
     } catch (error) {
@@ -2179,7 +2187,23 @@ export default function JasonCasino() {
           <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
           <div className="relative z-10">
             <div className="casino-payout-art-wrap">
-              <img id="casino-payout-title" className="casino-payout-art" src={`${import.meta.env.BASE_URL}cash-out-art.png`} alt="Winner verified Jason cash-out artwork" draggable="false" />
+              <img
+                id="casino-payout-title"
+                className="casino-payout-art"
+                src={`${import.meta.env.BASE_URL}cash-out-art.png`}
+                alt="Winner verified Jason cash-out artwork"
+                draggable="false"
+                onError={(event) => {
+                  const fallbackArtwork = lastSettlement.game === 'plinko'
+                    ? 'plinko-medium-risk-art.png'
+                    : lastSettlement.game === 'blackjack'
+                      ? 'jason-blackjack-table.png'
+                      : 'casino-slot-art.png';
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = `${import.meta.env.BASE_URL}${fallbackArtwork}`;
+                  event.currentTarget.alt = `${lastSettlement.game} winning artwork`;
+                }}
+              />
               <strong className="casino-payout-art-amount" aria-label={`Gross winning payout ${formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}>+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong>
               <span className="casino-payout-art-caption">GROSS PAYOUT / STAKE + WINNINGS</span>
             </div>
