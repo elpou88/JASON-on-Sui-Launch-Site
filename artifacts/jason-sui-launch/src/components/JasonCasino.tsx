@@ -494,6 +494,7 @@ function JasonBlackjackTableStage({
   );
   const hasJoined = Boolean(mySeatView?.occupied);
   const isHost = Boolean(table && table.host.toLowerCase() === normalizedAccount);
+  const hostHasJoined = Boolean(isHost && hasJoined);
   const phaseLabel = !table
     ? 'TABLE ID REQUIRED'
     : table.phase === 0
@@ -553,56 +554,90 @@ function JasonBlackjackTableStage({
             <small>{table?.phase === 1 && table.turnSeat !== 255 ? `SEAT ${table.turnSeat + 1} HAS PRIORITY` : table?.phase === 0 ? 'OPEN SEATS ACCEPTING WAGERS' : 'PAYOUTS CONFIRMED ON-CHAIN'}</small>
           </div>
         </div>
-        <div className="mt-5 grid gap-3 border border-white/10 bg-[#050817]/80 p-4 sm:grid-cols-[1fr_auto]">
-          <label className="block">
-             <span className="mono text-[8px] text-[#73878b]">TABLE ID / SHARE THIS WITH THE OTHER WALLETS</span>
-            <input
-              value={tableId}
-              onChange={(event) => onTableIdChange(event.target.value.trim())}
-              placeholder="0x…"
-              disabled={isSubmitting}
-              className="mt-2 w-full border border-white/15 bg-[#050817] px-3 py-3 font-mono text-xs text-[#f7f8ff] outline-none focus:border-[#67c7ff]"
-              aria-label="Shared Blackjack table object ID"
-            />
-          </label>
-          <div className="flex items-end gap-2">
-             <button type="button" className="outline-button px-3 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onRefresh}>Refresh</button>
-             {tableId && <button type="button" className="outline-button px-3 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={() => void copyTableId()}>{copyState === 'copied' ? 'Copied' : copyState === 'blocked' ? 'Copy blocked' : 'Copy ID'}</button>}
-             {!table && <button type="button" className="lime-button px-3 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onCreateTable}>Create lobby</button>}
+        <div id="jason-blackjack-lobby" className="casino-blackjack-lobby-setup mt-5">
+          <div className="casino-blackjack-lobby-setup-heading">
+            <div>
+              <span className="mono text-[8px] text-[#67c7ff]">HOW TO GET A SEAT</span>
+              <h3>Open a table, then invite the crew.</h3>
+            </div>
+            <span className="casino-blackjack-lobby-step mono">1 / 3</span>
           </div>
+          <div className="casino-blackjack-lobby-steps">
+            <div className={`casino-blackjack-lobby-step-card ${table ? 'is-complete' : 'is-active'}`}>
+              <span>01</span>
+              <div><strong>Create or enter</strong><small>Start a new lobby or paste a shared table ID.</small></div>
+            </div>
+            <div className={`casino-blackjack-lobby-step-card ${table && hasJoined ? 'is-complete' : table ? 'is-active' : ''}`}>
+              <span>02</span>
+              <div><strong>Fund your seat</strong><small>Every player joins with the current stake.</small></div>
+            </div>
+            <div className={`casino-blackjack-lobby-step-card ${table?.phase === 1 ? 'is-complete' : table?.phase === 0 && canStart ? 'is-active' : ''}`}>
+              <span>03</span>
+              <div><strong>Ready, then deal</strong><small>All occupied seats ready up before the host deals.</small></div>
+            </div>
+          </div>
+          <div className="casino-blackjack-lobby-entry">
+            <label className="block min-w-0 flex-1">
+              <span className="mono text-[8px] text-[#73878b]">SHARED TABLE ID</span>
+              <input
+                value={tableId}
+                onChange={(event) => onTableIdChange(event.target.value.trim())}
+                placeholder="Paste a 0x… table ID to join"
+                disabled={isSubmitting}
+                className="mt-2 w-full border border-white/15 bg-[#050817] px-3 py-3 font-mono text-xs text-[#f7f8ff] outline-none focus:border-[#67c7ff]"
+                aria-label="Shared Blackjack table object ID"
+              />
+            </label>
+            <div className="casino-blackjack-lobby-entry-actions">
+              <button type="button" className="outline-button px-3 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onRefresh}>Load table</button>
+              {tableId && <button type="button" className="outline-button px-3 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={() => void copyTableId()}>{copyState === 'copied' ? 'Copied' : copyState === 'blocked' ? 'Copy blocked' : 'Copy invite ID'}</button>}
+              {!table && <button type="button" className="lime-button px-3 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onCreateTable}>Create new lobby</button>}
+            </div>
+          </div>
+          {!table && <p className="casino-blackjack-lobby-hint mono"><strong>Host tip:</strong> creating the lobby only opens the table. Join your own lobby with a stake so the first seat is ready for everyone else.</p>}
+          {table && table.phase === 0 && !hostHasJoined && isHost && <div className="casino-blackjack-host-callout">
+            <div><strong>You opened this table.</strong><span>Fund the host seat first, then share the copied ID with the other wallets.</span></div>
+            <button type="button" className="lime-button px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || lobbyExpired} onClick={onJoin}>Join as host · {stake} {assetLabel}</button>
+          </div>}
         </div>
-         <div className="casino-blackjack-lobby-browser mt-3 border border-[#ff2dbd]/25 bg-[#ff2dbd]/[.035] p-4">
-           <div className="flex flex-wrap items-center justify-between gap-3">
-             <div>
-               <span className="mono text-[8px] text-[#ff2dbd]">ON-CHAIN LOBBY BROWSER</span>
-               <p className="mt-1 text-[10px] text-[#b4bdbe]">Open V2 lobbies are read from the published table-created events, so other wallets can find them without guessing an object ID.</p>
-             </div>
-             <button type="button" className="outline-button px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || lobbiesLoading} onClick={onRefreshLobbies}>{lobbiesLoading ? 'Scanning…' : 'Refresh lobbies'}</button>
-           </div>
-           {lobbiesError && <p className="mt-3 text-[10px] text-[#ff806b]">{lobbiesError}</p>}
-           {!lobbiesLoading && !lobbiesError && !lobbies.length && <p className="mt-3 mono text-[9px] text-[#73878b]">No open lobbies found. Create one, then refresh this list on the other wallet.</p>}
-           {lobbies.length > 0 && <div className="mt-3 grid gap-2 md:grid-cols-2">
-             {lobbies.map((lobby) => {
-               const openSeats = lobby.seats.filter((seat) => !seat.occupied).length;
-               const lobbySeconds = Math.max(0, Math.ceil(Number(lobby.lobbyDeadlineMs - BigInt(nowValue)) / 1000));
-               const selected = lobby.id.toLowerCase() === tableId.toLowerCase();
-               return <div key={lobby.id} className={`border p-3 ${selected ? 'border-[#67c7ff]/70 bg-[#67c7ff]/[.08]' : 'border-white/10 bg-[#050817]/70'}`}>
-                 <div className="flex items-start justify-between gap-3">
-                   <div>
-                     <span className="mono text-[8px] text-[#73878b]">HOST / {shortenAddress(lobby.host)}</span>
-                     <strong className="mt-1 block text-xs text-[#f7f8ff]">{openSeats} open seat{openSeats === 1 ? '' : 's'} · {lobby.seats.filter((seat) => seat.occupied).length}/6 joined</strong>
-                   </div>
-                   <span className="mono text-[8px] text-[#ffdf5d]">{lobbySeconds}s</span>
-                 </div>
-                 <span className="mono mt-2 block truncate text-[8px] text-[#73878b]">{lobby.id}</span>
-                 <div className="mt-3 flex flex-wrap gap-2">
-                   <button type="button" className="outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={() => onSelectLobby(lobby.id)}>{selected ? 'Selected' : 'View lobby'}</button>
-                   <button type="button" className="lime-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || hasJoined} onClick={() => onJoinLobby(lobby.id)}>Join this lobby</button>
-                 </div>
-               </div>;
-             })}
-           </div>}
-         </div>
+        <div className="casino-blackjack-lobby-browser mt-3">
+          <div className="casino-blackjack-lobby-browser-heading">
+            <div>
+              <span className="mono text-[8px] text-[#ff2dbd]">FIND A TABLE</span>
+              <h3>Open lobbies near you</h3>
+              <p>These are live on-chain tables with room for more players. Pick one and join with your selected stake.</p>
+            </div>
+            <button type="button" className="outline-button px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || lobbiesLoading} onClick={onRefreshLobbies}>{lobbiesLoading ? 'Scanning…' : 'Refresh lobbies'}</button>
+          </div>
+          {lobbiesError && <p className="mt-3 text-[10px] text-[#ff806b]">{lobbiesError}</p>}
+          {!lobbiesLoading && !lobbiesError && !lobbies.length && <div className="casino-blackjack-lobby-empty"><span className="mono">NO OPEN TABLES FOUND</span><p>Create the first lobby above, or refresh after another wallet opens one.</p></div>}
+          {lobbies.length > 0 && <div className="casino-blackjack-lobby-grid">
+            {lobbies.map((lobby) => {
+              const openSeats = lobby.seats.filter((seat) => !seat.occupied).length;
+              const joinedSeats = lobby.seats.filter((seat) => seat.occupied).length;
+              const lobbySeconds = Math.max(0, Math.ceil(Number(lobby.lobbyDeadlineMs - BigInt(nowValue)) / 1000));
+              const selected = lobby.id.toLowerCase() === tableId.toLowerCase();
+              const lobbyStake = lobby.seats.find((seat) => seat.occupied)?.stake;
+              const isLobbyHost = lobby.host.toLowerCase() === normalizedAccount;
+              return <div key={lobby.id} className={`casino-blackjack-lobby-card ${selected ? 'is-selected' : ''}`}>
+                <div className="casino-blackjack-lobby-card-top">
+                  <div className="casino-blackjack-lobby-host"><span className="casino-blackjack-lobby-avatar">{isLobbyHost ? 'YOU' : '♠'}</span><div><span className="mono">HOST</span><strong>{isLobbyHost ? 'Your lobby' : shortenAddress(lobby.host)}</strong></div></div>
+                  <span className="casino-blackjack-lobby-clock mono">{lobbySeconds}s</span>
+                </div>
+                <div className="casino-blackjack-lobby-card-stats">
+                  <div><strong>{joinedSeats}/6</strong><span>seats filled</span></div>
+                  <div><strong>{openSeats}</strong><span>open seats</span></div>
+                  <div><strong>{lobbyStake ? formatTokenAmount(lobbyStake, assetDecimals, 2) : stake}</strong><span>{assetLabel} / seat</span></div>
+                </div>
+                <span className="casino-blackjack-lobby-id mono">{lobby.id}</span>
+                <div className="casino-blackjack-lobby-card-actions">
+                  <button type="button" className="outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={() => onSelectLobby(lobby.id)}>{selected ? 'Table loaded' : 'View table'}</button>
+                  <button type="button" className="lime-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || hasJoined || isLobbyHost} onClick={() => onJoinLobby(lobby.id)}>{isLobbyHost ? 'Your lobby' : hasJoined ? 'Already seated' : 'Join table'}</button>
+                </div>
+              </div>;
+            })}
+          </div>}
+        </div>
           <div className="casino-blackjack-v2-settings mono mt-3 grid gap-2 border border-[#67c7ff]/20 bg-[#67c7ff]/[.035] p-3 text-[8px] text-[#9eadaf] sm:grid-cols-[1fr_auto]">
             <span><strong className="text-[#67c7ff]">V2 TABLE RULES</strong> / {tableSettings}</span>
             <span className="text-[#ffdf5d]">{deadlineLabel}</span>
@@ -2086,6 +2121,16 @@ export default function JasonCasino() {
     }
   };
 
+  const openJasonLobbyControls = () => {
+    const lobby = document.getElementById('jason-blackjack-lobby');
+    if (!lobby) return;
+    lobby.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => {
+      const input = lobby.querySelector<HTMLInputElement>('input[aria-label="Shared Blackjack table object ID"]');
+      input?.focus();
+    }, 350);
+  };
+
   return (
     <main className="casino-page min-h-[100dvh] text-[#f7f8ff]">
       {winCelebrationOpen && lastSettlement?.won && <div className="casino-payout-celebration" role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
@@ -2195,7 +2240,7 @@ export default function JasonCasino() {
                   {tokenStake !== null && <p className="casino-exact-wager mono mt-4 border border-[#ffdf5d]/25 bg-[#ffdf5d]/[.04] p-3 text-[9px] leading-relaxed text-[#ffdf5d]" data-testid="casino-exact-wager"><span className="block text-[8px] tracking-[.12em] text-[#f7f8ff]">APP INPUT / ALWAYS EXACT</span><strong className="mt-1 block text-sm text-[#ffdf5d]">{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong><span className="mt-2 block">The wallet approval is a simulated balance-change preview, not the wager field. It can show a different number such as −5,000 JASON after the simulated settlement. This app blocks signing unless the transaction’s encoded stake is exactly {formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}.</span></p>}
                 {houseStatus && !activeHousePaused && <label className="casino-confirm-row mt-6 flex cursor-pointer items-start gap-3 border border-[#67c7ff]/30 bg-[#67c7ff]/[.04] p-3 text-[10px] leading-relaxed text-[#d8daeb]"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} className="mt-0.5 accent-[#ff2dbd]" /><span>I understand this is a real {assetLabel} wager on <strong className="text-[#67c7ff]">{casinoConfig.network || 'an unavailable network'}</strong>. I reviewed the live limits and understand the 2.5% fee.</span></label>}
                 {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled
-                  ? <div className="casino-sign-button mt-7 border border-[#67c7ff]/35 bg-[#67c7ff]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em]">Create or join the table above</div>
+                  ? <button type="button" className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center border border-[#67c7ff]/35 bg-[#67c7ff]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em]" onClick={openJasonLobbyControls}>Create or join a table <ArrowLeft className="rotate-90" size={16} /></button>
                   : activeGame === 'blackjack' && blackjackSession
                    ? <div className="casino-sign-button mt-7 border border-[#67c7ff]/35 bg-[#67c7ff]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em] text-[#67c7ff]">Use Hit / Stand on the table</div>
                    : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>}

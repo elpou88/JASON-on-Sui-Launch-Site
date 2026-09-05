@@ -2312,6 +2312,208 @@ mysten-dapp-kit-connect-modal {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.casino-blackjack-lobby-setup,
+.casino-blackjack-lobby-browser {
+  border: 1px solid rgba(103,199,255,.2);
+  background:
+    linear-gradient(135deg, rgba(103,199,255,.06), transparent 42%),
+    rgba(5,8,23,.82);
+  padding: 1rem;
+}
+.casino-blackjack-lobby-setup-heading,
+.casino-blackjack-lobby-browser-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.casino-blackjack-lobby-setup-heading h3,
+.casino-blackjack-lobby-browser-heading h3 {
+  margin-top: .3rem;
+  color: #f7f8ff;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 1.45rem;
+  letter-spacing: .04em;
+  line-height: 1;
+}
+.casino-blackjack-lobby-browser {
+  border-color: rgba(255,45,189,.25);
+  background:
+    linear-gradient(135deg, rgba(255,45,189,.06), transparent 44%),
+    rgba(5,8,23,.82);
+}
+.casino-blackjack-lobby-browser-heading p {
+  max-width: 38rem;
+  margin-top: .45rem;
+  color: #9eadaf;
+  font-size: .62rem;
+  line-height: 1.5;
+}
+.casino-blackjack-lobby-step {
+  flex: 0 0 auto;
+  border: 1px solid rgba(103,199,255,.35);
+  padding: .35rem .5rem;
+  color: #67c7ff;
+}
+.casino-blackjack-lobby-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin-top: .85rem;
+}
+.casino-blackjack-lobby-step-card {
+  display: flex;
+  gap: .6rem;
+  min-width: 0;
+  border: 1px solid rgba(247,248,255,.1);
+  background: rgba(255,255,255,.025);
+  padding: .7rem;
+  opacity: .62;
+}
+.casino-blackjack-lobby-step-card.is-active {
+  border-color: rgba(255,223,93,.5);
+  background: rgba(255,223,93,.05);
+  opacity: 1;
+}
+.casino-blackjack-lobby-step-card.is-complete {
+  border-color: rgba(221,255,63,.4);
+  background: rgba(221,255,63,.04);
+  opacity: 1;
+}
+.casino-blackjack-lobby-step-card > span {
+  color: #73878b;
+  font-family: 'Space Mono', monospace;
+  font-size: .58rem;
+}
+.casino-blackjack-lobby-step-card strong,
+.casino-blackjack-lobby-step-card small {
+  display: block;
+}
+.casino-blackjack-lobby-step-card strong {
+  color: #f7f8ff;
+  font-size: .65rem;
+}
+.casino-blackjack-lobby-step-card small {
+  margin-top: .25rem;
+  color: #73878b;
+  font-size: .55rem;
+  line-height: 1.35;
+}
+.casino-blackjack-lobby-entry {
+  display: flex;
+  align-items: flex-end;
+  gap: .75rem;
+  margin-top: .85rem;
+  border-top: 1px solid rgba(247,248,255,.1);
+  padding-top: .85rem;
+}
+.casino-blackjack-lobby-entry-actions,
+.casino-blackjack-lobby-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.casino-blackjack-lobby-hint,
+.casino-blackjack-host-callout {
+  margin-top: .7rem;
+  border-left: 2px solid rgba(255,223,93,.65);
+  background: rgba(255,223,93,.04);
+  padding: .6rem .7rem;
+  color: #9eadaf;
+  font-size: .57rem;
+  line-height: 1.5;
+}
+.casino-blackjack-lobby-hint strong { color: #ffdf5d; }
+.casino-blackjack-host-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  border-left-color: #ddff3f;
+  background: rgba(221,255,63,.045);
+}
+.casino-blackjack-host-callout strong,
+.casino-blackjack-host-callout span {
+  display: block;
+}
+.casino-blackjack-host-callout strong { color: #ddff3f; font-size: .66rem; }
+.casino-blackjack-host-callout span { margin-top: .2rem; color: #9eadaf; font-size: .58rem; }
+.casino-blackjack-lobby-empty {
+  margin-top: .75rem;
+  border: 1px dashed rgba(247,248,255,.16);
+  padding: 1rem;
+  text-align: center;
+}
+.casino-blackjack-lobby-empty span { color: #73878b; font-size: .58rem; }
+.casino-blackjack-lobby-empty p { margin-top: .35rem; color: #9eadaf; font-size: .62rem; }
+.casino-blackjack-lobby-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+  margin-top: .75rem;
+}
+.casino-blackjack-lobby-card {
+  border: 1px solid rgba(247,248,255,.12);
+  background: rgba(5,8,23,.76);
+  padding: .8rem;
+  transition: border-color .2s ease, transform .2s ease, background-color .2s ease;
+}
+.casino-blackjack-lobby-card:hover,
+.casino-blackjack-lobby-card.is-selected {
+  border-color: rgba(103,199,255,.65);
+  background: rgba(103,199,255,.07);
+  transform: translateY(-2px);
+}
+.casino-blackjack-lobby-card-top,
+.casino-blackjack-lobby-host {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .65rem;
+}
+.casino-blackjack-lobby-host { justify-content: flex-start; }
+.casino-blackjack-lobby-avatar {
+  display: grid;
+  height: 1.9rem;
+  width: 1.9rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(255,45,189,.5);
+  color: #ff2dbd;
+  font-family: 'Space Mono', monospace;
+  font-size: .47rem;
+  font-weight: 700;
+}
+.casino-blackjack-lobby-host span:not(.casino-blackjack-lobby-avatar),
+.casino-blackjack-lobby-host strong {
+  display: block;
+}
+.casino-blackjack-lobby-host span:not(.casino-blackjack-lobby-avatar) { color: #73878b; font-size: .48rem; }
+.casino-blackjack-lobby-host strong { margin-top: .2rem; color: #f7f8ff; font-family: 'Space Mono', monospace; font-size: .62rem; }
+.casino-blackjack-lobby-clock { color: #ffdf5d; font-size: .58rem; }
+.casino-blackjack-lobby-card-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .35rem;
+  margin-top: .8rem;
+  border-top: 1px solid rgba(247,248,255,.09);
+  border-bottom: 1px solid rgba(247,248,255,.09);
+  padding: .65rem 0;
+}
+.casino-blackjack-lobby-card-stats strong,
+.casino-blackjack-lobby-card-stats span { display: block; }
+.casino-blackjack-lobby-card-stats strong { color: #f7f8ff; font-family: 'Space Mono', monospace; font-size: .7rem; }
+.casino-blackjack-lobby-card-stats span { margin-top: .2rem; color: #73878b; font-size: .5rem; line-height: 1.2; }
+.casino-blackjack-lobby-id {
+  display: block;
+  margin-top: .65rem;
+  overflow: hidden;
+  color: #73878b;
+  font-size: .5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.casino-blackjack-lobby-card-actions { margin-top: .7rem; }
 .casino-blackjack-hands {
   display: flex;
   align-items: center;
@@ -3064,6 +3266,12 @@ mysten-dapp-kit-connect-modal {
   .casino-game-button { min-height: 0; }
   .casino-blackjack-live-strip { grid-template-columns: 1fr; }
   .casino-blackjack-countdown { align-items: flex-start; text-align: left; }
+  .casino-blackjack-lobby-steps,
+  .casino-blackjack-lobby-grid { grid-template-columns: 1fr; }
+  .casino-blackjack-lobby-entry { align-items: stretch; flex-direction: column; }
+  .casino-blackjack-lobby-entry-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .casino-blackjack-lobby-entry-actions button:last-child { grid-column: 1 / -1; }
+  .casino-blackjack-host-callout { align-items: stretch; flex-direction: column; }
   .casino-blackjack-money-strip { grid-template-columns: 1fr; }
   .casino-blackjack-money-strip em { white-space: normal; }
   .casino-blackjack-hand { min-height: 108px; padding: .7rem; }
@@ -3089,6 +3297,13 @@ mysten-dapp-kit-connect-modal {
   .casino-round-seat-5 { top: 25%; right: 4%; }
 }
 @media (max-width: 560px) {
+  .casino-blackjack-lobby-setup,
+  .casino-blackjack-lobby-browser { padding: .75rem; }
+  .casino-blackjack-lobby-setup-heading,
+  .casino-blackjack-lobby-browser-heading { flex-direction: column; }
+  .casino-blackjack-lobby-entry-actions { grid-template-columns: 1fr; }
+  .casino-blackjack-lobby-entry-actions button:last-child { grid-column: auto; }
+  .casino-blackjack-lobby-card-stats strong { font-size: .62rem; }
   .casino-blackjack-table-header {
     align-items: flex-start;
     flex-direction: column;
