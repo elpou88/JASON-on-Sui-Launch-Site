@@ -185,6 +185,23 @@ function decodeBlackjackOutcome(outcome: number) {
   };
 }
 
+type BlackjackComparison = 'loss' | 'push' | 'win' | 'natural';
+
+function compareBlackjackTotals(playerTotal: number, dealerTotal: number): BlackjackComparison {
+  if (playerTotal > 21) return 'loss';
+  if (dealerTotal > 21) return 'win';
+  if (playerTotal === dealerTotal) return 'push';
+  if (playerTotal > dealerTotal) return playerTotal === 21 ? 'natural' : 'win';
+  return 'loss';
+}
+
+function blackjackSettlementLabel(settlement: PlaySettlement) {
+  if (settlement.game !== 'blackjack') return settlement.won ? 'WIN SETTLED' : 'LOSS SETTLED';
+  const { playerTotal, dealerTotal } = decodeBlackjackOutcome(settlement.outcome);
+  const comparison = compareBlackjackTotals(playerTotal, dealerTotal);
+  return comparison === 'push' ? 'PUSH SETTLED' : settlement.won ? 'WIN SETTLED' : 'LOSS SETTLED';
+}
+
 function decodePlinkoOutcome(outcome: number) {
   return {
     risk: Math.floor(outcome / 10),
@@ -577,6 +594,11 @@ function JasonBlackjackTableStage({
     ? Math.min(100, Math.max(0, (deadlineSeconds / 30) * 100))
     : 0;
   const settledSeats = table?.phase === 2 ? occupiedSeats.filter((seat) => seat.status !== 0) : [];
+  const activeRoundSeats = table?.phase === 1 ? occupiedSeats.filter((seat) => seat.status === 0) : [];
+  const resolvedRoundSeats = table?.phase === 1 ? occupiedSeats.filter((seat) => seat.status !== 0) : [];
+  const roundProgress = table?.phase === 1 && occupiedSeats.length
+    ? Math.round((resolvedRoundSeats.length / occupiedSeats.length) * 100)
+    : 0;
   const winningSeats = settledSeats.filter((seat) => seat.result === 1 || seat.result === 3);
   const totalTableStake = occupiedSeats.reduce((total, seat) => total + seat.stake, 0n);
   const totalTablePayout = settledSeats.reduce((total, seat) => total + seat.payout, 0n);
@@ -634,6 +656,21 @@ function JasonBlackjackTableStage({
               <div><strong>Ready, then deal</strong><small>All occupied seats ready up before the host deals.</small></div>
             </div>
           </div>
+          {table?.phase === 1 && <div className="casino-blackjack-round-banner" aria-live="polite">
+            <div className="casino-blackjack-round-banner-copy">
+              <span className="casino-blackjack-round-live mono"><i /> LIVE DEAL FEED</span>
+              <strong>{canAct ? 'Your seat is on deck.' : `${turnPlayerLabel} is making a move.`}</strong>
+              <small>Every card, turn and payout is confirmed by the shared on-chain dealer.</small>
+            </div>
+            <div className="casino-blackjack-round-progress">
+              <div className="casino-blackjack-round-progress-top">
+                <span className="mono">ROUND PROGRESS</span>
+                <strong>{resolvedRoundSeats.length}/{occupiedSeats.length} LOCKED</strong>
+              </div>
+              <div className="casino-blackjack-round-progress-track"><span style={{ width: `${roundProgress}%` }} /></div>
+              <small>{activeRoundSeats.length ? `${activeRoundSeats.length} seat${activeRoundSeats.length === 1 ? '' : 's'} still playing` : 'All hands resolved · dealer will settle next'}</small>
+            </div>
+          </div>}
           <div className="casino-blackjack-lobby-entry">
             <label className="block min-w-0 flex-1">
               <span className="mono text-[8px] text-[#73878b]">SHARED TABLE ID</span>
@@ -662,13 +699,13 @@ function JasonBlackjackTableStage({
           <div className="casino-blackjack-lobby-browser-heading">
             <div>
               <span className="mono text-[8px] text-[#ff2dbd]">FIND A TABLE</span>
-              <h3>Open lobbies near you</h3>
-              <p>These are live on-chain tables with room for more players. Pick one and join with your selected stake.</p>
+               <h3>Open lobbies and live tables</h3>
+               <p>Tables stay listed from lobby creation through the active round. Join open seats before the host deals, or watch a live table until it settles.</p>
             </div>
             <button type="button" className="outline-button px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || lobbiesLoading} onClick={onRefreshLobbies}>{lobbiesLoading ? 'Scanning…' : 'Refresh lobbies'}</button>
           </div>
           {lobbiesError && <p className="mt-3 text-[10px] text-[#ff806b]">{lobbiesError}</p>}
-          {!lobbiesLoading && !lobbiesError && !lobbies.length && <div className="casino-blackjack-lobby-empty"><span className="mono">NO OPEN TABLES FOUND</span><p>Create the first lobby above, or refresh after another wallet opens one.</p></div>}
+           {!lobbiesLoading && !lobbiesError && !lobbies.length && <div className="casino-blackjack-lobby-empty"><span className="mono">NO OPEN OR LIVE TABLES FOUND</span><p>Create the first lobby above, or refresh after another wallet opens one.</p></div>}
           {lobbies.length > 0 && <div className="casino-blackjack-lobby-grid">
             {lobbies.map((lobby) => {
               const openSeats = lobby.seats.filter((seat) => !seat.occupied).length;
@@ -677,20 +714,23 @@ function JasonBlackjackTableStage({
               const selected = lobby.id.toLowerCase() === tableId.toLowerCase();
               const lobbyStake = lobby.seats.find((seat) => seat.occupied)?.stake;
               const isLobbyHost = lobby.host.toLowerCase() === normalizedAccount;
-              return <div key={lobby.id} className={`casino-blackjack-lobby-card ${selected ? 'is-selected' : ''}`}>
+               const lobbyIsLive = lobby.phase === 1;
+               const lobbyStatus = lobbyIsLive ? 'ROUND IN PLAY' : 'OPEN FOR PLAYERS';
+               return <div key={lobby.id} className={`casino-blackjack-lobby-card ${selected ? 'is-selected' : ''} ${lobbyIsLive ? 'is-live' : ''}`}>
                 <div className="casino-blackjack-lobby-card-top">
                   <div className="casino-blackjack-lobby-host"><span className="casino-blackjack-lobby-avatar">{isLobbyHost ? 'YOU' : '♠'}</span><div><span className="mono">HOST</span><strong>{isLobbyHost ? 'Your lobby' : shortenAddress(lobby.host)}</strong></div></div>
-                  <span className="casino-blackjack-lobby-clock mono">{lobbySeconds}s</span>
+                   <span className="casino-blackjack-lobby-clock mono">{lobbyIsLive ? 'LIVE' : `${lobbySeconds}s`}</span>
                 </div>
+                 <div className="casino-blackjack-lobby-availability mono"><i /> {lobbyStatus}</div>
                 <div className="casino-blackjack-lobby-card-stats">
                   <div><strong>{joinedSeats}/6</strong><span>seats filled</span></div>
-                  <div><strong>{openSeats}</strong><span>open seats</span></div>
+                   <div><strong>{lobbyIsLive ? '—' : openSeats}</strong><span>{lobbyIsLive ? 'joining locked' : 'open seats'}</span></div>
                   <div><strong>{lobbyStake ? formatTokenAmount(lobbyStake, assetDecimals, 2) : stake}</strong><span>{assetLabel} / seat</span></div>
                 </div>
                 <span className="casino-blackjack-lobby-id mono">{lobby.id}</span>
                 <div className="casino-blackjack-lobby-card-actions">
                   <button type="button" className="outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={() => onSelectLobby(lobby.id)}>{selected ? 'Table loaded' : 'View table'}</button>
-                  <button type="button" className="lime-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || hasJoined || isLobbyHost} onClick={() => onJoinLobby(lobby.id)}>{isLobbyHost ? 'Your lobby' : hasJoined ? 'Already seated' : 'Join table'}</button>
+                   <button type="button" className={lobbyIsLive ? 'outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]' : 'lime-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]'} disabled={isSubmitting || lobbyIsLive || hasJoined || isLobbyHost} onClick={() => onJoinLobby(lobby.id)}>{lobbyIsLive ? 'In progress' : isLobbyHost ? 'Your lobby' : hasJoined ? 'Already seated' : 'Join table'}</button>
                 </div>
               </div>;
             })}
@@ -737,11 +777,17 @@ function JasonBlackjackTableStage({
             draggable="false"
           />
           <div className="casino-round-table-glow" aria-hidden="true" />
+          {table?.phase === 1 && <div className="casino-round-table-live-core" aria-hidden="true">
+            <span className="mono">ROUND {table.round.toString()} / LIVE TABLE</span>
+            <strong>{canAct ? 'YOUR MOVE' : 'DEALER WATCH'}</strong>
+            <small>{resolvedRoundSeats.length}/{occupiedSeats.length} DECISIONS LOCKED</small>
+          </div>}
           <div className="casino-round-dealer">
             <div className="flex items-center justify-between gap-3">
               <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
               <span className="mono text-[8px] text-[#ffdf5d]">{dealerTotal === undefined ? 'HIDDEN' : `TOTAL ${dealerTotal}`}</span>
             </div>
+            <div className="casino-round-dealer-state mono">{table?.phase === 1 ? 'HOUSE HAND · WAITING FOR PLAYER SEATS' : 'HOUSE HAND'}</div>
             <div className="casino-blackjack-playing-cards mt-2">
               {(dealerVisible || []).map((card, index) => <BlackjackPlayingCard key={`dealer-${card}-${index}`} rank={card} variant="house" />)}
               {table?.phase === 1 && !table.dealerResolved && <BlackjackPlayingCard variant="house" hidden />}
@@ -769,6 +815,7 @@ function JasonBlackjackTableStage({
                         : 'EMPTY'}
                     </span>
                 </div>
+                 {isTurn && <div className={`casino-round-seat-turn-bar mono ${isMine ? 'is-yours' : ''}`}><i /> {isMine ? 'YOUR ACTIVE HAND' : 'ACTIVE TURN'} <span>SEQUENCE {table?.actionSeq.toString()}</span></div>}
                  <div className="casino-blackjack-playing-cards casino-round-seat-cards mt-2 min-h-9">
                    {(seat?.playerCards || []).map((card, cardIndex) => <BlackjackPlayingCard key={`${index}-${card}-${cardIndex}`} rank={card} variant="player" />)}
                   {seat?.occupied && !seat.playerCards.length && <span className="mono text-[8px] text-[#73878b]">WAITING</span>}
@@ -1135,6 +1182,7 @@ export default function JasonCasino() {
   const [jasonTableError, setJasonTableError] = useState<string | null>(null);
   const [jasonTableLoading, setJasonTableLoading] = useState(false);
   const [jasonLobbies, setJasonLobbies] = useState<JasonBlackjackLobbyView[]>([]);
+  const jasonLobbiesRef = useRef<JasonBlackjackLobbyView[]>([]);
   const [jasonLobbiesError, setJasonLobbiesError] = useState<string | null>(null);
   const [jasonLobbiesLoading, setJasonLobbiesLoading] = useState(false);
   const [plinkoRisk, setPlinkoRisk] = useState<PlinkoRisk>('medium');
@@ -1337,6 +1385,7 @@ export default function JasonCasino() {
 
   const refreshJasonBlackjackLobbies = async () => {
     if (!jasonTableV2Enabled || !casinoConfig.network) {
+      jasonLobbiesRef.current = [];
       setJasonLobbies([]);
       setJasonLobbiesError(null);
       return;
@@ -1347,27 +1396,42 @@ export default function JasonCasino() {
       const packageIds = [...new Set(casinoConfig.packageLineage)].filter(Boolean);
       const eventPages = await Promise.all(packageIds.map((packageId) => client.listEvents({
         filter: { eventType: `${packageId}::casino::JasonBlackjackTableV2CreatedEvent` },
-        limit: 20,
+        limit: 50,
         order: 'descending',
       })));
-      const tableIds = [...new Set(eventPages.flatMap((page) => page.events.map((event) => {
+      const discoveredTableIds = eventPages.flatMap((page) => page.events.map((event) => {
         const tableId = eventJson(event)?.table_id;
         return typeof tableId === 'string' ? tableId : '';
-      }).filter(Boolean)))].slice(0, 30);
+      }).filter(Boolean));
+      // Keep already-discovered live tables in the refresh set. A table can
+      // outlive the newest page of CreatedEvents while its round is still in
+      // progress, so dropping it here made the lobby browser look empty to
+      // observers at exactly the moment they needed to see the live table.
+      const tableIds = [...new Set([
+        ...jasonLobbiesRef.current.map((lobby) => lobby.id),
+        ...discoveredTableIds,
+      ])].slice(0, 50);
       const tables = await Promise.all(tableIds.map(async (tableId) => {
         try {
           const response = await client.getObject({ objectId: tableId, include: { json: true } });
           const object = response.object as { type?: string; version?: unknown; json?: Record<string, unknown> | null };
           if (!object.type || !expectedStructType(casinoConfig, 'JasonBlackjackTableV2')(object.type)) return null;
           const table = parseJasonBlackjackTable(tableId, object.version === undefined ? 0n : parseTableUint(object.version, 'object_version'), object.json);
-          return table.phase === 0 && table.lobbyDeadlineMs > BigInt(Date.now()) && table.seats.some((seat) => !seat.occupied) ? table : null;
+           const lobbyStillOpen = table.phase === 0
+             && table.lobbyDeadlineMs > BigInt(Date.now())
+             && table.seats.some((seat) => !seat.occupied);
+           const roundStillPlaying = table.phase === 1;
+           return lobbyStillOpen || roundStillPlaying ? table : null;
         } catch {
           return null;
         }
       }));
-      setJasonLobbies(tables.filter((table): table is JasonBlackjackLobbyView => table !== null));
+       const nextLobbies = tables.filter((table): table is JasonBlackjackLobbyView => table !== null);
+       jasonLobbiesRef.current = nextLobbies;
+       setJasonLobbies(nextLobbies);
       setJasonLobbiesError(null);
     } catch (error) {
+      jasonLobbiesRef.current = [];
       setJasonLobbies([]);
       setJasonLobbiesError(formatError(error));
     } finally {
@@ -1506,8 +1570,10 @@ export default function JasonCasino() {
       const events = confirmedTransaction.events || [];
       const actionEvent = events.find((event) => event.eventType.endsWith('::BlackjackActionEvent'));
       const settlementEvent = events.find((event) => event.eventType.endsWith('::BlackjackSettledEvent'));
+       const settlementCardsEvent = events.find((event) => event.eventType.endsWith('::BlackjackSettlementCardsEvent'));
       const actionData = actionEvent ? eventJson(actionEvent) : null;
       const settlementData = settlementEvent ? eventJson(settlementEvent) : null;
+       const settlementCardsData = settlementCardsEvent ? eventJson(settlementCardsEvent) : null;
        const actionSessionId = actionData?.session_id ? String(actionData.session_id) : '';
        const settlementSessionId = settlementData?.session_id ? String(settlementData.session_id) : '';
        if ((actionData && actionSessionId.toLowerCase() !== blackjackSession.id.toLowerCase())
@@ -1541,8 +1607,26 @@ export default function JasonCasino() {
           throw new Error(`Transaction ${digest} returned a malformed Blackjack settlement.`);
         }
         const won = resultCode === 1 || resultCode === 3;
+         let settledPlayerCards = blackjackSession.playerCards;
+         let settledDealerCards = blackjackSession.dealerCards;
+         if (settlementCardsData) {
+           const cardsSessionId = settlementCardsData.session_id ? String(settlementCardsData.session_id) : '';
+           if (cardsSessionId.toLowerCase() !== blackjackSession.id.toLowerCase()) {
+             throw new Error(`Transaction ${digest} returned Blackjack cards for a different session.`);
+           }
+           settledPlayerCards = parseCardVector(settlementCardsData.player_cards);
+           settledDealerCards = parseCardVector(settlementCardsData.dealer_cards);
+           if (
+             blackjackHandTotal(settledPlayerCards) !== playerTotal
+             || blackjackHandTotal(settledDealerCards) !== dealerTotal
+           ) {
+             throw new Error(`Transaction ${digest} returned Blackjack cards that do not match its settlement totals.`);
+           }
+         }
         const settledSession = {
           ...blackjackSession,
+           playerCards: settledPlayerCards,
+           dealerCards: settledDealerCards,
           playerTotal,
           dealerTotal,
           status: resultCode === 4 ? 2 : 1,
@@ -2081,7 +2165,7 @@ export default function JasonCasino() {
       const won = playData?.won === true || playData?.won === 'true';
       const blackjackResult = Number.isInteger(parsedOutcome) ? decodeBlackjackOutcome(parsedOutcome) : null;
       const plinkoResult = Number.isInteger(parsedOutcome) ? decodePlinkoOutcome(parsedOutcome) : null;
-      const outcomeInRange = activeGame === 'jackpot'
+       const outcomeInRange = activeGame === 'jackpot'
          ? parsedOutcome >= 0 && parsedOutcome <= 999
          : activeGame === 'wheel'
            ? parsedOutcome >= 0 && parsedOutcome <= 11
@@ -2090,13 +2174,21 @@ export default function JasonCasino() {
              : activeGame === 'blackjack'
                ? blackjackResult !== null
                  && blackjackResult.playerTotal >= 2 && blackjackResult.playerTotal <= 21
-                 && blackjackResult.dealerTotal >= 2 && blackjackResult.dealerTotal <= 21
+                  && blackjackResult.dealerTotal >= 2 && blackjackResult.dealerTotal <= 31
                : plinkoResult !== null
                && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
                && plinkoResult.bin >= 0 && plinkoResult.bin <= 8;
       const wheelOutcomeIsWinningSlot = activeGame !== 'wheel'
         || wheelSegments[parsedOutcome]?.multiplier !== '—';
-      if (
+       const blackjackComparison = activeGame === 'blackjack' && blackjackResult
+         ? compareBlackjackTotals(blackjackResult.playerTotal, blackjackResult.dealerTotal)
+         : null;
+       const settlementFlagsMatch = activeGame === 'blackjack' && blackjackComparison
+         ? parsedPayout !== null
+           && won === (blackjackComparison === 'win' || blackjackComparison === 'natural')
+           && (blackjackComparison === 'push' ? parsedPayout === requestedStake : blackjackComparison === 'loss' ? parsedPayout === 0n : parsedPayout > 0n)
+         : parsedPayout !== null && won === (parsedPayout > 0n);
+       if (
         eventGame !== gameCode(activeGame)
         || !Number.isInteger(parsedOutcome)
         || !outcomeInRange
@@ -2104,7 +2196,7 @@ export default function JasonCasino() {
         || parsedStake !== requestedStake
         || parsedPayout === null
         || (playData?.won !== true && playData?.won !== false && playData?.won !== 'true' && playData?.won !== 'false')
-        || won !== (parsedPayout > 0n)
+         || !settlementFlagsMatch
         || (activeGame === 'wheel' && won !== wheelOutcomeIsWinningSlot)
       ) {
         if (activeGame === 'wheel' && Number.isInteger(parsedOutcome) && outcomeInRange && parsedPayout !== null && parsedPayout > 0n && !wheelOutcomeIsWinningSlot) {
@@ -2186,8 +2278,10 @@ export default function JasonCasino() {
            ? `${wheelResultLabel}; this was a House segment, so no payout was sent.`
            : activeGame === 'dice'
              ? `Dice rolled ${parsedOutcome}, which did not meet the selected line, so no payout was sent.`
-              : activeGame === 'blackjack'
-                ? `Blackjack settled with player ${blackjackResult?.playerTotal} against dealer ${blackjackResult?.dealerTotal}; no payout was sent.`
+               : activeGame === 'blackjack'
+                 ? blackjackComparison === 'push'
+                   ? `Blackjack push: player and dealer both finished on ${blackjackResult?.playerTotal}; the stake was returned.`
+                   : `Blackjack settled with player ${blackjackResult?.playerTotal} against dealer ${blackjackResult?.dealerTotal}; no payout was sent.`
                 : `Plinko confirmed in the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane at bin ${plinkoResult?.bin}; no payout was sent.`;
        const gameResultLabel = activeGame === 'blackjack'
            ? `Blackjack settled with player ${blackjackResult?.playerTotal} against dealer ${blackjackResult?.dealerTotal}. `
@@ -2357,7 +2451,7 @@ export default function JasonCasino() {
                <p className="casino-notice mt-4 min-h-[58px] text-xs leading-relaxed text-[#ddff3f]" role="status">{notice}</p>
                {lastSettlement && <div className="border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-3" data-testid="status-casino-settlement">
                  <div className="flex items-center justify-between gap-3">
-                    <span className={`mono text-[9px] ${lastSettlement.won ? 'text-[#ddff3f]' : 'text-[#ffdf5d]'}`}>{lastSettlement.won ? 'WIN SETTLED' : 'LOSS SETTLED'}</span>
+                  <span className={`mono text-[9px] ${lastSettlement.won ? 'text-[#ddff3f]' : 'text-[#ffdf5d]'}`}>{blackjackSettlementLabel(lastSettlement)}</span>
                    <span className="mono text-[8px] text-[#73878b]">{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'}</span>
                  </div>
                  <div className="mt-3 grid grid-cols-1 gap-3 text-[10px] sm:grid-cols-2">

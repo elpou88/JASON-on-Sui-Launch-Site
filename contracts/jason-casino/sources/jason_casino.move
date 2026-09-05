@@ -236,6 +236,16 @@ public struct BlackjackSettledEvent has copy, drop {
     round: u64,
 }
 
+/// The session object is consumed on settlement, so publish the complete
+/// resolved hand separately for clients that need to render the exact cards
+/// that produced the confirmed totals.
+public struct BlackjackSettlementCardsEvent has copy, drop {
+    session_id: object::ID,
+    player: address,
+    player_cards: vector<u8>,
+    dealer_cards: vector<u8>,
+}
+
 public struct JasonBlackjackTableCreatedEvent has copy, drop {
     table_id: object::ID,
     host: address,
@@ -1027,6 +1037,12 @@ public entry fun forfeit_jason_blackjack(
         payout: 0,
         fee: 0,
         round: house.round,
+    });
+    event::emit(BlackjackSettlementCardsEvent {
+        session_id,
+        player,
+        player_cards,
+        dealer_cards,
     });
 }
 
@@ -2310,8 +2326,8 @@ fun settle_blackjack_sui(
         player,
         stake,
         wager,
-        player_cards: _,
-        dealer_cards: _,
+        player_cards,
+        dealer_cards,
         status: _,
     } = session;
     let session_id = object::uid_to_inner(&id);
@@ -2347,6 +2363,12 @@ fun settle_blackjack_sui(
         payout,
         fee,
         round: house.round,
+    });
+    event::emit(BlackjackSettlementCardsEvent {
+        session_id,
+        player,
+        player_cards,
+        dealer_cards,
     });
     event::emit(RevenueEvent {
         player,
@@ -2370,8 +2392,8 @@ fun forfeit_blackjack_sui(
         player,
         stake,
         wager,
-        player_cards: _,
-        dealer_cards: _,
+        player_cards,
+        dealer_cards,
         status: _,
     } = session;
     let session_id = object::uid_to_inner(&id);
@@ -2389,6 +2411,12 @@ fun forfeit_blackjack_sui(
         fee: 0,
         round: house.round,
     });
+    event::emit(BlackjackSettlementCardsEvent {
+        session_id,
+        player,
+        player_cards,
+        dealer_cards,
+    });
 }
 
 fun settle_blackjack_jason(
@@ -2405,8 +2433,8 @@ fun settle_blackjack_jason(
         player,
         stake,
         wager,
-        player_cards: _,
-        dealer_cards: _,
+        player_cards,
+        dealer_cards,
         status: _,
     } = session;
     let session_id = object::uid_to_inner(&id);
@@ -2442,6 +2470,12 @@ fun settle_blackjack_jason(
         payout,
         fee,
         round: house.round,
+    });
+    event::emit(BlackjackSettlementCardsEvent {
+        session_id,
+        player,
+        player_cards,
+        dealer_cards,
     });
     event::emit(RevenueEvent {
         player,
@@ -2562,8 +2596,11 @@ fun resolve_blackjack(generator: &mut RandomGenerator): (u64, bool, u64) {
     let player_total = blackjack_total(player_first, player_second);
     let dealer_total = blackjack_total(dealer_first, dealer_second);
     let player_natural = player_total == 21;
-    let won = player_total <= 21 && (player_total > dealer_total || dealer_total > 21);
-    let payout = if (won) {
+    let push = player_total == dealer_total && player_total <= 21;
+    let won = player_total <= 21 && !push && (player_total > dealer_total || dealer_total > 21);
+    let payout = if (push) {
+        100
+    } else if (won) {
         if (player_natural) { 250 } else { 200 }
     } else {
         0
