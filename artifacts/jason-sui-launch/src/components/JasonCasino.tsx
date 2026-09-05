@@ -198,6 +198,14 @@ function playingCardLabel(rank: number) {
   return String(rank);
 }
 
+function blackjackTableResult(result: number) {
+  if (result === 3) return { label: 'NATURAL WIN', tone: 'winner' as const, payoutLabel: 'BLACKJACK' };
+  if (result === 1) return { label: 'WINNER', tone: 'winner' as const, payoutLabel: 'PAID' };
+  if (result === 2) return { label: 'PUSH', tone: 'push' as const, payoutLabel: 'STAKE RETURNED' };
+  if (result === 4) return { label: 'FORFEIT', tone: 'loss' as const, payoutLabel: 'NO PAYOUT' };
+  return { label: 'NO PAYOUT', tone: 'loss' as const, payoutLabel: 'NO PAYOUT' };
+}
+
 function parseCardVector(value: unknown) {
   let cards: unknown[];
   if (Array.isArray(value)) {
@@ -407,6 +415,7 @@ function JasonBlackjackTableStage({
   accountAddress,
   stake,
   assetDecimals,
+  assetLabel,
   isSubmitting,
   onTableIdChange,
   onCreateTable,
@@ -431,6 +440,7 @@ function JasonBlackjackTableStage({
   accountAddress?: string;
   stake: string;
   assetDecimals: number;
+  assetLabel: string;
   isSubmitting: boolean;
   onTableIdChange: (value: string) => void;
   onCreateTable: () => void;
@@ -501,6 +511,17 @@ function JasonBlackjackTableStage({
     : table?.phase === 1
       ? 'strict turn order · 30s action deadline · anyone can timeout an expired turn'
       : 'round settled on-chain · host can open a fresh rematch lobby';
+  const deadlineSeconds = table?.phase === 0
+    ? Math.max(0, Math.ceil(Number(table.lobbyDeadlineMs - nowMs) / 1000))
+    : table?.phase === 1
+      ? Math.max(0, Math.ceil(Number(table.turnDeadlineMs - nowMs) / 1000))
+      : null;
+  const deadlineTitle = table?.phase === 0 ? 'LOBBY CLOSES IN' : table?.phase === 1 ? 'TURN CLOCK' : 'TABLE STATUS';
+  const settledSeats = table?.phase === 2 ? occupiedSeats.filter((seat) => seat.status !== 0) : [];
+  const winningSeats = settledSeats.filter((seat) => seat.result === 1 || seat.result === 3);
+  const totalTableStake = occupiedSeats.reduce((total, seat) => total + seat.stake, 0n);
+  const totalTablePayout = settledSeats.reduce((total, seat) => total + seat.payout, 0n);
+  const totalTableFee = settledSeats.reduce((total, seat) => total + seat.fee, 0n);
   const copyTableId = async () => {
     if (!tableId) return;
     try {
@@ -519,6 +540,18 @@ function JasonBlackjackTableStage({
         <div className="casino-blackjack-table-header">
             <span className="mono text-[9px] text-[#ff2dbd]">V2 / SIX-SEAT JASON TABLE / SHARED DEALER</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{phaseLabel}</span>
+        </div>
+        <div className={`casino-blackjack-live-strip ${lobbyExpired || turnExpired ? 'is-expired' : table?.phase === 1 ? 'is-live' : ''}`}>
+          <div className="casino-blackjack-live-status">
+            <span className="mono">TABLE STATUS</span>
+            <strong>{phaseLabel}</strong>
+            <small>ROUND {table?.round.toString() || '—'} / ACTION SEQ {table?.actionSeq.toString() || '—'}</small>
+          </div>
+          <div className="casino-blackjack-countdown">
+            <span className="mono">{deadlineTitle}</span>
+            <strong>{deadlineSeconds === null ? '—' : `${deadlineSeconds}s`}</strong>
+            <small>{table?.phase === 1 && table.turnSeat !== 255 ? `SEAT ${table.turnSeat + 1} HAS PRIORITY` : table?.phase === 0 ? 'OPEN SEATS ACCEPTING WAGERS' : 'PAYOUTS CONFIRMED ON-CHAIN'}</small>
+          </div>
         </div>
         <div className="mt-5 grid gap-3 border border-white/10 bg-[#050817]/80 p-4 sm:grid-cols-[1fr_auto]">
           <label className="block">
@@ -570,10 +603,15 @@ function JasonBlackjackTableStage({
              })}
            </div>}
          </div>
-         <div className="casino-blackjack-v2-settings mono mt-3 grid gap-2 border border-[#67c7ff]/20 bg-[#67c7ff]/[.035] p-3 text-[8px] text-[#9eadaf] sm:grid-cols-[1fr_auto]">
-           <span><strong className="text-[#67c7ff]">V2 TABLE RULES</strong> / {tableSettings}</span>
-           <span className="text-[#ffdf5d]">{deadlineLabel}</span>
+          <div className="casino-blackjack-v2-settings mono mt-3 grid gap-2 border border-[#67c7ff]/20 bg-[#67c7ff]/[.035] p-3 text-[8px] text-[#9eadaf] sm:grid-cols-[1fr_auto]">
+            <span><strong className="text-[#67c7ff]">V2 TABLE RULES</strong> / {tableSettings}</span>
+            <span className="text-[#ffdf5d]">{deadlineLabel}</span>
          </div>
+          <div className="casino-blackjack-money-strip">
+            <div><span className="mono">STAKE / SEAT</span><strong>{stake} <small>{assetLabel}</small></strong><em>{occupiedSeats.length}/6 seats funded</em></div>
+            <div><span className="mono">TABLE BANK</span><strong>{formatTokenAmount(totalTableStake, assetDecimals, 2)} <small>{assetLabel}</small></strong><em>held by shared table</em></div>
+            <div className={table?.phase === 2 ? 'is-settled' : ''}><span className="mono">{table?.phase === 2 ? 'TOTAL PAID' : 'ROUND LEDGER'}</span><strong>{table?.phase === 2 ? formatTokenAmount(totalTablePayout, assetDecimals, 2) : 'LIVE'} <small>{table?.phase === 2 ? assetLabel : ''}</small></strong><em>{table?.phase === 2 ? `${winningSeats.length} winning seat${winningSeats.length === 1 ? '' : 's'} · fee ${formatTokenAmount(totalTableFee, assetDecimals, 2)}` : 'on-chain settlement pending'}</em></div>
+          </div>
 
         <div className="casino-round-table mt-5" aria-label="Round multiplayer Blackjack table" aria-live="polite">
           <img
@@ -600,18 +638,19 @@ function JasonBlackjackTableStage({
             const isMine = Boolean(seat?.occupied && seat.player.toLowerCase() === normalizedAccount);
             const isActive = Boolean(seat?.occupied && seat.status === 0);
             const isTurn = Boolean(table?.phase === 1 && table.turnSeat === index);
+            const resultMeta = seat?.occupied && table?.phase === 2 ? blackjackTableResult(seat.result) : null;
             return (
-              <div key={index} className={`casino-round-seat casino-round-seat-${index} ${isMine ? 'is-mine' : ''} ${isTurn ? 'is-turn' : ''} ${seat?.occupied ? '' : 'is-empty'}`}>
+              <div key={index} className={`casino-round-seat casino-round-seat-${index} ${isMine ? 'is-mine' : ''} ${isTurn ? 'is-turn' : ''} ${resultMeta ? `is-result-${resultMeta.tone}` : ''} ${seat?.occupied ? '' : 'is-empty'}`}>
                 <div className="casino-round-seat-top flex items-start justify-between gap-2">
                   <div>
                     <span className="mono text-[8px] text-[#73878b]">SEAT {index + 1} / {seat?.occupied ? isMine ? 'YOUR WALLET' : 'PLAYER' : 'OPEN'}</span>
                     <strong className="mt-1 block text-xs text-[#f7f8ff]">{seat?.occupied ? shortenAddress(seat.player) : 'Open seat'}</strong>
                   </div>
-                    <span className="casino-round-seat-status mono text-[8px]">
+                    <span className={`casino-round-seat-status mono text-[8px] ${resultMeta ? `casino-seat-status-${resultMeta.tone}` : ''}`}>
                       {seat?.occupied
                         ? table?.phase === 0
                           ? seat.ready ? 'READY' : 'NOT READY'
-                          : seat.timedOut ? 'TIMED OUT' : seat.status === 0 ? 'ACTIVE' : 'SETTLED'
+                          : resultMeta?.label || (seat.timedOut ? 'TIMED OUT' : seat.status === 0 ? 'ACTIVE' : 'SETTLED')
                         : 'EMPTY'}
                     </span>
                 </div>
@@ -623,8 +662,8 @@ function JasonBlackjackTableStage({
                      : !seat?.occupied && <span className="casino-seat-placeholder" aria-hidden="true">+</span>}
                 </div>
                 <div className="mt-2 flex items-end justify-between gap-2">
-                  <span className="mono text-[8px] text-[#67c7ff]">{seat?.occupied ? `${seat.playerCards.length ? blackjackHandTotal(seat.playerCards) : '—'} · ${formatTokenAmount(seat.stake, assetDecimals, 2)} JASON` : '—'}</span>
-                  {seat?.occupied && seat.status !== 0 && <span className="mono text-[8px] text-[#ffdf5d]">{seat.result === 1 || seat.result === 3 ? `PAID ${formatTokenAmount(seat.payout, assetDecimals, 2)}` : seat.result === 2 ? 'PUSH' : 'NO PAYOUT'}</span>}
+                  <span className="mono text-[8px] text-[#67c7ff]">{seat?.occupied ? `${seat.playerCards.length ? blackjackHandTotal(seat.playerCards) : '—'} · ${formatTokenAmount(seat.stake, assetDecimals, 2)} ${assetLabel}` : '—'}</span>
+                  {seat?.occupied && seat.status !== 0 && resultMeta && <span className={`casino-round-seat-payout mono ${resultMeta.tone}`}><strong>{resultMeta.payoutLabel}</strong><span>{formatTokenAmount(seat.payout, assetDecimals, 2)} {assetLabel}</span><small>NET {formatSignedTokenAmount(seat.payout - seat.stake, assetDecimals, 2)}</small></span>}
                 </div>
                   {isMine && table?.phase === 0 && <div className="casino-round-turn mono">{mySeatView?.ready ? 'READY TO DEAL' : 'MARK READY TO DEAL'}</div>}
                   {isMine && isActive && table?.phase === 1 && <div className={`casino-round-turn mono ${canAct ? 'is-actionable' : ''}`}>{canAct ? 'YOUR TURN · ACTION SEQUENCE PROTECTED' : table?.turnSeat === index ? 'TURN EXPIRED · TIMEOUT AVAILABLE' : 'WAITING FOR TURN'}</div>}
@@ -640,7 +679,7 @@ function JasonBlackjackTableStage({
 
         <div className="casino-round-table-controls mt-4">
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-             {!hasJoined && table?.phase === 0 && !lobbyExpired && <button type="button" className="lime-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onJoin}>Join with {stake} JASON</button>}
+             {!hasJoined && table?.phase === 0 && !lobbyExpired && <button type="button" className="lime-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onJoin}>Join with {stake} {assetLabel}</button>}
              {hasJoined && table?.phase === 0 && !lobbyExpired && <button type="button" className={mySeatView?.ready ? 'outline-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]' : 'lime-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]'} disabled={isSubmitting} onClick={() => onReady(!mySeatView?.ready)}>{mySeatView?.ready ? 'Unready' : 'Ready'}</button>}
              {canStart && <button type="button" className="outline-button px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onStart}>Deal ready seats</button>}
              {table?.phase === 1 && turnExpired && <button type="button" className="border border-[#ff806b]/50 px-4 py-3 text-[9px] font-bold uppercase tracking-[.12em] text-[#ff806b]" disabled={isSubmitting} onClick={onExpire}>Timeout turn</button>}
@@ -657,6 +696,24 @@ function JasonBlackjackTableStage({
             <span>{deadlineLabel}</span>
           </div>}
         </div>
+         {table?.phase === 2 && <div className="casino-blackjack-settlement-card">
+           <div className="casino-blackjack-settlement-header">
+             <div><span className="mono">CONFIRMED ROUND PAYOUTS</span><strong>{winningSeats.length ? `${winningSeats.length} WINNING SEAT${winningSeats.length === 1 ? '' : 'S'}` : 'HOUSE HOLDS THE ROUND'}</strong></div>
+             <span className="casino-settlement-stamp mono">MOVE / VERIFIED</span>
+           </div>
+           <div className="casino-blackjack-settlement-grid">
+             {settledSeats.map((seat, index) => {
+               const resultMeta = blackjackTableResult(seat.result);
+               return <div className={`casino-blackjack-settlement-row ${resultMeta.tone}`} key={`${seat.player}-${index}`}>
+                 <span className="casino-blackjack-settlement-player"><strong>SEAT {table.seats.findIndex((candidate) => candidate.player === seat.player) + 1}</strong>{shortenAddress(seat.player)}</span>
+                 <span className="mono">{resultMeta.label}</span>
+                 <strong>{formatTokenAmount(seat.payout, assetDecimals, 2)} {assetLabel}</strong>
+                 <small>NET {formatSignedTokenAmount(seat.payout - seat.stake, assetDecimals, 2)}</small>
+               </div>;
+             })}
+           </div>
+           <p className="mono casino-blackjack-settlement-note">Gross returns are read from each settled seat. The separate 2.5% fee is included in the table ledger above.</p>
+         </div>}
       </div>
       <p className="mono casino-special-caption">
          V2 enforces readiness, strict turn order, sequence-conflict protection, deadlines, permissionless timeouts, lobby refunds, and rematches on-chain.
@@ -696,6 +753,11 @@ function PlinkoStage({
   const confirmedBinAmount = settlement && outcome !== null
     ? formatTokenAmount(settlement.payout, assetDecimals, 6)
     : null;
+  const boardArtwork = risk === 'low'
+    ? 'plinko-low-risk-art.png'
+    : risk === 'medium'
+      ? 'plinko-medium-risk-art.png'
+      : 'plinko-board-art.png';
 
   return (
     <div className="casino-special-console casino-plinko-console">
@@ -707,8 +769,8 @@ function PlinkoStage({
         <div className="casino-plinko-board" aria-label={outcome === null ? 'Plinko board awaiting a drop' : `Plinko ball landed in bin ${outcome}`}>
         <img
           className="casino-plinko-board-art"
-          src={`${import.meta.env.BASE_URL}plinko-board-art.png`}
-          alt="Vice City Plinko board with live payout bins"
+            src={`${import.meta.env.BASE_URL}${boardArtwork}`}
+            alt={`${plinkoRiskLabels[risk]} risk Vice City Plinko board with live payout bins`}
           draggable="false"
         />
          <div className="casino-plinko-payout-strip" aria-label={`${plinkoRiskLabels[risk]} lane payout multipliers`}>
@@ -2095,6 +2157,7 @@ export default function JasonCasino() {
                     accountAddress={account?.address}
                     stake={stake}
                     assetDecimals={assetDecimals}
+                    assetLabel={assetLabel}
                     isSubmitting={isSubmitting || jasonTableLoading}
                     onTableIdChange={setJasonTableId}
                     onCreateTable={() => void submitJasonTableAction('create')}
