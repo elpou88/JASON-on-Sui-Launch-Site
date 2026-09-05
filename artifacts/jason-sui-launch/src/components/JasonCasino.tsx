@@ -128,6 +128,13 @@ const gameOptions: Array<{ id: GameId; label: string; kicker: string; descriptio
   { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Deal one complete hand with secure Sui randomness and verify the player and dealer totals on-chain.', icon: Spade },
   { id: 'plinko', label: 'Plinko', kicker: '05 / risk board', description: 'Choose a volatility lane, release the ball, and verify the landing bin on-chain.', icon: CircleDot },
 ];
+const gameArtwork: Record<GameId, string> = {
+  jackpot: 'jackpot-jason-art.png',
+  wheel: 'roulette-wheel-art.png',
+  dice: 'dice-run-art.png',
+  blackjack: 'jason-blackjack-table.png',
+  plinko: 'plinko-medium-risk-art.png',
+};
 const wheelSegments = [
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
   { label: 'HOUSE', multiplier: '—', color: '#222848' },
@@ -2451,6 +2458,11 @@ export default function JasonCasino() {
             <span className="grid h-10 w-10 place-items-center border border-[#ff2dbd] text-[#ff2dbd]"><ArrowLeft size={18} /></span>
             <span><span className="mono block text-[8px] text-[#67c7ff]">Jason Labs / Sui on-chain</span><span className="display text-3xl tracking-wide">$JASON CASINO</span></span>
           </a>
+           <nav className="casino-top-nav" aria-label="Casino sections">
+             <a href="#tables">Games</a>
+             <a href="#leaderboard">Leaderboard</a>
+             <a href="#jason-blackjack-lobby">Live tables</a>
+           </nav>
           <div className="relative flex items-center gap-3">
              <span className="hidden text-right sm:block"><span className="mono block text-[8px] text-[#73878b]">Wallet / {casinoConfig.network || 'disabled'}</span><span className="text-xs text-[#d8daeb]" title={account?.address}>{walletLabel}</span></span>
              {account ? <button type="button" onClick={() => void changeWallet()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change wallet</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-connect"><WalletCards size={14} /> Connect Sui</button>}
@@ -2488,7 +2500,7 @@ export default function JasonCasino() {
         <div className="section-wrap">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="mono text-[10px] text-[#ff2dbd]">Choose your run</p><h2 className="display mt-3 text-6xl leading-[.8] text-[#f7f8ff] sm:text-8xl">PLAY<br /><span className="text-[#67c7ff]">THE TABLE.</span></h2></div><p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Payouts, game rules, live limits, and secure randomness live in the published Move package—not in this React surface.</p></div>
              <div className="casino-asset-toggle mt-8 flex flex-wrap items-center gap-2 border border-white/10 bg-[#050817] p-2"><span className="mono px-3 text-[9px] text-[#73878b]">WAGER ASSET</span>{(['sui', ...(casinoConfig.jasonEnabled ? ['jason'] : [])] as WagerAsset[]).map((option) => <button key={option} type="button" disabled={isSubmitting} onClick={() => { setAsset(option); setStake(option === 'jason' ? '1' : '0.01'); setWagerConfirmed(false); setNotice(`${option === 'jason' ? 'JASON' : 'SUI'} House selected. Review the live limits before signing.`); }} className={`border px-4 py-2 text-[10px] font-bold uppercase tracking-[.12em] ${asset === option ? 'border-[#ff2dbd] bg-[#ff2dbd]/10 text-[#f7f8ff]' : 'border-white/10 text-[#9eadaf]'}`}>{option === 'jason' ? 'JASON / 6 decimals' : 'SUI / PAUSED'}</button>)}</div>
-             <div className="casino-game-grid mt-5 grid gap-3 md:grid-cols-3">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button text-left ${active ? 'casino-game-button-active' : ''}`} data-testid={`button-casino-game-${game.id}`}><div className="flex items-start justify-between gap-4"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={20} /></div><span className="mono mt-10 block text-[9px]">{game.kicker}</span><h3 className="display mt-2 text-4xl leading-none">{game.label}</h3><p className="mt-4 text-sm leading-relaxed text-[#9eadaf]">{game.description}</p><span className="mono mt-6 block text-[8px]">{active ? 'Table selected' : 'Open table'} {active && <Check size={12} className="ml-1 inline" />}</span></button>; })}</div>
+              <div className="casino-game-grid mt-5 grid gap-3 md:grid-cols-3">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button casino-game-button-${game.id} text-left ${active ? 'casino-game-button-active' : ''}`} data-testid={`button-casino-game-${game.id}`}><div className="casino-game-art"><img src={`${import.meta.env.BASE_URL}${gameArtwork[game.id]}`} alt="" aria-hidden="true" draggable="false" /><span className="casino-game-art-shade" /></div><div className="casino-game-card-top"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={18} /></div><span className="casino-game-kicker mono">{game.kicker}</span><h3 className="display">{game.label}</h3><p>{game.description}</p><span className="casino-game-card-status mono">{active ? 'Table selected' : 'Open table'} {active && <Check size={12} className="ml-1 inline" />}</span></button>; })}</div>
 
           <div className="casino-console mt-6 grid gap-8 border border-[#67c7ff]/30 p-5 sm:p-8 lg:grid-cols-[1.1fr_.9fr]">
              <div><div className="flex items-center justify-between gap-4 border-b border-white/10 pb-5"><div><span className="mono text-[9px] text-[#67c7ff]">{activeOption.kicker}</span><h3 className="display mt-2 text-5xl text-[#f7f8ff]">{activeOption.label}</h3></div><span className="casino-live-dot mono text-[8px] text-[#ffdf5d]"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ffdf5d]" /> {activeHousePaused ? 'PAUSED' : 'ON-CHAIN'}</span></div>
@@ -2564,7 +2576,7 @@ export default function JasonCasino() {
             </aside>
           </div>
 
-          <div className="casino-leaderboard mt-6 border border-[#ff2dbd]/25 bg-[#050817]/80 p-5 sm:p-7" data-testid="casino-leaderboard">
+           <div id="leaderboard" className="casino-leaderboard mt-6 border border-[#ff2dbd]/25 bg-[#050817]/80 p-5 sm:p-7" data-testid="casino-leaderboard">
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
               <div>
                 <span className="mono text-[9px] text-[#ff2dbd]">ALL THREE GAMES / {assetLabel}</span>
