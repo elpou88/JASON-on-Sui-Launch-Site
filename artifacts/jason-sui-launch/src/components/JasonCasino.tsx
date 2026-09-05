@@ -518,6 +518,16 @@ function JasonBlackjackTableStage({
       ? Math.max(0, Math.ceil(Number(table.turnDeadlineMs - nowMs) / 1000))
       : null;
   const deadlineTitle = table?.phase === 0 ? 'LOBBY CLOSES IN' : table?.phase === 1 ? 'TURN CLOCK' : 'TABLE STATUS';
+  const turnSeatView = table?.phase === 1 && table.turnSeat !== 255 ? table.seats[table.turnSeat] : undefined;
+  const turnPlayerLabel = table?.turnSeat === mySeat
+    ? 'YOUR WALLET'
+    : turnSeatView?.occupied
+      ? shortenAddress(turnSeatView.player)
+      : 'NEXT PLAYER';
+  const actionSeatIndex = mySeat ?? -1;
+  const turnClockPercent = table?.phase === 1 && deadlineSeconds !== null
+    ? Math.min(100, Math.max(0, (deadlineSeconds / 30) * 100))
+    : 0;
   const settledSeats = table?.phase === 2 ? occupiedSeats.filter((seat) => seat.status !== 0) : [];
   const winningSeats = settledSeats.filter((seat) => seat.result === 1 || seat.result === 3);
   const totalTableStake = occupiedSeats.reduce((total, seat) => total + seat.stake, 0n);
@@ -648,6 +658,28 @@ function JasonBlackjackTableStage({
             <div className={table?.phase === 2 ? 'is-settled' : ''}><span className="mono">{table?.phase === 2 ? 'TOTAL PAID' : 'ROUND LEDGER'}</span><strong>{table?.phase === 2 ? formatTokenAmount(totalTablePayout, assetDecimals, 2) : 'LIVE'} <small>{table?.phase === 2 ? assetLabel : ''}</small></strong><em>{table?.phase === 2 ? `${winningSeats.length} winning seat${winningSeats.length === 1 ? '' : 's'} · fee ${formatTokenAmount(totalTableFee, assetDecimals, 2)}` : 'on-chain settlement pending'}</em></div>
           </div>
 
+        {table?.phase === 1 && <div className={`casino-blackjack-turn-dock ${canAct ? 'is-your-turn' : turnExpired ? 'is-expired' : 'is-waiting'}`} aria-live="polite">
+          <div className="casino-blackjack-turn-copy">
+            <div className="casino-blackjack-turn-kicker mono">
+              <span className="casino-blackjack-turn-pulse" aria-hidden="true" />
+              {canAct ? 'YOUR TURN' : turnExpired ? 'TURN EXPIRED' : 'TABLE IN PLAY'}
+            </div>
+            <strong>{canAct ? 'Choose your next move' : `Waiting for ${turnPlayerLabel}`}</strong>
+            <span>{canAct ? 'Only your wallet can sign this seat action.' : 'Hit and Stand unlock automatically when the turn reaches your seat.'}</span>
+          </div>
+          <div className="casino-blackjack-turn-clock" style={{ '--turn-clock-progress': `${turnClockPercent}%` } as CSSProperties}>
+            <strong>{turnExpired ? '00' : String(deadlineSeconds ?? 0).padStart(2, '0')}</strong>
+            <span className="mono">SEC</span>
+          </div>
+          {canAct && <div className="casino-blackjack-turn-actions">
+            <button type="button" className="casino-blackjack-action-hit" disabled={isSubmitting} onClick={() => onAction(actionSeatIndex, 'hit')}><span>HIT</span><small>take a card</small></button>
+            <button type="button" className="casino-blackjack-action-stand" disabled={isSubmitting} onClick={() => onAction(actionSeatIndex, 'stand')}><span>STAND</span><small>lock your hand</small></button>
+            <button type="button" className="casino-blackjack-action-fold" disabled={isSubmitting} onClick={() => onAction(actionSeatIndex, 'forfeit')}><span>FOLD</span><small>forfeit seat</small></button>
+          </div>}
+          {!canAct && !turnExpired && <div className="casino-blackjack-turn-locked mono"><ShieldAlert size={14} /> ACTIONS LOCKED</div>}
+          {turnExpired && <div className="casino-blackjack-turn-locked is-expired mono"><Zap size={14} /> ANY PLAYER CAN TIMEOUT</div>}
+        </div>}
+
         <div className="casino-round-table mt-5" aria-label="Round multiplayer Blackjack table" aria-live="polite">
           <img
             className="casino-round-table-art"
@@ -702,11 +734,6 @@ function JasonBlackjackTableStage({
                 </div>
                   {isMine && table?.phase === 0 && <div className="casino-round-turn mono">{mySeatView?.ready ? 'READY TO DEAL' : 'MARK READY TO DEAL'}</div>}
                   {isMine && isActive && table?.phase === 1 && <div className={`casino-round-turn mono ${canAct ? 'is-actionable' : ''}`}>{canAct ? 'YOUR TURN · ACTION SEQUENCE PROTECTED' : table?.turnSeat === index ? 'TURN EXPIRED · TIMEOUT AVAILABLE' : 'WAITING FOR TURN'}</div>}
-                {isMine && isActive && table?.phase === 1 && <div className="casino-round-actions mt-2">
-                  <button type="button" className="lime-button" disabled={isSubmitting || !canAct} onClick={() => onAction(index, 'hit')}>Hit</button>
-                  <button type="button" className="outline-button" disabled={isSubmitting || !canAct} onClick={() => onAction(index, 'stand')}>Stand</button>
-                  <button type="button" className="casino-round-forfeit" disabled={isSubmitting || !canAct} onClick={() => onAction(index, 'forfeit')}>Fold</button>
-                </div>}
               </div>
             );
           })}
@@ -1319,9 +1346,9 @@ export default function JasonCasino() {
   useEffect(() => {
     void refreshJasonBlackjackTable();
     if (!jasonTableV2Enabled || !jasonTableId.trim() || isSubmitting) return;
-    const interval = window.setInterval(() => void refreshJasonBlackjackTable(), 3_000);
+    const interval = window.setInterval(() => void refreshJasonBlackjackTable(), jasonTable?.phase === 1 ? 1_000 : 4_000);
     return () => window.clearInterval(interval);
-  }, [jasonTableV2Enabled, jasonTableId, casinoConfig.network, casinoConfig.packageId, isSubmitting]);
+  }, [jasonTableV2Enabled, jasonTableId, jasonTable?.phase, casinoConfig.network, casinoConfig.packageId, isSubmitting]);
 
   useEffect(() => {
     void refreshJasonBlackjackLobbies();
@@ -1554,6 +1581,19 @@ export default function JasonCasino() {
     if (['hit', 'stand', 'forfeit'].includes(action) && !jasonTable) {
       setNotice('Refresh the table before signing an action.');
       return;
+    }
+    if (['hit', 'stand', 'forfeit'].includes(action) && jasonTable && seatIndex !== undefined) {
+      const actionSeat = jasonTable.seats[seatIndex];
+      const turnExpired = jasonTable.phase !== 1 || jasonTable.turnSeat !== seatIndex || BigInt(Date.now()) >= jasonTable.turnDeadlineMs;
+      if (!actionSeat?.occupied || actionSeat.player.toLowerCase() !== account.address.toLowerCase()) {
+        setNotice('This wallet does not own the selected seat. Your action was blocked.');
+        return;
+      }
+      if (actionSeat.status !== 0 || turnExpired) {
+        setNotice('That action is no longer available. The table has moved to another turn.');
+        void refreshJasonBlackjackTable(tableId);
+        return;
+      }
     }
     if (['ready', 'start', 'timeout', 'cancel', 'expire', 'rematch', 'transfer'].includes(action) && !jasonTable) {
       setNotice('Refresh the table before signing an action.');

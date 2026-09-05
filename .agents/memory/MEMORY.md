@@ -10,3 +10,4 @@
 - [dApp Kit theme values](dapp-kit-theme.md) — dApp Kit CSS variables need complete colors, not Tailwind-style HSL component strings.
 - [dApp Kit wallet selection](dapp-kit-wallet-selection.md) — Disable auto-reconnect and persisted wallet storage when a financial flow must never silently reuse an old account.
 - [Published Move ABI verification](published-move-abi.md) — Local Move sources can be ahead of the live package; verify entrypoints against the published ABI before building wallet calls.
+- [Shared Blackjack turn UX](shared-blackjack-turn-ux.md) — Only show action controls for the connected wallet’s authoritative turn; revalidate ownership, phase, sequence, and deadline before signing.
