@@ -776,10 +776,11 @@ function PlinkoStage({
          <div className="casino-plinko-payout-strip" aria-label={`${plinkoRiskLabels[risk]} lane payout multipliers`}>
            {plinkoBins.map((bin) => {
              const isSettledBin = outcome === bin && settlement !== null;
+              const multiplier = plinkoMultiplierLabel(risk, bin);
              return (
-               <div key={bin} className={`casino-plinko-payout-bin ${isSettledBin ? 'casino-plinko-payout-bin-active' : ''}`}>
-                 <strong>{plinkoMultiplierLabel(risk, bin)}</strong>
-                 <span>{bin}</span>
+                <div key={bin} className={`casino-plinko-payout-bin ${isSettledBin ? 'casino-plinko-payout-bin-active' : ''}`} aria-label={`BIN ${bin}: ${multiplier}`} data-testid={`plinko-payout-bin-${bin}`}>
+                  <strong>{multiplier}</strong>
+                  <span>BIN {bin}</span>
                  {isSettledBin && <small>{confirmedBinAmount} {assetLabel}</small>}
                </div>
              );

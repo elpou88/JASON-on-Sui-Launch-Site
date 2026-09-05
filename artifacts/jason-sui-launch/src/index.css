@@ -2789,9 +2789,11 @@ mysten-dapp-kit-connect-modal {
   line-height: 1;
 }
 .casino-plinko-payout-bin span {
-  color: #9eadaf;
+  color: #f7f8ff;
   font-family: 'Space Mono', monospace;
-  font-size: clamp(.38rem, .8vw, .52rem);
+  font-size: clamp(.42rem, .9vw, .58rem);
+  font-weight: 700;
+  letter-spacing: .03em;
 }
 .casino-plinko-payout-bin small {
   max-width: 100%;
