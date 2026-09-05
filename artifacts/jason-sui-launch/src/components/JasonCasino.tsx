@@ -18,6 +18,7 @@ import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { Transaction, type TransactionArgument } from '@mysten/sui/transactions';
+import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import {
   expectedStructType,
   loadCasinoConfig,
@@ -242,14 +243,18 @@ function BlackjackPlayingCard({
   rank,
   variant,
   hidden = false,
+  cardIndex = 0,
 }: {
   rank?: number;
   variant: 'house' | 'player';
   hidden?: boolean;
+  cardIndex?: number;
 }) {
+  const cardStyle = { '--card-index': cardIndex } as CSSProperties;
+
   if (hidden) {
     return (
-      <span className="casino-playing-card casino-playing-card-hidden" aria-label="Hidden dealer card">
+      <span className="casino-playing-card casino-playing-card-hidden" style={cardStyle} aria-label="Hidden dealer card">
         <span className="casino-playing-card-back-mark" aria-hidden="true">?</span>
         <small className="casino-playing-card-back-label mono">HOUSE</small>
       </span>
@@ -259,7 +264,7 @@ function BlackjackPlayingCard({
   if (rank === undefined) return null;
   const label = playingCardLabel(rank);
   return (
-    <span className={`casino-playing-card casino-playing-card-${variant}`} aria-label={`${playingCardDescriptor(rank)} card`}>
+    <span className={`casino-playing-card casino-playing-card-${variant}`} style={cardStyle} aria-label={`${playingCardDescriptor(rank)} card`}>
       <span className="casino-playing-card-corner casino-playing-card-corner-top" aria-hidden="true">
         <strong>{label}</strong>
         <small>{variant === 'house' ? 'H' : 'P'}</small>
@@ -495,8 +500,8 @@ function BlackjackStage({
           <div className="casino-blackjack-hand">
             <span className="mono text-[8px] text-[#73878b]">DEALER / HOUSE</span>
             <div className="casino-blackjack-playing-cards">
-              {dealerVisible.map((card, index) => <span className="casino-playing-card casino-playing-card-house" key={`${card}-${index}`}>{playingCardLabel(card)}</span>)}
-              {phase === 'active' && <span className="casino-playing-card casino-playing-card-hidden">?</span>}
+              {dealerVisible.map((card, index) => <BlackjackPlayingCard key={`stage-dealer-${card}-${index}`} rank={card} variant="house" cardIndex={index} />)}
+              {phase === 'active' && <BlackjackPlayingCard variant="house" hidden cardIndex={dealerVisible.length} />}
             </div>
             <strong>{dealerTotal === undefined ? '??' : phase === 'active' ? `${dealerVisible.length} UP` : dealerTotal}</strong>
             <span className="mono text-[8px] text-[#ff2dbd]">DEALER</span>
@@ -505,7 +510,7 @@ function BlackjackStage({
           <div className="casino-blackjack-hand casino-blackjack-hand-player">
             <span className="mono text-[8px] text-[#73878b]">YOUR HAND</span>
             <div className="casino-blackjack-playing-cards">
-              {playerCards.map((card, index) => <span className="casino-playing-card casino-playing-card-player" key={`${card}-${index}`}>{playingCardLabel(card)}</span>)}
+              {playerCards.map((card, index) => <BlackjackPlayingCard key={`stage-player-${card}-${index}`} rank={card} variant="player" cardIndex={index} />)}
             </div>
             <strong>{playerTotal === undefined ? '??' : playerTotal}</strong>
             <span className="mono text-[8px] text-[#67c7ff]">ON-CHAIN</span>
@@ -841,14 +846,23 @@ function JasonBlackjackTableStage({
             <small>{resolvedRoundSeats.length}/{occupiedSeats.length} DECISIONS LOCKED</small>
           </div>}
           <div className="casino-round-dealer">
-            <div className="flex items-center justify-between gap-3">
-              <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
-              <span className="mono text-[8px] text-[#ffdf5d]">{dealerTotal === undefined ? 'HIDDEN' : `TOTAL ${dealerTotal}`}</span>
+             <div className="casino-round-dealer-heading">
+               <div>
+                 <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
+                 <strong>THE HOUSE</strong>
+               </div>
+               <span className={`casino-round-dealer-score mono ${dealerTotal === undefined ? 'is-hidden' : ''}`}>
+                 {dealerTotal === undefined ? 'HIDDEN' : `TOTAL ${dealerTotal}`}
+               </span>
             </div>
             <div className="casino-round-dealer-state mono">{table?.phase === 1 ? 'HOUSE HAND · WAITING FOR PLAYER SEATS' : 'HOUSE HAND'}</div>
+             <div className="casino-round-dealer-meta mono">
+               <span>{dealerVisible?.length ?? 0} {dealerVisible?.length === 1 ? 'CARD' : 'CARDS'} SHOWING</span>
+               <span>{table?.dealerResolved ? 'HAND REVEALED' : 'HOLE CARD HIDDEN'}</span>
+             </div>
             <div className="casino-blackjack-playing-cards mt-2">
-              {(dealerVisible || []).map((card, index) => <BlackjackPlayingCard key={`dealer-${card}-${index}`} rank={card} variant="house" />)}
-              {table?.phase === 1 && !table.dealerResolved && <BlackjackPlayingCard variant="house" hidden />}
+               {(dealerVisible || []).map((card, index) => <BlackjackPlayingCard key={`dealer-${card}-${index}`} rank={card} variant="house" cardIndex={index} />)}
+               {table?.phase === 1 && !table.dealerResolved && <BlackjackPlayingCard variant="house" hidden cardIndex={dealerVisible?.length ?? 0} />}
             </div>
           </div>
 
@@ -875,7 +889,7 @@ function JasonBlackjackTableStage({
                 </div>
                  {isTurn && <div className={`casino-round-seat-turn-bar mono ${isMine ? 'is-yours' : ''}`}><i /> {isMine ? 'YOUR ACTIVE HAND' : 'ACTIVE TURN'} <span>SEQUENCE {table?.actionSeq.toString()}</span></div>}
                  <div className="casino-blackjack-playing-cards casino-round-seat-cards mt-2 min-h-9">
-                   {(seat?.playerCards || []).map((card, cardIndex) => <BlackjackPlayingCard key={`${index}-${card}-${cardIndex}`} rank={card} variant="player" />)}
+                   {(seat?.playerCards || []).map((card, cardIndex) => <BlackjackPlayingCard key={`${index}-${card}-${cardIndex}`} rank={card} variant="player" cardIndex={cardIndex} />)}
                   {seat?.occupied && !seat.playerCards.length && <span className="mono text-[8px] text-[#73878b]">WAITING</span>}
                    {!seat?.occupied && table?.phase === 0 && !lobbyExpired
                      ? <button type="button" className="casino-seat-placeholder" disabled={isSubmitting || hasJoined} onClick={onJoin} aria-label={`Join open seat ${index + 1}`}>+</button>
@@ -2545,7 +2559,8 @@ export default function JasonCasino() {
                   <p className="mono mt-3 border-t border-white/10 pt-3 text-[8px] leading-relaxed text-[#73878b]">Explorer balance changes may show only the net result. Check Events → PlayEvent for the exact stake and gross payout.</p>
                   <a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer" className="mono mt-3 inline-flex text-[9px] text-[#67c7ff] underline decoration-[#67c7ff]/40 underline-offset-4 hover:text-[#ddff3f]">Open transaction details →</a>
                </div>}
-              <div className="mt-6 border-t border-white/10 pt-5"><span className="mono text-[9px] text-[#73878b]">Submitted this session</span><div className="mt-3 space-y-2">{submittedRounds.length ? submittedRounds.map((entry) => <a key={entry.digest} href={`https://suivision.xyz/txblock/${entry.digest}`} target="_blank" rel="noreferrer" className="block truncate border border-white/10 bg-white/[.02] px-3 py-2 text-[10px] text-[#67c7ff] hover:text-[#ddff3f]">{entry.game} / {entry.digest}</a>) : <p className="mt-3 text-[10px] text-[#73878b]">No signed rounds in this session.</p>}</div></div>
+               <div className="mt-6 border-t border-white/10 pt-5"><span className="mono text-[9px] text-[#73878b]">Submitted this session</span><div className="mt-3 space-y-2">{submittedRounds.length ? submittedRounds.map((entry) => <a key={entry.digest} href={`https://suivision.xyz/txblock/${entry.digest}`} target="_blank" rel="noreferrer" className="block truncate border border-white/10 bg-white/[.02] px-3 py-2 text-[10px] text-[#67c7ff] hover:text-[#ddff3f]">{entry.game} / {entry.digest}</a>) : <p className="mt-3 text-[10px] text-[#73878b]">No signed rounds in this session.</p>}</div></div>
+               <LiveCasinoChat network={casinoConfig.network || currentNetwork || ''} asset={assetLabel as 'SUI' | 'JASON'} walletAddress={account?.address} />
             </aside>
           </div>
 
