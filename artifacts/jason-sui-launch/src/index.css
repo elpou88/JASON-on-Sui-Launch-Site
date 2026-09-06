@@ -6105,6 +6105,26 @@ mysten-dapp-kit-connect-modal {
   margin-top: 1rem;
 }
 @media (min-width: 641px) {
+  .betting-art-panel {
+    display: grid;
+    align-content: center;
+    padding: 2.4rem 3%;
+  }
+  .betting-art-panel .betting-panel-intro {
+    position: absolute;
+    top: .8rem;
+    right: 3%;
+    left: 3%;
+  }
+  .betting-art-panel .betting-panel-section {
+    position: absolute;
+    top: 50%;
+    right: 3%;
+    left: 3%;
+    margin: 0;
+    padding: 0;
+    transform: translateY(-50%);
+  }
   .betting-art-panel .betting-section-head,
   .betting-art-panel .betting-filter-row {
     display: none;
@@ -6115,18 +6135,25 @@ mysten-dapp-kit-connect-modal {
   .betting-art-panel .grid.gap-4.pt-8 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: .55rem;
+    max-height: 10.5rem;
+    overflow-y: auto;
     padding-top: .35rem;
+    scrollbar-color: rgba(255,45,189,.8) rgba(5,8,23,.35);
+    scrollbar-width: thin;
   }
   .betting-art-panel .betting-fixture-card {
     min-height: 0 !important;
     padding: .62rem;
   }
+  .betting-art-panel .betting-fixture-card .border-y {
+    display: none;
+  }
   .betting-art-panel .betting-fixture-card h3 {
-    font-size: 1rem;
+    font-size: .88rem;
   }
   .betting-art-panel .betting-fixture-card .mt-6,
   .betting-art-panel .betting-fixture-card .mt-5 {
-    margin-top: .35rem;
+    margin-top: .25rem;
   }
   .betting-art-panel .betting-fixture-card .my-2 {
     margin-block: .2rem;
@@ -6138,6 +6165,9 @@ mysten-dapp-kit-connect-modal {
     padding-block: .45rem;
   }
   .betting-art-panel .betting-panel-section > .mt-5 {
+    display: none;
+  }
+  .betting-art-panel .betting-market-strip {
     display: none;
   }
 }
