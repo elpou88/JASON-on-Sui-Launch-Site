@@ -4,17 +4,15 @@ import {
   ArrowUpRight,
   CalendarDays,
   Check,
-  ChevronDown,
   CircleAlert,
   Clock3,
   Filter,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   WalletCards,
   X,
 } from 'lucide-react';
-import jasonBettingArt from '@assets/image_1788729755540.png';
+import jasonBettingArt from '@assets/image_1788730023831.png';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { useCurrentNetwork, useWalletConnection } from '@mysten/dapp-kit-react';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
@@ -144,16 +142,12 @@ export default function JasonBetting() {
           </div>
         </header>
         <div className="betting-art-panel">
-          <div className="betting-art-panel-copy">
-            <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixture intelligence</span><span className="mono text-[9px] text-[#73878b]">JASON / P2P SPORTS</span></div>
-            <h1 className="display mt-3 text-4xl leading-none text-[#f7f8ff] sm:text-6xl">PICK THE <span className="text-[#ddff3f]">SIGNAL.</span></h1>
-            <p className="mt-3 max-w-2xl text-xs leading-relaxed text-[#b4bdbe] sm:text-sm">Real upcoming fixtures. JASON betting stays read-only until the dedicated Sui sports rail is published and verified.</p>
-            <div className="mt-4 flex flex-wrap gap-2"><a href="#fixtures" className="lime-button inline-flex items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.12em]">Open betting board <ChevronDown size={14} /></a><a href={`${import.meta.env.BASE_URL}casino`} className="outline-button inline-flex items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.12em]">JASON tables <ArrowUpRight size={14} /></a></div>
+          <div className="betting-panel-intro">
+            <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">JASON / P2P SPORTS BOARD</span></div>
+            <a href={`${import.meta.env.BASE_URL}casino`} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">JASON tables <ArrowUpRight size={13} /></a>
           </div>
-        </div>
-      </section>
 
-      <section id="fixtures" className="section-wrap scroll-mt-24 pb-24">
+      <section id="fixtures" className="betting-panel-section scroll-mt-24 pb-8">
         <div className="betting-section-head">
           <div><span className="mono text-[9px] text-[#ff2dbd]">01 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2></div>
           <div className="flex items-center gap-3"><span className="hidden mono text-[9px] text-[#73878b] sm:inline">{fixtures.length} upcoming / 7 day window</span><button type="button" onClick={() => void loadFixtures(true)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={refreshing}><RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh</button></div>
@@ -167,9 +161,11 @@ export default function JasonBetting() {
       </section>
 
       <section className="betting-market-strip border-y border-white/10">
-        <div className="section-wrap grid gap-8 py-12 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="betting-panel-section grid gap-8 py-8 lg:grid-cols-[1fr_auto] lg:items-center">
           <div><span className="mono text-[9px] text-[#67c7ff]">02 / JASON P2P MARKETS</span><h2 className="display mt-3 text-5xl text-[#f7f8ff]">YOUR CALL.<br /><span className="text-[#ff2dbd]">YOUR TERMS.</span></h2><p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">This desk is connected to the real fixture feed, but no sports offer is invented here. The separate JASON sports contract supports native SUI and JASON escrow; the wallet flow stays safely read-only until its published mainnet package is configured.</p></div>
           <div className="betting-market-status"><Sparkles size={24} className="text-[#ddff3f]" /><div><span className="mono text-[9px] text-[#ddff3f]">MARKET STATUS</span><strong className="mt-2 block text-2xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'Mainnet rail configured' : 'Contract publish required'}</strong><span className="mt-2 block text-xs leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'JASON sports package detected / verify ABI before signing' : '0 live sports offers / no funds at risk'}</span></div></div>
+        </div>
+      </section>
         </div>
       </section>
 
