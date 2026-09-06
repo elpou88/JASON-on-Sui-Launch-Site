@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowUpRight,
   CalendarDays,
   Check,
@@ -12,7 +11,7 @@ import {
   WalletCards,
   X,
 } from 'lucide-react';
-import jasonBettingArt from '@assets/image_1788730210131.png';
+import jasonBettingArt from '@assets/image_1788729627883.png';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { useCurrentNetwork, useWalletConnection } from '@mysten/dapp-kit-react';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
@@ -131,17 +130,11 @@ export default function JasonBetting() {
     <main className="betting-page min-h-screen bg-[#050817] text-[#f7f8ff]">
       <section className="betting-art-frame" aria-label="JASON sports betting desk">
         <img className="betting-artwork" src={jasonBettingArt} alt="" aria-hidden="true" />
-        <header className="betting-art-toolbar">
-          <a href={import.meta.env.BASE_URL} className="betting-art-home" data-testid="link-betting-home" aria-label="Back to JASON home">
-            <ArrowLeft size={16} />
-          </a>
-        </header>
         <button type="button" onClick={() => setWalletPickerOpen((open) => !open)} className="betting-art-wallet-hotspot" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'} />
         <ConnectModal open={walletPickerOpen} />
         <div className="betting-art-panel">
           <div className="betting-panel-intro">
             <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">JASON / P2P SPORTS BOARD</span></div>
-            <a href={`${import.meta.env.BASE_URL}casino`} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">JASON tables <ArrowUpRight size={13} /></a>
           </div>
 
       <section id="fixtures" className="betting-panel-section scroll-mt-24 pb-8">
