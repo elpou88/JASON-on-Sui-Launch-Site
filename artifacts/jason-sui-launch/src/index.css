@@ -6021,7 +6021,19 @@ mysten-dapp-kit-connect-modal {
   left: 2.5%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+}
+.betting-art-wallet-hotspot {
+  position: absolute;
+  z-index: 5;
+  top: 15.4%;
+  right: 2.2%;
+  width: 11.5%;
+  height: 4.5%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  opacity: .01;
 }
 .betting-art-home {
   display: grid;
@@ -6073,7 +6085,20 @@ mysten-dapp-kit-connect-modal {
   margin-top: .85rem;
 }
 .betting-art-panel .betting-fixture-card {
-  min-height: 22rem;
+  min-height: 0;
+  padding: .8rem;
+}
+.betting-art-panel .betting-fixture-card h3 {
+  font-size: 1.35rem;
+}
+.betting-art-panel .betting-fixture-card .mt-6 {
+  margin-top: .7rem;
+}
+.betting-art-panel .betting-fixture-card .mt-5 {
+  margin-top: .7rem;
+}
+.betting-art-panel .betting-fixture-card .py-4 {
+  padding-block: .55rem;
 }
 .betting-art-panel .betting-market-strip {
   margin-top: 1rem;

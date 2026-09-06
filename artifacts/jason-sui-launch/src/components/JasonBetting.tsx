@@ -12,7 +12,7 @@ import {
   WalletCards,
   X,
 } from 'lucide-react';
-import jasonBettingArt from '@assets/image_1788730023831.png';
+import jasonBettingArt from '@assets/image_1788730210131.png';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { useCurrentNetwork, useWalletConnection } from '@mysten/dapp-kit-react';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
@@ -135,12 +135,9 @@ export default function JasonBetting() {
           <a href={import.meta.env.BASE_URL} className="betting-art-home" data-testid="link-betting-home" aria-label="Back to JASON home">
             <ArrowLeft size={16} />
           </a>
-          <div className="relative flex items-center gap-3">
-            <span className="hidden text-right sm:block"><span className="mono block text-[8px] text-[#73878b]">Wallet / {network || 'not connected'}</span><span className="text-xs text-[#d8daeb]">{account ? shortenAddress(account.address) : 'Not connected'}</span></span>
-            <button type="button" onClick={() => setWalletPickerOpen((open) => !open)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-betting-connect"><WalletCards size={14} /> {account ? 'Change wallet' : 'Connect wallet'}</button>
-            <ConnectModal open={walletPickerOpen} />
-          </div>
         </header>
+        <button type="button" onClick={() => setWalletPickerOpen((open) => !open)} className="betting-art-wallet-hotspot" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'} />
+        <ConnectModal open={walletPickerOpen} />
         <div className="betting-art-panel">
           <div className="betting-panel-intro">
             <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">JASON / P2P SPORTS BOARD</span></div>
