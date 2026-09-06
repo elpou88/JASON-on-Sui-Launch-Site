@@ -5752,6 +5752,106 @@ mysten-dapp-kit-connect-modal {
   height: 100%;
   object-fit: fill;
 }
+.city-dashboard-sidebar {
+  position: absolute;
+  z-index: 3;
+  left: .45%;
+  top: 8.5%;
+  width: 15.2%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 45, 189, .78);
+  border-radius: 0 0 10px 0;
+  background: linear-gradient(180deg, rgba(5, 8, 23, .97), rgba(5, 8, 23, .87));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .4), 0 0 24px rgba(255, 45, 189, .12);
+}
+.city-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .65rem .7rem .55rem;
+  border-bottom: 1px solid rgba(255, 255, 255, .12);
+}
+.city-sidebar-brand-mark {
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  place-items: center;
+  border: 1px solid #ff2dbd;
+  border-radius: 999px;
+  color: #ff2dbd;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: .9rem;
+  font-weight: 800;
+}
+.city-sidebar-brand-name {
+  color: #f7f8ff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(.75rem, 1.15vw, 1.15rem);
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.city-sidebar-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+  min-height: 3.8rem;
+  padding: .55rem .65rem;
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+  color: #f7f8ff;
+  transition: background-color .16s ease, color .16s ease;
+}
+.city-sidebar-link:hover,
+.city-sidebar-link:focus-visible {
+  background: rgba(255, 45, 189, .2);
+  color: #fff;
+  outline: none;
+}
+.city-sidebar-copy {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+}
+.city-sidebar-copy strong {
+  overflow: hidden;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(.45rem, .72vw, .72rem);
+  font-weight: 800;
+  letter-spacing: .07em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.city-sidebar-copy small {
+  overflow: hidden;
+  color: #8c9aaa;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(.32rem, .48vw, .48rem);
+  letter-spacing: .035em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.city-sidebar-link svg {
+  flex: 0 0 auto;
+  color: #ff2dbd;
+}
+.city-sidebar-progress {
+  display: grid;
+  gap: .2rem;
+  padding: .65rem .7rem .75rem;
+  color: #8c9aaa;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(.3rem, .45vw, .45rem);
+  letter-spacing: .035em;
+  line-height: 1.15;
+}
+.city-sidebar-progress strong {
+  color: #ff2dbd;
+  font-size: clamp(.38rem, .56vw, .56rem);
+  letter-spacing: .07em;
+}
 .city-hotspot {
   position: absolute;
   z-index: 2;
@@ -5771,27 +5871,12 @@ mysten-dapp-kit-connect-modal {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-.city-hotspot-brand { left: 0; top: 0; width: 18.5%; height: 7.7%; }
-.city-hotspot-header-world { left: 21.5%; top: 0; width: 5.7%; height: 7.7%; }
-.city-hotspot-header-characters { left: 28.2%; top: 0; width: 8.2%; height: 7.7%; }
-.city-hotspot-header-token { left: 37%; top: 0; width: 5.6%; height: 7.7%; }
-.city-hotspot-header-news { left: 43.2%; top: 0; width: 5.8%; height: 7.7%; }
-.city-hotspot-header-community { left: 49.2%; top: 0; width: 8.3%; height: 7.7%; }
-.city-hotspot-header-casino { left: 58.2%; top: 0; width: 6.1%; height: 7.7%; }
-.city-hotspot-header-labs { left: 64.8%; top: 0; width: 9.5%; height: 7.7%; }
-.city-hotspot-header-missions { left: 75%; top: 0; width: 11.2%; height: 7.7%; }
-.city-hotspot-brief { right: 1.7%; top: .9%; width: 13.8%; height: 5.9%; }
-.city-hotspot-side-city { left: .8%; top: 9.5%; width: 15.1%; height: 11.2%; }
-.city-hotspot-side-buy { left: .8%; top: 21.2%; width: 15.1%; height: 8.4%; }
-.city-hotspot-side-news { left: .8%; top: 29.9%; width: 15.1%; height: 8.7%; }
-.city-hotspot-side-casino { left: .8%; top: 39%; width: 15.1%; height: 8.6%; }
-.city-hotspot-side-betting { left: .8%; top: 48.2%; width: 15.1%; height: 9.2%; }
-.city-hotspot-side-more { left: .8%; top: 57.9%; width: 15.1%; height: 8.7%; }
-.city-hotspot-world-betting { left: 35.8%; top: 22.7%; width: 17.4%; height: 9.3%; }
-.city-hotspot-world-news { left: 20.5%; top: 41.1%; width: 20.3%; height: 8.5%; }
-.city-hotspot-world-community { left: 35.1%; top: 55.7%; width: 20.8%; height: 8.8%; }
-.city-hotspot-world-labs { left: 71.6%; top: 31.4%; width: 17.2%; height: 8.1%; }
-.city-hotspot-world-more { left: 71.1%; top: 57%; width: 18.5%; height: 8.2%; }
+.city-hotspot-betting { left: 34.1%; top: 21.8%; width: 17%; height: 6.7%; }
+.city-hotspot-casino { left: 55.8%; top: 15.5%; width: 17.2%; height: 10.9%; }
+.city-hotspot-news { left: 23.1%; top: 38.2%; width: 17.2%; height: 7.4%; }
+.city-hotspot-community { left: 41.1%; top: 58.2%; width: 16.2%; height: 7.2%; }
+.city-hotspot-labs { left: 72.6%; top: 31.6%; width: 16.3%; height: 7.8%; }
+.city-hotspot-more { left: 71.8%; top: 59.2%; width: 17.2%; height: 7.1%; }
 
 @media (max-width: 767px) {
   .city-dashboard-viewport {
@@ -5801,6 +5886,30 @@ mysten-dapp-kit-connect-modal {
   }
   .city-dashboard-canvas {
     min-width: 0;
+  }
+  .city-dashboard-sidebar {
+    top: 7%;
+    width: 20%;
+  }
+  .city-sidebar-brand {
+    padding: .4rem;
+  }
+  .city-sidebar-brand-mark {
+    width: 1.05rem;
+    height: 1.05rem;
+    font-size: .55rem;
+  }
+  .city-sidebar-link {
+    min-height: 2.45rem;
+    padding: .3rem .35rem;
+  }
+  .city-sidebar-copy small,
+  .city-sidebar-progress {
+    display: none;
+  }
+  .city-sidebar-link svg {
+    width: 10px;
+    height: 10px;
   }
 }
 

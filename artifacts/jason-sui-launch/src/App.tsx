@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
-import cityDashboardImage from '@assets/image_1788723628805.png';
+import cityDashboardImage from '@assets/image_1788724371439.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import JasonCasino from '@/components/JasonCasino';
 import { Toaster } from '@/components/ui/toaster';
@@ -340,6 +340,8 @@ const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const labsUrl = `${import.meta.env.BASE_URL}labs`;
 const homeUrl = import.meta.env.BASE_URL;
 const casinoUrl = `${import.meta.env.BASE_URL}casino`;
+const newsUrl = `${import.meta.env.BASE_URL}news`;
+const nftUrl = `${import.meta.env.BASE_URL}nft`;
 const jasonCurveId = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
 const suiGraphqlUrl = 'https://graphql.mainnet.sui.io/graphql';
 const suiVisionTxUrl = 'https://suivision.xyz/txblock/';
@@ -2661,6 +2663,50 @@ function NewsFeed() {
   );
 }
 
+function DashboardDestinationHeader({ label }: { label: string }) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050817]/90 backdrop-blur-md">
+      <div className="section-wrap flex min-h-[74px] items-center justify-between gap-4">
+        <a href={homeUrl} className="display text-2xl tracking-wide text-[#f5efd9]" data-testid="link-destination-home">$JASON</a>
+        <span className="mono text-[9px] text-[#67c7ff]">{label}</span>
+        <a href={homeUrl} className="outline-button px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">Back to city</a>
+      </div>
+    </header>
+  );
+}
+
+function NewsPage() {
+  return (
+    <main className="min-h-[100dvh] bg-[#050817] text-[#f7f8ff]">
+      <DashboardDestinationHeader label="JASON / NEWS FEED" />
+      <NewsFeed />
+    </main>
+  );
+}
+
+function NftUtilityPage() {
+  return (
+    <main className="min-h-[100dvh] bg-[#050817] text-[#f7f8ff]">
+      <DashboardDestinationHeader label="JASON / NFT / REWARDS / UTILITIES" />
+      <section id="nft" className="section-wrap py-16 sm:py-24">
+        <p className="mono text-[10px] text-[#ff2dbd]">More district / utility desk</p>
+        <h1 className="display mt-4 max-w-3xl text-6xl leading-[.86] text-[#f5efd9] sm:text-8xl">NFTS.<br /><span className="text-[#ff2dbd]">REWARDS.</span></h1>
+        <p className="mt-7 max-w-xl text-base leading-relaxed text-[#a8b2d0]">The More district is the utility lane for JASON collectibles, community rewards, and future holder access. Eligibility and activation rules are published before each program opens.</p>
+        <div className="mt-10 grid gap-3 md:grid-cols-3">
+          {communityMissionItems.slice(0, 3).map((item) => (
+            <article key={item.label} className="border border-white/10 bg-[#0b1230] p-5">
+              <span className="mono text-[9px]" style={{ color: item.color }}>{item.label}</span>
+              <h2 className="mt-3 text-xl text-[#f7f8ff]">{item.title}</h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#a8b2d0]">{item.copy}</p>
+            </article>
+          ))}
+        </div>
+        <a href={missionUrl} className="lime-button mt-8 inline-flex items-center gap-2 px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Open Mission Control <ArrowUpRight size={14} /></a>
+      </section>
+    </main>
+  );
+}
+
 function AdminPage() {
   const adminApiUrl = `${import.meta.env.BASE_URL}api/admin`;
   const [isReady, setIsReady] = useState(false);
@@ -2946,30 +2992,21 @@ function AdminPage() {
 }
 
 function CityDashboard() {
-  const headerLinks = [
-    { label: 'World', href: '#world', className: 'city-hotspot-header-world' },
-    { label: 'Characters', href: '#story', className: 'city-hotspot-header-characters' },
-    { label: 'Token', href: '#file', className: 'city-hotspot-header-token' },
-    { label: 'News', href: '#news', className: 'city-hotspot-header-news' },
-    { label: 'Community', href: '#crew', className: 'city-hotspot-header-community' },
-    { label: 'Casino', href: casinoUrl, className: 'city-hotspot-header-casino' },
-    { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-header-labs' },
-    { label: 'Mission Control', href: missionUrl, className: 'city-hotspot-header-missions' },
+  const sideLinks = [
+    { label: 'The City', detail: 'Explore. Play. Earn.', href: homeUrl, className: 'city-sidebar-city' },
+    { label: 'Buy Now', detail: 'Official token page', href: suiPumpUrl, className: 'city-sidebar-buy', external: true },
+    { label: 'Catch the Latest', detail: 'JASON news feed', href: newsUrl, className: 'city-sidebar-news' },
+    { label: 'Casino', detail: 'Slots / table games', href: casinoUrl, className: 'city-sidebar-casino' },
+    { label: 'Betting', detail: 'Sports / esports / live', href: `${casinoUrl}#tables`, className: 'city-sidebar-betting' },
+    { label: 'More', detail: 'NFTs / rewards / utilities', href: nftUrl, className: 'city-sidebar-more' },
   ];
-  const cityLinks = [
-    { label: 'The City', href: '#world', className: 'city-hotspot-side-city' },
-    { label: 'Buy now', href: suiPumpUrl, className: 'city-hotspot-side-buy', external: true },
-    { label: 'Catch the latest', href: '#news', className: 'city-hotspot-side-news' },
-    { label: 'Casino', href: casinoUrl, className: 'city-hotspot-side-casino' },
-    { label: 'Betting', href: `${casinoUrl}#tables`, className: 'city-hotspot-side-betting' },
-    { label: 'More', href: '#nft', className: 'city-hotspot-side-more' },
-  ];
-  const worldLinks = [
-    { label: 'Betting', href: `${casinoUrl}#tables`, className: 'city-hotspot-world-betting' },
-    { label: 'News', href: '#news', className: 'city-hotspot-world-news' },
-    { label: 'Community', href: '#crew', className: 'city-hotspot-world-community' },
-    { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-world-labs' },
-    { label: 'More', href: '#nft', className: 'city-hotspot-world-more' },
+  const districtLinks = [
+    { label: 'Betting', href: `${casinoUrl}#tables`, className: 'city-hotspot-betting' },
+    { label: 'Casino', href: casinoUrl, className: 'city-hotspot-casino' },
+    { label: 'News feed', href: newsUrl, className: 'city-hotspot-news' },
+    { label: 'Community / Telegram', href: telegramUrl, className: 'city-hotspot-community', external: true },
+    { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-labs' },
+    { label: 'NFT and rewards', href: nftUrl, className: 'city-hotspot-more' },
   ];
 
   const renderHotspot = (link: { label: string; href: string; className: string; external?: boolean }) => (
@@ -2990,11 +3027,32 @@ function CityDashboard() {
       <div className="city-dashboard-viewport">
         <div className="city-dashboard-canvas">
           <img src={cityDashboardImage} alt="JASON City, a neon Sui open-world dashboard" className="city-dashboard-image" />
-          <a href={homeUrl} className="city-hotspot city-hotspot-brand" aria-label="Return to JASON City home"><span>JASON home</span></a>
-          {headerLinks.map(renderHotspot)}
-          <a href={briefUrl} target="_blank" rel="noreferrer" className="city-hotspot city-hotspot-brief" aria-label="Open investor brief"><span>Open investor brief</span></a>
-          {cityLinks.map(renderHotspot)}
-          {worldLinks.map(renderHotspot)}
+           <nav className="city-dashboard-sidebar" aria-label="JASON City navigation">
+             <div className="city-sidebar-brand">
+               <span className="city-sidebar-brand-mark">$</span>
+               <span className="city-sidebar-brand-name">JASON</span>
+             </div>
+             {sideLinks.map((link) => (
+               <a
+                 key={link.label}
+                 href={link.href}
+                 className={`city-sidebar-link ${link.className}`}
+                 target={link.external ? '_blank' : undefined}
+                 rel={link.external ? 'noreferrer' : undefined}
+               >
+                 <span className="city-sidebar-copy">
+                   <strong>{link.label}</strong>
+                   <small>{link.detail}</small>
+                 </span>
+                 <ArrowUpRight size={15} aria-hidden="true" />
+               </a>
+             ))}
+             <div className="city-sidebar-progress" aria-label="SuiPump bonding curve progress">
+               <span>LIVE / SUIPUMP BONDING CURVE</span>
+               <strong>30.5% PROGRESS</strong>
+             </div>
+           </nav>
+           {districtLinks.map(renderHotspot)}
         </div>
       </div>
     </section>
@@ -3948,6 +4006,8 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/news" component={NewsPage} />
+        <Route path="/nft" component={NftUtilityPage} />
         <Route path="/missions" component={MissionHQ} />
         <Route path="/labs" component={JasonsLabs} />
         <Route path="/casino" component={JasonCasino} />
