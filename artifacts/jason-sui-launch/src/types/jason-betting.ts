@@ -10,6 +10,8 @@ export type EspnFixture = {
   status: string;
   home: string;
   away: string;
+  homeLogo?: string;
+  awayLogo?: string;
   venue?: string;
 };
 

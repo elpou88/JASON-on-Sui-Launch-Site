@@ -17,7 +17,7 @@ type EspnEvent = {
     status?: { type?: { state?: string; shortDetail?: string } };
     competitors?: Array<{
       homeAway?: 'home' | 'away';
-      team?: { displayName?: string; shortDisplayName?: string };
+      team?: { displayName?: string; shortDisplayName?: string; logo?: string; logos?: Array<{ href?: string }> };
       athlete?: { displayName?: string };
     }>;
   }>;
@@ -61,6 +61,8 @@ function parseEvent(event: EspnEvent, league: EspnLeague): EspnFixture | null {
   const home = homeCompetitor?.team?.displayName || homeCompetitor?.athlete?.displayName;
   const away = awayCompetitor?.team?.displayName || awayCompetitor?.athlete?.displayName;
   if (!home || !away) return null;
+  const homeLogo = homeCompetitor?.team?.logo || homeCompetitor?.team?.logos?.[0]?.href;
+  const awayLogo = awayCompetitor?.team?.logo || awayCompetitor?.team?.logos?.[0]?.href;
   const state = competition?.status?.type?.state || event.status?.type?.state || 'pre';
   if (state === 'post' || new Date(event.date).getTime() < Date.now() - 60 * 60 * 1000) return null;
   return {
@@ -75,6 +77,8 @@ function parseEvent(event: EspnEvent, league: EspnLeague): EspnFixture | null {
     status: competition?.status?.type?.shortDetail || event.status?.type?.state || 'Scheduled',
     home,
     away,
+    homeLogo,
+    awayLogo,
     venue: competition?.venue?.fullName,
   };
 }
