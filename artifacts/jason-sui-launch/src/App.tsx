@@ -342,6 +342,7 @@ const homeUrl = import.meta.env.BASE_URL;
 const casinoUrl = `${import.meta.env.BASE_URL}casino`;
 const newsUrl = `${import.meta.env.BASE_URL}news`;
 const nftUrl = `${import.meta.env.BASE_URL}nft`;
+const tokenUrl = `${import.meta.env.BASE_URL}token`;
 const jasonCurveId = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
 const suiGraphqlUrl = 'https://graphql.mainnet.sui.io/graphql';
 const suiVisionTxUrl = 'https://suivision.xyz/txblock/';
@@ -2675,6 +2676,72 @@ function DashboardDestinationHeader({ label }: { label: string }) {
   );
 }
 
+function TokenPage() {
+  const [copyNotice, setCopyNotice] = useState('');
+  const copyContract = async () => {
+    const copied = await copyText(contractAddress).catch(() => false);
+    setCopyNotice(copied ? 'Contract address copied.' : 'Copy was blocked. Select the address manually.');
+    window.setTimeout(() => setCopyNotice(''), 4200);
+    trackConversion('token_contract_copy');
+  };
+
+  return (
+    <main className="min-h-[100dvh] bg-[#050817] text-[#f7f8ff]">
+      <DashboardDestinationHeader label="JASON / TOKEN INFO" />
+      <section className="section-wrap py-14 sm:py-24">
+        <div className="max-w-5xl border border-[#ddff3f]/35 bg-[#0b1230]/90 p-5 shadow-[0_0_45px_rgba(221,255,63,.06)] sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-5 border-b border-white/10 pb-6">
+            <div>
+              <p className="mono text-[10px] text-[#ddff3f]">Official token information</p>
+              <h1 className="display mt-3 text-6xl leading-[.82] text-[#f5efd9] sm:text-8xl">$JASON</h1>
+              <p className="mt-4 text-sm text-[#a8b2d0]">Sui Mainnet / SuiPump bonding curve</p>
+            </div>
+            <span className="mono border border-[#ddff3f]/40 px-3 py-2 text-[9px] text-[#ddff3f]">NETWORK / SUI MAINNET</span>
+          </div>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="border border-white/10 bg-[#050817]/70 p-4">
+              <span className="mono text-[9px] text-[#73878b]">Token address</span>
+              <p className="mt-3 break-all text-xs leading-relaxed text-[#f5efd9]">{tokenAddress}</p>
+            </div>
+            <div className="border border-white/10 bg-[#050817]/70 p-4">
+              <span className="mono text-[9px] text-[#73878b]">Contract / type</span>
+              <p className="mt-3 break-all text-xs leading-relaxed text-[#f5efd9]">{contractAddress}</p>
+              <button type="button" onClick={() => void copyContract()} className="outline-button mt-4 inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-copy-contract">
+                <Copy size={13} /> Copy contract
+              </button>
+              {copyNotice && <p className="mt-3 text-xs text-[#ddff3f]" role="status">{copyNotice}</p>}
+            </div>
+          </div>
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            {[
+              ['Bonding curve', marketSnapshot.curveProgress],
+              ['Raised', marketSnapshot.raised],
+              ['Venue', marketSnapshot.venue],
+            ].map(([label, value]) => (
+              <div key={label} className="border border-white/10 p-4">
+                <span className="mono text-[9px] text-[#73878b]">{label}</span>
+                <strong className="mt-2 block text-lg text-[#ddff3f]">{value}</strong>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]">
+            <strong className="block text-[#ffb6a8]">Speculative crypto warning.</strong>
+            $JASON is a community project on Sui. Token prices and utility can change. Do your own research and never risk what you cannot afford to lose.
+          </div>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('official_suipump_click')} className="lime-button inline-flex items-center gap-2 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.12em]">
+              Open official SuiPump <ArrowUpRight size={15} />
+            </a>
+            <a href={xUrl} target="_blank" rel="noreferrer" className="outline-button inline-flex items-center gap-2 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.12em]">
+              Open official X feed <ArrowUpRight size={15} />
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 function NewsPage() {
   return (
     <main className="min-h-[100dvh] bg-[#050817] text-[#f7f8ff]">
@@ -2994,8 +3061,8 @@ function AdminPage() {
 function CityDashboard() {
   const sideLinks = [
     { label: 'The City', detail: 'Explore. Play. Earn.', href: homeUrl, className: 'city-sidebar-city' },
-    { label: 'Buy Now', detail: 'Official token page', href: suiPumpUrl, className: 'city-sidebar-buy', external: true },
-    { label: 'Catch the Latest', detail: 'JASON news feed', href: newsUrl, className: 'city-sidebar-news' },
+    { label: 'Buy Now', detail: 'Open token info', href: tokenUrl, className: 'city-sidebar-buy' },
+    { label: 'Catch the Latest', detail: 'Open official X feed', href: xUrl, className: 'city-sidebar-news', external: true },
     { label: 'Casino', detail: 'Slots / table games', href: casinoUrl, className: 'city-sidebar-casino' },
     { label: 'Betting', detail: 'Sports / esports / live', href: `${casinoUrl}#tables`, className: 'city-sidebar-betting' },
     { label: 'More', detail: 'NFTs / rewards / utilities', href: nftUrl, className: 'city-sidebar-more' },
@@ -3004,9 +3071,16 @@ function CityDashboard() {
     { label: 'Betting', href: `${casinoUrl}#tables`, className: 'city-hotspot-betting' },
     { label: 'Casino', href: casinoUrl, className: 'city-hotspot-casino' },
     { label: 'News feed', href: newsUrl, className: 'city-hotspot-news' },
-    { label: 'Community / Telegram', href: telegramUrl, className: 'city-hotspot-community', external: true },
+    { label: 'Join the Crew / Telegram', href: telegramUrl, className: 'city-hotspot-community', external: true },
     { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-labs' },
     { label: 'NFT and rewards', href: nftUrl, className: 'city-hotspot-more' },
+  ];
+  const mobileLinks = [
+    { label: 'Buy Now', href: tokenUrl },
+    { label: 'News', href: newsUrl },
+    { label: 'Join Crew', href: telegramUrl, external: true },
+    { label: 'NFTs', href: nftUrl },
+    { label: 'Casino', href: casinoUrl },
   ];
 
   const renderHotspot = (link: { label: string; href: string; className: string; external?: boolean }) => (
@@ -3052,7 +3126,21 @@ function CityDashboard() {
                <strong>30.5% PROGRESS</strong>
              </div>
            </nav>
+           <div className="city-dashboard-status" aria-label="JASON live status">
+             <span><b>CURVE</b>{marketSnapshot.curveProgress}</span>
+             <span><b>NEWS</b>PUBLIC FEED</span>
+             <span><b>CASINO</b>ONLINE</span>
+             <span><b>CREW</b>TELEGRAM LIVE</span>
+             <span><b>NETWORK</b>SUI MAINNET</span>
+           </div>
            {districtLinks.map(renderHotspot)}
+           <nav className="city-mobile-nav" aria-label="Quick access">
+             {mobileLinks.map((link) => (
+               <a key={link.label} href={link.href} target={link.external ? '_blank' : undefined} rel={link.external ? 'noreferrer' : undefined}>
+                 {link.label}
+               </a>
+             ))}
+           </nav>
         </div>
       </div>
     </section>
@@ -4006,6 +4094,7 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/token" component={TokenPage} />
         <Route path="/news" component={NewsPage} />
         <Route path="/nft" component={NftUtilityPage} />
         <Route path="/missions" component={MissionHQ} />

@@ -5852,6 +5852,38 @@ mysten-dapp-kit-connect-modal {
   font-size: clamp(.38rem, .56vw, .56rem);
   letter-spacing: .07em;
 }
+.city-dashboard-status {
+  position: absolute;
+  z-index: 4;
+  right: 1.5%;
+  bottom: 1.6%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .35rem;
+  max-width: 42%;
+}
+.city-dashboard-status span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  border: 1px solid rgba(103, 199, 255, .38);
+  background: rgba(5, 8, 23, .82);
+  padding: .42rem .55rem;
+  color: #c8d0dd;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(.34rem, .5vw, .5rem);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.city-dashboard-status b {
+  color: #67c7ff;
+  font-size: .9em;
+  letter-spacing: .08em;
+}
+.city-mobile-nav {
+  display: none;
+}
 .city-hotspot {
   position: absolute;
   z-index: 2;
@@ -5885,11 +5917,11 @@ mysten-dapp-kit-connect-modal {
     scrollbar-color: rgba(255, 45, 189, .7) #050817;
   }
   .city-dashboard-canvas {
-    min-width: 0;
+    width: max(100vw, 177.47dvh);
+    min-width: max(100vw, 177.47dvh);
   }
   .city-dashboard-sidebar {
-    top: 7%;
-    width: 20%;
+    display: none;
   }
   .city-sidebar-brand {
     padding: .4rem;
@@ -5910,6 +5942,42 @@ mysten-dapp-kit-connect-modal {
   .city-sidebar-link svg {
     width: 10px;
     height: 10px;
+  }
+  .city-dashboard-status {
+    display: none;
+  }
+  .city-mobile-nav {
+    position: fixed;
+    z-index: 12;
+    right: .55rem;
+    bottom: .55rem;
+    left: .55rem;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .3rem;
+    padding: .3rem;
+    border: 1px solid rgba(255, 45, 189, .7);
+    background: rgba(5, 8, 23, .94);
+    box-shadow: 0 0 24px rgba(0, 0, 0, .38);
+  }
+  .city-mobile-nav a {
+    display: grid;
+    min-height: 2.15rem;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, .12);
+    color: #f7f8ff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: .48rem;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .city-mobile-nav a:hover,
+  .city-mobile-nav a:focus-visible {
+    border-color: #ddff3f;
+    color: #ddff3f;
+    outline: none;
   }
 }
 

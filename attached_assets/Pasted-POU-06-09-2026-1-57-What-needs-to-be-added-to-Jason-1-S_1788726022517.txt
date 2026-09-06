@@ -1,0 +1,296 @@
+POU, [06/09/2026 1:57]
+## What needs to be added to Jason
+
+### 1. SuiBets API client
+
+Add a small file such as:
+
+src/lib/suibetsApi.ts
+
+Use this base URL:
+
+const SUIBETS_API = "https://www.suibets.com";
+
+Main read request:
+
+GET /api/p2p/offers?status=open&limit=200
+
+Example:
+
+export async function getOpenSuiBetsOffers() {
+  const response = await fetch(
+    "https://www.suibets.com/api/p2p/offers?status=open&limit=200"
+  );
+
+  if (!response.ok) {
+    throw new Error("Unable to load SuiBets offers");
+  }
+
+  return response.json();
+}
+
+---
+
+### 2. Add TypeScript betting types
+
+Add something like:
+
+src/types/suibets.ts
+
+export type SuiBetOffer = {
+  id: number;
+  creatorWallet: string;
+  eventId: string;
+  eventName: string;
+  homeTeam: string;
+  awayTeam: string;
+  leagueName: string | null;
+  sportName: string | null;
+  matchDate: string;
+  prediction: string;
+  marketType: string;
+  odds: number;
+  creatorStake: number;
+  takerStake: number;
+  currency: "SUI" | "SBETS";
+  filledStake: number;
+  status: "open" | "partial" | "filled" | "settled" | "expired";
+  expiresAt: string;
+  onchainOfferId: string | null;
+  onchainConfigId: string | null;
+  settlementTxHash: string | null;
+  onchainState?: {
+    objectId: string;
+    makerStakeTotal: number;
+    makerRemaining: number;
+    filledAmount: number;
+    filledTaker: number;
+    matchCount: number;
+    status: number;
+    statusLabel: string;
+    oddsBps: number;
+    expiresAt: number;
+    isOpen: boolean;
+  } | null;
+};
+
+---
+
+### 3. Add fixture/offer cards to Jason
+
+Jason needs a new section or page such as:
+
+Betting
+Live Fixtures
+SuiBets Markets
+P2P Offers
+
+Each card should show:
+
+- Home team
+- Away team
+- League
+- Match date/time
+- Prediction
+- Odds
+- Required stake
+- Currency
+- Remaining availability
+- Open/expired/filled status
+- “Accept bet” button
+- On-chain offer link, if available
+
+Example display:
+
+Los Angeles Kings vs Vegas Golden Knights
+
+Pick: Los Angeles Kings
+Odds: 1.82x
+Stake: 0.082 SUI
+Status: Open
+[Accept Bet]
+
+Do not use fake fixture data. Use the real API response.
+
+---
+
+### 4. Add loading and error states
+
+Jason needs these states:
+
+Loading fixtures...
+No open SuiBets offers available
+Could not connect to SuiBets
+Offer expired
+Offer already filled
+Wallet not connected
+Wrong Sui network
+Transaction rejected
+Transaction pending
+Transaction confirmed
+
+This prevents the UI from showing broken or empty betting cards.
+
+---
+
+### 5. Connect the existing Sui wallet
+
+Jason already has a Sui wallet connection. Reuse it.
+
+The connected wallet must provide:
+
+walletAddress
+network
+signAndExecuteTransaction
+
+The wallet must be on:
+
+Sui Mainnet
+
+Do not add an admin wallet or private key to Jason.
+
+---
+
+### 6. Add the accept-bet flow
+
+When the user presses Accept Bet:
+
+1. Check that the wallet is connected.
+2. Check that the wallet is on Sui Mainnet.
+3. Fetch the current offer again.
+4. Confirm the offer is still open.
+5. Build the Sui accept_offer transaction using the offer’s:
+
+onchainOfferId
+onchainConfigId
+currency
+takerStake
+
+6. Ask the connected user to sign the transaction.
+7. Wait for the transaction digest.
+8. Send the digest to SuiBets:
+
+POST https://www.suibets.com/api/p2p/offers/{offerId}/accept
+
+Request body:
+
+{
+  "takerWallet": "0xUSER_WALLET_ADDRESS",
+  "stake": 0.082,
+  "takerTxHash": "SUI_TRANSACTION_DIGEST"
+}
+
+Important: the user signs this transaction. Jason must never sign on behalf of the user.
+
+---
+
+### 7. Add accept response handling
+
+Possible successful response:
+
+Bet accepted
+Match created
+Transaction confirmed
+
+Possible errors:
+
+Offer not found
+Offer is no longer available
+Offer has expired
+You already placed a bet on this offer
+Cannot accept your own offer
+Insufficient balance
+Transaction rejected
+VIP .sui name required
+
+After a successful accept, show:
+
+- Match ID
+- Offer ID
+- Transaction digest
+- Link to SuiVision
+- Bet status
+
+---
+
+### 8. Optional: allow Jason users to create offers
+
+If Jason should also let users create betting offers, add a Create Offer form with:
+
+- Fixture/event
+- Prediction
+- Odds
+- Creator stake
+- Currency
+- Expiry time
+- Market type
+
+POU, [06/09/2026 1:57]
+Then Jason must first create and sign the on-chain offer transaction and submit the result to:
+
+POST https://www.suibets.com/api/p2p/offers
+
+Required body fields:
+
+{
+  "creatorWallet": "0xCREATOR_WALLET",
+  "eventId": "401879412",
+  "eventName": "Los Angeles Kings vs Vegas Golden Knights",
+  "homeTeam": "Los Angeles Kings",
+  "awayTeam": "Vegas Golden Knights",
+  "prediction": "home",
+  "marketType": "match_winner",
+  "odds": 1.82,
+  "creatorStake": 0.1,
+  "currency": "SUI",
+  "matchDate": "2026-09-20T01:00:00.000Z",
+  "expiresAt": "2026-09-20T01:00:00.000Z",
+  "creatorTxHash": "SUI_TRANSACTION_DIGEST",
+  "onchainOfferId": "0xONCHAIN_OFFER_ID",
+  "onchainConfigId": "0xCONFIG_ID"
+}
+
+---
+
+### 9. Add SuiBets CORS support
+
+I already added these Jason origins to the SuiBets source:
+
+https://jason-sui.online
+https://www.jason-sui.online
+
+However, that change must be deployed to the live SuiBets backend before browser requests from Jason will work.
+
+---
+
+### 10. Add a refresh system
+
+Jason should refresh offers:
+
+- On page load
+- After accepting a bet
+- After creating an offer
+- Every 30–60 seconds while the betting page is open
+
+After an accept transaction, refresh the offer so another user cannot see it as available if it has already been filled.
+
+---
+
+### 11. Final testing checklist
+
+Before publishing Jason, test:
+
+- Open offers load from SuiBets
+- Fixture cards show real values
+- Wallet connects
+- Wrong network is detected
+- Accept transaction opens in the wallet
+- User can reject the transaction safely
+- Successful accept appears in SuiBets
+- Expired offers cannot be accepted
+- Two users cannot overfill one offer
+- Transaction digest links to SuiVision
+- No private keys are stored in Jason
+- CORS works from jason-sui.online
+
+The biggest item still needed is access to Jason’s source code. The public URL lets me inspect the deployed app, but not add these files and components directly.
