@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
+import cityDashboardImage from '@assets/image_1788723628805.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import JasonCasino from '@/components/JasonCasino';
 import { Toaster } from '@/components/ui/toaster';
@@ -2944,7 +2945,69 @@ function AdminPage() {
   );
 }
 
+function CityDashboard() {
+  const headerLinks = [
+    { label: 'World', href: '#world', className: 'city-hotspot-header-world' },
+    { label: 'Characters', href: '#story', className: 'city-hotspot-header-characters' },
+    { label: 'Token', href: '#file', className: 'city-hotspot-header-token' },
+    { label: 'News', href: '#news', className: 'city-hotspot-header-news' },
+    { label: 'Community', href: '#crew', className: 'city-hotspot-header-community' },
+    { label: 'Casino', href: casinoUrl, className: 'city-hotspot-header-casino' },
+    { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-header-labs' },
+    { label: 'Mission Control', href: missionUrl, className: 'city-hotspot-header-missions' },
+  ];
+  const cityLinks = [
+    { label: 'The City', href: '#world', className: 'city-hotspot-side-city' },
+    { label: 'Buy now', href: suiPumpUrl, className: 'city-hotspot-side-buy', external: true },
+    { label: 'Catch the latest', href: '#news', className: 'city-hotspot-side-news' },
+    { label: 'Casino', href: casinoUrl, className: 'city-hotspot-side-casino' },
+    { label: 'Betting', href: `${casinoUrl}#tables`, className: 'city-hotspot-side-betting' },
+    { label: 'More', href: '#nft', className: 'city-hotspot-side-more' },
+  ];
+  const worldLinks = [
+    { label: 'Betting', href: `${casinoUrl}#tables`, className: 'city-hotspot-world-betting' },
+    { label: 'News', href: '#news', className: 'city-hotspot-world-news' },
+    { label: 'Community', href: '#crew', className: 'city-hotspot-world-community' },
+    { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-world-labs' },
+    { label: 'More', href: '#nft', className: 'city-hotspot-world-more' },
+  ];
+
+  const renderHotspot = (link: { label: string; href: string; className: string; external?: boolean }) => (
+    <a
+      key={`${link.label}-${link.className}`}
+      href={link.href}
+      className={`city-hotspot ${link.className}`}
+      target={link.external ? '_blank' : undefined}
+      rel={link.external ? 'noreferrer' : undefined}
+      aria-label={link.label}
+    >
+      <span>{link.label}</span>
+    </a>
+  );
+
+  return (
+    <section id="top" className="city-dashboard" aria-label="JASON City dashboard">
+      <div className="city-dashboard-viewport">
+        <div className="city-dashboard-canvas">
+          <img src={cityDashboardImage} alt="JASON City, a neon Sui open-world dashboard" className="city-dashboard-image" />
+          <a href={homeUrl} className="city-hotspot city-hotspot-brand" aria-label="Return to JASON City home"><span>JASON home</span></a>
+          {headerLinks.map(renderHotspot)}
+          <a href={briefUrl} target="_blank" rel="noreferrer" className="city-hotspot city-hotspot-brief" aria-label="Open investor brief"><span>Open investor brief</span></a>
+          {cityLinks.map(renderHotspot)}
+          {worldLinks.map(renderHotspot)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Home() {
+  return (
+    <main className="jason-page min-h-[100dvh]" data-testid="page-home-dashboard">
+      <CityDashboard />
+    </main>
+  );
+
   const [shareNotice, setShareNotice] = useState('');
   const copyLaunchLine = async () => {
     try {
@@ -2990,65 +3053,13 @@ function Home() {
 
   return (
     <main className="jason-page min-h-[100dvh]" data-campaign={campaign || 'direct'}>
-      <Nav />
       {campaignNotice && (
         <div className="fixed inset-x-0 top-[74px] z-20 border-b border-[#67c7ff]/25 bg-[#0b1230]/95 px-4 py-2 text-center backdrop-blur-md">
           <span className="mono text-[9px] text-[#67c7ff]">{campaignNotice} / <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('campaign_brief_view')} className="text-[#ddff3f] underline-offset-4 hover:underline">open investor brief</a></span>
         </div>
       )}
 
-      <section className="relative isolate min-h-[780px] overflow-hidden pt-[74px]" id="top">
-        <div className="grid-paper absolute inset-0 -z-10 opacity-30" />
-        <div className="absolute left-[-14vw] top-[18%] -z-10 h-px w-[68vw] rotate-[-10deg] bg-[#ff6955]/40" />
-        <div className="absolute right-[-12vw] top-[38%] -z-10 h-px w-[55vw] rotate-[13deg] bg-[#74d5e8]/30" />
-        <div className="section-wrap relative flex min-h-[706px] flex-col justify-center py-14 lg:grid lg:grid-cols-[1.07fr_.93fr] lg:items-center lg:gap-8">
-          <div className="relative z-10 max-w-[720px]">
-            <div className="reveal flex items-center gap-3 text-[#ddff3f]">
-              <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-               <span className="mono text-[10px]">Open world / Sui chain / dispatch 001</span>
-            </div>
-            <h1 className="hero-title display reveal reveal-delay-1 mt-6 max-w-[760px] text-[#f5efd9]">
-               WELCOME TO<br /><span className="text-[#ddff3f]">JASON CITY.</span><br />THE DRIVER'S WORLD.
-            </h1>
-             <p className="reveal reveal-delay-2 mt-7 max-w-[560px] text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
-                GTA-style street energy meets Sui speed. Explore the story, check the live token facts, meet the crew, and take a mission when you’re ready.
-            </p>
-            <div className="reveal reveal-delay-3 mt-9 flex flex-wrap items-center gap-3">
-               <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('sui_pump_buy_now_home')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-buy-now">
-                   Buy now <ArrowUpRight size={16} />
-               </a>
-               <a href={missionUrl} onClick={() => trackConversion('mission_control_view_home')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-mission-control">
-                   Enter the world <ArrowDownRight size={16} />
-                </a>
-               <a href="#file" onClick={() => trackConversion('investor_brief_view')} className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-utility">
-                   View the token file <Disc3 size={17} />
-               </a>
-               <a href="#news" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-hero-story">
-                  Catch the latest <ChevronDown size={16} />
-              </a>
-            </div>
-          </div>
-          <div className="hero-visual relative mt-8 flex items-center justify-center lg:mt-0">
-            <div className="absolute left-1/2 top-1/2 h-[min(77vw,450px)] w-[min(77vw,450px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#74d5e8]/25" />
-            <div className="absolute left-1/2 top-1/2 h-[min(62vw,360px)] w-[min(62vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[#ff6955]/40" />
-            <div className="absolute right-[5%] top-[8%] z-20 rotate-[8deg] bg-[#ddff3f] px-3 py-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#08131f]">Wanted on Sui</div>
-            <div className="logo-orbit reveal reveal-delay-2">
-              <img src={jasonLogo} alt="Jason — the Sui driver" data-testid="img-jason-logo" />
-            </div>
-            <div className="logo-caption absolute bottom-[4%] left-[1%] z-20 max-w-[175px] rotate-[-5deg] p-3 text-[10px] leading-relaxed text-[#f7f8ff]">
-              <span className="mono mb-1 block text-[8px] text-[#74d5e8]">Case file</span>
-              The original passenger-seat legend.
-            </div>
-          </div>
-        </div>
-        <div className="road-light absolute bottom-[38px] left-0 h-[3px] w-1/3 bg-[#ddff3f]/70 blur-[1px]" />
-        <div className="absolute bottom-0 left-0 right-0 h-[76px] border-t border-white/10 bg-[#091723]/80">
-          <div className="section-wrap flex h-full items-center justify-between gap-5">
-              <span className="mono text-[9px] text-[#73878b]">Live / SuiPump bonding curve / {marketSnapshot.curveProgress} progress</span>
-             <span className="hidden text-right text-[10px] text-[#73878b] sm:block">Independent community project / 2026</span>
-          </div>
-        </div>
-      </section>
+      <CityDashboard />
 
       <div className="overflow-hidden border-y border-white/10 bg-[#ddff3f] py-3 text-[#08131f]" aria-label="JASON ticker">
         <div className="ticker-track flex w-max items-center gap-10 whitespace-nowrap">
