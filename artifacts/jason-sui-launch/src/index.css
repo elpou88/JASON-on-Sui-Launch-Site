@@ -5984,3 +5984,311 @@ mysten-dapp-kit-connect-modal {
 @media (prefers-reduced-motion: reduce) {
   .city-hotspot { transition: none; }
 }
+
+/* JASON sports desk */
+.betting-page {
+  position: relative;
+  isolation: isolate;
+  overflow-x: hidden;
+  background: #050817;
+}
+.betting-page::before {
+  position: fixed;
+  z-index: -2;
+  inset: 0;
+  background:
+    radial-gradient(circle at 78% 18%, rgba(103,199,255,.15), transparent 30rem),
+    radial-gradient(circle at 8% 42%, rgba(255,45,189,.12), transparent 30rem);
+  content: '';
+  pointer-events: none;
+}
+.betting-art-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1671 / 941;
+  overflow: hidden;
+}
+.betting-artwork {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.betting-art-toolbar {
+  position: absolute;
+  z-index: 2;
+  top: 15.8%;
+  right: 2.5%;
+  left: 2.5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.betting-art-home {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border: 1px solid rgba(221,255,63,.75);
+  background: rgba(8,5,28,.78);
+  color: #ddff3f;
+}
+.betting-art-home:hover {
+  background: rgba(221,255,63,.12);
+}
+.betting-art-panel {
+  position: absolute;
+  z-index: 1;
+  top: 20.2%;
+  right: 2.4%;
+  left: 2.4%;
+  height: 34%;
+  overflow: hidden;
+  padding: 2.6% 3%;
+}
+.betting-art-panel-copy {
+  max-width: 52rem;
+}
+.betting-art-panel .betting-kicker {
+  padding: .35rem .55rem;
+  font-size: .48rem;
+}
+.betting-art-panel .outline-button,
+.betting-art-panel .lime-button {
+  box-shadow: 0 0 .9rem rgba(255,45,189,.16);
+}
+.betting-hero-grid {
+  position: absolute;
+  inset: 4rem 0 auto;
+  height: 34rem;
+  pointer-events: none;
+  opacity: .45;
+  background-image: linear-gradient(rgba(103,199,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(103,199,255,.08) 1px, transparent 1px);
+  background-size: 4rem 4rem;
+  mask-image: linear-gradient(to bottom, black, transparent 88%);
+}
+.betting-cover-art {
+  isolation: isolate;
+}
+.betting-cover-art::before {
+  position: absolute;
+  z-index: -2;
+  top: -5rem;
+  right: 0;
+  left: 0;
+  height: 34rem;
+  border: 1px solid rgba(255,45,189,.28);
+  background:
+    linear-gradient(90deg, rgba(5,8,23,.78), rgba(5,8,23,.28) 52%, rgba(5,8,23,.62)),
+    rgba(5,8,23,.24);
+  box-shadow: 0 2rem 6rem rgba(255,45,189,.14);
+  content: '';
+  opacity: .42;
+}
+.betting-cover-art::after {
+  position: absolute;
+  z-index: -1;
+  top: -5rem;
+  right: 0;
+  left: 0;
+  height: 34rem;
+  background: linear-gradient(180deg, transparent 48%, #050817 100%);
+  content: '';
+  pointer-events: none;
+}
+.betting-kicker {
+  border: 1px solid rgba(221,255,63,.42);
+  background: rgba(221,255,63,.06);
+  padding: .48rem .7rem;
+  color: #ddff3f;
+  font-family: 'Space Mono', monospace;
+  font-size: .56rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.betting-brief {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255,45,189,.34);
+  background: rgba(10, 14, 39, .78);
+  padding: 1.5rem;
+  box-shadow: 0 1.5rem 5rem rgba(255,45,189,.08);
+}
+.betting-brief-glow {
+  position: absolute;
+  right: -5rem;
+  top: -6rem;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 50%;
+  background: rgba(255,45,189,.16);
+  filter: blur(3rem);
+}
+.betting-brief > *:not(.betting-brief-glow) { position: relative; }
+.betting-section-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  border-bottom: 1px solid rgba(255,255,255,.10);
+  padding-bottom: 1.5rem;
+}
+.betting-filter-row {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  overflow-x: auto;
+  padding-bottom: .4rem;
+  scrollbar-width: thin;
+}
+.betting-filter {
+  flex: 0 0 auto;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.025);
+  padding: .62rem .85rem;
+  color: #9eadaf;
+  font-family: 'Space Mono', monospace;
+  font-size: .56rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  transition: border-color .2s ease, background .2s ease, color .2s ease;
+}
+.betting-filter:hover, .betting-filter.is-active {
+  border-color: #ddff3f;
+  background: rgba(221,255,63,.08);
+  color: #ddff3f;
+}
+.betting-fixture-card {
+  display: flex;
+  min-height: 28rem;
+  flex-direction: column;
+  border: 1px solid rgba(255,255,255,.13);
+  background: linear-gradient(145deg, rgba(12,18,48,.97), rgba(7,12,29,.92));
+  padding: 1.25rem;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.betting-fixture-card:hover {
+  transform: translateY(-.25rem);
+  border-color: rgba(221,255,63,.58);
+  box-shadow: 0 1.5rem 3.5rem rgba(0,0,0,.24);
+}
+.betting-sport-chip, .betting-live-pill {
+  font-family: 'Space Mono', monospace;
+  font-size: .5rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.betting-sport-chip {
+  color: #f7f8ff;
+  border: 1px solid rgba(103,199,255,.34);
+  padding: .34rem .5rem;
+}
+.betting-live-pill { color: #ddff3f; white-space: nowrap; }
+.betting-skeleton {
+  height: 28rem;
+  border: 1px solid rgba(255,255,255,.08);
+  background: linear-gradient(110deg, rgba(255,255,255,.025) 25%, rgba(103,199,255,.08) 37%, rgba(255,255,255,.025) 63%);
+  background-size: 400% 100%;
+  animation: betting-skeleton 1.6s ease infinite;
+}
+@keyframes betting-skeleton { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.betting-state {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  border: 1px dashed rgba(103,199,255,.36);
+  background: rgba(103,199,255,.045);
+  padding: 1.25rem;
+  color: #f7f8ff;
+}
+.betting-state strong { font-size: .95rem; }
+.betting-state p { margin-top: .3rem; color: #9eadaf; font-size: .75rem; line-height: 1.5; }
+.betting-state-error { border-color: rgba(255,105,85,.42); background: rgba(255,105,85,.05); }
+.betting-market-strip {
+  background: linear-gradient(90deg, rgba(255,45,189,.06), rgba(103,199,255,.04), rgba(221,255,63,.04));
+}
+.betting-market-status {
+  display: flex;
+  min-width: min(100%, 21rem);
+  align-items: flex-start;
+  gap: 1rem;
+  border: 1px solid rgba(221,255,63,.28);
+  background: rgba(221,255,63,.04);
+  padding: 1.25rem;
+}
+.betting-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(2,3,12,.78);
+  backdrop-filter: blur(8px);
+}
+.betting-drawer {
+  width: min(100%, 34rem);
+  overflow-y: auto;
+  border-left: 1px solid rgba(255,45,189,.45);
+  background: #080d24;
+  padding: 1.5rem;
+  box-shadow: -2rem 0 5rem rgba(0,0,0,.35);
+}
+.betting-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.025);
+  padding: .85rem 1rem;
+  color: #d8daeb;
+  font-size: .82rem;
+  text-align: left;
+}
+.betting-pick > span { display: inline-flex; align-items: center; color: #ddff3f; }
+.betting-pick.is-selected { border-color: #ddff3f; background: rgba(221,255,63,.08); color: #f7f8ff; }
+.betting-currency {
+  flex: 1;
+  border: 1px solid rgba(255,255,255,.12);
+  padding: .65rem;
+  color: #9eadaf;
+  font-family: 'Space Mono', monospace;
+  font-size: .58rem;
+  letter-spacing: .1em;
+}
+.betting-currency.is-selected { border-color: #67c7ff; background: rgba(103,199,255,.10); color: #67c7ff; }
+@media (max-width: 640px) {
+  .betting-art-frame {
+    aspect-ratio: auto;
+    min-height: 27rem;
+    overflow: visible;
+  }
+  .betting-artwork {
+    width: 100%;
+    height: auto;
+  }
+  .betting-art-toolbar {
+    top: 15.8%;
+    right: 1rem;
+    left: 1rem;
+  }
+  .betting-art-home {
+    width: 2rem;
+    height: 2rem;
+  }
+  .betting-art-panel {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    height: auto;
+    margin: -1.5rem 1rem 0;
+    border: 1px solid rgba(255,45,189,.42);
+    background: rgba(8,5,28,.94);
+    padding: 1rem;
+  }
+  .betting-art-panel h1 {
+    font-size: 2.4rem;
+  }
+  .betting-section-head { align-items: start; flex-direction: column; }
+  .betting-drawer { padding: 1.15rem; }
+}

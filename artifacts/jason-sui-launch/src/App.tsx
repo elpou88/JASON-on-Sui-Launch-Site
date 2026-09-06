@@ -6,6 +6,7 @@ import jasonLabsBackground from '@assets/image_1788186485926.png';
 import cityDashboardImage from '@assets/image_1788724371439.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import JasonCasino from '@/components/JasonCasino';
+import JasonBetting from '@/components/JasonBetting';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -20,6 +21,7 @@ const navItems = [
   { label: 'News', href: '#news' },
   { label: 'Community', href: '#crew' },
   { label: 'Casino', href: `${import.meta.env.BASE_URL}casino` },
+  { label: 'Betting', href: `${import.meta.env.BASE_URL}betting` },
 ];
 
 const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is live on the SuiPump bonding curve.';
@@ -340,6 +342,7 @@ const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const labsUrl = `${import.meta.env.BASE_URL}labs`;
 const homeUrl = import.meta.env.BASE_URL;
 const casinoUrl = `${import.meta.env.BASE_URL}casino`;
+const bettingUrl = `${import.meta.env.BASE_URL}betting`;
 const newsUrl = `${import.meta.env.BASE_URL}news`;
 const nftUrl = `${import.meta.env.BASE_URL}nft`;
 const tokenUrl = `${import.meta.env.BASE_URL}token`;
@@ -3064,11 +3067,11 @@ function CityDashboard() {
     { label: 'Buy Now', detail: 'Open token info', href: tokenUrl, className: 'city-sidebar-buy' },
     { label: 'Catch the Latest', detail: 'Open official X feed', href: xUrl, className: 'city-sidebar-news', external: true },
     { label: 'Casino', detail: 'Slots / table games', href: casinoUrl, className: 'city-sidebar-casino' },
-    { label: 'Betting', detail: 'Sports / esports / live', href: `${casinoUrl}#tables`, className: 'city-sidebar-betting' },
+    { label: 'Betting', detail: 'Sports / esports / live', href: bettingUrl, className: 'city-sidebar-betting' },
     { label: 'More', detail: 'NFTs / rewards / utilities', href: nftUrl, className: 'city-sidebar-more' },
   ];
   const districtLinks = [
-    { label: 'Betting', href: `${casinoUrl}#tables`, className: 'city-hotspot-betting' },
+    { label: 'Betting', href: bettingUrl, className: 'city-hotspot-betting' },
     { label: 'Casino', href: casinoUrl, className: 'city-hotspot-casino' },
     { label: 'News feed', href: newsUrl, className: 'city-hotspot-news' },
     { label: 'Join the Crew / Telegram', href: telegramUrl, className: 'city-hotspot-community', external: true },
@@ -4100,6 +4103,7 @@ function Router() {
         <Route path="/missions" component={MissionHQ} />
         <Route path="/labs" component={JasonsLabs} />
         <Route path="/casino" component={JasonCasino} />
+        <Route path="/betting" component={JasonBetting} />
         <Route path="/admin" component={AdminPage} />
         <Route component={NotFound} />
       </Switch>

@@ -1,0 +1,3 @@
+[package]
+name = "jason_sports"
+edition = "2024.beta"
