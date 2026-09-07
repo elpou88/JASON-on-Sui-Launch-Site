@@ -45,6 +45,7 @@ const EXPECTED_REVENUE_RECIPIENT =
   "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4";
 const EXPECTED_FEE_BPS = 250;
 const OFFER_ACCEPTED_EVENT = `${PACKAGE_ID}::sports::OfferAcceptedEvent`;
+const OFFER_CREATED_EVENT = `${PACKAGE_ID}::sports::OfferCreatedEvent`;
 const OFFER_TYPE_PREFIX = `${PACKAGE_ID}::sports::Offer<`;
 const SETTLEMENT_DOMAIN = Buffer.from("JASON_SPORTS_SETTLEMENT_V1", "utf8");
 
@@ -82,6 +83,19 @@ const EVENTS_QUERY = `
         }
       }
       pageInfo { hasNextPage endCursor }
+    }
+  }
+`;
+
+const OPEN_OFFER_EVENTS_QUERY = `
+  query OpenOfferEvents($last: Int!, $type: String!) {
+    events(last: $last, filter: { type: $type }) {
+      nodes {
+        timestamp
+        contents {
+          json
+        }
+      }
     }
   }
 `;
@@ -325,6 +339,7 @@ async function readOffer(offerId) {
   if (prediction === null || prediction > 2 || oddsBps === null || matchStartMs === null) return null;
   return {
     offerId,
+    creator: normalizedId(value.creator || ZERO_ADDRESS),
     eventId: moveText(value.event_id),
     eventName: moveText(value.event_name),
     homeTeam: moveText(value.home_team),
@@ -334,9 +349,39 @@ async function readOffer(offerId) {
     marketType: moveText(value.market_type),
     prediction,
     oddsBps,
+    makerStake: moveU64(value.maker_stake),
+    takerStakeRequired: moveU64(value.taker_stake_required),
     matchStartMs,
+    expiresAtMs: moveU64(value.expires_at_ms),
     offerType: typeArgument,
   };
+}
+
+/**
+ * Read the most recent open offers directly from Sui. The chain is the source
+ * of truth here: Railway's settlement ledger intentionally only stores filled
+ * offers, so it cannot be used as the public open-market index.
+ */
+export async function listOpenSportsOffers(limit = 50) {
+  const boundedLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const data = await graphQl(OPEN_OFFER_EVENTS_QUERY, {
+    last: boundedLimit,
+    type: OFFER_CREATED_EVENT,
+  });
+  const eventNodes = data.events?.nodes || [];
+  const offers = await Promise.all(
+    eventNodes.map(async (node) => {
+      const offerId = normalizedId(node.contents?.json?.offer_id || "");
+      if (!isSuiId(offerId)) return null;
+      try {
+        return await readOffer(offerId);
+      } catch (error) {
+        console.warn(`Unable to read sports offer ${offerId}: ${error.message}`);
+        return null;
+      }
+    }),
+  );
+  return offers.filter(Boolean).sort((left, right) => Number(left.matchStartMs) - Number(right.matchStartMs));
 }
 
 async function persistOffer(offer) {

@@ -12,6 +12,7 @@ import { getCrew, joinCrew, publicCrewSummary, recordCrewProof } from "./crew-st
 import { resolveTwitterPost } from "./twitter-post.mjs";
 import {
   getSportsSettlementStatus,
+  listOpenSportsOffers,
   startSportsSettlementWorker,
 } from "./sports-settlement.mjs";
 
@@ -876,6 +877,28 @@ const server = createServer(async (request, response) => {
       return;
     }
     sendJson(response, 200, getSportsSettlementStatus());
+    return;
+  }
+
+  if (requestPath === "/api/sports/offers") {
+    if (request.method !== "GET") {
+      response.writeHead(405, { Allow: "GET" });
+      response.end("Method Not Allowed");
+      return;
+    }
+    try {
+      const rawLimit = new URL(request.url || "/", "http://localhost").searchParams.get("limit");
+      const offers = await listOpenSportsOffers(rawLimit ? Number(rawLimit) : 50);
+      sendJson(response, 200, {
+        network: "mainnet",
+        source: "sui-mainnet",
+        offers,
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error("Open sports offer request failed", error);
+      sendJson(response, 502, { error: "The on-chain sports offer board is temporarily unavailable." });
+    }
     return;
   }
 
