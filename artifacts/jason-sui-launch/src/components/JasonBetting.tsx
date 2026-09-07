@@ -97,6 +97,28 @@ function assertBuiltStakeAmount(transaction: Transaction, expected: bigint) {
   }
 }
 
+function eventJson(event: unknown) {
+  if (!event || typeof event !== 'object') return null;
+  const value = event as {
+    json?: unknown;
+    parsedJson?: unknown;
+    eventJson?: unknown;
+    parsed?: unknown;
+  };
+  const json = value.json ?? value.parsedJson ?? value.eventJson ?? value.parsed;
+  return json && typeof json === 'object' ? json as Record<string, unknown> : null;
+}
+
+function parseEventBigInt(value: unknown) {
+  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
+  try {
+    const parsed = BigInt(value);
+    return parsed >= 0n ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 type SportsCoin = {
   objectId: string;
   balance: string;
