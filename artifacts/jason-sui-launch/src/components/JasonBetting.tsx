@@ -20,7 +20,7 @@ import {
 import jasonBettingArt from '@assets/jason-betting-art-clean.png';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
-import { Transaction, type TransactionArgument } from '@mysten/sui/transactions';
+import { Transaction } from '@mysten/sui/transactions';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
@@ -448,9 +448,8 @@ export default function JasonBetting() {
       }
 
       const tx = new Transaction();
-      tx.setSender(account.address);
       tx.setGasBudget(sportsGasBudgetMist);
-      let makerCoin: TransactionArgument;
+      let makerCoin;
 
       if (currency === 'SUI') {
         [makerCoin] = tx.splitCoins(tx.gas, [makerStake]);
@@ -470,11 +469,13 @@ export default function JasonBetting() {
         if (selectedBalance < makerStake) {
           throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, 6, 6)} JASON, below the exact ${formatTokenAmount(makerStake, 6, 6)} JASON maker stake.`);
         }
+        if (!selectedCoins.length) throw new Error('No JASON coins were found in the connected wallet.');
         const primary = tx.object(selectedCoins[0].objectId);
         const sources = selectedCoins.slice(1).map((coin) => tx.object(coin.objectId));
         if (sources.length) tx.mergeCoins(primary, sources);
         [makerCoin] = tx.splitCoins(primary, [makerStake]);
       }
+      tx.setSender(account.address);
       assertBuiltStakeAmount(tx, makerStake);
 
       tx.moveCall({
