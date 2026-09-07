@@ -3104,6 +3104,17 @@ function CityDashboard() {
       <div className="city-dashboard-viewport">
         <div className="city-dashboard-canvas">
           <img src={cityDashboardImage} alt="JASON City, a neon Sui open-world dashboard" className="city-dashboard-image" />
+          <div className="city-dashboard-vignette" aria-hidden="true" />
+          <div className="city-dashboard-topbar">
+            <div>
+              <span className="city-dashboard-kicker">SUI MAINNET / COMMUNITY WORLD</span>
+              <h1 className="city-dashboard-title">JASON <span>CITY</span></h1>
+            </div>
+            <div className="city-dashboard-signal">
+              <span className="city-dashboard-signal-dot" />
+              <span><strong>LIVE SIGNAL</strong> Open world access</span>
+            </div>
+          </div>
            <nav className="city-dashboard-sidebar" aria-label="JASON City navigation">
              <div className="city-sidebar-brand">
                <span className="city-sidebar-brand-mark">$</span>
@@ -3137,6 +3148,16 @@ function CityDashboard() {
              <span><b>NETWORK</b>SUI MAINNET</span>
            </div>
            {districtLinks.map(renderHotspot)}
+            <div className="city-dashboard-command">
+              <div className="city-dashboard-command-copy">
+                <span className="city-dashboard-command-label">THE CITY IS LIVE</span>
+                <span>Explore the districts. Follow the signal. Find your crew.</span>
+              </div>
+              <div className="city-dashboard-command-links">
+                <a href={tokenUrl}>View token <ArrowUpRight size={14} /></a>
+                <a href={missionUrl}>Join a run <ArrowUpRight size={14} /></a>
+              </div>
+            </div>
            <nav className="city-mobile-nav" aria-label="Quick access">
              {mobileLinks.map((link) => (
                <a key={link.label} href={link.href} target={link.external ? '_blank' : undefined} rel={link.external ? 'noreferrer' : undefined}>
