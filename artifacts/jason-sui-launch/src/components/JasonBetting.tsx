@@ -505,7 +505,11 @@ export default function JasonBetting() {
       // infer Coin<T>/Clock types themselves and reject them as "invalid
       // datatype". Building to BCS resolves every object reference first.
       const resolvedTransaction = Transaction.from(await tx.build({ client }));
-      const result = await dAppKit.signAndExecuteTransaction({ transaction: resolvedTransaction });
+      // Pass a string so dApp Kit does not serialize this transaction a second
+      // time with its own client. The BCS round-trip above has already
+      // resolved every owned/shared object reference, including Coin<JASON>.
+      const resolvedTransactionJson = await resolvedTransaction.toJSON();
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: resolvedTransactionJson });
       if ('FailedTransaction' in result) {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the sports offer transaction.');
       }
