@@ -25,19 +25,19 @@ type EspnEvent = {
 };
 
 const leagues: EspnLeague[] = [
-  { sport: 'football', league: 'nfl', sportLabel: 'Football', leagueLabel: 'NFL' },
-  { sport: 'football', league: 'college-football', sportLabel: 'Football', leagueLabel: 'NCAA Football' },
-  { sport: 'football', league: 'xfl', sportLabel: 'Football', leagueLabel: 'XFL' },
+  { sport: 'football', league: 'nfl', sportLabel: 'American Football', leagueLabel: 'NFL' },
+  { sport: 'football', league: 'college-football', sportLabel: 'American Football', leagueLabel: 'NCAA Football' },
+  { sport: 'football', league: 'xfl', sportLabel: 'American Football', leagueLabel: 'XFL' },
   { sport: 'basketball', league: 'nba', sportLabel: 'Basketball', leagueLabel: 'NBA' },
   { sport: 'basketball', league: 'wnba', sportLabel: 'Basketball', leagueLabel: 'WNBA' },
   { sport: 'hockey', league: 'nhl', sportLabel: 'Hockey', leagueLabel: 'NHL' },
   { sport: 'baseball', league: 'mlb', sportLabel: 'Baseball', leagueLabel: 'MLB' },
-  { sport: 'soccer', league: 'eng.1', sportLabel: 'Soccer', leagueLabel: 'Premier League' },
-  { sport: 'soccer', league: 'esp.1', sportLabel: 'Soccer', leagueLabel: 'LaLiga' },
-  { sport: 'soccer', league: 'ger.1', sportLabel: 'Soccer', leagueLabel: 'Bundesliga' },
-  { sport: 'soccer', league: 'ita.1', sportLabel: 'Soccer', leagueLabel: 'Serie A' },
-  { sport: 'soccer', league: 'fra.1', sportLabel: 'Soccer', leagueLabel: 'Ligue 1' },
-  { sport: 'soccer', league: 'uefa.champions', sportLabel: 'Soccer', leagueLabel: 'UEFA Champions League' },
+  { sport: 'soccer', league: 'eng.1', sportLabel: 'Football', leagueLabel: 'Premier League' },
+  { sport: 'soccer', league: 'esp.1', sportLabel: 'Football', leagueLabel: 'LaLiga' },
+  { sport: 'soccer', league: 'ger.1', sportLabel: 'Football', leagueLabel: 'Bundesliga' },
+  { sport: 'soccer', league: 'ita.1', sportLabel: 'Football', leagueLabel: 'Serie A' },
+  { sport: 'soccer', league: 'fra.1', sportLabel: 'Football', leagueLabel: 'Ligue 1' },
+  { sport: 'soccer', league: 'uefa.champions', sportLabel: 'Football', leagueLabel: 'UEFA Champions League' },
   { sport: 'racing', league: 'f1', sportLabel: 'Racing', leagueLabel: 'Formula 1' },
   { sport: 'golf', league: 'pga', sportLabel: 'Golf', leagueLabel: 'PGA Tour' },
   { sport: 'golf', league: 'lpga', sportLabel: 'Golf', leagueLabel: 'LPGA' },
@@ -106,9 +106,17 @@ export async function getUpcomingEspnFixtures(signal?: AbortSignal) {
   };
 }
 
-export const supportedSports = [...new Set([
-  ...leagues.map((league) => league.sportLabel),
-  'Volleyball',
+export const supportedSports = [
+  'Football',
+  'American Football',
+  'Basketball',
+  'Hockey',
+  'Baseball',
   'Rugby',
+  'Racing',
+  'Golf',
+  'Tennis',
+  'MMA',
+  'Volleyball',
   'Esports',
-])];
+].filter((sport, index, all) => all.indexOf(sport) === index);
