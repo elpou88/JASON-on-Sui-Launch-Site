@@ -35,6 +35,32 @@ part of the on-chain `Offer<T>` type:
 - The browser must never hold `SettlementCap`, an `UpgradeCap`, or any private
   key. The settlement authority belongs in multisig or timelocked custody.
 
+## Server settlement worker
+
+The root Railway server contains a disabled-by-default settlement worker. It
+discovers `OfferAcceptedEvent` records through Sui GraphQL, reads the filled
+offer before acting, fetches the exact ESPN event, requires a completed final
+state with both scores and matching teams, and requires the same result in two
+separate hourly observations. It then verifies the on-chain `OracleConfig` and
+`RevenueConfig`, simulates `settle_offer`, signs the canonical payload, and
+submits the transaction from a funded backend gas wallet.
+
+Enable it only after custody and testnet validation:
+
+```sh
+JASON_SPORTS_SETTLEMENT_ENABLED=true
+JASON_SPORTS_ORACLE_PRIVATE_KEY=<Sui Ed25519 bech32 secret>
+JASON_SPORTS_SETTLEMENT_PRIVATE_KEY=<separate funded Sui Ed25519 bech32 secret>
+JASON_SPORTS_SETTLEMENT_INTERVAL_MS=3600000
+JASON_SPORTS_SETTLEMENT_CONFIRMATIONS=2
+```
+
+The oracle key must match the public key already stored in the shared
+`OracleConfig`. The settlement key is only used to pay gas and submit the
+transaction. Private keys must be Railway secrets, never browser build
+variables or chat messages. The status endpoint is
+`/api/sports/settlement-status`; it intentionally never reports key material.
+
 ## Build and test before publish
 
 From this directory:

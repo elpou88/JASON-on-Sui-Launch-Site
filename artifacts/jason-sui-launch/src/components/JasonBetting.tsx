@@ -2,16 +2,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   ArrowDown,
+  BarChart3,
   CalendarDays,
   Check,
   CircleAlert,
+  ChevronRight,
   Clock3,
   Filter,
+  Gauge,
+  Info,
   RefreshCw,
   Sparkles,
   Shield,
+  SlidersHorizontal,
   WalletCards,
-  X,
 } from 'lucide-react';
 import jasonBettingArt from '@assets/jason-betting-art-clean.png';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
@@ -49,9 +53,9 @@ function TeamLogo({ src }: { src?: string }) {
   );
 }
 
-function FixtureCard({ fixture, onSelect }: { fixture: EspnFixture; onSelect: (fixture: EspnFixture) => void }) {
+function FixtureCard({ fixture, onSelect, selected }: { fixture: EspnFixture; onSelect: (fixture: EspnFixture) => void; selected: boolean }) {
   return (
-    <article className={`betting-fixture-card ${sportCardClass(fixture.sport)}`}>
+    <article className={`betting-fixture-card ${sportCardClass(fixture.sport)} ${selected ? 'is-selected' : ''}`}>
       <div className="betting-card-glow" aria-hidden="true" />
       <div className="betting-card-topline flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2">
@@ -77,9 +81,129 @@ function FixtureCard({ fixture, onSelect }: { fixture: EspnFixture; onSelect: (f
         <div><span className="mono text-[8px] text-[#73878b]">MARKET</span><p className="mt-1 text-xs text-[#ddff3f]">JASON P2P</p></div>
       </div>
       <button type="button" onClick={() => onSelect(fixture)} className="betting-card-action lime-button mt-5 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid={`button-open-fixture-${fixture.id}`}>
-        View matchup <ArrowUpRight size={14} />
+        {selected ? 'In betslip' : 'Build P2P line'} <ArrowUpRight size={14} />
       </button>
     </article>
+  );
+}
+
+type BetSelection = 'home' | 'away' | 'draw';
+
+type BetslipProps = {
+  fixture: EspnFixture | null;
+  selection: BetSelection;
+  setSelection: (selection: BetSelection) => void;
+  odds: string;
+  setOdds: (odds: string) => void;
+  stake: string;
+  setStake: (stake: string) => void;
+  currency: 'SUI' | 'JASON';
+  setCurrency: (currency: 'SUI' | 'JASON') => void;
+  account?: { address: string } | null;
+  notice: string;
+  onStage: () => void;
+  enabled: boolean;
+};
+
+function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setStake, currency, setCurrency, account, notice, onStage, enabled }: BetslipProps) {
+  const decimalOdds = Number(odds);
+  const makerStake = Number(stake);
+  const validOdds = Number.isFinite(decimalOdds) && decimalOdds >= 1.01 && decimalOdds <= 10;
+  const validStake = Number.isFinite(makerStake) && makerStake > 0;
+  const selectionLabel = fixture ? selection === 'home' ? fixture.home : selection === 'away' ? fixture.away : 'Draw' : '';
+  const takerStake = validOdds && validStake ? makerStake * (decimalOdds - 1) : 0;
+  const matchedPot = validOdds && validStake ? makerStake + takerStake : 0;
+  const projectedPayout = matchedPot * 0.975;
+  const impliedProbability = validOdds ? (100 / decimalOdds).toFixed(1) : '—';
+  const oddsError = odds && !validOdds;
+
+  return (
+    <aside className={`betting-betslip ${fixture ? 'has-selection' : 'is-empty'}`} aria-label="P2P betslip">
+      <div className="betting-betslip-scanline" aria-hidden="true" />
+      <div className="betting-betslip-header">
+        <div>
+          <div className="betting-slip-eyebrow"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> P2P CREATOR MODE</div>
+          <h3 className="display mt-2 text-3xl text-[#f7f8ff]">BETSLIP<span className="text-[#ff2dbd]">.</span></h3>
+        </div>
+        <div className="betting-betslip-counter"><BarChart3 size={13} /> {fixture ? '01' : '00'} <span>LINE</span></div>
+      </div>
+
+      {!fixture ? (
+        <div className="betting-betslip-empty">
+          <div className="betting-betslip-empty-icon"><SlidersHorizontal size={22} /></div>
+          <strong>Build your own line</strong>
+          <p>Pick a fixture from the board. You choose the side, stake, and odds another wallet can accept.</p>
+          <div className="betting-slip-hint"><ChevronRight size={13} /> Select any matchup to start</div>
+        </div>
+      ) : (
+        <>
+          <div className="betting-slip-matchup">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="mono text-[8px] text-[#67c7ff]">{fixture.leagueLabel} / {formatFixtureDate(fixture.startTime)}</span>
+                <p className="mt-2 text-sm font-semibold leading-snug text-[#f7f8ff]">{fixture.away} <span className="text-[#73878b]">at</span> {fixture.home}</p>
+              </div>
+              <span className="betting-slip-live-tag">PRE</span>
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#9eadaf]"><Clock3 size={12} className="text-[#67c7ff]" /> {formatFixtureTime(fixture.startTime)}</div>
+          </div>
+
+          <div className="betting-slip-block">
+            <div className="betting-slip-label-row"><span>01 / YOUR PICK</span><span className="text-[#ddff3f]">WINNER</span></div>
+            <div className="betting-pick-grid mt-2">
+              {[
+                ['away', fixture.away],
+                ['draw', 'Draw'],
+                ['home', fixture.home],
+              ].map(([value, label]) => (
+                <button key={value} type="button" onClick={() => setSelection(value as BetSelection)} className={`betting-pick betting-pick-compact ${selection === value ? 'is-selected' : ''}`}>
+                  <span className="truncate">{label}</span>
+                  {selection === value ? <Check size={14} /> : <span className="betting-pick-dot" />}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="betting-slip-block">
+            <div className="betting-slip-label-row">
+              <span>02 / YOUR ODDS</span>
+              <span className="betting-custom-tag"><Gauge size={11} /> CUSTOM</span>
+            </div>
+            <div className="betting-odds-input-wrap mt-2">
+              <input value={odds} onChange={(event) => setOdds(event.target.value)} type="number" min="1.01" max="10" step="0.01" inputMode="decimal" aria-label="Your custom decimal odds" className="betting-odds-input" />
+              <span className="betting-odds-suffix">DECIMAL</span>
+            </div>
+            <p className={`betting-input-note mt-2 ${oddsError ? 'is-error' : ''}`}>
+              {oddsError ? 'Use a decimal price between 1.01 and 10.00.' : `You set the price. Implied probability: ${impliedProbability}%`}
+            </p>
+            <div className="betting-quick-odds mt-3">
+              {['1.50', '1.80', '2.00', '2.50'].map((quickOdds) => <button key={quickOdds} type="button" onClick={() => setOdds(quickOdds)} className={odds === quickOdds ? 'is-active' : ''}>{quickOdds}x</button>)}
+            </div>
+          </div>
+
+          <div className="betting-slip-block">
+            <div className="betting-slip-label-row"><span>03 / YOUR STAKE</span><span className="text-[#9eadaf]">MAKER</span></div>
+            <div className="betting-stake-row mt-2">
+              <input value={stake} onChange={(event) => setStake(event.target.value)} type="number" min="0.001" step="0.001" inputMode="decimal" aria-label="Your maker stake" className="betting-stake-input" />
+              <div className="betting-currency-toggle">{(['SUI', 'JASON'] as const).map((asset) => <button key={asset} type="button" onClick={() => setCurrency(asset)} className={currency === asset ? 'is-selected' : ''}>{asset}</button>)}</div>
+            </div>
+          </div>
+
+          <div className="betting-slip-math">
+            <div><span>Taker stake required</span><strong>{takerStake.toFixed(3)} {currency}</strong></div>
+            <div><span>Matched pot</span><strong>{matchedPot.toFixed(3)} {currency}</strong></div>
+            <div className="is-highlight"><span>Projected payout after 2.5%</span><strong>{projectedPayout.toFixed(3)} {currency}</strong></div>
+          </div>
+
+          <div className="betting-slip-disclaimer"><Info size={13} /><span>No house line. Your custom odds become the terms another wallet accepts on-chain.</span></div>
+          <button type="button" onClick={onStage} disabled={!validOdds || !validStake} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">
+            {account ? 'Stage this P2P offer' : 'Connect wallet to continue'} <WalletCards size={15} />
+          </button>
+          {!enabled && <p className="betting-slip-readonly mt-3"><Shield size={12} /> Live signing is safety-locked until the JASON sports rail is verified.</p>}
+          {notice && <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[#ffdf5d]" role="status"><CircleAlert size={14} className="mt-0.5 shrink-0" />{notice}</p>}
+        </>
+      )}
+    </aside>
   );
 }
 
@@ -90,7 +214,7 @@ export default function JasonBetting() {
   const [fixtures, setFixtures] = useState<EspnFixture[]>([]);
   const [activeSport, setActiveSport] = useState('All sports');
   const [selectedFixture, setSelectedFixture] = useState<EspnFixture | null>(null);
-  const [selection, setSelection] = useState<'home' | 'away' | 'draw'>('home');
+  const [selection, setSelection] = useState<BetSelection>('home');
   const [stake, setStake] = useState('0.10');
   const [odds, setOdds] = useState('1.80');
   const [currency, setCurrency] = useState<'SUI' | 'JASON'>('SUI');
@@ -132,9 +256,13 @@ export default function JasonBetting() {
 
   const sports = useMemo(() => ['All sports', ...supportedSports], []);
   const visibleFixtures = useMemo(() => activeSport === 'All sports' ? fixtures : fixtures.filter((fixture) => fixture.sportLabel === activeSport), [activeSport, fixtures]);
-  const selectionLabel = selectedFixture ? selection === 'home' ? selectedFixture.home : selection === 'away' ? selectedFixture.away : 'Draw' : '';
-  const potentialReturn = (Number(stake) || 0) * (Number(odds) || 0);
   const isMainnet = network === mainnet;
+
+  const selectFixture = (fixture: EspnFixture) => {
+    setSelectedFixture(fixture);
+    setSelection('home');
+    setNotice('');
+  };
 
   const stageOffer = () => {
     if (!account) {
@@ -165,15 +293,20 @@ export default function JasonBetting() {
 
       <section id="fixtures" className="betting-panel-section scroll-mt-24 pb-8">
         <div className="betting-section-head">
-          <div><span className="mono text-[9px] text-[#ff2dbd]">01 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2></div>
+           <div><span className="mono text-[9px] text-[#ff2dbd]">01 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2><p className="betting-section-subtitle mt-3">Find a matchup, name your price, let the other side come to you.</p></div>
           <div className="flex items-center gap-3"><span className="hidden mono text-[9px] text-[#73878b] sm:inline">{fixtures.length} upcoming / 7 day window</span><button type="button" onClick={() => void loadFixtures(true)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={refreshing}><RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh</button></div>
         </div>
         <div className="betting-filter-row mt-8"><Filter size={15} className="text-[#73878b]" />{sports.map((sport) => <button key={sport} type="button" onClick={() => setActiveSport(sport)} className={`betting-filter ${activeSport === sport ? 'is-active' : ''}`}>{sport}</button>)}</div>
-        {feedNote && <p className="mt-5 flex items-center gap-2 text-[11px] text-[#73878b]"><Check size={13} className="text-[#ddff3f]" /> {feedNote}</p>}
-        {error && <div className="betting-state betting-state-error mt-8"><CircleAlert size={20} className="text-[#ff6955]" /><div><strong>Fixture feed offline</strong><p>{error}</p></div><button type="button" onClick={() => void loadFixtures()} className="outline-button ml-auto px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">Retry</button></div>}
-        {loading && <div className="grid gap-4 pt-8 md:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="betting-skeleton" />)}</div>}
-        {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-8"><CalendarDays size={22} className="text-[#67c7ff]" /><div><strong>No upcoming {activeSport === 'All sports' ? '' : activeSport.toLowerCase()} fixtures in the feed.</strong><p>Try another sport or refresh the live ESPN schedule window.</p></div></div>}
-         {!loading && visibleFixtures.length > 0 && <div className="betting-fixtures-grid grid gap-4 pt-8 md:grid-cols-2 xl:grid-cols-3">{visibleFixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={setSelectedFixture} />)}</div>}
+        <div className="betting-board-layout mt-8">
+          <div className="betting-board-feed">
+            {feedNote && <p className="flex items-center gap-2 text-[11px] text-[#73878b]"><Check size={13} className="text-[#ddff3f]" /> {feedNote}</p>}
+            {error && <div className="betting-state betting-state-error mt-5"><CircleAlert size={20} className="text-[#ff6955]" /><div><strong>Fixture feed offline</strong><p>{error}</p></div><button type="button" onClick={() => void loadFixtures()} className="outline-button ml-auto px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">Retry</button></div>}
+            {loading && <div className="grid gap-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="betting-skeleton" />)}</div>}
+            {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5"><CalendarDays size={22} className="text-[#67c7ff]" /><div><strong>No upcoming {activeSport === 'All sports' ? '' : activeSport.toLowerCase()} fixtures in the feed.</strong><p>Try another sport or refresh the live ESPN schedule window.</p></div></div>}
+            {!loading && visibleFixtures.length > 0 && <div className="betting-fixtures-grid grid gap-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{visibleFixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} />)}</div>}
+          </div>
+          <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={stageOffer} enabled={jasonSportsConfig.enabled} />
+        </div>
       </section>
 
        <div className="betting-board-divider" role="separator"><span className="betting-board-divider-line" /><span className="betting-board-divider-label"><ArrowDown size={13} /> Scroll down for community offers</span><span className="betting-board-divider-line" /></div>
@@ -209,17 +342,6 @@ export default function JasonBetting() {
         </div>
       </section>
 
-      {selectedFixture && <div className="betting-drawer-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setSelectedFixture(null); }}><aside className="betting-drawer" role="dialog" aria-modal="true" aria-labelledby="jason-market-title">
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-5"><div><span className="mono text-[9px] text-[#67c7ff]">{selectedFixture.leagueLabel} / {formatFixtureDate(selectedFixture.startTime)}</span><h2 id="jason-market-title" className="display mt-3 text-4xl leading-none text-[#f7f8ff]">BUILD YOUR<br /><span className="text-[#ddff3f]">JASON OFFER.</span></h2></div><button type="button" onClick={() => setSelectedFixture(null)} className="border border-white/15 p-2 text-[#f7f8ff]" aria-label="Close market"><X size={18} /></button></div>
-        <div className="mt-6 border border-[#67c7ff]/25 bg-[#67c7ff]/[.04] p-4"><span className="mono text-[8px] text-[#73878b]">{formatFixtureTime(selectedFixture.startTime)} / UPCOMING</span><p className="mt-2 text-lg font-semibold text-[#f7f8ff]">{selectedFixture.away} <span className="text-[#73878b]">at</span> {selectedFixture.home}</p></div>
-        <label className="mono mt-7 block text-[9px] text-[#73878b]">YOUR PICK</label><div className="mt-2 grid gap-2">{[['away', selectedFixture.away], ['draw', 'Draw'], ['home', selectedFixture.home]].map(([value, label]) => <button key={value} type="button" onClick={() => setSelection(value as 'home' | 'away' | 'draw')} className={`betting-pick ${selection === value ? 'is-selected' : ''}`}>{label}<span>{selection === value ? <Check size={15} /> : <span className="h-3 w-3 rounded-full border border-white/20" />}</span></button>)}</div>
-        <div className="mt-6 grid grid-cols-2 gap-3"><label className="mono text-[9px] text-[#73878b]">ODDS<input value={odds} onChange={(event) => setOdds(event.target.value)} inputMode="decimal" className="meme-input mt-2 w-full" /></label><label className="mono text-[9px] text-[#73878b]">YOUR STAKE<input value={stake} onChange={(event) => setStake(event.target.value)} inputMode="decimal" className="meme-input mt-2 w-full" /></label></div>
-        <div className="mt-4 flex gap-2">{(['SUI', 'JASON'] as const).map((asset) => <button key={asset} type="button" onClick={() => setCurrency(asset)} className={`betting-currency ${currency === asset ? 'is-selected' : ''}`}>{asset}</button>)}</div>
-        <div className="mt-5 flex items-center justify-between border-y border-white/10 py-4 text-sm"><span className="text-[#9eadaf]">Potential matched return</span><strong className="text-[#ddff3f]">{potentialReturn.toFixed(3)} {currency}</strong></div>
-        <button type="button" onClick={stageOffer} className="lime-button mt-6 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">{account ? 'Prepare live JASON offer' : 'Connect wallet for live offer'} <WalletCards size={15} /></button>
-        {notice && <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-[#ffdf5d]" role="status"><CircleAlert size={15} className="mt-0.5 shrink-0" />{notice}</p>}
-        <p className="mt-6 flex items-start gap-2 text-[10px] leading-relaxed text-[#73878b]"><Clock3 size={14} className="mt-0.5 shrink-0" />A sports bet is not submitted, signed, or funded until the JASON settlement rail is live and you approve the exact transaction in your wallet.</p>
-      </aside></div>}
     </main>
   );
 }

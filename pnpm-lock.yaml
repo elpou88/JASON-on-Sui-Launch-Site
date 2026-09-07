@@ -81,6 +81,9 @@ importers:
 
   .:
     dependencies:
+      '@mysten/sui':
+        specifier: 2.27.1
+        version: 2.27.1(typescript@5.9.3)
       '@replit/connectors-sdk':
         specifier: ^0.4.1
         version: 0.4.1

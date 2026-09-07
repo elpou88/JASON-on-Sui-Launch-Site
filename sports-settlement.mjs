@@ -1,0 +1,652 @@
+import { createHash } from "node:crypto";
+import { SuiGraphQLClient } from "@mysten/sui/graphql";
+import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
+import { Transaction } from "@mysten/sui/transactions";
+import {
+  ensureDatabaseSchema,
+  getDatabasePool,
+  withDatabaseTransaction,
+} from "./db-store.mjs";
+
+function integerEnv(name, fallback, minimum, maximum = Number.MAX_SAFE_INTEGER) {
+  const parsed = Number(process.env[name]);
+  if (!Number.isSafeInteger(parsed)) return fallback;
+  return Math.min(maximum, Math.max(minimum, parsed));
+}
+
+const GRAPHQL_URL = "https://graphql.mainnet.sui.io/graphql";
+const PACKAGE_ID = (
+  process.env.JASON_SPORTS_PACKAGE_ID
+  || process.env.VITE_JASON_SPORTS_PACKAGE_ID
+  || "0xec6d86145fb802d0ef2a4baf7eb7b4a7305a73ddf5eb2596355644ea5349e690"
+).trim();
+const ORACLE_CONFIG_ID = (
+  process.env.JASON_SPORTS_ORACLE_CONFIG_ID
+  || "0xc1b87bf6029751e9f7cbd29c6af6ba7c2ef95840a422be1a9a2fd19da1779a99"
+).trim();
+const REVENUE_CONFIG_ID = (
+  process.env.JASON_SPORTS_REVENUE_CONFIG_ID
+  || "0x963aae333484d5e5f193c1d04c86ce24279448569e831298a15178250ba71a56"
+).trim();
+const ORACLE_PRIVATE_KEY = (process.env.JASON_SPORTS_ORACLE_PRIVATE_KEY || "").trim();
+const SETTLEMENT_PRIVATE_KEY = (process.env.JASON_SPORTS_SETTLEMENT_PRIVATE_KEY || "").trim();
+const SETTLEMENT_ENABLED = process.env.JASON_SPORTS_SETTLEMENT_ENABLED === "true";
+const SETTLEMENT_INTERVAL_MS = integerEnv(
+  "JASON_SPORTS_SETTLEMENT_INTERVAL_MS",
+  60 * 60 * 1000,
+  5 * 60 * 1000,
+);
+const MIN_CONFIRMATIONS = integerEnv("JASON_SPORTS_SETTLEMENT_CONFIRMATIONS", 2, 2, 20);
+const MAX_OFFERS_PER_RUN = integerEnv("JASON_SPORTS_SETTLEMENT_MAX_OFFERS_PER_RUN", 50, 1, 100);
+const GAS_BUDGET = integerEnv("JASON_SPORTS_SETTLEMENT_GAS_BUDGET", 50_000_000, 1_000_000);
+const ZERO_ADDRESS = "0x0";
+const CLOCK_ID = "0x6";
+const EXPECTED_REVENUE_RECIPIENT =
+  "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4";
+const EXPECTED_FEE_BPS = 250;
+const OFFER_ACCEPTED_EVENT = `${PACKAGE_ID}::sports::OfferAcceptedEvent`;
+const OFFER_TYPE_PREFIX = `${PACKAGE_ID}::sports::Offer<`;
+const SETTLEMENT_DOMAIN = Buffer.from("JASON_SPORTS_SETTLEMENT_V1", "utf8");
+
+const leagues = [
+  ["football", "nfl", "NFL"],
+  ["football", "college-football", "NCAA Football"],
+  ["football", "xfl", "XFL"],
+  ["basketball", "nba", "NBA"],
+  ["basketball", "wnba", "WNBA"],
+  ["hockey", "nhl", "NHL"],
+  ["baseball", "mlb", "MLB"],
+  ["soccer", "eng.1", "Premier League"],
+  ["soccer", "esp.1", "LaLiga"],
+  ["soccer", "ger.1", "Bundesliga"],
+  ["soccer", "ita.1", "Serie A"],
+  ["soccer", "fra.1", "Ligue 1"],
+  ["soccer", "uefa.champions", "UEFA Champions League"],
+  ["racing", "f1", "Formula 1"],
+  ["golf", "pga", "PGA Tour"],
+  ["golf", "lpga", "LPGA"],
+  ["tennis", "atp", "ATP"],
+  ["tennis", "wta", "WTA"],
+  ["mma", "ufc", "UFC"],
+].map(([sport, league, label]) => ({ sport, league, label }));
+
+const EVENTS_QUERY = `
+  query AcceptedOfferEvents($first: Int!, $after: String, $type: String!) {
+    events(first: $first, after: $after, filter: { type: $type }) {
+      nodes {
+        sequenceNumber
+        timestamp
+        contents {
+          type { repr }
+          json
+        }
+      }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+`;
+
+const OBJECT_QUERY = `
+  query SettlementObject($address: SuiAddress!) {
+    object(address: $address) {
+      address
+      version
+      digest
+      asMoveObject {
+        contents {
+          type { repr }
+          json
+        }
+      }
+    }
+  }
+`;
+
+const CONFIG_QUERY = `
+  query SettlementConfig($oracle: SuiAddress!, $revenue: SuiAddress!) {
+    oracle: object(address: $oracle) {
+      asMoveObject { contents { type { repr } json } }
+    }
+    revenue: object(address: $revenue) {
+      asMoveObject { contents { type { repr } json } }
+    }
+  }
+`;
+
+const state = {
+  running: false,
+  timer: null,
+  lastRunAt: null,
+  lastSuccessAt: null,
+  lastError: null,
+  lastSettled: 0,
+  totalSettled: 0,
+  lastResult: null,
+};
+
+function isSuiId(value) {
+  return /^0x[a-fA-F0-9]{1,64}$/.test(value);
+}
+
+function normalizedId(value) {
+  return `0x${value.replace(/^0x/i, "").toLowerCase().padStart(64, "0")}`;
+}
+
+function normalizedText(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function sameTeam(left, right) {
+  const a = normalizedText(left);
+  const b = normalizedText(right);
+  return Boolean(a && b && (a === b || a.includes(b) || b.includes(a)));
+}
+
+function dateKey(date) {
+  return new Date(date).toISOString().slice(0, 10).replaceAll("-", "");
+}
+
+function toNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function moveText(value) {
+  if (Array.isArray(value)) return Buffer.from(value).toString("utf8");
+  if (typeof value !== "string") return "";
+  if (/^[A-Za-z0-9+/]+={0,2}$/.test(value) && value.length % 4 === 0) {
+    const decoded = Buffer.from(value, "base64");
+    const decodedText = decoded.toString("utf8");
+    if (
+      decoded.length > 0
+      && decodedText !== value
+      && /^[\x20-\x7E]+$/.test(decodedText)
+      && (/\s/.test(decodedText) || /^\d+$/.test(decodedText))
+    ) {
+      return decodedText;
+    }
+  }
+  return value;
+}
+
+function moveU64(value) {
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? number : null;
+}
+
+function eventOutcome(homeScore, awayScore) {
+  if (homeScore === awayScore) return 2;
+  return homeScore > awayScore ? 0 : 1;
+}
+
+function finalStatus(event) {
+  const competitionStatus = event.competitions?.[0]?.status?.type || {};
+  const eventStatus = event.status?.type || {};
+  const stateValue = competitionStatus.state || eventStatus.state;
+  const completed = competitionStatus.completed === true || eventStatus.completed === true;
+  const detail = `${competitionStatus.name || ""} ${competitionStatus.shortDetail || ""} ${eventStatus.name || ""} ${eventStatus.shortDetail || ""}`;
+  if (/postpon|cancel|suspend|abandon|delay/i.test(detail)) return false;
+  return stateValue === "post" && (completed || /final|ft\b|ended/i.test(detail));
+}
+
+function parseFinalEvent(event, offer) {
+  if (!event?.id || String(event.id) !== String(offer.event_id) || !finalStatus(event)) return null;
+  const competitors = event.competitions?.[0]?.competitors || [];
+  const home = competitors.find((competitor) => competitor.homeAway === "home") || competitors[0];
+  const away = competitors.find((competitor) => competitor.homeAway === "away") || competitors[1];
+  const homeName = home?.team?.displayName || home?.athlete?.displayName || "";
+  const awayName = away?.team?.displayName || away?.athlete?.displayName || "";
+  const homeScore = toNumber(home?.score?.value ?? home?.score);
+  const awayScore = toNumber(away?.score?.value ?? away?.score);
+  if (!homeName || !awayName || homeScore === null || awayScore === null) return null;
+  if (!sameTeam(homeName, offer.home_team) || !sameTeam(awayName, offer.away_team)) return null;
+  return {
+    outcome: eventOutcome(homeScore, awayScore),
+    homeScore: String(homeScore),
+    awayScore: String(awayScore),
+    status: "FINAL",
+    eventName: event.name || `${awayName} at ${homeName}`,
+  };
+}
+
+async function graphQl(query, variables) {
+  const response = await fetch(GRAPHQL_URL, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!response.ok) throw new Error(`Sui GraphQL returned HTTP ${response.status}`);
+  const payload = await response.json();
+  if (payload.errors?.length) {
+    throw new Error(payload.errors.map((error) => error.message).join("; "));
+  }
+  return payload.data;
+}
+
+function buildSettlementDigest(offerId, outcome, matchStartMs) {
+  const idBytes = Buffer.from(normalizedId(offerId).slice(2), "hex");
+  const timestampBytes = Buffer.alloc(8);
+  timestampBytes.writeBigUInt64LE(BigInt(matchStartMs));
+  return createHash("blake2b512")
+    .update(Buffer.concat([SETTLEMENT_DOMAIN, idBytes, Buffer.from([outcome]), timestampBytes]))
+    .digest()
+    .subarray(0, 32);
+}
+
+function readRuntimeConfig() {
+  return {
+    enabled: SETTLEMENT_ENABLED,
+    valid:
+      isSuiId(PACKAGE_ID)
+      && isSuiId(ORACLE_CONFIG_ID)
+      && isSuiId(REVENUE_CONFIG_ID)
+      && Boolean(ORACLE_PRIVATE_KEY)
+      && Boolean(SETTLEMENT_PRIVATE_KEY),
+  };
+}
+
+async function getSigner(value, label) {
+  try {
+    return Ed25519Keypair.fromSecretKey(value);
+  } catch (error) {
+    throw new Error(`${label} must be a valid Sui Ed25519 bech32 private key: ${error.message}`);
+  }
+}
+
+async function verifyOnChainConfig(oracleKeypair) {
+  const data = await graphQl(CONFIG_QUERY, {
+    oracle: ORACLE_CONFIG_ID,
+    revenue: REVENUE_CONFIG_ID,
+  });
+  const oracleContents = data.oracle?.asMoveObject?.contents;
+  const revenueContents = data.revenue?.asMoveObject?.contents;
+  const oracleType = oracleContents?.type?.repr || "";
+  const revenueType = revenueContents?.type?.repr || "";
+  if (oracleType !== `${PACKAGE_ID}::sports::OracleConfig`) {
+    throw new Error("OracleConfig type does not belong to the configured sports package.");
+  }
+  if (revenueType !== `${PACKAGE_ID}::sports::RevenueConfig`) {
+    throw new Error("RevenueConfig type does not belong to the configured sports package.");
+  }
+  const publicKey = oracleContents.json?.public_key;
+  const expectedPublicKey = Buffer.from(oracleKeypair.getPublicKey().toRawBytes()).toString("base64");
+  if (publicKey !== expectedPublicKey) {
+    throw new Error("Oracle private key does not match the public key stored in OracleConfig.");
+  }
+  const revenue = revenueContents.json || {};
+  if (
+    normalizedId(revenue.recipient || ZERO_ADDRESS) !== normalizedId(EXPECTED_REVENUE_RECIPIENT)
+    || Number(revenue.fee_bps) !== EXPECTED_FEE_BPS
+  ) {
+    throw new Error("RevenueConfig does not match the fixed 2.5% package configuration.");
+  }
+}
+
+async function loadCursor() {
+  const result = await getDatabasePool().query(
+    "SELECT event_cursor FROM sports_settlement_cursor WHERE id = 1",
+  );
+  return result.rows[0]?.event_cursor || null;
+}
+
+async function saveCursor(cursor) {
+  await getDatabasePool().query(
+    `INSERT INTO sports_settlement_cursor (id, event_cursor, updated_at)
+     VALUES (1, $1, NOW())
+     ON CONFLICT (id) DO UPDATE SET event_cursor = EXCLUDED.event_cursor, updated_at = NOW()`,
+    [cursor],
+  );
+}
+
+function parseAcceptedEvent(node) {
+  const value = node.contents?.json;
+  if (!value?.offer_id) return null;
+  return {
+    offerId: normalizedId(value.offer_id),
+    acceptedAt: node.timestamp || new Date().toISOString(),
+  };
+}
+
+async function readOffer(offerId) {
+  const data = await graphQl(OBJECT_QUERY, { address: offerId });
+  const object = data.object;
+  const contents = object?.asMoveObject?.contents;
+  const type = contents?.type?.repr || "";
+  const value = contents?.json;
+  if (!value || !type.startsWith(OFFER_TYPE_PREFIX)) return null;
+  if (String(value.status) !== "1") return null;
+  const typeArgument = type.slice(OFFER_TYPE_PREFIX.length).replace(/>$/, "");
+  const prediction = moveU64(value.prediction);
+  const oddsBps = moveU64(value.odds_bps);
+  const matchStartMs = moveU64(value.match_start_ms);
+  if (prediction === null || prediction > 2 || oddsBps === null || matchStartMs === null) return null;
+  return {
+    offerId,
+    eventId: moveText(value.event_id),
+    eventName: moveText(value.event_name),
+    homeTeam: moveText(value.home_team),
+    awayTeam: moveText(value.away_team),
+    leagueName: moveText(value.league_name),
+    sportName: moveText(value.sport_name),
+    marketType: moveText(value.market_type),
+    prediction,
+    oddsBps,
+    matchStartMs,
+    offerType: typeArgument,
+  };
+}
+
+async function persistOffer(offer) {
+  await getDatabasePool().query(
+    `INSERT INTO sports_settlement_offers (
+       offer_id, event_id, event_name, home_team, away_team, league_name,
+       sport_name, market_type, prediction, odds_bps, match_start_ms,
+       offer_type, first_seen_at, last_seen_at
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())
+     ON CONFLICT (offer_id) DO UPDATE SET
+       event_id = EXCLUDED.event_id,
+       event_name = EXCLUDED.event_name,
+       home_team = EXCLUDED.home_team,
+       away_team = EXCLUDED.away_team,
+       league_name = EXCLUDED.league_name,
+       sport_name = EXCLUDED.sport_name,
+       market_type = EXCLUDED.market_type,
+       prediction = EXCLUDED.prediction,
+       odds_bps = EXCLUDED.odds_bps,
+       match_start_ms = EXCLUDED.match_start_ms,
+       offer_type = EXCLUDED.offer_type,
+       last_seen_at = NOW(),
+       last_error = NULL
+     WHERE sports_settlement_offers.status <> 'settled'`,
+    [
+      offer.offerId,
+      offer.eventId,
+      offer.eventName,
+      offer.homeTeam,
+      offer.awayTeam,
+      offer.leagueName,
+      offer.sportName,
+      offer.marketType,
+      offer.prediction,
+      offer.oddsBps,
+      offer.matchStartMs,
+      offer.offerType,
+    ],
+  );
+}
+
+async function discoverAcceptedOffers() {
+  let cursor = await loadCursor();
+  let pages = 0;
+  let discovered = 0;
+  do {
+    const data = await graphQl(EVENTS_QUERY, {
+      first: 100,
+      after: cursor,
+      type: OFFER_ACCEPTED_EVENT,
+    });
+    const connection = data.events;
+    for (const node of connection.nodes || []) {
+      const accepted = parseAcceptedEvent(node);
+      if (!accepted) continue;
+      const offer = await readOffer(accepted.offerId);
+      if (offer) {
+        await persistOffer(offer);
+        discovered += 1;
+      }
+    }
+    cursor = connection.pageInfo?.endCursor || cursor;
+    pages += 1;
+    if (!connection.pageInfo?.hasNextPage) break;
+  } while (pages < 5);
+  if (cursor) await saveCursor(cursor);
+  return discovered;
+}
+
+function leagueForOffer(offer) {
+  const leagueName = normalizedText(offer.league_name);
+  return leagues.find((league) =>
+    normalizedText(league.label) === leagueName
+    || normalizedText(league.league) === leagueName,
+  ) || null;
+}
+
+async function fetchLeagueEvents(league, startTime, endTime) {
+  const url = new URL(`https://site.api.espn.com/apis/site/v2/sports/${league.sport}/${league.league}/scoreboard`);
+  url.searchParams.set("dates", `${dateKey(startTime)}-${dateKey(endTime)}`);
+  url.searchParams.set("limit", "100");
+  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error(`${league.label} ESPN feed returned HTTP ${response.status}`);
+  const payload = await response.json();
+  return payload.events || [];
+}
+
+async function loadFinalResults(offers) {
+  const byEventId = new Map();
+  const failures = new Set();
+  const groups = new Map();
+  for (const offer of offers) {
+    const league = leagueForOffer(offer) || { sport: "*", league: "*", label: "all leagues" };
+    const key = `${league.sport}/${league.league}`;
+    const current = groups.get(key) || { league, offers: [] };
+    current.offers.push(offer);
+    groups.set(key, current);
+  }
+  const tasks = [];
+  for (const { league, offers: groupedOffers } of groups.values()) {
+    const start = new Date(Math.min(...groupedOffers.map((offer) => offer.match_start_ms)) - 2 * 86400000);
+    const end = new Date(Math.max(...groupedOffers.map((offer) => offer.match_start_ms)) + 2 * 86400000);
+    const selectedLeagues = league.sport === "*" ? leagues : [league];
+    for (const selectedLeague of selectedLeagues) {
+      tasks.push(fetchLeagueEvents(selectedLeague, start, end)
+        .then((events) => ({ selectedLeague, events }))
+        .catch(() => {
+          failures.add(`${selectedLeague.sport}/${selectedLeague.league}`);
+          return { selectedLeague, events: [] };
+        }));
+    }
+  }
+  const results = await Promise.all(tasks);
+  for (const { selectedLeague, events } of results) {
+    for (const event of events) {
+      const offer = offers.find((candidate) => candidate.event_id === String(event.id));
+      if (!offer) continue;
+      const result = parseFinalEvent(event, offer);
+      if (result) byEventId.set(offer.offer_id, result);
+      else if (!byEventId.has(offer.offer_id)) {
+        byEventId.set(offer.offer_id, {
+          unavailable: true,
+          feedKey: `${selectedLeague.sport}/${selectedLeague.league}`,
+          reason: "ESPN has not published a verified final score for this event.",
+        });
+      }
+    }
+  }
+  return { byEventId, failures };
+}
+
+async function recordObservation(offer, result) {
+  return withDatabaseTransaction(async (client) => {
+    const existing = await client.query(
+      `SELECT confirmations, last_outcome, last_home_score, last_away_score, status
+       FROM sports_settlement_offers WHERE offer_id = $1 FOR UPDATE`,
+      [offer.offer_id],
+    );
+    if (!existing.rows[0] || existing.rows[0].status === "settled") return existing.rows[0] || null;
+    const row = existing.rows[0];
+    const same =
+      Number(row.last_outcome) === result.outcome
+      && String(row.last_home_score) === result.homeScore
+      && String(row.last_away_score) === result.awayScore;
+    const confirmations = same ? Number(row.confirmations || 0) + 1 : 1;
+    const updated = await client.query(
+      `UPDATE sports_settlement_offers
+       SET confirmations = $2, last_outcome = $3, last_home_score = $4,
+           last_away_score = $5, last_result_status = $6, last_seen_at = NOW(),
+           status = CASE WHEN $2 >= $7 THEN 'confirmed' ELSE 'pending' END,
+           last_error = NULL
+       WHERE offer_id = $1
+       RETURNING *`,
+      [
+        offer.offer_id,
+        confirmations,
+        result.outcome,
+        result.homeScore,
+        result.awayScore,
+        result.status,
+        MIN_CONFIRMATIONS,
+      ],
+    );
+    return updated.rows[0];
+  });
+}
+
+async function saveOfferError(offerId, message) {
+  await getDatabasePool().query(
+    "UPDATE sports_settlement_offers SET last_error = $2, last_seen_at = NOW() WHERE offer_id = $1",
+    [offerId, message.slice(0, 1000)],
+  );
+}
+
+async function executeSettlement(offer, result, oracleKeypair, settlementKeypair, client) {
+  const digest = buildSettlementDigest(offer.offer_id, result.outcome, Number(offer.match_start_ms));
+  const signature = await oracleKeypair.sign(digest);
+  const verified = await oracleKeypair.getPublicKey().verify(digest, signature);
+  if (!verified) throw new Error("Local oracle signature verification failed.");
+
+  const tx = new Transaction();
+  tx.setSender(settlementKeypair.toSuiAddress());
+  tx.setGasBudget(GAS_BUDGET);
+  tx.moveCall({
+    target: `${PACKAGE_ID}::sports::settle_offer`,
+    typeArguments: [offer.offer_type],
+    arguments: [
+      tx.object(offer.offer_id),
+      tx.pure.u8(result.outcome),
+      tx.pure.vector("u8", signature),
+      tx.object(ORACLE_CONFIG_ID),
+      tx.object(REVENUE_CONFIG_ID),
+      tx.object(CLOCK_ID),
+    ],
+  });
+  const bytes = await tx.build({ client });
+  const simulation = await client.simulateTransaction({
+    transaction: bytes,
+    checksEnabled: true,
+    doGasSelection: true,
+    include: { effects: true },
+  });
+  if (simulation.$kind === "FailedTransaction") {
+    throw new Error("Sui simulation rejected settlement before payment.");
+  }
+  const resultPayload = await settlementKeypair.signAndExecuteTransaction({ transaction: tx, client });
+  if (resultPayload.$kind === "FailedTransaction") {
+    throw new Error("Sui settlement transaction failed.");
+  }
+  const transaction = resultPayload.Transaction;
+  const digestValue = transaction?.digest || transaction?.effects?.digest;
+  if (!digestValue) throw new Error("Settlement transaction returned without a digest.");
+  return digestValue;
+}
+
+async function markSettled(offerId, digest) {
+  await getDatabasePool().query(
+    `UPDATE sports_settlement_offers
+     SET status = 'settled', settlement_tx_digest = $2, settled_at = NOW(),
+         last_error = NULL, last_seen_at = NOW()
+     WHERE offer_id = $1 AND status <> 'settled'`,
+    [offerId, digest],
+  );
+}
+
+async function loadPendingOffers() {
+  const result = await getDatabasePool().query(
+    `SELECT * FROM sports_settlement_offers
+     WHERE status IN ('pending', 'confirmed')
+       AND match_start_ms::numeric <= $1
+     ORDER BY match_start_ms::numeric ASC
+     LIMIT $2`,
+    [Date.now(), MAX_OFFERS_PER_RUN],
+  );
+  return result.rows;
+}
+
+export async function runSportsSettlementCycle() {
+  if (state.running) return { skipped: true, reason: "A settlement cycle is already running." };
+  state.running = true;
+  state.lastRunAt = new Date().toISOString();
+  try {
+    const runtime = readRuntimeConfig();
+    if (!runtime.enabled) return { skipped: true, reason: "Settlement worker is disabled." };
+    if (!runtime.valid) throw new Error("Settlement worker configuration is incomplete.");
+
+    const oracleKeypair = await getSigner(ORACLE_PRIVATE_KEY, "JASON_SPORTS_ORACLE_PRIVATE_KEY");
+    const settlementKeypair = await getSigner(SETTLEMENT_PRIVATE_KEY, "JASON_SPORTS_SETTLEMENT_PRIVATE_KEY");
+    await verifyOnChainConfig(oracleKeypair);
+    await discoverAcceptedOffers();
+    const offers = await loadPendingOffers();
+    const { byEventId } = await loadFinalResults(offers);
+    const client = new SuiGraphQLClient({ url: GRAPHQL_URL, network: "mainnet" });
+    let settled = 0;
+    for (const offer of offers) {
+      const result = byEventId.get(offer.offer_id);
+      if (!result || result.unavailable) continue;
+      const observed = await recordObservation(offer, result);
+      if (!observed || Number(observed.confirmations) < MIN_CONFIRMATIONS || observed.status !== "confirmed") continue;
+      try {
+        const digest = await executeSettlement(offer, result, oracleKeypair, settlementKeypair, client);
+        await markSettled(offer.offer_id, digest);
+        settled += 1;
+      } catch (error) {
+        await saveOfferError(offer.offer_id, error instanceof Error ? error.message : "Settlement failed.");
+      }
+    }
+    state.lastSuccessAt = new Date().toISOString();
+    state.lastError = null;
+    state.lastSettled = settled;
+    state.totalSettled += settled;
+    state.lastResult = { offersChecked: offers.length, settled };
+    return state.lastResult;
+  } catch (error) {
+    state.lastError = error instanceof Error ? error.message : "Settlement cycle failed.";
+    state.lastResult = { error: state.lastError };
+    console.error("Sports settlement cycle failed:", state.lastError);
+    return state.lastResult;
+  } finally {
+    state.running = false;
+  }
+}
+
+export function getSportsSettlementStatus() {
+  return {
+    enabled: SETTLEMENT_ENABLED,
+    intervalMs: SETTLEMENT_INTERVAL_MS,
+    minimumConfirmations: MIN_CONFIRMATIONS,
+    lastRunAt: state.lastRunAt,
+    lastSuccessAt: state.lastSuccessAt,
+    lastError: state.lastError,
+    lastSettled: state.lastSettled,
+    totalSettled: state.totalSettled,
+    lastResult: state.lastResult,
+  };
+}
+
+export async function startSportsSettlementWorker() {
+  await ensureDatabaseSchema();
+  if (state.timer) return;
+  if (!SETTLEMENT_ENABLED) {
+    console.log("Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.");
+    return;
+  }
+  await runSportsSettlementCycle();
+  state.timer = setInterval(() => {
+    void runSportsSettlementCycle();
+  }, SETTLEMENT_INTERVAL_MS);
+  state.timer.unref?.();
+  console.log(`Sports settlement worker scheduled every ${Math.round(SETTLEMENT_INTERVAL_MS / 60000)} minutes.`);
+}
+
+export { buildSettlementDigest, parseFinalEvent };

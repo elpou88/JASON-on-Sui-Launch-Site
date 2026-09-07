@@ -10,6 +10,10 @@ import { createManualNewsId, loadManualNews, saveManualNews } from "./manual-new
 import { loadScamCasesForCrew, upsertScamCase } from "./scam-case-store.mjs";
 import { getCrew, joinCrew, publicCrewSummary, recordCrewProof } from "./crew-store.mjs";
 import { resolveTwitterPost } from "./twitter-post.mjs";
+import {
+  getSportsSettlementStatus,
+  startSportsSettlementWorker,
+} from "./sports-settlement.mjs";
 
 const publicDir = resolve(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -865,6 +869,15 @@ const server = createServer(async (request, response) => {
     await generateImage(request, response);
     return;
   }
+  if (requestPath === "/api/sports/settlement-status") {
+    if (request.method !== "GET") {
+      response.writeHead(405, { Allow: "GET" });
+      response.end("Method Not Allowed");
+      return;
+    }
+    sendJson(response, 200, getSportsSettlementStatus());
+    return;
+  }
 
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.writeHead(405, { Allow: "GET, HEAD" });
@@ -902,6 +915,7 @@ const server = createServer(async (request, response) => {
 
 async function startServer() {
   await ensureDatabaseSchema();
+  await startSportsSettlementWorker();
   server.listen(port, "0.0.0.0", () => {
     console.log(`JASON launch site listening on port ${port}`);
   });
