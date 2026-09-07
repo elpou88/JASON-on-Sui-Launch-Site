@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import jasonBettingArt from '@assets/jason-betting-art-clean.png';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
-import { useCurrentNetwork, useWalletConnection } from '@mysten/dapp-kit-react';
+import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import type { EspnFixture } from '@/types/jason-betting';
@@ -110,7 +110,6 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
   const makerStake = Number(stake);
   const validOdds = Number.isFinite(decimalOdds) && decimalOdds >= 1.01 && decimalOdds <= 10;
   const validStake = Number.isFinite(makerStake) && makerStake > 0;
-  const selectionLabel = fixture ? selection === 'home' ? fixture.home : selection === 'away' ? fixture.away : 'Draw' : '';
   const takerStake = validOdds && validStake ? makerStake * (decimalOdds - 1) : 0;
   const matchedPot = validOdds && validStake ? makerStake + takerStake : 0;
   const projectedPayout = matchedPot * 0.975;
@@ -208,6 +207,7 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
 }
 
 export default function JasonBetting() {
+  const dAppKit = useDAppKit();
   const connection = useWalletConnection();
   const network = useCurrentNetwork();
   const account = connection.account;
@@ -225,6 +225,7 @@ export default function JasonBetting() {
   const [feedNote, setFeedNote] = useState('');
   const [notice, setNotice] = useState('');
   const requestRef = useRef<AbortController | null>(null);
+  const walletModalRef = useRef<HTMLElement | null>(null);
 
   const loadFixtures = async (background = false) => {
     requestRef.current?.abort();
@@ -254,6 +255,18 @@ export default function JasonBetting() {
     };
   }, []);
 
+  useEffect(() => {
+    if (account) setWalletPickerOpen(false);
+  }, [account]);
+
+  useEffect(() => {
+    const modal = walletModalRef.current;
+    if (!modal) return;
+    const handleClosed = () => setWalletPickerOpen(false);
+    modal.addEventListener('closed', handleClosed);
+    return () => modal.removeEventListener('closed', handleClosed);
+  }, []);
+
   const sports = useMemo(() => ['All sports', ...supportedSports], []);
   const visibleFixtures = useMemo(() => activeSport === 'All sports' ? fixtures : fixtures.filter((fixture) => fixture.sportLabel === activeSport), [activeSport, fixtures]);
   const isMainnet = network === mainnet;
@@ -277,15 +290,26 @@ export default function JasonBetting() {
     setNotice(jasonSportsConfig.error || 'The JASON sports settlement contract is not ready. No wallet transaction was created.');
   };
 
+  const changeWallet = async () => {
+    try {
+      await dAppKit.disconnectWallet();
+    } catch (error) {
+      console.warn('Wallet disconnect was not acknowledged by the wallet extension.', error);
+    } finally {
+      setWalletPickerOpen(true);
+      setNotice('Select the wallet and account you want this betting desk to use.');
+    }
+  };
+
   return (
     <main className="betting-page min-h-screen bg-[#050817] text-[#f7f8ff]">
       <section className="betting-art-frame" aria-label="JASON sports betting desk">
         <img className="betting-artwork" src={jasonBettingArt} alt="" aria-hidden="true" />
-        <button type="button" onClick={() => setWalletPickerOpen((open) => !open)} className="betting-art-wallet-hotspot inline-flex items-center justify-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em]" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'}>
+        <button type="button" onClick={() => account ? void changeWallet() : setWalletPickerOpen(true)} className="betting-art-wallet-hotspot inline-flex items-center justify-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em]" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'}>
           <WalletCards size={14} />
           <span>{account ? shortenAddress(account.address) : 'Connect wallet'}</span>
         </button>
-        <ConnectModal open={walletPickerOpen} />
+        <ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
         <div className="betting-art-panel">
           <div className="betting-panel-intro">
             <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">JASON / P2P SPORTS BOARD</span></div>
