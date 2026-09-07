@@ -78,8 +78,12 @@ The sports package was published on Sui mainnet with Sui CLI `1.79.0`:
 - Shared RevenueConfig: `0x963aae333484d5e5f193c1d04c86ce24279448569e831298a15178250ba71a56`
 - Shared OracleConfig: `0xc1b87bf6029751e9f7cbd29c6af6ba7c2ef95840a422be1a9a2fd19da1779a99`
 - UpgradeCap and SettlementCap owner: `0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4`
+- Oracle key configuration transaction: `2kxdCzsJ1FHuF7bLcY6fZgt3RU8CaVFenwnQwk8GMhrg`
+- Configured oracle public key: `be43eaf76d4b6777d5afb13020ffd71ce0114f16c8e3d82f4637f3ac51d4d6f1`
 
 The package is published but wagering remains fail-closed until the shared
-OracleConfig contains a dedicated oracle public key and the frontend verifies
-the live ABI and configuration objects. Do not use the admin/upgrade key as an
-oracle key without an explicit custody decision.
+OracleConfig and RevenueConfig are verified by the frontend. The configured
+oracle key is currently the admin key by explicit operator choice; move it to
+separate oracle custody before production wagering. The frontend must verify
+the live ABI and configuration objects before enabling live offer creation or
+acceptance.
