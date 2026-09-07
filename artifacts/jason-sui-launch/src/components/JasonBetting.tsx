@@ -499,12 +499,13 @@ export default function JasonBetting() {
         ],
       });
 
-      // Resolve the PTB against the same live mainnet client used for balance
-      // checks before handing it to the wallet. Some wallet extensions try to
-      // rebuild generic Move calls from the unresolved Transaction object and
-      // reject valid Coin<T>/Clock inputs as "invalid datatype".
-      const serializedTransaction = await tx.toJSON({ client });
-      const result = await dAppKit.signAndExecuteTransaction({ transaction: serializedTransaction });
+      // Build against the same live mainnet client used for balance checks
+      // before handing the PTB to the wallet. `toJSON({ client })` preserves
+      // unresolved object inputs in SDK v2; some wallet extensions then try to
+      // infer Coin<T>/Clock types themselves and reject them as "invalid
+      // datatype". Building to BCS resolves every object reference first.
+      const resolvedTransaction = Transaction.from(await tx.build({ client }));
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: resolvedTransaction });
       if ('FailedTransaction' in result) {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the sports offer transaction.');
       }
