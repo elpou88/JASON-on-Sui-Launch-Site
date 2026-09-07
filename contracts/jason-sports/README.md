@@ -15,12 +15,22 @@ part of the on-chain `Offer<T>` type:
   expiry, and exact taker stake requirement.
 - `accept_offer<T>` requires a different wallet and the exact taker amount.
   The offer object type prevents a SUI coin from filling a JASON offer.
-- `settle_offer<T>` consumes a filled offer and pays the entire escrow to the
-  winning side. Only the publisher-controlled `SettlementCap` can authorize
-  the result.
+- `settle_offer<T>` consumes a filled offer, deducts the fixed 2.5% fee from
+  the matched pot, transfers that fee to the package-fixed JASON revenue
+  recipient, and pays the remainder to the winning side.
+- Settlement requires a valid Ed25519 signature from the public key stored in
+  the shared `OracleConfig`. The signed payload is the Blake2b-256 digest of
+  `JASON_SPORTS_SETTLEMENT_V1 || offer_id || outcome || match_start_ms`.
+  Consuming the offer prevents signature replay.
+- Only the publisher-controlled `SettlementCap` can change the oracle public
+  key. Keep it in multisig or timelocked custody; it must never reach the
+  browser.
 - `cancel_offer<T>` lets the maker cancel an untouched offer.
 - `expire_offer<T>` is permissionless after the unfilled expiry deadline and
   refunds the maker.
+- `RevenueConfig`, `OracleConfig`, settlement events, and revenue events are
+  created/discoverable on-chain during package initialization. The fee is
+  fixed at 250 basis points and the recipient is fixed in package bytecode.
 - Every create, accept, settle, cancel, and expiry emits a public audit event.
 - The browser must never hold `SettlementCap`, an `UpgradeCap`, or any private
   key. The settlement authority belongs in multisig or timelocked custody.
@@ -34,14 +44,16 @@ sui move build
 sui move test
 ```
 
-The repository currently does not contain a Sui CLI or a published sports
-package ID. Do not point the web app at an invented package ID. Publish to
-testnet first, exercise two independent wallets and every failure path, then
-publish/upgrade to mainnet only after the Move package and settlement
-authority have been independently reviewed.
+The repository does not contain a published sports package ID. Do not point
+the web app at an invented package ID. Publish to testnet first, configure the
+oracle key, exercise two independent wallets and every failure path, and
+verify the exact fee transfer and signature rejection cases. Publish/upgrade
+to mainnet only after the Move package and oracle custody have been
+independently reviewed.
 
-After a real publish, record the package ID and the `SettlementCap` owner in
-the deployment notes, then configure:
+After a real publish, record the package ID, shared `OracleConfig`,
+`RevenueConfig`, and the `SettlementCap` owner in deployment notes. Configure
+the frontend only after the live ABI and object types have been verified:
 
 ```sh
 VITE_JASON_SPORTS_NETWORK=mainnet
@@ -49,6 +61,25 @@ VITE_JASON_SPORTS_PACKAGE_ID=<PUBLISHED_PACKAGE_ID>
 VITE_JASON_SPORTS_JASON_COIN_TYPE=0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP
 ```
 
-The web app must verify the published package/module ABI before enabling live
-offer creation or acceptance. The ESPN feed is data discovery only; it is not
-an oracle and cannot sign or settle a bet.
+The web app must verify the published package/module ABI and both shared
+configuration object types before enabling live offer creation or acceptance.
+The ESPN feed is data discovery only; it is not an oracle and cannot sign or
+settle a bet. An oracle service must sign the canonical payload described
+above with the key configured in `OracleConfig`.
+
+## Confirmed mainnet v1 deployment
+
+The sports package was published on Sui mainnet with Sui CLI `1.79.0`:
+
+- Package ID: `0xec6d86145fb802d0ef2a4baf7eb7b4a7305a73ddf5eb2596355644ea5349e690`
+- Publish transaction: `2QnrSRnC6e4oi91xZY7rLVCEKmfdudSEKCnAYxrEg4VK`
+- UpgradeCap: `0x4b7b8f21cea15395bf89ed15597dcf9825875726a80cbd6f6c90fc0918159f3d`
+- SettlementCap: `0x5035dbcf56ea7ab50de5f1bda96e81fa893de1de0b0c8225aa9bd538b8dfd954`
+- Shared RevenueConfig: `0x963aae333484d5e5f193c1d04c86ce24279448569e831298a15178250ba71a56`
+- Shared OracleConfig: `0xc1b87bf6029751e9f7cbd29c6af6ba7c2ef95840a422be1a9a2fd19da1779a99`
+- UpgradeCap and SettlementCap owner: `0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4`
+
+The package is published but wagering remains fail-closed until the shared
+OracleConfig contains a dedicated oracle public key and the frontend verifies
+the live ABI and configuration objects. Do not use the admin/upgrade key as an
+oracle key without an explicit custody decision.

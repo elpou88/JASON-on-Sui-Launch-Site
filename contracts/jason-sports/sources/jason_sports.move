@@ -1,9 +1,12 @@
 module jason_sports::sports;
 
+use sui::bcs;
 use sui::balance::{Self, Balance};
 use sui::clock::{Self, Clock};
 use sui::coin::{Self, Coin};
+use sui::ed25519;
 use sui::event;
+use sui::hash;
 use sui::object::{Self, ID, UID};
 use sui::transfer;
 use sui::tx_context::{Self, TxContext};
@@ -19,6 +22,11 @@ const PICK_AWAY: u8 = 1;
 const PICK_DRAW: u8 = 2;
 const MAX_ODDS_BPS: u64 = 100_000;
 const MIN_ODDS_BPS: u64 = 10_000;
+const REVENUE_FEE_BPS: u64 = 250;
+const BASIS_POINTS: u64 = 10_000;
+const ORACLE_PUBLIC_KEY_LENGTH: u64 = 32;
+const ORACLE_SIGNATURE_LENGTH: u64 = 64;
+const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4;
 
 const E_INVALID_STAKE: u64 = 0;
 const E_INVALID_TIMES: u64 = 1;
@@ -32,17 +40,35 @@ const E_WRONG_TAKER_STAKE: u64 = 8;
 const E_NOT_CREATOR: u64 = 9;
 const E_NOT_FILLED: u64 = 10;
 const E_INVALID_OUTCOME: u64 = 11;
+const E_INVALID_ORACLE_SIGNATURE: u64 = 12;
+const E_INVALID_ORACLE_KEY: u64 = 13;
+const E_INVALID_REVENUE_CONFIG: u64 = 14;
 
-/// The oracle/settlement authority is created once by the package publisher.
-/// Keep it in multisig or timelocked custody; it must never reach the browser.
+/// This capability configures the oracle key. Keep it in multisig or
+/// timelocked custody; it must never reach the browser.
 public struct SettlementCap has key {
     id: UID,
+}
+
+/// The public key used to authenticate signed sports results. The key is
+/// configured on-chain by the publisher-controlled SettlementCap.
+public struct OracleConfig has key {
+    id: UID,
+    public_key: vector<u8>,
+}
+
+/// The settlement fee is fixed in package bytecode and discoverable on-chain.
+/// It is deducted from the matched pot before either side is paid.
+public struct RevenueConfig has key {
+    id: UID,
+    recipient: address,
+    fee_bps: u64,
 }
 
 /// A shared, one-match P2P offer. The type parameter is the escrow currency:
 /// jason_sports::sports::Offer<0x2::sui::SUI> is native SUI and an Offer with
 /// the SUIPUMP type is JASON. The object cannot accept a different currency.
-public struct Offer<T> has key {
+public struct Offer<phantom T> has key {
     id: UID,
     creator: address,
     event_id: vector<u8>,
@@ -84,6 +110,19 @@ public struct OfferSettledEvent has copy, drop {
     winner: address,
     outcome: u8,
     payout: u64,
+    fee: u64,
+}
+
+public struct OracleKeyChangeEvent has copy, drop {
+    old_key: vector<u8>,
+    new_key: vector<u8>,
+}
+
+public struct RevenueEvent has copy, drop {
+    offer_id: ID,
+    recipient: address,
+    fee_bps: u64,
+    fee: u64,
 }
 
 public struct OfferCancelledEvent has copy, drop {
@@ -97,9 +136,34 @@ public struct OfferExpiredEvent has copy, drop {
 }
 
 fun init(ctx: &mut TxContext) {
-    transfer::public_transfer(SettlementCap {
+    transfer::transfer(SettlementCap {
         id: object::new(ctx),
     }, tx_context::sender(ctx));
+    transfer::share_object(OracleConfig {
+        id: object::new(ctx),
+        public_key: vector[],
+    });
+    transfer::share_object(RevenueConfig {
+        id: object::new(ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    });
+}
+
+/// Configure the Ed25519 key that may publish results. The key must be
+/// exactly 32 bytes and remains publicly discoverable in OracleConfig.
+public entry fun set_oracle_public_key(
+    oracle: &mut OracleConfig,
+    public_key: vector<u8>,
+    _: &SettlementCap,
+) {
+    assert!(public_key.length() == ORACLE_PUBLIC_KEY_LENGTH, E_INVALID_ORACLE_KEY);
+    let old_key = oracle.public_key;
+    oracle.public_key = public_key;
+    event::emit(OracleKeyChangeEvent {
+        old_key,
+        new_key: oracle.public_key,
+    });
 }
 
 /// Create a JASON or SUI offer. The currency is selected by the Coin<T>
@@ -188,12 +252,15 @@ public entry fun accept_offer<T>(
     });
 }
 
-/// Settle the matched offer using the published sports result. Only the
-/// publisher-controlled SettlementCap can authorize a payout.
+/// Settle the matched offer using a signed sports result. The oracle signs
+/// Blake2b-256("JASON_SPORTS_SETTLEMENT_V1" || offer_id || outcome ||
+/// match_start_ms), and consuming the offer prevents replay.
 public entry fun settle_offer<T>(
     offer: Offer<T>,
     outcome: u8,
-    _: &SettlementCap,
+    signature: vector<u8>,
+    oracle: &OracleConfig,
+    revenue: &RevenueConfig,
     clock: &Clock,
     ctx: &mut TxContext,
 ) {
@@ -201,35 +268,59 @@ public entry fun settle_offer<T>(
     assert!(offer.status == STATUS_FILLED, E_NOT_FILLED);
     assert!(outcome <= PICK_DRAW, E_INVALID_OUTCOME);
     assert!(now_ms >= offer.match_start_ms, E_MATCH_STARTED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    assert!(
+        oracle.public_key.length() == ORACLE_PUBLIC_KEY_LENGTH
+            && signature.length() == ORACLE_SIGNATURE_LENGTH,
+        E_INVALID_ORACLE_SIGNATURE,
+    );
+
+    let signed_offer_id = object::uid_to_inner(&offer.id);
+    let mut message = b"JASON_SPORTS_SETTLEMENT_V1";
+    message.append(object::id_to_bytes(&signed_offer_id));
+    message.push_back(outcome);
+    message.append(bcs::to_bytes(&offer.match_start_ms));
+    let digest = hash::blake2b256(&message);
+    assert!(
+        ed25519::ed25519_verify(&signature, &oracle.public_key, &digest),
+        E_INVALID_ORACLE_SIGNATURE,
+    );
 
     let Offer {
         id,
         creator,
         prediction,
-        maker_stake,
+        mut maker_stake,
         taker_stake,
         taker,
         ..
     } = offer;
     let offer_id = object::uid_to_inner(&id);
-    let maker_amount = balance::value(&maker_stake);
-    let taker_amount = balance::value(&taker_stake);
-    let total = maker_amount + taker_amount;
+    balance::join(&mut maker_stake, taker_stake);
+    let total = balance::value(&maker_stake);
+    let fee = total * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0 && fee < total, E_INVALID_STAKE);
+    let fee_balance = balance::split(&mut maker_stake, fee);
+    transfer::public_transfer(coin::from_balance(fee_balance, ctx), revenue.recipient);
     let winner = if (prediction == outcome) { creator } else { taker };
 
-    if (winner == creator) {
-        transfer::public_transfer(coin::from_balance(maker_stake, ctx), creator);
-        transfer::public_transfer(coin::from_balance(taker_stake, ctx), creator);
-    } else {
-        transfer::public_transfer(coin::from_balance(maker_stake, ctx), taker);
-        transfer::public_transfer(coin::from_balance(taker_stake, ctx), taker);
-    };
+    transfer::public_transfer(coin::from_balance(maker_stake, ctx), winner);
     object::delete(id);
     event::emit(OfferSettledEvent {
         offer_id,
         winner,
         outcome,
-        payout: total,
+        payout: total - fee,
+        fee,
+    });
+    event::emit(RevenueEvent {
+        offer_id,
+        recipient: revenue.recipient,
+        fee_bps: revenue.fee_bps,
+        fee,
     });
 }
 
@@ -241,8 +332,9 @@ public entry fun cancel_offer<T>(
     let caller = tx_context::sender(ctx);
     assert!(offer.status == STATUS_OPEN, E_NOT_OPEN);
     assert!(caller == offer.creator, E_NOT_CREATOR);
-    let Offer { id, creator, maker_stake, .. } = offer;
+    let Offer { id, creator, maker_stake, taker_stake, .. } = offer;
     let offer_id = object::uid_to_inner(&id);
+    balance::destroy_zero(taker_stake);
     transfer::public_transfer(coin::from_balance(maker_stake, ctx), creator);
     object::delete(id);
     event::emit(OfferCancelledEvent {
@@ -262,8 +354,9 @@ public entry fun expire_offer<T>(
     assert!(offer.status == STATUS_OPEN, E_NOT_OPEN);
     assert!(now_ms >= offer.expires_at_ms, E_EXPIRED);
     let caller = tx_context::sender(ctx);
-    let Offer { id, creator, maker_stake, .. } = offer;
+    let Offer { id, creator, maker_stake, taker_stake, .. } = offer;
     let offer_id = object::uid_to_inner(&id);
+    balance::destroy_zero(taker_stake);
     transfer::public_transfer(coin::from_balance(maker_stake, ctx), creator);
     object::delete(id);
     event::emit(OfferExpiredEvent {
