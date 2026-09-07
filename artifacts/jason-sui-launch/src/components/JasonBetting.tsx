@@ -499,7 +499,12 @@ export default function JasonBetting() {
         ],
       });
 
-      const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
+      // Resolve the PTB against the same live mainnet client used for balance
+      // checks before handing it to the wallet. Some wallet extensions try to
+      // rebuild generic Move calls from the unresolved Transaction object and
+      // reject valid Coin<T>/Clock inputs as "invalid datatype".
+      const serializedTransaction = await tx.toJSON({ client });
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: serializedTransaction });
       if ('FailedTransaction' in result) {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the sports offer transaction.');
       }
