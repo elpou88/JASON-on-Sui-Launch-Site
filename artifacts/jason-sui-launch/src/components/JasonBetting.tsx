@@ -462,20 +462,24 @@ export default function JasonBetting() {
       assertBuiltStakeAmount(tx, makerStake);
 
       tx.moveCall({
-        // This is the live SuiBets P2P ABI. It accepts Coin<T>, so the same
-        // proven call shape works for native SUI and the JASON coin type.
-        target: `${jasonSportsConfig.packageId}::p2p_betting::post_offer`,
+        // Jason's own sports package uses the same safe generic Coin<T> PTB
+        // pattern as the reference transaction, but remains the live target.
+        target: `${jasonSportsConfig.packageId}::sports::create_offer`,
         typeArguments: [currency === 'SUI' ? suiCoinType : jasonSportsConfig.jasonCoinType],
         arguments: [
-          tx.object(jasonSportsConfig.configId),
-          tx.object(jasonSportsConfig.registryId),
-          makerCoin,
           tx.pure.vector('u8', textVector(selectedFixture.id)),
-           tx.pure.vector('u8', textVector(`${selectedFixture.away} vs ${selectedFixture.home}`)),
-           tx.pure.vector('u8', textVector(selection)),
-           tx.pure.vector('u8', textVector('moneyline')),
+           tx.pure.vector('u8', textVector(selectedFixture.name)),
+           tx.pure.vector('u8', textVector(selectedFixture.home)),
+           tx.pure.vector('u8', textVector(selectedFixture.away)),
+           tx.pure.vector('u8', textVector(selectedFixture.leagueLabel)),
+           tx.pure.vector('u8', textVector(selectedFixture.sportLabel)),
+           tx.pure.vector('u8', textVector('match_winner')),
+           tx.pure.u8(prediction),
            tx.pure.u64(oddsBps),
+           tx.pure.u64(BigInt(matchStartMs)),
            tx.pure.u64(BigInt(expiresAtMs)),
+           tx.pure.u64(takerStake),
+           makerCoin,
           tx.object('0x6'),
         ],
       });
@@ -501,6 +505,16 @@ export default function JasonBetting() {
       });
       if (!('Transaction' in confirmationResult) || !confirmationResult.Transaction) {
         throw new Error(`Transaction ${digest} did not return a final status.`);
+      }
+      const confirmedEvents = confirmationResult.Transaction.events || [];
+      const createdEvent = confirmedEvents.find((event) => event.eventType.endsWith('::OfferCreatedEvent'));
+      const createdData = createdEvent ? eventJson(createdEvent) : null;
+      if (!createdData) throw new Error(`Transaction ${digest} confirmed without Jason's OfferCreatedEvent.`);
+      const createdMakerStake = parseEventBigInt(createdData.maker_stake);
+      const createdTakerStake = parseEventBigInt(createdData.taker_stake);
+      const createdOddsBps = parseEventBigInt(createdData.odds_bps);
+      if (createdData.offer_id === undefined || createdData.offer_id === null || createdMakerStake !== makerStake || createdTakerStake !== takerStake || createdOddsBps !== oddsBps) {
+        throw new Error(`Transaction ${digest} returned an OfferCreatedEvent that does not match the requested terms.`);
       }
       setNotice(`Offer confirmed on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · creator stake ${formatTokenAmount(makerStake, assetDecimals, 6)} ${currency}.`);
     } catch (submitError) {
