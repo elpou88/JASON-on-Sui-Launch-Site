@@ -2669,11 +2669,16 @@ function NewsFeed() {
 
 function DashboardDestinationHeader({ label }: { label: string }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050817]/90 backdrop-blur-md">
-      <div className="section-wrap flex min-h-[74px] items-center justify-between gap-4">
-        <a href={homeUrl} className="display text-2xl tracking-wide text-[#f5efd9]" data-testid="link-destination-home">$JASON</a>
-        <span className="mono text-[9px] text-[#67c7ff]">{label}</span>
-        <a href={homeUrl} className="outline-button px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">Back to city</a>
+    <header className="destination-header sticky top-0 z-30">
+      <div className="section-wrap destination-header-inner">
+        <a href={homeUrl} className="destination-brand" data-testid="link-destination-home">
+          <span className="destination-brand-mark">$</span>
+          <span className="display text-2xl tracking-wide text-[#f5efd9]">JASON</span>
+        </a>
+        <span className="destination-header-label mono text-[9px] text-[#67c7ff]">{label}</span>
+        <a href={homeUrl} className="destination-back outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">
+          <ArrowLeft size={13} /> Back to city
+        </a>
       </div>
     </header>
   );
@@ -2689,7 +2694,7 @@ function TokenPage() {
   };
 
   return (
-    <main className="min-h-[100dvh] bg-[#050817] text-[#f7f8ff]">
+    <main className="destination-page min-h-[100dvh] text-[#f7f8ff]">
       <DashboardDestinationHeader label="JASON / TOKEN INFO" />
       <section className="section-wrap py-14 sm:py-24">
         <div className="max-w-5xl border border-[#ddff3f]/35 bg-[#0b1230]/90 p-5 shadow-[0_0_45px_rgba(221,255,63,.06)] sm:p-8">
@@ -2747,7 +2752,7 @@ function TokenPage() {
 
 function NewsPage() {
   return (
-    <main className="min-h-[100dvh] bg-[#050817] text-[#f7f8ff]">
+    <main className="destination-page min-h-[100dvh] text-[#f7f8ff]">
       <DashboardDestinationHeader label="JASON / NEWS FEED" />
       <NewsFeed />
     </main>
@@ -2756,7 +2761,7 @@ function NewsPage() {
 
 function NftUtilityPage() {
   return (
-    <main className="min-h-[100dvh] bg-[#050817] text-[#f7f8ff]">
+    <main className="destination-page min-h-[100dvh] text-[#f7f8ff]">
       <DashboardDestinationHeader label="JASON / NFT / REWARDS / UTILITIES" />
       <section id="nft" className="section-wrap py-16 sm:py-24">
         <p className="mono text-[10px] text-[#ff2dbd]">More district / utility desk</p>
