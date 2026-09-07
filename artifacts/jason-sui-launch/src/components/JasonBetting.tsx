@@ -20,12 +20,19 @@ import {
 import jasonBettingArt from '@assets/jason-betting-art-clean.png';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
+import { Transaction, type TransactionArgument } from '@mysten/sui/transactions';
+import type { SuiClientTypes } from '@mysten/sui/client';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import type { EspnFixture } from '@/types/jason-betting';
 
 const refreshMs = 45_000;
 const mainnet = 'mainnet';
+const suiCoinType = '0x2::sui::SUI';
+const sportsGasBudgetMist = 100_000_000n;
+const sportsWindowMs = 7 * 24 * 60 * 60 * 1000;
+const offerExpiryBufferMs = 60 * 1000;
+const minimumFixtureLeadMs = 2 * 60 * 1000;
 
 function formatFixtureDate(value: string) {
   return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(value));
@@ -41,6 +48,91 @@ function shortenAddress(address: string) {
 
 function sportCardClass(sport: string) {
   return `betting-card-${sport.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+}
+
+function parseTokenAmount(value: string, decimals: number): bigint | null {
+  const normalized = value.trim();
+  if (!new RegExp(`^\\d+(?:\\.\\d{0,${decimals}})?$`).test(normalized)) return null;
+  const [whole, fraction = ''] = normalized.split('.');
+  try {
+    return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(fraction.padEnd(decimals, '0') || 0);
+  } catch {
+    return null;
+  }
+}
+
+function formatTokenAmount(amount: bigint, decimals: number, displayDecimals = 4) {
+  const unit = 10n ** BigInt(decimals);
+  const whole = amount / unit;
+  const fraction = (amount % unit).toString().padStart(decimals, '0').slice(0, displayDecimals).padEnd(displayDecimals, '0');
+  return `${whole.toString()}.${fraction}`;
+}
+
+function parseOddsBasisPoints(value: string): bigint | null {
+  const normalized = value.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
+  const [whole, fraction = ''] = normalized.split('.');
+  const oddsBps = BigInt(whole) * 10_000n + BigInt(fraction.padEnd(2, '0')) * 100n;
+  return oddsBps >= 10_000n && oddsBps <= 100_000n ? oddsBps : null;
+}
+
+function textVector(value: string) {
+  return Array.from(new TextEncoder().encode(value.slice(0, 255)));
+}
+
+function assertBuiltStakeAmount(transaction: Transaction, expected: bigint) {
+  const data = transaction.getData() as unknown as {
+    inputs?: Array<{ Pure?: { bytes?: string } }>;
+    commands?: Array<{ SplitCoins?: { amounts?: Array<{ Input?: number }> } }>;
+  };
+  const splitCommand = data.commands?.find((command) => command.SplitCoins?.amounts?.length);
+  const amountInputIndex = splitCommand?.SplitCoins?.amounts?.[0]?.Input;
+  const encodedAmount = amountInputIndex === undefined ? undefined : data.inputs?.[amountInputIndex]?.Pure?.bytes;
+  if (!encodedAmount) throw new Error('The wallet transaction did not contain a verifiable maker stake. No offer was sent.');
+  const bytes = Uint8Array.from(atob(encodedAmount), (character) => character.charCodeAt(0));
+  if (bytes.length !== 8) throw new Error('The wallet transaction maker stake was malformed. No offer was sent.');
+  const actual = bytes.reduce((value, byte, index) => value + (BigInt(byte) << BigInt(index * 8)), 0n);
+  if (actual !== expected) {
+    throw new Error(`The wallet transaction amount changed from ${expected.toString()} to ${actual.toString()} base units. No offer was sent.`);
+  }
+}
+
+type SportsCoin = {
+  objectId: string;
+  balance: string;
+};
+
+async function listAllSportsCoins(
+  client: { listCoins: (options: SuiClientTypes.ListCoinsOptions) => Promise<SuiClientTypes.ListCoinsResponse> },
+  owner: string,
+  coinType: string,
+) {
+  const coins: SportsCoin[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await client.listCoins({ owner, coinType, limit: 50, cursor });
+    coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
+    cursor = page.hasNextPage ? page.cursor : null;
+    if (page.hasNextPage && !cursor) throw new Error('The wallet returned an incomplete coin page. No offer was built.');
+  } while (cursor);
+  return coins;
+}
+
+function eventJson(event: unknown) {
+  if (!event || typeof event !== 'object') return null;
+  const value = event as { json?: unknown; parsedJson?: unknown; eventJson?: unknown };
+  const json = value.json ?? value.parsedJson ?? value.eventJson;
+  return json && typeof json === 'object' ? json as Record<string, unknown> : null;
+}
+
+function parseEventBigInt(value: unknown) {
+  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
+  try {
+    const parsed = BigInt(value);
+    return parsed >= 0n ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 function TeamLogo({ src }: { src?: string }) {
@@ -103,9 +195,10 @@ type BetslipProps = {
   notice: string;
   onStage: () => void;
   enabled: boolean;
+  isSubmitting: boolean;
 };
 
-function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setStake, currency, setCurrency, account, notice, onStage, enabled }: BetslipProps) {
+function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setStake, currency, setCurrency, account, notice, onStage, enabled, isSubmitting }: BetslipProps) {
   const decimalOdds = Number(odds);
   const makerStake = Number(stake);
   const validOdds = Number.isFinite(decimalOdds) && decimalOdds >= 1.01 && decimalOdds <= 10;
@@ -195,8 +288,8 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
           </div>
 
           <div className="betting-slip-disclaimer"><Info size={13} /><span>No house line. Your custom odds become the terms another wallet accepts on-chain.</span></div>
-          <button type="button" onClick={onStage} disabled={!validOdds || !validStake} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">
-            {account ? 'Stage this P2P offer' : 'Connect wallet to continue'} <WalletCards size={15} />
+           <button type="button" onClick={onStage} disabled={!validOdds || !validStake || isSubmitting} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">
+             {isSubmitting ? 'Waiting for confirmation' : account ? 'Publish this P2P offer' : 'Connect wallet to continue'} <WalletCards size={15} />
           </button>
           {!enabled && <p className="betting-slip-readonly mt-3"><Shield size={12} /> Live signing is safety-locked until the JASON sports rail is verified.</p>}
           {notice && <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[#ffdf5d]" role="status"><CircleAlert size={14} className="mt-0.5 shrink-0" />{notice}</p>}
@@ -224,8 +317,10 @@ export default function JasonBetting() {
   const [error, setError] = useState('');
   const [feedNote, setFeedNote] = useState('');
   const [notice, setNotice] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
   const walletModalRef = useRef<HTMLElement | null>(null);
+  const submittingRef = useRef(false);
 
   const loadFixtures = async (background = false) => {
     requestRef.current?.abort();
@@ -277,7 +372,7 @@ export default function JasonBetting() {
     setNotice('');
   };
 
-  const stageOffer = () => {
+  const stageOffer = async () => {
     if (!account) {
       setWalletPickerOpen(true);
       setNotice('Connect a Sui wallet before staging a JASON P2P offer.');
@@ -287,7 +382,151 @@ export default function JasonBetting() {
       setNotice('JASON sports settlement is mainnet-only. Switch the connected wallet to Sui Mainnet.');
       return;
     }
-    setNotice(jasonSportsConfig.error || 'The JASON sports settlement contract is not ready. No wallet transaction was created.');
+    if (!jasonSportsConfig.enabled) {
+      setNotice(jasonSportsConfig.error || 'The JASON sports settlement contract is not ready. No wallet transaction was created.');
+      return;
+    }
+    if (!selectedFixture) {
+      setNotice('Choose a fixture before publishing an offer.');
+      return;
+    }
+    if (submittingRef.current) return;
+
+    const oddsBps = parseOddsBasisPoints(odds);
+    const assetDecimals = currency === 'SUI' ? 9 : 6;
+    const makerStake = parseTokenAmount(stake, assetDecimals);
+    if (oddsBps === null) {
+      setNotice('Use decimal odds between 1.01 and 10.00 with at most two decimal places.');
+      return;
+    }
+    if (makerStake === null || makerStake <= 0n) {
+      setNotice(`Enter a positive ${currency} maker stake with at most ${assetDecimals} decimal places.`);
+      return;
+    }
+
+    const nowMs = Date.now();
+    const matchStartMs = Date.parse(selectedFixture.startTime);
+    if (!Number.isFinite(matchStartMs) || matchStartMs <= nowMs + minimumFixtureLeadMs) {
+      setNotice('This fixture starts too soon or has an invalid start time. Refresh the ESPN board and choose a future fixture.');
+      return;
+    }
+    if (matchStartMs > nowMs + sportsWindowMs) {
+      setNotice('This fixture is outside the live seven-day offer window. Refresh the ESPN board before trying again.');
+      return;
+    }
+    const expiresAtMs = Math.min(matchStartMs - offerExpiryBufferMs, nowMs + 24 * 60 * 60 * 1000);
+    if (expiresAtMs <= nowMs || expiresAtMs > matchStartMs) {
+      setNotice('This fixture cannot receive a safe offer deadline. Refresh the fixture board and try again.');
+      return;
+    }
+
+    const oddsDelta = oddsBps - 10_000n;
+    const takerNumerator = makerStake * oddsDelta;
+    if (takerNumerator % 10_000n !== 0n) {
+      setNotice(`This stake and odds pair does not produce a whole ${currency} base-unit taker amount. Adjust the stake or odds slightly.`);
+      return;
+    }
+    const takerStake = takerNumerator / 10_000n;
+    if (takerStake <= 0n) {
+      setNotice('The calculated taker stake must be positive. Increase the maker stake or odds.');
+      return;
+    }
+
+    const prediction = selection === 'home' ? 0 : selection === 'away' ? 1 : 2;
+    const client = dAppKit.getClient(mainnet);
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(makerStake, assetDecimals, 6)} ${currency}.`);
+
+    try {
+      const freshSuiBalance = BigInt((await client.getBalance({ owner: account.address, coinType: suiCoinType })).balance.balance);
+      if (freshSuiBalance < sportsGasBudgetMist) {
+        throw new Error(`Keep at least ${formatTokenAmount(sportsGasBudgetMist, 9, 3)} SUI in the wallet for sports offer gas.`);
+      }
+      if (currency === 'SUI' && freshSuiBalance < makerStake + sportsGasBudgetMist) {
+        throw new Error(`This SUI offer leaves less than ${formatTokenAmount(sportsGasBudgetMist, 9, 3)} SUI for gas. Choose a smaller maker stake.`);
+      }
+
+      const tx = new Transaction();
+      tx.setSender(account.address);
+      tx.setGasBudget(sportsGasBudgetMist);
+      let makerCoin: TransactionArgument;
+
+      if (currency === 'SUI') {
+        [makerCoin] = tx.splitCoins(tx.gas, [makerStake]);
+      } else {
+        const coins = await listAllSportsCoins(client, account.address, jasonSportsConfig.jasonCoinType);
+        const sortedCoins = [...coins].sort((left, right) => {
+          const difference = BigInt(right.balance) - BigInt(left.balance);
+          return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+        });
+        const selectedCoins: SportsCoin[] = [];
+        let selectedBalance = 0n;
+        for (const coin of sortedCoins) {
+          selectedCoins.push(coin);
+          selectedBalance += BigInt(coin.balance);
+          if (selectedBalance >= makerStake) break;
+        }
+        if (selectedBalance < makerStake) {
+          throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, 6, 6)} JASON, below the exact ${formatTokenAmount(makerStake, 6, 6)} JASON maker stake.`);
+        }
+        const primary = tx.object(selectedCoins[0].objectId);
+        const sources = selectedCoins.slice(1).map((coin) => tx.object(coin.objectId));
+        if (sources.length) tx.mergeCoins(primary, sources);
+        [makerCoin] = tx.splitCoins(primary, [makerStake]);
+      }
+      assertBuiltStakeAmount(tx, makerStake);
+
+      tx.moveCall({
+        target: `${jasonSportsConfig.packageId}::sports::create_offer`,
+        typeArguments: [currency === 'SUI' ? suiCoinType : jasonSportsConfig.jasonCoinType],
+        arguments: [
+          tx.pure.vector('u8', textVector(selectedFixture.id)),
+          tx.pure.vector('u8', textVector(selectedFixture.name)),
+          tx.pure.vector('u8', textVector(selectedFixture.home)),
+          tx.pure.vector('u8', textVector(selectedFixture.away)),
+          tx.pure.vector('u8', textVector(selectedFixture.leagueLabel)),
+          tx.pure.vector('u8', textVector(selectedFixture.sportLabel)),
+          tx.pure.vector('u8', textVector('match_winner')),
+          tx.pure.u8(prediction),
+          tx.pure.u64(oddsBps),
+          tx.pure.u64(BigInt(matchStartMs)),
+          tx.pure.u64(BigInt(expiresAtMs)),
+          tx.pure.u64(takerStake),
+          makerCoin,
+          tx.object('0x6'),
+        ],
+      });
+
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the sports offer transaction.');
+      }
+      const digest = result.Transaction.digest;
+      const confirmationResult = await client.waitForTransaction({
+        digest,
+        include: { events: true },
+      });
+      if (!('Transaction' in confirmationResult) || !confirmationResult.Transaction) {
+        throw new Error(`Transaction ${digest} did not return a final status.`);
+      }
+      const confirmedEvents = confirmationResult.Transaction.events || [];
+      const createdEvent = confirmedEvents.find((event) => event.eventType.endsWith('::OfferCreatedEvent'));
+      const createdData = createdEvent ? eventJson(createdEvent) : null;
+      if (!createdData) throw new Error(`Transaction ${digest} confirmed without OfferCreatedEvent.`);
+      const createdMakerStake = parseEventBigInt(createdData.maker_stake);
+      const createdTakerStake = parseEventBigInt(createdData.taker_stake);
+      const createdOddsBps = parseEventBigInt(createdData.odds_bps);
+      if (createdData.offer_id === undefined || createdData.offer_id === null || createdMakerStake !== makerStake || createdTakerStake !== takerStake || createdOddsBps !== oddsBps) {
+        throw new Error(`Transaction ${digest} returned an OfferCreatedEvent that does not match the requested terms.`);
+      }
+      setNotice(`Offer confirmed on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · creator stake ${formatTokenAmount(makerStake, assetDecimals, 6)} ${currency}.`);
+    } catch (submitError) {
+      setNotice(submitError instanceof Error ? submitError.message : 'The sports offer transaction did not complete.');
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   const changeWallet = async () => {
@@ -329,7 +568,7 @@ export default function JasonBetting() {
             {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5"><CalendarDays size={22} className="text-[#67c7ff]" /><div><strong>No upcoming {activeSport === 'All sports' ? '' : activeSport.toLowerCase()} fixtures in the feed.</strong><p>Try another sport or refresh the live ESPN schedule window.</p></div></div>}
             {!loading && visibleFixtures.length > 0 && <div className="betting-fixtures-grid grid gap-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{visibleFixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} />)}</div>}
           </div>
-          <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={stageOffer} enabled={jasonSportsConfig.enabled} />
+           <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={() => void stageOffer()} enabled={jasonSportsConfig.enabled} isSubmitting={isSubmitting} />
         </div>
       </section>
 

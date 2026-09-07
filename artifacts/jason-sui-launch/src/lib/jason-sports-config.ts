@@ -1,4 +1,4 @@
-const packageId = (import.meta.env.VITE_JASON_SPORTS_PACKAGE_ID || '').trim();
+const packageId = (import.meta.env.VITE_JASON_SPORTS_PACKAGE_ID || '0xec6d86145fb802d0ef2a4baf7eb7b4a7305a73ddf5eb2596355644ea5349e690').trim();
 const network = (import.meta.env.VITE_JASON_SPORTS_NETWORK || 'mainnet').trim();
 
 function isSuiId(value: string) {
