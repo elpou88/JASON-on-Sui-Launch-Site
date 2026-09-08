@@ -12,6 +12,7 @@ import { loadScamCasesForCrew, upsertScamCase } from '../../scam-case-store.mjs'
 import { getCrew, joinCrew, loadCrewRegistry, publicCrewSummary, recordCrewProof } from '../../crew-store.mjs';
 import { handleCasinoApi } from '../../casino-store.mjs';
 import { resolveTwitterPost } from '../../twitter-post.mjs';
+import { listOpenSportsOffers } from '../../sports-settlement.mjs';
 
 const rawPort = process.env.PORT;
 
@@ -741,6 +742,33 @@ const casinoDevApi: Plugin = {
   },
 };
 
+const sportsOffersDevApi: Plugin = {
+  name: 'sports-offers-api',
+  configureServer(server) {
+    server.middlewares.use('/api/sports/offers', async (request, response) => {
+      if (request.method !== 'GET') {
+        response.writeHead(405, { Allow: 'GET' });
+        response.end('Method Not Allowed');
+        return;
+      }
+      try {
+        const requestUrl = new URL(request.url || '/', 'http://localhost');
+        const rawLimit = requestUrl.searchParams.get('limit');
+        const offers = await listOpenSportsOffers(rawLimit ? Number(rawLimit) : 50);
+        sendJson(response, 200, {
+          network: 'mainnet',
+          source: 'sui-mainnet',
+          offers,
+          fetchedAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        console.error('Open sports offer request failed', error);
+        sendJson(response, 502, { error: 'The on-chain sports offer board is temporarily unavailable.' });
+      }
+    });
+  },
+};
+
 const adminApi: Plugin = {
   name: 'manual-admin-api',
   configureServer(server) {
@@ -827,6 +855,7 @@ export default defineConfig({
     scamCasesDevApi,
     crewDevApi,
     casinoDevApi,
+      sportsOffersDevApi,
     xNewsDevApi,
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined

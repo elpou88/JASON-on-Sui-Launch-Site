@@ -186,6 +186,47 @@ function FixtureCard({ fixture, onSelect, selected }: { fixture: EspnFixture; on
 
 type BetSelection = 'home' | 'away' | 'draw';
 
+type BetLeg = {
+  fixture: EspnFixture;
+  selection: BetSelection;
+  odds: string;
+};
+
+type OpenOffer = {
+  offerId: string;
+  creator: string;
+  eventId: string;
+  eventName: string;
+  homeTeam: string;
+  awayTeam: string;
+  leagueName: string;
+  sportName: string;
+  marketType: string;
+  prediction: number;
+  oddsBps: string | number;
+  makerStake: string | number;
+  takerStakeRequired: string | number;
+  matchStartMs: string | number;
+  expiresAtMs: string | number;
+  offerType: string;
+};
+
+function offerDecimalOdds(offer: OpenOffer) {
+  return Number(offer.oddsBps) / 10_000;
+}
+
+function offerAsset(offer: OpenOffer) {
+  return offer.offerType === suiCoinType ? 'SUI' : 'JASON';
+}
+
+function offerPredictionLabel(offer: OpenOffer) {
+  return offer.prediction === 0 ? offer.homeTeam : offer.prediction === 1 ? offer.awayTeam : 'Draw';
+}
+
+function offerAmount(value: string | number, offer: OpenOffer) {
+  return formatTokenAmount(BigInt(value), offerAsset(offer) === 'SUI' ? 9 : 6);
+}
+
 type BetslipProps = {
   fixture: EspnFixture | null;
   selection: BetSelection;
@@ -201,9 +242,14 @@ type BetslipProps = {
   onStage: () => void;
   enabled: boolean;
   isSubmitting: boolean;
+  legs: BetLeg[];
+  accumulatorMode: boolean;
+  setAccumulatorMode: (value: boolean) => void;
+  onRemoveLeg: (fixtureId: string) => void;
+  onLegOddsChange: (fixtureId: string, odds: string) => void;
 };
 
-function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setStake, currency, setCurrency, account, notice, onStage, enabled, isSubmitting }: BetslipProps) {
+function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setStake, currency, setCurrency, account, notice, onStage, enabled, isSubmitting, legs, accumulatorMode, setAccumulatorMode, onRemoveLeg, onLegOddsChange }: BetslipProps) {
   const decimalOdds = Number(odds);
   const makerStake = Number(stake);
   const validOdds = Number.isFinite(decimalOdds) && decimalOdds >= 1.01 && decimalOdds <= 10;
@@ -213,6 +259,13 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
   const projectedPayout = matchedPot * 0.975;
   const impliedProbability = validOdds ? (100 / decimalOdds).toFixed(1) : '—';
   const oddsError = odds && !validOdds;
+  const accumulatorOdds = legs.reduce((total, leg) => {
+    const legOdds = Number(leg.odds);
+    return Number.isFinite(legOdds) && legOdds >= 1.01 && legOdds <= 10 ? total * legOdds : NaN;
+  }, 1);
+  const accumulatorValid = legs.length >= 2 && Number.isFinite(accumulatorOdds);
+  const accumulatorTakerStake = accumulatorValid && validStake ? makerStake * (accumulatorOdds - 1) : 0;
+  const accumulatorMatchedPot = accumulatorValid && validStake ? makerStake + accumulatorTakerStake : 0;
 
   return (
     <aside className={`betting-betslip ${fixture ? 'has-selection' : 'is-empty'}`} aria-label="P2P betslip">
@@ -222,7 +275,12 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
           <div className="betting-slip-eyebrow"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> P2P CREATOR MODE</div>
           <h3 className="display mt-2 text-3xl text-[#f7f8ff]">BETSLIP<span className="text-[#ff2dbd]">.</span></h3>
         </div>
-        <div className="betting-betslip-counter"><BarChart3 size={13} /> {fixture ? '01' : '00'} <span>LINE</span></div>
+        <div className="betting-betslip-counter"><BarChart3 size={13} /> {legs.length.toString().padStart(2, '0')} <span>{accumulatorMode ? 'LEGS' : 'LINE'}</span></div>
+      </div>
+
+      <div className="betting-slip-mode">
+        <button type="button" className={!accumulatorMode ? 'is-active' : ''} onClick={() => setAccumulatorMode(false)}>Single line</button>
+        <button type="button" className={accumulatorMode ? 'is-active' : ''} onClick={() => setAccumulatorMode(true)}>Accumulator <span>2+ legs</span></button>
       </div>
 
       {!fixture ? (
@@ -234,7 +292,27 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
         </div>
       ) : (
         <>
-          <div className="betting-slip-matchup">
+           {accumulatorMode && (
+             <div className="betting-slip-legs">
+               <div className="betting-slip-label-row"><span>YOUR LEGS</span><span className="text-[#ddff3f]">{legs.length} selected</span></div>
+               {legs.map((leg, index) => (
+                 <div key={leg.fixture.id} className="betting-slip-leg">
+                   <div className="min-w-0">
+                     <span className="mono text-[8px] text-[#67c7ff]">{String(index + 1).padStart(2, '0')} / {leg.fixture.sportLabel}</span>
+                     <p className="mt-1 truncate text-xs font-semibold text-[#f7f8ff]">{leg.fixture.away} <span className="text-[#73878b]">at</span> {leg.fixture.home}</p>
+                     <p className="mt-1 truncate text-[10px] text-[#9eadaf]">{leg.selection === 'home' ? leg.fixture.home : leg.selection === 'away' ? leg.fixture.away : 'Draw'}</p>
+                   </div>
+                   <div className="flex items-center gap-2">
+                     <input aria-label={`Odds for ${leg.fixture.away} at ${leg.fixture.home}`} value={leg.odds} onChange={(event) => onLegOddsChange(leg.fixture.id, event.target.value)} className="betting-leg-odds" inputMode="decimal" />
+                     <button type="button" className="betting-leg-remove" onClick={() => onRemoveLeg(leg.fixture.id)} aria-label={`Remove ${leg.fixture.away} at ${leg.fixture.home}`}><CircleAlert size={13} /></button>
+                   </div>
+                 </div>
+               ))}
+               {legs.length < 2 && <p className="betting-input-note is-error mt-3">Add one more fixture from the board to create an accumulator.</p>}
+               <div className="betting-slip-accumulator-math"><span>Combined odds</span><strong>{accumulatorValid ? `${accumulatorOdds.toFixed(2)}x` : '—'}</strong></div>
+             </div>
+           )}
+           {!accumulatorMode && <div className="betting-slip-matchup">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="mono text-[8px] text-[#67c7ff]">{fixture.leagueLabel} / {formatFixtureDate(fixture.startTime)}</span>
@@ -242,10 +320,10 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
               </div>
               <span className="betting-slip-live-tag">PRE</span>
             </div>
-            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#9eadaf]"><Clock3 size={12} className="text-[#67c7ff]" /> {formatFixtureTime(fixture.startTime)}</div>
-          </div>
+             <div className="mt-3 flex items-center gap-2 text-[10px] text-[#9eadaf]"><Clock3 size={12} className="text-[#67c7ff]" /> {formatFixtureTime(fixture.startTime)}</div>
+           </div>}
 
-          <div className="betting-slip-block">
+            {!accumulatorMode && <div className="betting-slip-block">
             <div className="betting-slip-label-row"><span>01 / YOUR PICK</span><span className="text-[#ddff3f]">WINNER</span></div>
             <div className="betting-pick-grid mt-2">
               {[
@@ -259,9 +337,9 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
                 </button>
               ))}
             </div>
-          </div>
+           </div>}
 
-          <div className="betting-slip-block">
+           {!accumulatorMode && <div className="betting-slip-block">
             <div className="betting-slip-label-row">
               <span>02 / YOUR ODDS</span>
               <span className="betting-custom-tag"><Gauge size={11} /> CUSTOM</span>
@@ -276,25 +354,25 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
             <div className="betting-quick-odds mt-3">
               {['1.50', '1.80', '2.00', '2.50'].map((quickOdds) => <button key={quickOdds} type="button" onClick={() => setOdds(quickOdds)} className={odds === quickOdds ? 'is-active' : ''}>{quickOdds}x</button>)}
             </div>
-          </div>
+           </div>}
 
-          <div className="betting-slip-block">
+            {!accumulatorMode && <div className="betting-slip-block">
             <div className="betting-slip-label-row"><span>03 / YOUR STAKE</span><span className="text-[#9eadaf]">MAKER</span></div>
             <div className="betting-stake-row mt-2">
               <input value={stake} onChange={(event) => setStake(event.target.value)} type="number" min="0.001" step="0.001" inputMode="decimal" aria-label="Your maker stake" className="betting-stake-input" />
               <div className="betting-currency-toggle">{(['SUI', 'JASON'] as const).map((asset) => <button key={asset} type="button" onClick={() => setCurrency(asset)} className={currency === asset ? 'is-selected' : ''}>{asset}</button>)}</div>
             </div>
-          </div>
+           </div>}
 
           <div className="betting-slip-math">
-            <div><span>Taker stake required</span><strong>{takerStake.toFixed(3)} {currency}</strong></div>
-            <div><span>Matched pot</span><strong>{matchedPot.toFixed(3)} {currency}</strong></div>
-            <div className="is-highlight"><span>Projected payout after 2.5%</span><strong>{projectedPayout.toFixed(3)} {currency}</strong></div>
+             <div><span>Taker stake required</span><strong>{(accumulatorMode ? accumulatorTakerStake : takerStake).toFixed(3)} {currency}</strong></div>
+             <div><span>Matched pot</span><strong>{(accumulatorMode ? accumulatorMatchedPot : matchedPot).toFixed(3)} {currency}</strong></div>
+             <div className="is-highlight"><span>Projected payout after 2.5%</span><strong>{((accumulatorMode ? accumulatorMatchedPot : matchedPot) * 0.975).toFixed(3)} {currency}</strong></div>
           </div>
 
-          <div className="betting-slip-disclaimer"><Info size={13} /><span>No house line. Your custom odds become the terms another wallet accepts on-chain.</span></div>
-           <button type="button" onClick={onStage} disabled={!validOdds || !validStake || isSubmitting} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">
-             {isSubmitting ? 'Waiting for confirmation' : account ? 'Publish this P2P offer' : 'Connect wallet to continue'} <WalletCards size={15} />
+           <div className="betting-slip-disclaimer"><Info size={13} /><span>{accumulatorMode ? 'Combined odds multiply each leg. The published v1 sports package still accepts one fixture per offer.' : 'No house line. Your custom odds become the terms another wallet accepts on-chain.'}</span></div>
+            <button type="button" onClick={onStage} disabled={!validOdds || !validStake || isSubmitting || (accumulatorMode && !accumulatorValid)} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">
+              {isSubmitting ? 'Waiting for confirmation' : accumulatorMode ? 'Accumulator rail not live yet' : account ? 'Publish this P2P offer' : 'Connect wallet to continue'} <WalletCards size={15} />
           </button>
           {!enabled && <p className="betting-slip-readonly mt-3"><Shield size={12} /> Live signing is safety-locked until the JASON sports rail is verified.</p>}
           {notice && <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[#ffdf5d]" role="status"><CircleAlert size={14} className="mt-0.5 shrink-0" />{notice}</p>}
@@ -313,6 +391,8 @@ export default function JasonBetting() {
   const [activeSport, setActiveSport] = useState('All sports');
   const [selectedFixture, setSelectedFixture] = useState<EspnFixture | null>(null);
   const [selection, setSelection] = useState<BetSelection>('home');
+  const [legs, setLegs] = useState<BetLeg[]>([]);
+  const [accumulatorMode, setAccumulatorMode] = useState(false);
   const [stake, setStake] = useState('0.10');
   const [odds, setOdds] = useState('1.80');
   const [currency, setCurrency] = useState<'SUI' | 'JASON'>('SUI');
@@ -322,6 +402,11 @@ export default function JasonBetting() {
   const [error, setError] = useState('');
   const [feedNote, setFeedNote] = useState('');
   const [notice, setNotice] = useState('');
+  const [offers, setOffers] = useState<OpenOffer[]>([]);
+  const [offersLoading, setOffersLoading] = useState(true);
+  const [offersRefreshing, setOffersRefreshing] = useState(false);
+  const [offersError, setOffersError] = useState('');
+  const [acceptingOfferId, setAcceptingOfferId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
   const walletModalRef = useRef<HTMLElement | null>(null);
@@ -346,11 +431,31 @@ export default function JasonBetting() {
     }
   };
 
+  const loadOffers = async (background = false) => {
+    if (background) setOffersRefreshing(true);
+    else setOffersLoading(true);
+    setOffersError('');
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/sports/offers?limit=50`, { cache: 'no-store' });
+      const payload = await response.json() as { offers?: OpenOffer[]; error?: string };
+      if (!response.ok) throw new Error(payload.error || 'The on-chain offer board is unavailable.');
+      setOffers(Array.isArray(payload.offers) ? payload.offers : []);
+    } catch (loadError) {
+      setOffersError(loadError instanceof Error ? loadError.message : 'The on-chain offer board is unavailable.');
+    } finally {
+      setOffersLoading(false);
+      setOffersRefreshing(false);
+    }
+  };
+
   useEffect(() => {
     void loadFixtures();
+    void loadOffers();
     const interval = window.setInterval(() => void loadFixtures(true), refreshMs);
+    const offersInterval = window.setInterval(() => void loadOffers(true), refreshMs);
     return () => {
       window.clearInterval(interval);
+      window.clearInterval(offersInterval);
       requestRef.current?.abort();
     };
   }, []);
@@ -372,12 +477,31 @@ export default function JasonBetting() {
   const isMainnet = network === mainnet;
 
   const selectFixture = (fixture: EspnFixture) => {
+    setLegs((current) => current.some((leg) => leg.fixture.id === fixture.id)
+      ? current
+      : [...current, { fixture, selection: 'home', odds }]);
     setSelectedFixture(fixture);
     setSelection('home');
     setNotice('');
   };
 
+  const removeLeg = (fixtureId: string) => {
+    setLegs((current) => current.filter((leg) => leg.fixture.id !== fixtureId));
+    if (selectedFixture?.id === fixtureId) {
+      const next = legs.find((leg) => leg.fixture.id !== fixtureId)?.fixture || null;
+      setSelectedFixture(next);
+    }
+  };
+
+  const changeLegOdds = (fixtureId: string, nextOdds: string) => {
+    setLegs((current) => current.map((leg) => leg.fixture.id === fixtureId ? { ...leg, odds: nextOdds } : leg));
+  };
+
   const stageOffer = async () => {
+    if (accumulatorMode || legs.length > 1) {
+      setNotice('Accumulator pricing is calculated correctly in the betslip, but the published sports contract only accepts one fixture per offer. No unsafe transaction was created.');
+      return;
+    }
     if (!account) {
       setWalletPickerOpen(true);
       setNotice('Connect a Sui wallet before staging a JASON P2P offer.');
@@ -547,6 +671,98 @@ export default function JasonBetting() {
     }
   };
 
+  const acceptOffer = async (offer: OpenOffer) => {
+    if (!account) {
+      setWalletPickerOpen(true);
+      setNotice('Connect a Sui wallet before accepting an offer.');
+      return;
+    }
+    if (!isMainnet) {
+      setNotice('Sports offers are mainnet-only. Switch the connected wallet to Sui Mainnet.');
+      return;
+    }
+    if (!jasonSportsConfig.enabled) {
+      setNotice(jasonSportsConfig.error || 'The JASON sports rail is not verified. No wallet transaction was created.');
+      return;
+    }
+    if (offer.creator.toLowerCase() === account.address.toLowerCase()) {
+      setNotice('You cannot accept your own offer.');
+      return;
+    }
+    if (acceptingOfferId) return;
+
+    const takerStake = BigInt(offer.takerStakeRequired);
+    const asset = offerAsset(offer);
+    const assetDecimals = asset === 'SUI' ? 9 : 6;
+    const client = dAppKit.getClient(mainnet);
+    setAcceptingOfferId(offer.offerId);
+    setNotice(`Rechecking the live ${asset} offer before wallet approval…`);
+
+    try {
+      const current = await client.getObject({ objectId: offer.offerId, include: { json: true } });
+      const currentJson = current.object.json as Record<string, unknown> | null | undefined;
+      if (!currentJson || current.object.type !== `${jasonSportsConfig.packageId}::sports::Offer<${offer.offerType}>`) {
+        throw new Error('This offer changed or is no longer a JASON sports offer. Refresh the board.');
+      }
+      if (String(currentJson.status) !== '0') throw new Error('This offer is no longer open.');
+      if (BigInt(String(currentJson.taker_stake_required)) !== takerStake) throw new Error('The required taker stake changed. Refresh the board.');
+      if (BigInt(String(currentJson.expires_at_ms)) <= BigInt(Date.now())) throw new Error('This offer has expired.');
+
+      const freshSuiBalance = BigInt((await client.getBalance({ owner: account.address, coinType: suiCoinType })).balance.balance);
+      if (freshSuiBalance < sportsGasBudgetMist) {
+        throw new Error(`Keep at least ${formatTokenAmount(sportsGasBudgetMist, 9, 3)} SUI in the wallet for offer gas.`);
+      }
+      if (asset === 'SUI' && freshSuiBalance < takerStake + sportsGasBudgetMist) {
+        throw new Error(`This wallet needs ${formatTokenAmount(takerStake + sportsGasBudgetMist, 9, 6)} SUI including gas.`);
+      }
+
+      const tx = new Transaction();
+      tx.setGasBudget(sportsGasBudgetMist);
+      let takerCoin;
+      if (asset === 'SUI') {
+        [takerCoin] = tx.splitCoins(tx.gas, [takerStake]);
+      } else {
+        const coins = await listAllSportsCoins(client, account.address, jasonSportsConfig.jasonCoinType);
+        const sortedCoins = [...coins].sort((left, right) => Number(BigInt(right.balance) - BigInt(left.balance)));
+        const selectedCoins: SportsCoin[] = [];
+        let selectedBalance = 0n;
+        for (const coin of sortedCoins) {
+          selectedCoins.push(coin);
+          selectedBalance += BigInt(coin.balance);
+          if (selectedBalance >= takerStake) break;
+        }
+        if (selectedBalance < takerStake) throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, 6, 6)} JASON, below the required ${formatTokenAmount(takerStake, 6, 6)} JASON.`);
+        const primary = tx.object(selectedCoins[0].objectId);
+        const sources = selectedCoins.slice(1).map((coin) => tx.object(coin.objectId));
+        if (sources.length) tx.mergeCoins(primary, sources);
+        [takerCoin] = tx.splitCoins(primary, [takerStake]);
+      }
+      tx.moveCall({
+        target: `${jasonSportsConfig.packageId}::sports::accept_offer`,
+        typeArguments: [offer.offerType],
+        arguments: [tx.object(offer.offerId), takerCoin, tx.object('0x6')],
+      });
+      tx.setSender(account.address);
+      const resolvedTransaction = Transaction.from(await tx.build({ client }));
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: await resolvedTransaction.toJSON() });
+      if ('FailedTransaction' in result) throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the offer acceptance.');
+      const digest = result.Transaction.digest;
+      const confirmation = await client.waitForTransaction({ digest, include: { events: true } });
+      if (!('Transaction' in confirmation) || !confirmation.Transaction) throw new Error(`Transaction ${digest} did not return a final status.`);
+      const acceptedEvent = (confirmation.Transaction.events || []).find((event) => event.eventType.endsWith('::OfferAcceptedEvent'));
+      const acceptedData = acceptedEvent ? eventJson(acceptedEvent) : null;
+      if (!acceptedData || String(acceptedData.offer_id).toLowerCase() !== offer.offerId.toLowerCase() || parseEventBigInt(acceptedData.taker_stake) !== takerStake) {
+        throw new Error(`Transaction ${digest} confirmed without matching acceptance terms.`);
+      }
+      setNotice(`Offer accepted on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · ${formatTokenAmount(takerStake, assetDecimals, 6)} ${asset}.`);
+      await loadOffers(true);
+    } catch (acceptError) {
+      setNotice(acceptError instanceof Error ? acceptError.message : 'The offer acceptance did not complete.');
+    } finally {
+      setAcceptingOfferId('');
+    }
+  };
+
   const changeWallet = async () => {
     try {
       await dAppKit.disconnectWallet();
@@ -586,7 +802,7 @@ export default function JasonBetting() {
             {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5"><CalendarDays size={22} className="text-[#67c7ff]" /><div><strong>No upcoming {activeSport === 'All sports' ? '' : activeSport.toLowerCase()} fixtures in the feed.</strong><p>Try another sport or refresh the live ESPN schedule window.</p></div></div>}
             {!loading && visibleFixtures.length > 0 && <div className="betting-fixtures-grid grid gap-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{visibleFixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} />)}</div>}
           </div>
-           <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={() => void stageOffer()} enabled={jasonSportsConfig.enabled} isSubmitting={isSubmitting} />
+           <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={() => void stageOffer()} enabled={jasonSportsConfig.enabled} isSubmitting={isSubmitting} legs={legs} accumulatorMode={accumulatorMode} setAccumulatorMode={setAccumulatorMode} onRemoveLeg={removeLeg} onLegOddsChange={changeLegOdds} />
         </div>
       </section>
 
@@ -602,8 +818,8 @@ export default function JasonBetting() {
              <div className="betting-offer-empty-mark"><WalletCards size={24} className="text-[#67c7ff]" /></div>
              <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'No open offers yet.' : 'Offers are not live yet.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'When another JASON user creates a fixture offer, it will appear here for you to review and accept.' : 'The fixture feed is live, but the JASON sports settlement contract still needs to be published and configured before users can create or accept funded offers.'}</p></div>
              <button type="button" disabled={!jasonSportsConfig.enabled || visibleFixtures.length === 0} onClick={() => setSelectedFixture(visibleFixtures[0] ?? null)} className="outline-button mt-6 inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">{jasonSportsConfig.enabled ? 'Create an offer' : 'Create offer unavailable'} <ArrowUpRight size={14} /></button>
-           </div>
-           <div className="betting-offer-steps">
+          </div>
+          <div className="betting-offer-steps">
              <span className="mono text-[9px] text-[#ddff3f]">HOW P2P ACCEPTANCE WORKS</span>
              <ol className="mt-5">
                <li><strong>01</strong><span>Choose a fixture and set your pick, odds, stake, and asset.</span></li>
