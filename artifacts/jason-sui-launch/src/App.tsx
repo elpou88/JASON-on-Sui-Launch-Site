@@ -7,7 +7,6 @@ import cityDashboardImage from '@assets/image_1788724371439.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import JasonCasino from '@/components/JasonCasino';
 import JasonBetting from '@/components/JasonBetting';
-import EinsteinMode from '@/components/EinsteinMode';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -3074,7 +3073,6 @@ function CityDashboard() {
     { label: 'Catch the Latest', detail: 'Open official X feed', href: xUrl, className: 'city-sidebar-news', external: true },
     { label: 'Casino', detail: 'Slots / table games', href: casinoUrl, className: 'city-sidebar-casino' },
     { label: 'Betting', detail: 'Sports / esports / live', href: bettingUrl, className: 'city-sidebar-betting' },
-    { label: 'JASON', detail: 'Ask the Sui agent', href: '#jason-agent', className: 'city-sidebar-einstein' },
     { label: 'More', detail: 'NFTs / rewards / utilities', href: nftUrl, className: 'city-sidebar-more' },
   ];
   const districtLinks = [
@@ -3084,7 +3082,6 @@ function CityDashboard() {
     { label: 'Join the Crew / Telegram', href: telegramUrl, className: 'city-hotspot-community', external: true },
     { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-labs' },
     { label: 'NFT and rewards', href: nftUrl, className: 'city-hotspot-more' },
-    { label: 'JASON agent', href: '#jason-agent', className: 'city-hotspot-einstein' },
   ];
   const mobileLinks = [
     { label: 'Buy Now', href: tokenUrl },
@@ -3172,7 +3169,6 @@ function CityDashboard() {
                  {link.label}
                </a>
              ))}
-             <a href="#jason-agent">JASON agent</a>
            </nav>
         </div>
       </div>
@@ -3184,7 +3180,6 @@ function Home() {
   return (
     <main className="jason-page min-h-[100dvh]" data-testid="page-home-dashboard">
       <CityDashboard />
-      <EinsteinMode />
     </main>
   );
 
@@ -4128,7 +4123,6 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
-        <Route path="/jason" component={() => <main className="jason-page min-h-[100dvh]"><DashboardDestinationHeader label="JASON / LOCAL AGENT" /><EinsteinMode /></main>} />
         <Route path="/token" component={TokenPage} />
         <Route path="/news" component={NewsPage} />
         <Route path="/nft" component={NftUtilityPage} />
