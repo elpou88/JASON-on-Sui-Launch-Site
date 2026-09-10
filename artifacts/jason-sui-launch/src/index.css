@@ -131,6 +131,70 @@
 .status-dot { animation: pulse-dot 1.8s ease-in-out infinite; }
 .ticker-track { animation: ticker 28s linear infinite; }
 @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.einstein-mode {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 86% 18%, rgba(103,199,255,.12), transparent 24rem),
+    radial-gradient(circle at 12% 86%, rgba(255,45,189,.12), transparent 28rem),
+    #060a1d;
+}
+.einstein-mode-orbit {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid rgba(103,199,255,.12);
+  border-radius: 999px;
+  transform: rotate(-18deg);
+}
+.einstein-mode-orbit-pink { width: 38rem; height: 14rem; right: -12rem; top: 17rem; border-color: rgba(255,45,189,.16); }
+.einstein-mode-orbit-blue { width: 30rem; height: 11rem; left: -11rem; bottom: 6rem; }
+.einstein-mode-header { display: grid; gap: 2rem; align-items: end; grid-template-columns: minmax(0, 1.3fr) minmax(260px, .7fr); }
+.einstein-mode-pulse { display: grid; height: 30px; width: 30px; place-items: center; border: 1px solid rgba(221,255,63,.55); color: #ddff3f; box-shadow: 0 0 22px rgba(221,255,63,.2); }
+.einstein-mode-manifesto { border-left: 1px solid rgba(103,199,255,.35); padding: 1rem 0 1rem 1.5rem; }
+.einstein-mode-grid { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(280px, .72fr); gap: .75rem; align-items: start; }
+.einstein-mode-console, .einstein-mode-rail-card, .einstein-mode-wallet { border: 1px solid rgba(247,248,255,.14); background: rgba(11,18,48,.78); }
+.einstein-mode-console { box-shadow: 0 24px 80px rgba(3,5,17,.35); }
+.einstein-mode-console-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; padding: 1rem 1.15rem; border-bottom: 1px solid rgba(247,248,255,.1); background: rgba(103,199,255,.035); }
+.einstein-mode-status { display: inline-flex; align-items: center; gap: .45rem; font: 700 .56rem/1 'Space Mono', monospace; letter-spacing: .12em; color: #ddff3f; }
+.einstein-mode-status span { width: 6px; height: 6px; border-radius: 999px; background: currentColor; box-shadow: 0 0 12px currentColor; }
+.einstein-mode-status.warning { color: #ff6955; }
+.einstein-mode-feed { min-height: 385px; max-height: 530px; overflow-y: auto; padding: 1.15rem; }
+.einstein-mode-message { max-width: 92%; padding: .95rem 1rem; border: 1px solid rgba(247,248,255,.12); background: rgba(5,8,23,.62); }
+.einstein-mode-message + .einstein-mode-message { margin-top: .7rem; }
+.einstein-mode-message.user { margin-left: auto; border-color: rgba(221,255,63,.35); background: rgba(221,255,63,.055); }
+.einstein-mode-message-meta { display: flex; align-items: center; gap: .4rem; font: 700 .53rem/1 'Space Mono', monospace; letter-spacing: .12em; color: #67c7ff; }
+.einstein-mode-message.user .einstein-mode-message-meta { color: #ddff3f; }
+.einstein-mode-message p { margin-top: .7rem; color: #d8daeb; font-size: .88rem; line-height: 1.6; }
+.einstein-mode-sources { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
+.einstein-mode-sources span { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .42rem; color: #9eadaf; font: .55rem/1 'Space Mono', monospace; letter-spacing: .04em; border: 1px solid rgba(103,199,255,.18); }
+.einstein-mode-sources svg { color: #ddff3f; }
+.einstein-mode-input-row { display: flex; gap: .55rem; padding: .8rem; border-top: 1px solid rgba(247,248,255,.1); }
+.einstein-mode-input-row input { min-width: 0; flex: 1; border: 1px solid rgba(247,248,255,.16); background: rgba(5,8,23,.8); color: #f7f8ff; padding: .85rem .9rem; outline: none; font-size: .8rem; }
+.einstein-mode-input-row input:focus { border-color: #67c7ff; box-shadow: 0 0 0 2px rgba(103,199,255,.1); }
+.einstein-mode-input-row button { display: grid; width: 44px; place-items: center; flex: 0 0 44px; border: 1px solid #ddff3f; background: #ddff3f; color: #050817; cursor: pointer; transition: transform .2s ease, background .2s ease; }
+.einstein-mode-input-row button:hover { transform: translateY(-2px); background: #f7f8ff; }
+.einstein-mode-rail { display: grid; gap: .75rem; }
+.einstein-mode-rail-card { padding: 1rem; }
+.einstein-mode-prompt { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: .8rem .7rem; text-align: left; color: #d8daeb; border: 1px solid rgba(247,248,255,.1); background: rgba(5,8,23,.5); font-size: .78rem; cursor: pointer; transition: transform .2s ease, border-color .2s ease, color .2s ease; }
+.einstein-mode-prompt:hover { transform: translateX(4px); border-color: #67c7ff; color: #f7f8ff; }
+.einstein-mode-prompt svg { color: #67c7ff; }
+.einstein-mode-signal { display: flex; align-items: flex-start; gap: .65rem; padding-top: .7rem; border-top: 1px solid rgba(247,248,255,.08); }
+.einstein-mode-signal > span { color: #67c7ff; }
+.einstein-mode-signal strong, .einstein-mode-signal small { display: block; }
+.einstein-mode-signal strong { color: #f7f8ff; font-size: .78rem; font-weight: 600; }
+.einstein-mode-signal small { margin-top: .22rem; color: #9eadaf; font-size: .68rem; line-height: 1.35; }
+.einstein-mode-wallet { display: flex; align-items: center; gap: .7rem; padding: 1rem; color: #67c7ff; }
+.einstein-mode-wallet > div { min-width: 0; flex: 1; }
+.einstein-mode-wallet span, .einstein-mode-wallet strong { display: block; }
+.einstein-mode-wallet strong { overflow: hidden; margin-top: .28rem; color: #f7f8ff; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
+.einstein-mode-wallet.is-connected { border-color: rgba(221,255,63,.34); }
+.einstein-mode-wallet-button { border: 1px solid #67c7ff; padding: .55rem .65rem; color: #67c7ff; background: transparent; font: 700 .56rem/1 'Space Mono', monospace; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.einstein-mode-wallet-button:hover { color: #050817; background: #67c7ff; }
+@media (max-width: 800px) {
+  .einstein-mode-header, .einstein-mode-grid { grid-template-columns: 1fr; }
+  .einstein-mode-manifesto { border-left: 0; border-top: 1px solid rgba(103,199,255,.35); padding: 1.2rem 0 0; }
+  .einstein-mode-feed { min-height: 340px; }
+}
 .world-map {
   background:
     radial-gradient(circle at 80% 20%, rgba(255,45,189,.10), transparent 24rem),

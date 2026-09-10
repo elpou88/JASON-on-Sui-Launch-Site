@@ -13,3 +13,4 @@
 - [Shared Blackjack turn UX](shared-blackjack-turn-ux.md) — Only show action controls for the connected wallet’s authoritative turn; revalidate ownership, phase, sequence, and deadline before signing.
 - [JASON sports settlement](jason-sports-settlement.md) — Sports fixtures can be shown from ESPN now; sports wallet actions must stay fail-closed until JASON’s own mainnet rail exists.
 - [Wallet serialized PTBs](wallet-serialized-ptb.md) — Pre-resolve generic Sui PTBs before wallet approval when extensions reject their own object-type reconstruction.
+- [Einstein local agent](einstein-local-agent.md) — Keep Sui reasoning and casino safety rules local and explainable before adding any generative model.

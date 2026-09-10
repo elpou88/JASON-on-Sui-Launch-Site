@@ -47,6 +47,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 - Mission briefs with objectives, requirements, difficulty, timing, proof instructions, and reward routing
 - Optional injected Sui wallet connection for reward destination verification
 - Investor-facing launch, token, NFT utility, and risk information on the home route
+- Einstein Mode, a local explainable Sui reasoning engine with intent routing, wallet-aware session context, and fail-closed casino safety answers. It uses no external AI provider and never signs or chooses wagers.
 
 ## User preferences
 
@@ -64,6 +65,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 - Sports settlement is server-only and fail-closed. To enable the hourly worker, set `JASON_SPORTS_SETTLEMENT_ENABLED=true`, the published package/config IDs if overriding the mainnet defaults, `JASON_SPORTS_ORACLE_PRIVATE_KEY`, `JASON_SPORTS_SETTLEMENT_PRIVATE_KEY`, and a funded SUI gas wallet for the latter. It requires two matching final ESPN observations before signing, simulates `settle_offer`, and persists every accepted offer/attempt in PostgreSQL. Never use `VITE_` variables for either private key.
 - `pnpm --filter @workspace/scripts run test:casino` runs deterministic casino safety tests. The testnet transaction suite is opt-in only: set `SUI_CASINO_RUN_LIVE_TESTS=1` plus the documented `SUI_CASINO_TEST_*` variables for a fresh funded testnet deployment; it never uses the browser or a mainnet object automatically.
 - Never ask participants for seed phrases or private keys.
+- Einstein Mode is intentionally deterministic in the current release. It is an agent system, not a generative language model; future model integration must remain behind the same local safety and evidence boundary.
 
 ## Pointers
 
