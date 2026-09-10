@@ -4,6 +4,7 @@ import { useWalletConnection } from '@mysten/dapp-kit-react';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { loadCasinoConfig } from '@/lib/casino-config';
 import { runJasonAgent, type JasonDomain } from '@/lib/jason-agent';
+import { suiExpertTopics } from '@/lib/jason-sui-knowledge';
 
 type AgentMessage = {
   id: number;
@@ -20,7 +21,9 @@ const starterPrompts = [
   { label: 'Check the House', prompt: 'Is the casino safe right now?', intent: 'casino' },
   { label: 'Find my next run', prompt: 'What should I do on Sui today?', intent: 'missions' },
   { label: 'Read the trend', prompt: 'What is trending across Sui, betting, and GTA?', intent: 'trends' },
-  { label: 'Explain the stack', prompt: 'Explain how Sui, the casino, betting, and GTA connect.', intent: 'sui' },
+  { label: 'Explain Sui objects', prompt: 'Explain owned, shared, and immutable Sui objects.', intent: 'objects' },
+  { label: 'Read a PTB', prompt: 'Explain how to safely review a programmable transaction block.', intent: 'ptbs' },
+  { label: 'Verify a package', prompt: 'How do I verify a published Sui Move package before signing?', intent: 'packages' },
 ];
 
 export default function EinsteinMode() {
@@ -33,8 +36,8 @@ export default function EinsteinMode() {
     {
       id: 0,
       role: 'agent',
-      text: 'I am JASON: a local Sui reasoning engine built into this world. I can explain the casino, inspect the trust boundaries, find your next mission, and separate public evidence from hype. Ask me anything.',
-      sources: ['Local ruleset', 'Sui public facts', 'No-custody design'],
+      text: 'I am JASON: a local Sui expert system built into this world. I understand objects, Move, PTBs, wallets, gas, packages, tokens, and safety boundaries—then connect that knowledge to the casino, betting, missions, and GTA/Q5. Ask me anything.',
+      sources: ['Local Sui curriculum', 'Evidence-first ruleset', 'No-custody design'],
     },
   ]);
 
@@ -78,7 +81,7 @@ export default function EinsteinMode() {
               ASK THE<br /><span className="text-[#ddff3f]">CHAIN.</span><br /><span className="text-[#67c7ff]">NOT THE HYPE.</span>
             </h2>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
-              A Sui-native reasoning engine that tells you what the app can prove, what it cannot, and what your next move should be. No custody. No autonomous bets. No external AI API.
+              A local Sui expert that explains how the chain works, verifies what can be proven, and makes the next safe move clear. No custody. No autonomous bets. No external AI API.
             </p>
           </div>
           <div className="einstein-mode-manifesto">
@@ -91,7 +94,7 @@ export default function EinsteinMode() {
         <div className="einstein-mode-grid mt-12">
           <div className="einstein-mode-console">
             <div className="einstein-mode-console-top">
-              <div className="flex items-center gap-3"><Radar size={17} className="text-[#67c7ff]" /><span className="mono text-[9px] text-[#f7f8ff]">JASON CONSOLE</span></div>
+              <div className="flex items-center gap-3"><Radar size={17} className="text-[#67c7ff]" /><span className="mono text-[9px] text-[#f7f8ff]">JASON / SUI EXPERT CONSOLE</span></div>
               <span className={`einstein-mode-status ${status.tone}`}><span />{status.label}</span>
             </div>
             <div className="einstein-mode-feed" aria-live="polite">
@@ -122,6 +125,13 @@ export default function EinsteinMode() {
               <div className="flex items-center justify-between gap-3"><span className="mono text-[9px] text-[#67c7ff]">TRY A QUERY</span><Network size={15} className="text-[#67c7ff]" /></div>
               <div className="mt-4 grid gap-2">
                 {starterPrompts.map((item) => <button type="button" key={item.intent} className="einstein-mode-prompt" onClick={() => usePrompt(item.prompt)}><span>{item.label}</span><ChevronRight size={14} /></button>)}
+              </div>
+            </div>
+            <div className="einstein-mode-rail-card jason-curriculum-card">
+              <div className="flex items-center justify-between gap-3"><span className="mono text-[9px] text-[#ddff3f]">SUI EXPERT PACK</span><BrainCircuit size={15} className="text-[#ddff3f]" /></div>
+              <p className="jason-curriculum-intro">Local curriculum loaded. JASON reasons from chain primitives before it talks product hype.</p>
+              <div className="jason-curriculum-list">
+                {suiExpertTopics.map((item) => <button type="button" key={item.topic} onClick={() => usePrompt(`Explain ${item.label.toLowerCase()} in Sui.`)}><span>{item.label}</span><small>{item.detail}</small></button>)}
               </div>
             </div>
             <div className="einstein-mode-rail-card">
