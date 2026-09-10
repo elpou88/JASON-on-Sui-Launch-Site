@@ -3074,7 +3074,7 @@ function CityDashboard() {
     { label: 'Catch the Latest', detail: 'Open official X feed', href: xUrl, className: 'city-sidebar-news', external: true },
     { label: 'Casino', detail: 'Slots / table games', href: casinoUrl, className: 'city-sidebar-casino' },
     { label: 'Betting', detail: 'Sports / esports / live', href: bettingUrl, className: 'city-sidebar-betting' },
-    { label: 'Einstein Mode', detail: 'Ask the Sui agent', href: '#einstein', className: 'city-sidebar-einstein' },
+    { label: 'JASON', detail: 'Ask the Sui agent', href: '#jason-agent', className: 'city-sidebar-einstein' },
     { label: 'More', detail: 'NFTs / rewards / utilities', href: nftUrl, className: 'city-sidebar-more' },
   ];
   const districtLinks = [
@@ -3084,7 +3084,7 @@ function CityDashboard() {
     { label: 'Join the Crew / Telegram', href: telegramUrl, className: 'city-hotspot-community', external: true },
     { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-labs' },
     { label: 'NFT and rewards', href: nftUrl, className: 'city-hotspot-more' },
-    { label: 'Einstein Mode', href: '#einstein', className: 'city-hotspot-einstein' },
+    { label: 'JASON agent', href: '#jason-agent', className: 'city-hotspot-einstein' },
   ];
   const mobileLinks = [
     { label: 'Buy Now', href: tokenUrl },
@@ -3172,7 +3172,7 @@ function CityDashboard() {
                  {link.label}
                </a>
              ))}
-             <a href="#einstein">Einstein Mode</a>
+             <a href="#jason-agent">JASON agent</a>
            </nav>
         </div>
       </div>
@@ -4128,7 +4128,7 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
-        <Route path="/einstein" component={() => <main className="jason-page min-h-[100dvh]"><DashboardDestinationHeader label="JASON / EINSTEIN MODE" /><EinsteinMode /></main>} />
+        <Route path="/jason" component={() => <main className="jason-page min-h-[100dvh]"><DashboardDestinationHeader label="JASON / LOCAL AGENT" /><EinsteinMode /></main>} />
         <Route path="/token" component={TokenPage} />
         <Route path="/news" component={NewsPage} />
         <Route path="/nft" component={NftUtilityPage} />

@@ -1,92 +1,27 @@
 import { FormEvent, useMemo, useState } from 'react';
-import { BrainCircuit, Check, ChevronRight, CircleAlert, LockKeyhole, Network, Radar, Send, ShieldCheck, Sparkles, WalletCards, X } from 'lucide-react';
+import { BrainCircuit, Check, ChevronRight, CircleAlert, LockKeyhole, Network, Radar, Send, ShieldCheck, Sparkles, WalletCards } from 'lucide-react';
 import { useWalletConnection } from '@mysten/dapp-kit-react';
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { loadCasinoConfig } from '@/lib/casino-config';
+import { runJasonAgent, type JasonDomain } from '@/lib/jason-agent';
 
 type AgentMessage = {
   id: number;
   role: 'agent' | 'user';
   text: string;
   sources?: string[];
+  domains?: JasonDomain[];
+  suggestions?: string[];
 };
-
-type AgentIntent = 'safety' | 'missions' | 'token' | 'wallet' | 'casino' | 'general';
 
 const casinoConfig = loadCasinoConfig();
 
 const starterPrompts = [
-  { label: 'Is the House safe?', prompt: 'Is the casino safe right now?', intent: 'safety' as AgentIntent },
-  { label: 'Find my next run', prompt: 'What can I do on Sui today?', intent: 'missions' as AgentIntent },
-  { label: 'Explain $JASON', prompt: 'Explain the JASON token without hype.', intent: 'token' as AgentIntent },
+  { label: 'Check the House', prompt: 'Is the casino safe right now?', intent: 'casino' },
+  { label: 'Find my next run', prompt: 'What should I do on Sui today?', intent: 'missions' },
+  { label: 'Read the trend', prompt: 'What is trending across Sui, betting, and GTA?', intent: 'trends' },
+  { label: 'Explain the stack', prompt: 'Explain how Sui, the casino, betting, and GTA connect.', intent: 'sui' },
 ];
-
-const facts = {
-  network: 'Sui Mainnet',
-  token: '$JASON',
-  curve: '30.5%',
-  casinoFee: '2.5%',
-  missionAccess: 'Open to everyone',
-};
-
-function detectIntent(input: string): AgentIntent {
-  const value = input.toLowerCase();
-  if (/safe|risk|audit|verify|house|contract|scam|trust/.test(value)) return 'safety';
-  if (/mission|crew|run|today|do|join|reward/.test(value)) return 'missions';
-  if (/token|jason|price|curve|buy|pump|market/.test(value)) return 'token';
-  if (/wallet|address|hold|balance|connect|owner/.test(value)) return 'wallet';
-  if (/casino|blackjack|dice|wheel|plinko|bet|game/.test(value)) return 'casino';
-  return 'general';
-}
-
-function answerQuery(input: string, walletAddress?: string): { text: string; sources: string[] } {
-  const intent = detectIntent(input);
-  const walletLine = walletAddress
-    ? `Your connected wallet is ${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)}. I only use its public address in this session.`
-    : 'Connect a Sui wallet when you want a public-address read; I never ask for a seed phrase or private key.';
-
-  if (intent === 'safety') {
-    return {
-      text: casinoConfig.enabled
-        ? `The casino configuration is present for ${casinoConfig.network}. That is only the first check: the live House still has to pass object-type, network, pause-state, liquidity, and payout-reserve validation before a wager is enabled. The agent cannot place a bet or override a failed check.`
-        : `The casino is not fully configured in this browser, so wagering must stay disabled. That is the correct safe state. A published package, House, RevenueConfig, and matching network are required before the UI can submit anything.`,
-      sources: ['Local casino configuration', 'Published Move safety rules', 'Fail-closed wager policy'],
-    };
-  }
-
-  if (intent === 'missions') {
-    return {
-      text: `Start with Mission Control. Community runs are open without a wallet, and a wallet is only needed when an eligible reward route is ready. My recommendation: complete one public run, save your proof, then connect a wallet to build a verifiable crew record. ${walletAddress ? 'You are already wallet-ready for the next step.' : ''}`,
-      sources: ['Mission Control', 'Open community lane', 'Wallet-gated reward routing'],
-    };
-  }
-
-  if (intent === 'token') {
-    return {
-      text: `The public snapshot reports ${facts.curve} curve progress and ${facts.network} as the network. I will not label a dev sale, bundled trading, locked supply, or future price from that alone. Treat those fields as unknown until an on-chain evidence read proves them. The useful move is to inspect the full token file, not chase a promise.`,
-      sources: ['Public token snapshot', 'JASON token evidence readout', 'Sui public data boundary'],
-    };
-  }
-
-  if (intent === 'wallet') {
-    return {
-      text: `${walletLine} A wallet connection proves control of a public address for the current session; it does not make a token safe, guarantee eligibility, or authorize a transfer. Review every transaction in your wallet before signing.`,
-      sources: ['Sui wallet session', 'Wallet safety boundary', 'No-custody policy'],
-    };
-  }
-
-  if (intent === 'casino') {
-    return {
-      text: `JASON Casino is designed around on-chain settlement: Sui randomness produces the outcome, the House reserves worst-case payout liquidity, and the protocol fee is fixed at ${facts.casinoFee}. Einstein can explain a game, but it will never choose a wager, promise a win, or sign a transaction for you.`,
-      sources: ['Casino Move contract', 'Public House events', 'Responsible play boundary'],
-    };
-  }
-
-  return {
-    text: `I am Einstein Mode: a local Sui reasoning engine, not a hype bot. Ask me about safety, missions, $JASON, wallets, or the casino. I answer from the facts the app can show and label anything it cannot prove. ${walletAddress ? 'Your public wallet session is active.' : ''}`,
-    sources: ['Einstein local ruleset', 'Sui-native product facts', 'Evidence-first response policy'],
-  };
-}
 
 export default function EinsteinMode() {
   const connection = useWalletConnection();
@@ -98,7 +33,7 @@ export default function EinsteinMode() {
     {
       id: 0,
       role: 'agent',
-      text: 'I am Einstein Mode: a local Sui reasoning engine built into JASON. I can explain the casino, inspect the trust boundaries, find your next mission, and separate public evidence from hype. Ask me anything.',
+      text: 'I am JASON: a local Sui reasoning engine built into this world. I can explain the casino, inspect the trust boundaries, find your next mission, and separate public evidence from hype. Ask me anything.',
       sources: ['Local ruleset', 'Sui public facts', 'No-custody design'],
     },
   ]);
@@ -112,24 +47,24 @@ export default function EinsteinMode() {
     event.preventDefault();
     const trimmed = input.trim();
     if (!trimmed) return;
-    const response = answerQuery(trimmed, account?.address);
+    const response = runJasonAgent(trimmed, { casinoConfig, walletAddress: account?.address });
     const nextId = messageId + 1;
     setMessageId(nextId + 1);
     setMessages((current) => [
       ...current,
       { id: nextId, role: 'user', text: trimmed },
-      { id: nextId + 1, role: 'agent', text: response.text, sources: response.sources },
+      { id: nextId + 1, role: 'agent', text: response.text, sources: response.sources, domains: response.domains, suggestions: response.suggestions },
     ]);
     setInput('');
   };
 
   const usePrompt = (prompt: string) => {
     setInput(prompt);
-    window.setTimeout(() => document.getElementById('einstein-input')?.focus(), 0);
+    window.setTimeout(() => document.getElementById('jason-input')?.focus(), 0);
   };
 
   return (
-    <section id="einstein" className="einstein-mode border-y border-white/10" aria-labelledby="einstein-heading">
+    <section id="jason-agent" className="einstein-mode border-y border-white/10" aria-labelledby="jason-agent-heading">
       <div className="einstein-mode-orbit einstein-mode-orbit-pink" aria-hidden="true" />
       <div className="einstein-mode-orbit einstein-mode-orbit-blue" aria-hidden="true" />
       <div className="section-wrap py-20 sm:py-28">
@@ -137,9 +72,9 @@ export default function EinsteinMode() {
           <div>
             <div className="flex items-center gap-3">
               <span className="einstein-mode-pulse"><BrainCircuit size={15} /></span>
-              <span className="mono text-[10px] text-[#ddff3f]">JASON / LOCAL AGENT / EINSTEIN MODE</span>
+              <span className="mono text-[10px] text-[#ddff3f]">JASON / LOCAL AGENT</span>
             </div>
-            <h2 id="einstein-heading" className="display mt-5 max-w-4xl text-7xl leading-[.78] text-[#f7f8ff] sm:text-9xl">
+            <h2 id="jason-agent-heading" className="display mt-5 max-w-4xl text-7xl leading-[.78] text-[#f7f8ff] sm:text-9xl">
               ASK THE<br /><span className="text-[#ddff3f]">CHAIN.</span><br /><span className="text-[#67c7ff]">NOT THE HYPE.</span>
             </h2>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-[#b4bdbe] sm:text-lg">
@@ -156,26 +91,28 @@ export default function EinsteinMode() {
         <div className="einstein-mode-grid mt-12">
           <div className="einstein-mode-console">
             <div className="einstein-mode-console-top">
-              <div className="flex items-center gap-3"><Radar size={17} className="text-[#67c7ff]" /><span className="mono text-[9px] text-[#f7f8ff]">EINSTEIN CONSOLE</span></div>
+              <div className="flex items-center gap-3"><Radar size={17} className="text-[#67c7ff]" /><span className="mono text-[9px] text-[#f7f8ff]">JASON CONSOLE</span></div>
               <span className={`einstein-mode-status ${status.tone}`}><span />{status.label}</span>
             </div>
             <div className="einstein-mode-feed" aria-live="polite">
               {messages.map((message) => (
                 <article key={message.id} className={`einstein-mode-message ${message.role}`}>
                   <div className="einstein-mode-message-meta">
-                    {message.role === 'agent' ? <><Sparkles size={12} /> EINSTEIN</> : <>YOU / SESSION</>}
+                    {message.role === 'agent' ? <><Sparkles size={12} /> JASON</> : <>YOU / SESSION</>}
                   </div>
+                  {message.domains && <div className="jason-domain-row">{message.domains.map((domain) => <span key={domain}>{domain}</span>)}</div>}
                   <p>{message.text}</p>
                   {message.sources && (
                     <div className="einstein-mode-sources">
                       {message.sources.map((source) => <span key={source}><Check size={11} />{source}</span>)}
                     </div>
                   )}
+                  {message.suggestions && <div className="jason-suggestion-row">{message.suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => usePrompt(suggestion)}>{suggestion}</button>)}</div>}
                 </article>
               ))}
             </div>
             <form className="einstein-mode-input-row" onSubmit={submit}>
-              <input id="einstein-input" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask Einstein about Sui, the House, or your next run…" aria-label="Ask Einstein a question" />
+              <input id="jason-input" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask JASON about Sui, the House, or your next run…" aria-label="Ask JASON a question" />
               <button type="submit" aria-label="Send question"><Send size={16} /></button>
             </form>
           </div>
@@ -193,7 +130,7 @@ export default function EinsteinMode() {
                 {[
                   [<LockKeyhole size={15} />, 'No private keys', 'Never requested'],
                   [<CircleAlert size={15} />, 'Casino gate', casinoConfig.enabled ? 'Config present / live read required' : 'Not configured / blocked'],
-                  [<Sparkles size={15} />, 'Mission lane', facts.missionAccess],
+                  [<Sparkles size={15} />, 'Mission lane', 'Open to everyone'],
                 ].map(([icon, label, value]) => <div key={label as string} className="einstein-mode-signal"><span>{icon}</span><div><strong>{label}</strong><small>{value}</small></div></div>)}
               </div>
             </div>
