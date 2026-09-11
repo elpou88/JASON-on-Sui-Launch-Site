@@ -4,7 +4,7 @@ const networkPattern = /^(mainnet|testnet|devnet)$/;
 const addressPattern = /^0x[0-9a-f]{1,64}$/i;
 const amountPattern = /^\d{1,40}$/;
 const digestPattern = /^[A-Za-z0-9+/=_-]{16,120}$/;
-const gameIds = new Set(["jackpot", "wheel", "dice"]);
+const gameIds = new Set(["jackpot", "wheel", "dice", "blackjack", "plinko"]);
 const assets = new Set(["SUI", "JASON"]);
 const displayNamePattern = /^[A-Za-z0-9 _.-]{2,24}$/;
 

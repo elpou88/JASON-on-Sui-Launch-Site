@@ -149,9 +149,9 @@ const wheelSegments = [
   { label: 'YELLOW', multiplier: '5X', color: '#ffdf5d' },
   { label: 'HOUSE', multiplier: '—', color: '#222848' },
 ];
-// The original artwork has 13 visual slices (0–12), while Move generates
-// contract outcomes 0–11. Keep the artwork and rotate by its true slice size.
-const wheelArtworkSegmentDegrees = 360 / 13;
+// The published Move package generates twelve wheel outcomes (0–11).
+// Keep the animation aligned with the event's slot numbering.
+const wheelArtworkSegmentDegrees = 360 / wheelSegments.length;
 
 function shortenAddress(address: string) {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
@@ -746,7 +746,7 @@ function JasonBlackjackTableStage({
               <span className="mono text-[8px] text-[#73878b]">SHARED TABLE ID</span>
               <input
                 value={tableId}
-                onChange={(event) => onTableIdChange(event.target.value.trim())}
+                onChange={(event) => onTableIdChange(event.target.value)}
                 placeholder="Paste a 0x… table ID to join"
                 disabled={isSubmitting}
                 className="mt-2 w-full border border-white/15 bg-[#050817] px-3 py-3 font-mono text-xs text-[#f7f8ff] outline-none focus:border-[#67c7ff]"
@@ -1076,6 +1076,24 @@ function PlinkoStage({
   );
 }
 
+function moveScalar(value: unknown): unknown {
+  if (value && typeof value === 'object' && 'value' in value) {
+    return (value as { value: unknown }).value;
+  }
+  return value;
+}
+
+function eventNumber(value: unknown) {
+  const scalar = moveScalar(value);
+  const parsed = typeof scalar === 'number' ? scalar : Number(scalar);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+function eventBoolean(value: unknown) {
+  const scalar = moveScalar(value);
+  return scalar === true || scalar === 'true';
+}
+
 function eventJson(event: unknown) {
   if (!event || typeof event !== 'object') return null;
   const value = event as { json?: unknown; parsedJson?: unknown; eventJson?: unknown };
@@ -1084,9 +1102,10 @@ function eventJson(event: unknown) {
 }
 
 function parseEventBigInt(value: unknown) {
-  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
+  const scalar = moveScalar(value);
+  if (typeof scalar !== 'string' && typeof scalar !== 'number' && typeof scalar !== 'bigint') return null;
   try {
-    const parsed = BigInt(value);
+    const parsed = BigInt(scalar);
     return parsed >= 0n ? parsed : null;
   } catch {
     return null;
@@ -1536,7 +1555,7 @@ export default function JasonCasino() {
     const pollMs = jasonTable?.phase === 0 ? sharedBlackjackLobbyPollMs : sharedBlackjackLivePollMs;
     const interval = window.setInterval(() => void refreshJasonBlackjackTable(), pollMs);
     return () => window.clearInterval(interval);
-  }, [jasonTableV2Enabled, jasonTableId, jasonTable?.phase, casinoConfig.network, casinoConfig.packageId, isSubmitting]);
+  }, [jasonTableV2Enabled, casinoConfig.network, casinoConfig.packageId, isSubmitting]);
 
   useEffect(() => {
     void refreshJasonBlackjackLobbies();
@@ -1654,7 +1673,7 @@ export default function JasonCasino() {
        }
       if (action === 'hit' && !settlementData) {
          const updatedSession = await waitForBlackjackSession(dAppKit.getClient(network), blackjackSession.id);
-        const card = actionData ? Number(actionData.card) : NaN;
+        const card = actionData ? eventNumber(actionData.card) : NaN;
          const playerCards = updatedSession.playerCards.length > blackjackSession.playerCards.length
            ? updatedSession.playerCards
            : Number.isInteger(card) && card >= 1 && card <= 13
@@ -1663,18 +1682,18 @@ export default function JasonCasino() {
         setBlackjackSession({
           ...updatedSession,
            playerCards,
-           playerTotal: actionData?.player_total ? Number(actionData.player_total) : updatedSession.playerTotal,
+           playerTotal: actionData?.player_total ? eventNumber(actionData.player_total) : updatedSession.playerTotal,
         });
         setBlackjackPhase('active');
         setNotice(`Hit confirmed on-chain. Your hand is ${updatedSession.playerTotal}. Decide whether to hit again or stand.`);
       } else {
         if (!settlementData) throw new Error(`Transaction ${digest} confirmed without BlackjackSettledEvent.`);
-        const playerTotal = Number(settlementData.player_total);
-        const dealerTotal = Number(settlementData.dealer_total);
+        const playerTotal = eventNumber(settlementData.player_total);
+        const dealerTotal = eventNumber(settlementData.dealer_total);
         const parsedStake = parseEventBigInt(settlementData.stake);
         const parsedPayout = parseEventBigInt(settlementData.payout);
         const parsedFee = parseEventBigInt(settlementData.fee);
-        const resultCode = Number(settlementData.result);
+        const resultCode = eventNumber(settlementData.result);
         const settlementPlayer = settlementData.player ? String(settlementData.player) : '';
         if (!Number.isInteger(playerTotal) || !Number.isInteger(dealerTotal) || parsedStake === null || parsedPayout === null || parsedFee === null || ![0, 1, 2, 3, 4].includes(resultCode)) {
           throw new Error(`Transaction ${digest} returned a malformed Blackjack settlement.`);
@@ -1990,12 +2009,12 @@ export default function JasonCasino() {
          });
          if (settlementEvent) {
            const settlementData = eventJson(settlementEvent);
-           const playerTotal = Number(settlementData?.player_total);
-           const dealerTotal = Number(settlementData?.dealer_total);
+           const playerTotal = eventNumber(settlementData?.player_total);
+           const dealerTotal = eventNumber(settlementData?.dealer_total);
            const parsedStake = parseEventBigInt(settlementData?.stake);
            const parsedPayout = parseEventBigInt(settlementData?.payout);
            const parsedFee = parseEventBigInt(settlementData?.fee);
-           const resultCode = Number(settlementData?.result);
+           const resultCode = eventNumber(settlementData?.result);
            if (
              !Number.isInteger(playerTotal)
              || !Number.isInteger(dealerTotal)
@@ -2251,12 +2270,14 @@ export default function JasonCasino() {
       }
       const playEvent = transaction?.events?.find((event) => event.eventType.endsWith('::PlayEvent'));
       const playData = eventJson(playEvent);
-      const eventGame = playData ? Number(playData.game) : NaN;
-      const parsedOutcome = playData ? Number(playData.outcome) : NaN;
+      const eventGame = playData ? eventNumber(playData.game) : NaN;
+      const parsedOutcome = playData ? eventNumber(playData.outcome) : NaN;
       const parsedStake = playData ? parseEventBigInt(playData.stake) : null;
       const parsedPayout = playData ? parseEventBigInt(playData.payout) : null;
       const chainRound = playData ? parseEventBigInt(playData.round) : null;
-      const won = playData?.won === true || playData?.won === 'true';
+      const rawWon = playData ? moveScalar(playData.won) : undefined;
+      const hasWonFlag = rawWon === true || rawWon === false || rawWon === 'true' || rawWon === 'false';
+      const won = eventBoolean(rawWon);
       const blackjackResult = Number.isInteger(parsedOutcome) ? decodeBlackjackOutcome(parsedOutcome) : null;
       const plinkoResult = Number.isInteger(parsedOutcome) ? decodePlinkoOutcome(parsedOutcome) : null;
        const outcomeInRange = activeGame === 'jackpot'
@@ -2272,8 +2293,11 @@ export default function JasonCasino() {
                : plinkoResult !== null
                && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
                && plinkoResult.bin >= 0 && plinkoResult.bin <= 8;
+      // The confirmed payout is the source of truth. The wheel artwork is
+      // presentation only and must not be allowed to override a settled
+      // PlayEvent when the live package's slot table changes.
       const wheelOutcomeIsWinningSlot = activeGame !== 'wheel'
-        || wheelSegments[parsedOutcome]?.multiplier !== '—';
+        || (parsedPayout !== null && parsedPayout > 0n);
        const blackjackComparison = activeGame === 'blackjack' && blackjackResult
          ? compareBlackjackTotals(blackjackResult.playerTotal, blackjackResult.dealerTotal)
          : null;
@@ -2289,7 +2313,7 @@ export default function JasonCasino() {
         || parsedStake === null
         || parsedStake !== requestedStake
         || parsedPayout === null
-        || (playData?.won !== true && playData?.won !== false && playData?.won !== 'true' && playData?.won !== 'false')
+         || !hasWonFlag
          || !settlementFlagsMatch
         || (activeGame === 'wheel' && won !== wheelOutcomeIsWinningSlot)
       ) {
@@ -2515,7 +2539,7 @@ export default function JasonCasino() {
                     stake={stake}
                     assetDecimals={assetDecimals}
                     assetLabel={assetLabel}
-                    isSubmitting={isSubmitting || jasonTableLoading}
+                    isSubmitting={isSubmitting}
                     onTableIdChange={setJasonTableId}
                     onCreateTable={() => void submitJasonTableAction('create')}
                     onRefresh={() => void refreshJasonBlackjackTable()}
