@@ -797,8 +797,11 @@ function JasonBlackjackTableStage({
   }, []);
   const normalizedAccount = accountAddress?.toLowerCase();
   const mySeat = table?.seats.findIndex((seat) => seat.occupied && seat.player.toLowerCase() === normalizedAccount);
-  const dealerVisible = table?.dealerResolved ? table.dealerCards : table?.dealerCards.slice(0, 1);
-  const dealerTotal = table?.dealerResolved ? blackjackHandTotal(table.dealerCards) : undefined;
+  // The up-card is public during play, but the complete dealer hand is only
+  // authoritative once the shared table has entered its completed phase.
+  const dealerRevealComplete = Boolean(table?.phase === 2 && table.dealerResolved);
+  const dealerVisible = dealerRevealComplete ? table?.dealerCards : table?.dealerCards.slice(0, 1);
+  const dealerTotal = dealerRevealComplete && table ? blackjackHandTotal(table.dealerCards) : undefined;
   const mySeatView = mySeat !== undefined && mySeat >= 0 ? table?.seats[mySeat] : undefined;
   const nowMs = BigInt(nowValue);
   const lobbyExpired = Boolean(table?.phase === 0 && nowMs >= (table.lobbyDeadlineMs || 0n));
@@ -1133,7 +1136,7 @@ function JasonBlackjackTableStage({
            </div>
           {table?.phase === 1 && <div className="casino-round-table-live-core" aria-hidden="true">
             <span className="mono">ROUND {table.round.toString()} / LIVE TABLE</span>
-            <strong>{canAct ? 'YOUR MOVE' : 'DEALER WATCH'}</strong>
+             <strong>{canAct ? 'YOUR MOVE' : activeRoundSeats.length ? 'DEALER WATCH' : 'SETTLING ROUND'}</strong>
             <small>{resolvedRoundSeats.length}/{occupiedSeats.length} DECISIONS LOCKED</small>
           </div>}
           <div className="casino-round-dealer">
@@ -1147,14 +1150,22 @@ function JasonBlackjackTableStage({
                  {dealerTotal === undefined ? 'HIDDEN' : `TOTAL ${dealerTotal}`}
                </span>
             </div>
-            <div className="casino-round-dealer-state mono">{table?.phase === 1 ? 'HOUSE HAND · WAITING FOR PLAYER SEATS' : 'HOUSE HAND'}</div>
+             <div className="casino-round-dealer-state mono">
+               {dealerRevealComplete
+                 ? 'HOUSE HAND · FINAL RESULT'
+                 : table?.phase === 1 && !activeRoundSeats.length
+                   ? 'ALL PLAYER TURNS COMPLETE · SETTLING'
+                   : table?.phase === 1
+                     ? 'HOUSE HAND · WAITING FOR PLAYER SEATS'
+                     : 'HOUSE HAND'}
+             </div>
              <div className="casino-round-dealer-meta mono">
                <span>{dealerVisible?.length ?? 0} {dealerVisible?.length === 1 ? 'CARD' : 'CARDS'} SHOWING</span>
-               <span>{table?.dealerResolved ? 'HAND REVEALED' : 'HOLE CARD HIDDEN'}</span>
+                <span>{dealerRevealComplete ? 'HAND REVEALED' : 'HOLE CARD HIDDEN'}</span>
              </div>
             <div className="casino-blackjack-playing-cards mt-2">
                {(dealerVisible || []).map((card, index) => <BlackjackPlayingCard key={`dealer-${card}-${index}`} rank={card} variant="house" cardIndex={index} />)}
-               {table?.phase === 1 && !table.dealerResolved && <BlackjackPlayingCard variant="house" hidden cardIndex={dealerVisible?.length ?? 0} />}
+                {table?.phase === 1 && !dealerRevealComplete && <BlackjackPlayingCard variant="house" hidden cardIndex={dealerVisible?.length ?? 0} />}
             </div>
           </div>
 
@@ -1163,9 +1174,10 @@ function JasonBlackjackTableStage({
             const isMine = Boolean(seat?.occupied && seat.player.toLowerCase() === normalizedAccount);
             const isActive = Boolean(seat?.occupied && seat.status === 0);
             const isTurn = Boolean(table?.phase === 1 && table.turnSeat === index);
+            const turnComplete = Boolean(seat?.occupied && table?.phase === 1 && seat.status !== 0);
             const resultMeta = seat?.occupied && table?.phase === 2 ? blackjackTableResult(seat.result) : null;
             return (
-              <div key={index} className={`casino-round-seat casino-round-seat-${index} ${isMine ? 'is-mine' : ''} ${isTurn ? 'is-turn' : ''} ${resultMeta ? `is-result-${resultMeta.tone}` : ''} ${seat?.occupied ? '' : 'is-empty'}`}>
+               <div key={index} className={`casino-round-seat casino-round-seat-${index} ${isMine ? 'is-mine' : ''} ${isTurn ? 'is-turn' : ''} ${turnComplete ? 'is-turn-complete' : ''} ${resultMeta ? `is-result-${resultMeta.tone}` : ''} ${seat?.occupied ? '' : 'is-empty'}`}>
                 <div className="casino-round-seat-top flex items-start justify-between gap-2">
                   <div>
                     <span className="mono text-[8px] text-[#73878b]">SEAT {index + 1} / {seat?.occupied ? isMine ? 'YOUR WALLET' : 'PLAYER' : 'OPEN'}</span>
@@ -1175,7 +1187,7 @@ function JasonBlackjackTableStage({
                       {seat?.occupied
                         ? table?.phase === 0
                           ? seat.ready ? 'READY' : 'NOT READY'
-                          : resultMeta?.label || (seat.timedOut ? 'TIMED OUT' : seat.status === 0 ? 'ACTIVE' : 'SETTLED')
+                           : resultMeta?.label || (seat.timedOut ? 'TIMED OUT' : seat.status === 0 ? 'ACTIVE' : 'TURN COMPLETE')
                         : 'EMPTY'}
                     </span>
                 </div>
@@ -1202,6 +1214,7 @@ function JasonBlackjackTableStage({
                 </div>
                   {isMine && table?.phase === 0 && <div className="casino-round-turn mono">{mySeatView?.ready ? 'READY TO DEAL' : 'MARK READY TO DEAL'}</div>}
                   {isMine && isActive && table?.phase === 1 && <div className={`casino-round-turn mono ${canAct ? 'is-actionable' : ''}`}>{canAct ? 'YOUR TURN · ACTION SEQUENCE PROTECTED' : table?.turnSeat === index ? 'TURN EXPIRED · TIMEOUT AVAILABLE' : 'WAITING FOR TURN'}</div>}
+                  {isMine && turnComplete && <div className="casino-round-turn casino-round-turn-complete mono">TURN COMPLETE · WAITING FOR SETTLEMENT</div>}
               </div>
             );
           })}

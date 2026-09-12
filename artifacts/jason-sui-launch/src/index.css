@@ -4101,6 +4101,13 @@ mysten-dapp-kit-connect-modal {
   border-color: #ddff3f;
   box-shadow: 0 0 0 1px rgba(221,255,63,.18), 0 0 26px rgba(221,255,63,.18), inset 0 1px 0 rgba(221,255,63,.2);
 }
+.casino-round-seat.is-turn-complete {
+  border-color: rgba(103,199,255,.6);
+  background:
+    linear-gradient(145deg, rgba(15,53,75,.8), rgba(5,20,39,.92)),
+    #050817;
+  box-shadow: 0 0 0 1px rgba(103,199,255,.1), 0 0 22px rgba(103,199,255,.12), inset 0 1px 0 rgba(103,199,255,.16);
+}
 .casino-round-seat-turn-bar {
   display: flex;
   align-items: center;
@@ -4188,6 +4195,15 @@ mysten-dapp-kit-connect-modal {
   color: #ffdf5d;
   font-size: .46rem !important;
   letter-spacing: .08em;
+}
+.casino-round-seat.is-turn-complete .casino-round-seat-status {
+  border-color: rgba(103,199,255,.42);
+  color: #67c7ff;
+}
+.casino-round-turn-complete {
+  border-color: rgba(103,199,255,.28) !important;
+  background: rgba(103,199,255,.07);
+  color: #67c7ff !important;
 }
 .casino-round-seat-cards {
   justify-content: flex-start;
