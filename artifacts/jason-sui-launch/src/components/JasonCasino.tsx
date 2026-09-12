@@ -121,6 +121,7 @@ const wheelSpinDurationMs = 2_400;
 const wheelSettleDurationMs = 1_900;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
+const sharedBlackjackTurnSeconds = 60;
 const jasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const suiPlayPaused = true;
 const gameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string }> = [
@@ -801,6 +802,7 @@ function JasonBlackjackTableStage({
   const [nowValue, setNowValue] = useState(() => Date.now());
   const [newHostAddress, setNewHostAddress] = useState('');
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'blocked'>('idle');
+  const autoTimeoutRef = useRef<string | null>(null);
   useEffect(() => {
     const interval = window.setInterval(() => setNowValue(Date.now()), 1_000);
     return () => window.clearInterval(interval);
@@ -820,6 +822,22 @@ function JasonBlackjackTableStage({
   // an abandoned lobby. Do not let the join deadline hide the deal action.
   const lobbyExpired = Boolean(table?.phase === 0 && !allOccupiedSeatsReady && nowMs >= (table.lobbyDeadlineMs || 0n));
   const turnExpired = Boolean(table?.phase === 1 && table.turnSeat !== 255 && nowMs >= (table.turnDeadlineMs || 0n));
+  useEffect(() => {
+    if (
+      !table
+      || table.phase !== 1
+      || !turnExpired
+      || isSubmitting
+      || !accountAddress
+      || !sameSuiAddress(table.host, accountAddress)
+    ) {
+      return;
+    }
+    const timeoutKey = `${table.id}:${table.round.toString()}:${table.actionSeq.toString()}`;
+    if (autoTimeoutRef.current === timeoutKey) return;
+    autoTimeoutRef.current = timeoutKey;
+    onExpire();
+  }, [accountAddress, isSubmitting, onExpire, table, turnExpired]);
   const canAct = Boolean(
     table?.phase === 1
       && !turnExpired
@@ -855,7 +873,7 @@ function JasonBlackjackTableStage({
   const tableSettings = table?.phase === 0
     ? '1–6 players · all occupied seats must ready · lobby expires on-chain'
     : table?.phase === 1
-      ? 'strict turn order · 60s action deadline · anyone can timeout an expired turn'
+      ? 'strict turn order · 60s action deadline · host auto-advances expired turns'
       : 'round settled on-chain · host can open a fresh rematch lobby';
   const deadlineSeconds = table?.phase === 0
     ? Math.max(0, Math.ceil(Number(table.lobbyDeadlineMs - nowMs) / 1000))
@@ -871,7 +889,7 @@ function JasonBlackjackTableStage({
       : 'NEXT PLAYER';
   const actionSeatIndex = mySeat ?? -1;
   const turnClockPercent = table?.phase === 1 && deadlineSeconds !== null
-    ? Math.min(100, Math.max(0, (deadlineSeconds / 30) * 100))
+    ? Math.min(100, Math.max(0, (deadlineSeconds / sharedBlackjackTurnSeconds) * 100))
     : 0;
   const settledSeats = table?.phase === 2 ? occupiedSeats.filter((seat) => seat.status !== 0) : [];
   const activeRoundSeats = table?.phase === 1 ? occupiedSeats.filter((seat) => seat.status === 0) : [];
@@ -1100,7 +1118,7 @@ function JasonBlackjackTableStage({
               {canAct ? 'YOUR TURN' : turnExpired ? 'TURN EXPIRED' : 'TABLE IN PLAY'}
             </div>
             <strong>{canAct ? 'Choose your next move' : `Waiting for ${turnPlayerLabel}`}</strong>
-            <span>{canAct ? 'Only your wallet can sign this seat action.' : 'Hit and Stand unlock automatically when the turn reaches your seat.'}</span>
+             <span>{canAct ? 'Only your wallet can sign this seat action.' : turnExpired ? 'The dealer is advancing the expired turn.' : 'Hit and Stand unlock automatically when the turn reaches your seat.'}</span>
           </div>
           <div className="casino-blackjack-turn-clock" style={{ '--turn-clock-progress': `${turnClockPercent}%` } as CSSProperties}>
             <strong>{turnExpired ? '00' : String(deadlineSeconds ?? 0).padStart(2, '0')}</strong>
@@ -1112,7 +1130,7 @@ function JasonBlackjackTableStage({
             <button type="button" className="casino-blackjack-action-fold" disabled={isSubmitting} onClick={() => onAction(actionSeatIndex, 'forfeit')}><span>FOLD</span><small>forfeit seat</small></button>
           </div>}
           {!canAct && !turnExpired && <div className="casino-blackjack-turn-locked mono"><ShieldAlert size={14} /> ACTIONS LOCKED</div>}
-          {turnExpired && <div className="casino-blackjack-turn-locked is-expired mono"><Zap size={14} /> ANY PLAYER CAN TIMEOUT</div>}
+           {turnExpired && <div className="casino-blackjack-turn-locked is-expired mono"><Zap size={14} /> DEALER ADVANCING TURN</div>}
         </div>}
 
         <div className="casino-round-table mt-5" aria-label="Round multiplayer Blackjack table" aria-live="polite">
