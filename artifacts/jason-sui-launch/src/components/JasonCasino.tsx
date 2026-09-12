@@ -309,6 +309,10 @@ function CasinoStageSignal({
         <strong>{title}</strong>
         <small>{detail}</small>
       </div>
+      <div className="casino-stage-signal-broadcast" aria-hidden="true">
+        <span><i /> LIVE FEED</span>
+        <small>PUBLIC MOVE / CAMERA 01</small>
+      </div>
       <span className="casino-stage-signal-status mono"><i /> {status}</span>
     </div>
   );
@@ -967,6 +971,7 @@ function JasonBlackjackTableStage({
               const selected = lobby.id.toLowerCase() === tableId.toLowerCase();
               const lobbyStake = lobby.seats.find((seat) => seat.occupied)?.stake;
               const isLobbyHost = lobby.host.toLowerCase() === normalizedAccount;
+               const lobbyHasJoined = lobby.seats.some((seat) => seat.occupied && seat.player.toLowerCase() === normalizedAccount);
                const lobbyIsLive = lobby.phase === 1;
                const lobbyStatus = lobbyIsLive ? 'ROUND IN PLAY' : 'OPEN FOR PLAYERS';
                return <div key={lobby.id} className={`casino-blackjack-lobby-card ${selected ? 'is-selected' : ''} ${lobbyIsLive ? 'is-live' : ''}`}>
@@ -983,7 +988,7 @@ function JasonBlackjackTableStage({
                 <span className="casino-blackjack-lobby-id mono">{lobby.id}</span>
                 <div className="casino-blackjack-lobby-card-actions">
                   <button type="button" className="outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={() => onSelectLobby(lobby.id)}>{selected ? 'Table loaded' : 'View table'}</button>
-                   <button type="button" className={lobbyIsLive ? 'outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]' : 'lime-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]'} disabled={isSubmitting || lobbyIsLive || hasJoined || isLobbyHost} onClick={() => onJoinLobby(lobby.id)}>{lobbyIsLive ? 'In progress' : isLobbyHost ? 'Your lobby' : hasJoined ? 'Already seated' : 'Join table'}</button>
+                    <button type="button" className={lobbyIsLive ? 'outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]' : 'lime-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]'} disabled={isSubmitting || lobbyIsLive || lobbyHasJoined || isLobbyHost} onClick={() => onJoinLobby(lobby.id)}>{lobbyIsLive ? 'In progress' : isLobbyHost ? 'Your lobby' : lobbyHasJoined ? 'Already seated' : 'Join table'}</button>
                 </div>
               </div>;
             })}
@@ -1030,6 +1035,15 @@ function JasonBlackjackTableStage({
             draggable="false"
           />
           <div className="casino-round-table-glow" aria-hidden="true" />
+           <div className="casino-round-table-camera-bar">
+             <span className="casino-round-table-camera-brand"><i /> LIVE TABLE / CAM 07</span>
+             <span className="casino-round-table-camera-center">JASON BLACKJACK <b>•</b> {table ? `ROUND ${table.round.toString()}` : 'WAITING ROOM'}</span>
+             <span className="casino-round-table-camera-signal mono">{table ? 'ON-CHAIN SYNC' : 'OPEN SEATS'}</span>
+           </div>
+           <div className="casino-round-table-feed-stamp mono" aria-hidden="true">
+             <span>VICE CITY / PRIVATE TABLE</span>
+             <strong>NO LIMIT · 6 SEATS</strong>
+           </div>
           {table?.phase === 1 && <div className="casino-round-table-live-core" aria-hidden="true">
             <span className="mono">ROUND {table.round.toString()} / LIVE TABLE</span>
             <strong>{canAct ? 'YOUR MOVE' : 'DEALER WATCH'}</strong>
@@ -1094,6 +1108,11 @@ function JasonBlackjackTableStage({
               </div>
             );
           })}
+           <div className="casino-round-table-feed-footer">
+             <span className="casino-round-table-feed-live"><i /> LIVE FEED</span>
+             <span>{table?.phase === 1 ? (canAct ? 'YOUR WALLET IS ON THE CLOCK' : `${turnPlayerLabel} HAS THE ACTION`) : table?.phase === 2 ? 'ROUND VERIFIED · PAYOUTS POSTED' : 'WAITING FOR PLAYERS TO TAKE THEIR SEATS'}</span>
+             <span className="casino-round-table-feed-proof mono">{table ? `SEQ ${table.actionSeq.toString()} / MOVE EVENTS` : 'PUBLIC ROOM / READY'}</span>
+           </div>
         </div>
 
         <div className="casino-round-table-controls mt-4">
@@ -2175,6 +2194,7 @@ export default function JasonCasino() {
         if (!createdId.startsWith('0x')) throw new Error(`Transaction ${digest} did not return a shared table ID.`);
         setJasonTableId(createdId);
         await refreshJasonBlackjackTable(createdId);
+         await refreshJasonBlackjackLobbies();
          setNotice(`Blackjack lobby created. Share table ID ${createdId} with the other wallets.`);
       } else {
         let settlementNotice: string | null = null;
@@ -2258,6 +2278,7 @@ export default function JasonCasino() {
           settlementNotice = `Shared Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `House return: ${formatTokenAmount(parsedPayout, 6, 6)} JASON.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was sent.'}`;
          }
         await refreshJasonBlackjackTable(tableId);
+         await refreshJasonBlackjackLobbies();
         setSubmittedRounds((current) => [{ game: `Blackjack table ${action}`, digest }, ...current].slice(0, 4));
          setNotice(action === 'join'
            ? 'Seat joined on-chain. Mark ready when you are prepared.'
