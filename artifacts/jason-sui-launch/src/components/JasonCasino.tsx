@@ -549,6 +549,20 @@ function BlackjackStage({
             draggable="false"
           />
           <div className="casino-round-table-glow" aria-hidden="true" />
+          <div className="casino-round-table-felt-markings" aria-hidden="true">
+            <span className="casino-round-table-rule casino-round-table-rule-left">BLACKJACK PAYS 3 TO 2</span>
+            <div className="casino-round-table-center-mark">
+              <span>J</span>
+              <strong>JASON</strong>
+              <small>BLACKJACK</small>
+            </div>
+            <span className="casino-round-table-rule casino-round-table-rule-right">DEALER STANDS ON 17</span>
+          </div>
+          <div className="casino-round-table-chip-tray" aria-hidden="true">
+            <span className="casino-chip casino-chip-pink">25</span>
+            <span className="casino-chip casino-chip-white">100</span>
+            <span className="casino-chip casino-chip-gold">500</span>
+          </div>
           <div className="casino-round-table-live-core" aria-hidden="true">
             <span className="mono">ROUND SIGNAL / SOLO TABLE</span>
             <strong>{phase === 'active' ? 'YOUR MOVE' : phase === 'settled' || settledHand ? 'HAND VERIFIED' : 'PLACE YOUR WAGER'}</strong>
@@ -560,6 +574,7 @@ function BlackjackStage({
                 <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
                 <strong>THE HOUSE</strong>
               </div>
+              <span className="casino-round-dealer-live mono"><i /> LIVE DEALER FEED</span>
               <span className={`casino-round-dealer-score mono ${dealerTotal === undefined ? 'is-hidden' : ''}`}>
                 {dealerTotal === undefined ? 'HIDDEN' : `TOTAL ${dealerTotal}`}
               </span>
@@ -1018,6 +1033,20 @@ function JasonBlackjackTableStage({
             draggable="false"
           />
           <div className="casino-round-table-glow" aria-hidden="true" />
+            <div className="casino-round-table-felt-markings" aria-hidden="true">
+              <span className="casino-round-table-rule casino-round-table-rule-left">BLACKJACK PAYS 3 TO 2</span>
+              <div className="casino-round-table-center-mark">
+                <span>J</span>
+                <strong>JASON</strong>
+                <small>BLACKJACK</small>
+              </div>
+              <span className="casino-round-table-rule casino-round-table-rule-right">DEALER STANDS ON 17</span>
+            </div>
+            <div className="casino-round-table-chip-tray" aria-hidden="true">
+              <span className="casino-chip casino-chip-pink">25</span>
+              <span className="casino-chip casino-chip-white">100</span>
+              <span className="casino-chip casino-chip-gold">500</span>
+            </div>
            <div className="casino-round-table-camera-bar">
              <span className="casino-round-table-camera-brand"><i /> LIVE TABLE / CAM 07</span>
              <span className="casino-round-table-camera-center">JASON BLACKJACK <b>•</b> {table ? `ROUND ${table.round.toString()}` : 'WAITING ROOM'}</span>
@@ -1038,6 +1067,7 @@ function JasonBlackjackTableStage({
                  <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
                  <strong>THE HOUSE</strong>
                </div>
+              <span className="casino-round-dealer-live mono"><i /> LIVE DEALER FEED</span>
                <span className={`casino-round-dealer-score mono ${dealerTotal === undefined ? 'is-hidden' : ''}`}>
                  {dealerTotal === undefined ? 'HIDDEN' : `TOTAL ${dealerTotal}`}
                </span>
