@@ -288,6 +288,31 @@ function BlackjackPlayingCard({
   );
 }
 
+function CasinoStageSignal({
+  eyebrow,
+  title,
+  status,
+  detail,
+  tone = 'signal',
+}: {
+  eyebrow: string;
+  title: string;
+  status: string;
+  detail: string;
+  tone?: 'signal' | 'verified' | 'warning';
+}) {
+  return (
+    <div className={`casino-stage-signal casino-stage-signal-${tone}`} aria-live="polite">
+      <div className="casino-stage-signal-copy">
+        <span className="mono">{eyebrow}</span>
+        <strong>{title}</strong>
+        <small>{detail}</small>
+      </div>
+      <span className="casino-stage-signal-status mono"><i /> {status}</span>
+    </div>
+  );
+}
+
 function blackjackTableResult(result: number) {
   if (result === 3) return { label: 'NATURAL WIN', tone: 'winner' as const, payoutLabel: 'BLACKJACK' };
   if (result === 1) return { label: 'WINNER', tone: 'winner' as const, payoutLabel: 'PAID' };
@@ -495,37 +520,83 @@ function BlackjackStage({
   const playerCards = session?.playerCards || [];
   const dealerTotal = settledHand?.dealerTotal ?? session?.dealerTotal;
   const playerTotal = settledHand?.playerTotal ?? session?.playerTotal;
+  const signalStatus = phase === 'active'
+    ? 'LIVE HAND'
+    : phase === 'settled' || settledHand
+      ? 'VERIFIED'
+      : phase === 'opening' || isSubmitting
+        ? 'DEALING'
+        : 'READY';
 
   return (
     <div className="casino-special-console casino-blackjack-console">
+      <CasinoStageSignal
+        eyebrow="SOLO TABLE / ONE-SHOT HAND"
+        title="BLACKJACK PROTOCOL"
+        status={signalStatus}
+        detail="One signed wager · complete player and dealer hand · Move event verified"
+        tone={phase === 'settled' || settledHand ? 'verified' : phase === 'active' ? 'signal' : 'warning'}
+      />
       <div className="casino-blackjack-table-shell">
         <div className="casino-blackjack-table-header">
           <span className="mono text-[9px] text-[#ff2dbd]">FULL HOUSE HAND / ON-CHAIN ACTIONS</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{stateLabel}</span>
         </div>
-        <div className="casino-blackjack-hands" aria-live="polite">
-          <div className="casino-blackjack-hand">
-            <span className="mono text-[8px] text-[#73878b]">DEALER / HOUSE</span>
-            <div className="casino-blackjack-playing-cards">
-              {dealerVisible.map((card, index) => <BlackjackPlayingCard key={`stage-dealer-${card}-${index}`} rank={card} variant="house" cardIndex={index} />)}
+        <div className="casino-round-table casino-solo-round-table" aria-label="Solo Blackjack table" aria-live="polite">
+          <img
+            className="casino-round-table-art"
+            src={`${import.meta.env.BASE_URL}jason-blackjack-table.png`}
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
+          <div className="casino-round-table-glow" aria-hidden="true" />
+          <div className="casino-round-table-live-core" aria-hidden="true">
+            <span className="mono">ROUND SIGNAL / SOLO TABLE</span>
+            <strong>{phase === 'active' ? 'YOUR MOVE' : phase === 'settled' || settledHand ? 'HAND VERIFIED' : 'PLACE YOUR WAGER'}</strong>
+            <small>{phase === 'active' ? 'HIT OR STAND' : 'SECURE MOVE RANDOMNESS'}</small>
+          </div>
+          <div className="casino-round-dealer">
+            <div className="casino-round-dealer-heading">
+              <div>
+                <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
+                <strong>THE HOUSE</strong>
+              </div>
+              <span className={`casino-round-dealer-score mono ${dealerTotal === undefined ? 'is-hidden' : ''}`}>
+                {dealerTotal === undefined ? 'HIDDEN' : `TOTAL ${dealerTotal}`}
+              </span>
+            </div>
+            <div className="casino-round-dealer-state mono">{phase === 'active' ? 'HOLE CARD HELD UNTIL SETTLEMENT' : 'HOUSE HAND / CONFIRMED RESULT'}</div>
+            <div className="casino-round-dealer-meta mono">
+              <span>{dealerVisible.length} {dealerVisible.length === 1 ? 'CARD' : 'CARDS'} SHOWING</span>
+              <span>{phase === 'active' ? 'HOLE CARD HIDDEN' : 'HAND REVEALED'}</span>
+            </div>
+            <div className="casino-blackjack-playing-cards mt-2">
+              {dealerVisible.map((card, index) => <BlackjackPlayingCard key={`solo-dealer-${card}-${index}`} rank={card} variant="house" cardIndex={index} />)}
               {phase === 'active' && <BlackjackPlayingCard variant="house" hidden cardIndex={dealerVisible.length} />}
             </div>
-            <strong>{dealerTotal === undefined ? '??' : phase === 'active' ? `${dealerVisible.length} UP` : dealerTotal}</strong>
-            <span className="mono text-[8px] text-[#ff2dbd]">DEALER</span>
           </div>
-          <span className="casino-blackjack-vs mono">VS</span>
-          <div className="casino-blackjack-hand casino-blackjack-hand-player">
-            <span className="mono text-[8px] text-[#73878b]">YOUR HAND</span>
-            <div className="casino-blackjack-playing-cards">
-              {playerCards.map((card, index) => <BlackjackPlayingCard key={`stage-player-${card}-${index}`} rank={card} variant="player" cardIndex={index} />)}
+          <div className="casino-solo-seat">
+            <div className="casino-solo-seat-top">
+              <div>
+                <span className="mono">PLAYER / YOUR WALLET</span>
+                <strong>YOUR HAND</strong>
+              </div>
+              <span className="casino-solo-seat-score mono">{playerTotal === undefined ? 'WAITING' : `TOTAL ${playerTotal}`}</span>
             </div>
-            <strong>{playerTotal === undefined ? '??' : playerTotal}</strong>
-            <span className="mono text-[8px] text-[#67c7ff]">ON-CHAIN</span>
+            <div className="casino-blackjack-playing-cards casino-solo-seat-cards">
+              {playerCards.map((card, index) => <BlackjackPlayingCard key={`solo-player-${card}-${index}`} rank={card} variant="player" cardIndex={index} />)}
+              {!playerCards.length && <span className="mono casino-solo-seat-empty">NO CARDS / READY TO DEAL</span>}
+            </div>
+            <div className="casino-solo-seat-meta mono">
+              <span>{playerCards.length ? `${playerCards.length} ${playerCards.length === 1 ? 'CARD' : 'CARDS'} DEALT` : 'WAGER REQUIRED'}</span>
+              <span>{phase === 'active' ? 'ACTION UNLOCKED' : phase === 'settled' || settledHand ? 'MOVE VERIFIED' : 'ON-CHAIN HAND'}</span>
+            </div>
           </div>
         </div>
         <div className="casino-blackjack-readout">
           <span className="mono text-[9px] text-[#73878b]">SESSION STATUS</span>
-           <strong>{settledHand ? 'SETTLED FROM PLAYEVENT' : session ? (phase === 'active' ? 'HIT OR STAND' : 'CONFIRMED') : 'READY FOR DEAL'}</strong>
+          <strong>{settledHand ? 'SETTLED FROM PLAYEVENT' : session ? (phase === 'active' ? 'HIT OR STAND' : 'CONFIRMED') : 'READY FOR DEAL'}</strong>
         </div>
         {phase === 'active' && session && <div className="casino-blackjack-actions">
           <button type="button" className="lime-button px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={onHit}>Hit / sign</button>
@@ -797,7 +868,7 @@ function JasonBlackjackTableStage({
   };
 
   return (
-    <div className="casino-special-console casino-blackjack-console">
+    <div className="casino-special-console casino-blackjack-console casino-v2-console">
       <div className="casino-blackjack-table-shell">
         <div className="casino-blackjack-table-header">
             <span className="mono text-[9px] text-[#ff2dbd]">V2 / SIX-SEAT JASON TABLE / SHARED DEALER</span>
@@ -1109,6 +1180,13 @@ function PlinkoStage({
 
   return (
     <div className="casino-special-console casino-plinko-console">
+      <CasinoStageSignal
+        eyebrow={`PLINKO / ${plinkoRiskLabels[risk]} RISK LANE`}
+        title="RELEASE THE SIGNAL"
+        status={dropState === 'dropping' ? 'IN FLIGHT' : outcome === null ? 'READY' : 'VERIFIED'}
+        detail="The ball path is presentation only · payout comes from the confirmed Move event"
+        tone={outcome !== null ? 'verified' : dropState === 'dropping' ? 'signal' : 'warning'}
+      />
       <div className="casino-plinko-board-shell">
         <div className="casino-plinko-board-header">
           <span className="mono text-[9px] text-[#67c7ff]">RISK BOARD / {plinkoRiskLabels[risk]}</span>
@@ -2662,7 +2740,7 @@ export default function JasonCasino() {
                   <small>GTA night drive / live casino floor</small>
                 </div>
               </div>
-              <CasinoLiveRoomPreview
+              {activeGame !== 'blackjack' && <CasinoLiveRoomPreview
                 activeGame={activeGame}
                 assetLabel={assetLabel}
                 assetDecimals={assetDecimals}
@@ -2671,7 +2749,7 @@ export default function JasonCasino() {
                 submittedRounds={submittedRounds}
                 table={jasonTable}
                 accountAddress={account?.address}
-              />
+              />}
               <div className="casino-game-grid mt-5">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button casino-game-button-${game.id} text-left ${active ? 'casino-game-button-active' : ''}`} data-testid={`button-casino-game-${game.id}`}><div className="casino-game-art"><img src={`${import.meta.env.BASE_URL}${gameArtwork[game.id]}`} alt="" aria-hidden="true" draggable="false" /><span className="casino-game-art-shade" /></div><div className="casino-game-card-body"><div className="casino-game-card-top"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={18} /></div><div className="casino-game-card-heading"><span className="casino-game-kicker mono">{game.kicker}</span><span className="casino-status-pill casino-status-pill-small">{activeHousePaused ? 'PAUSED' : 'LIVE'}</span></div><h3 className="display">{game.label}</h3><p>{game.description}</p><div className="casino-game-card-footer"><span className="casino-game-card-risk">{game.risk}</span><span className="casino-game-card-status mono">{active ? 'Selected' : 'Open room'} {active && <Check size={12} className="ml-1 inline" />}</span></div><div className="casino-game-card-cta"><span><i /> {activeHousePaused ? 'House paused' : 'Table open'}</span><span>{active ? 'In focus' : 'View table'} <ArrowLeft size={13} className="rotate-180" /></span></div></div></button>; })}</div>
               <div className="casino-proof-strip mt-4">
                 <div className="casino-proof-strip-main">
@@ -2696,9 +2774,9 @@ export default function JasonCasino() {
 
           <div className="casino-console mt-6 grid gap-8 border border-[#67c7ff]/30 p-5 sm:p-8 lg:grid-cols-[1.1fr_.9fr]">
               <div><div className="casino-console-heading flex items-center justify-between gap-4 border-b border-white/10 pb-5"><div><span className="mono text-[9px] text-[#67c7ff]">{activeOption.kicker}</span><h3 className="display mt-2 text-5xl text-[#f7f8ff]">{activeOption.label}</h3><p className="casino-console-subtitle">{activeOption.description}</p></div><span className={`casino-live-dot casino-live-dot-${wagerState.toLowerCase()} mono text-[8px]`}><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full" /> {wagerState}</span></div>
-              {activeGame === 'jackpot' && <figure className="casino-slot-stage"><div className="casino-slot-art-frame"><img className="casino-slot-art" src={`${import.meta.env.BASE_URL}jackpot-jason-art.png`} alt={`Jackpot Jason artwork with three reel windows and ${assetLabel} wager controls`} draggable="false" /><div className="casino-slot-reel-overlay" aria-live="polite" aria-label={slotSpinning ? 'Slot reels spinning' : `Slot result ${slotSymbols.join(' ')}`}>{slotSymbols.map((symbol, index) => <div className={`casino-slot-reel-window ${slotSpinning ? 'casino-slot-reel-window-spinning' : ''}`} key={index}><span className="casino-slot-digit" key={`${index}-${symbol}`}>{symbol}</span></div>)}</div></div><figcaption className="sr-only">Jackpot Jason artwork with live reel overlays. Use the signed wager controls beside this image to place a real {assetLabel} round.</figcaption></figure>}
-                {activeGame === 'wheel' && <figure className="casino-wheel-stage"><div className="casino-wheel-art-frame"><div className="casino-wheel-frame-scanline" aria-hidden="true" /><img className="casino-wheel-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt={`Roulette wheel artwork with contract payout multipliers for ${assetLabel} wagers`} draggable="false" /><div className={`casino-wheel-spin-window ${wheelSpinning ? 'casino-wheel-spin-window-active' : ''}`} aria-live="polite" aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel settled from the on-chain result'} style={{ transform: `rotate(${wheelRotation}deg)` }}><img className="casino-wheel-spin-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt="" aria-hidden="true" draggable="false" /></div><div className={`casino-wheel-pointer ${wheelSpinning ? 'casino-wheel-pointer-live' : ''}`} /></div><div className="casino-wheel-telemetry" aria-live="polite"><div><span className="casino-wheel-telemetry-label mono">{wheelSpinning ? 'ROUND SIGNAL' : 'WHEEL STATUS'}</span><strong>{wheelSpinning ? 'SETTLING' : lastSettlement?.game === 'wheel' ? 'VERIFIED' : 'READY'}</strong></div><div className="casino-wheel-telemetry-result"><span className="casino-wheel-telemetry-label mono">{lastSettlement?.game === 'wheel' ? 'LAST RESULT' : 'ON-CHAIN RESULT'}</span><strong>{lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome}` : '—'}</strong><span className="mono">{lastSettlement?.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? `${wheelSegments[lastSettlement.outcome].label} / ${wheelSegments[lastSettlement.outcome].multiplier}` : 'AWAITING MOVE EVENT'}</span></div></div><figcaption className="casino-wheel-caption mono">{wheelSpinning ? 'Wallet approved / waiting for Move randomness' : lastSettlement?.game === 'wheel' ? 'Verified from the confirmed PlayEvent' : 'Choose a wager, then let the House spin'}</figcaption></figure>}
-               {activeGame === 'dice' && <div className="casino-dice-console py-10"><figure className="casino-dice-stage"><div className={`casino-dice-art-frame ${isSubmitting ? 'casino-dice-art-frame-rolling' : ''}`}><img className="casino-dice-art" src={`${import.meta.env.BASE_URL}dice-run-art.png`} alt="High and low dice run artwork with a target number and Vice City scene" draggable="false" /><div className="casino-dice-art-target" aria-live="polite" aria-label={diceOutcome === null ? (isSubmitting ? 'Dice outcome pending wallet approval and on-chain settlement' : `Target ${diceLine} out of 100`) : `On-chain roll result ${diceOutcome} out of 100`}><span className="mono text-[9px] text-[#ff2dbd]">{diceOutcome === null ? (isSubmitting ? 'WAITING FOR SETTLEMENT' : 'TARGET') : 'ON-CHAIN ROLL'}</span><strong>{diceOutcome ?? (isSubmitting ? '—' : diceLine)}</strong><span className="mono text-[10px] text-[#f7f8ff]">/ 100</span></div><span className="casino-dice-art-mode">{diceAbove ? 'ROLL ABOVE' : 'ROLL UNDER'} {diceLine}</span></div><figcaption className="casino-dice-caption mono mt-6 text-center text-[10px] text-[#ffdf5d]">{isSubmitting ? 'Waiting for wallet approval and Move / Random settlement' : diceOutcome === null ? 'Choose a side, then press Review & sign' : 'Result settled from Move / Random'}</figcaption></figure><div className="casino-dice-controls mt-8"><div className="casino-dice-readout-grid"><div className="casino-dice-readout casino-dice-readout-bet"><span className="casino-dice-readout-label mono">ACTIVE BET</span><strong>BET {diceAbove ? 'ABOVE' : 'UNDER'}</strong><span className="casino-dice-readout-value mono">LINE {diceLine} / 100</span></div><div className={`casino-dice-readout casino-dice-readout-result ${diceOutcome !== null ? 'casino-dice-readout-confirmed' : ''}`} aria-live="polite"><span className="casino-dice-readout-label mono">{isSubmitting ? 'SETTLEMENT STATUS' : diceOutcome === null ? 'ROUND STATUS' : 'CONFIRMED RESULT'}</span><strong>{isSubmitting ? 'PENDING' : diceOutcome === null ? 'READY' : `RESULT ${diceOutcome}`}</strong><span className="casino-dice-readout-value mono">{diceOutcome === null ? 'ON-CHAIN RANDOMNESS' : 'VERIFIED / MOVE EVENT'}</span></div></div><div className="casino-dice-track-panel"><div className="casino-dice-track-heading"><span className="casino-dice-readout-label mono">THRESHOLD TRACK</span><span className="casino-dice-track-mode mono">{diceAbove ? 'ROLL ABOVE LINE' : 'ROLL UNDER LINE'}</span></div><div className="casino-dice-range-wrap mt-5"><span className="casino-dice-target-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceLine - 5) / 90) * 100))}%` }} aria-hidden="true" /><input aria-label="Dice target line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => { setDiceLine(Number(event.target.value)); setDiceOutcome(null); setWagerConfirmed(false); }} className="casino-range w-full" />{diceOutcome !== null && <span className="casino-dice-result-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceOutcome - 5) / 90) * 100))}%` }} aria-hidden="true"><span>RESULT {diceOutcome}</span></span>}</div><div className="casino-dice-range-labels mono mt-3 flex justify-between text-[9px] text-[#73878b]"><span>5 / LOW</span><span>50 / MID</span><span>95 / HIGH</span></div><p className="casino-dice-track-note mono mt-3 text-[8px] text-[#73878b]">{diceOutcome === null ? 'Pink track = target line · the roll appears after wallet approval' : 'Pink track = target · yellow marker = confirmed on-chain result'}</p></div><button type="button" aria-pressed={diceAbove} onClick={() => { setDiceAbove((current) => !current); setDiceOutcome(null); setWagerConfirmed(false); }} disabled={isSubmitting} className="casino-dice-side-button outline-button mt-6 w-full px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]"><span className="casino-dice-side-button-signal" aria-hidden="true" /><span>Choose {diceAbove ? 'above' : 'under'} the line</span><span className="casino-dice-side-button-state mono" aria-hidden="true">{diceAbove ? 'ABOVE' : 'UNDER'}</span></button></div></div>}
+                {activeGame === 'jackpot' && <div className="casino-game-stage casino-game-stage-jackpot"><CasinoStageSignal eyebrow="JACKPOT / THREE REELS" title="PULL THE HOUSE LEVER" status={slotSpinning ? 'SPINNING' : lastSettlement?.game === 'jackpot' ? 'VERIFIED' : 'READY'} detail="Three live reel windows · the winning combination is read from the confirmed PlayEvent" tone={lastSettlement?.game === 'jackpot' ? 'verified' : slotSpinning ? 'signal' : 'warning'} /><figure className="casino-slot-stage"><div className="casino-slot-art-frame"><img className="casino-slot-art" src={`${import.meta.env.BASE_URL}jackpot-jason-art.png`} alt={`Jackpot Jason artwork with three reel windows and ${assetLabel} wager controls`} draggable="false" /><div className="casino-slot-reel-overlay" aria-live="polite" aria-label={slotSpinning ? 'Slot reels spinning' : `Slot result ${slotSymbols.join(' ')}`}>{slotSymbols.map((symbol, index) => <div className={`casino-slot-reel-window ${slotSpinning ? 'casino-slot-reel-window-spinning' : ''}`} key={index}><span className="casino-slot-digit" key={`${index}-${symbol}`}>{symbol}</span></div>)}</div></div><figcaption className="sr-only">Jackpot Jason artwork with live reel overlays. Use the signed wager controls beside this image to place a real {assetLabel} round.</figcaption></figure></div>}
+                 {activeGame === 'wheel' && <div className="casino-game-stage casino-game-stage-wheel"><CasinoStageSignal eyebrow="ROULETTE / HOUSE SIGNAL" title="SPIN THE OUTCOME" status={wheelSpinning ? 'SPINNING' : lastSettlement?.game === 'wheel' ? 'VERIFIED' : 'READY'} detail="The pointer follows the confirmed slot · artwork never overrides the on-chain payout" tone={lastSettlement?.game === 'wheel' ? 'verified' : wheelSpinning ? 'signal' : 'warning'} /><figure className="casino-wheel-stage"><div className="casino-wheel-art-frame"><div className="casino-wheel-frame-scanline" aria-hidden="true" /><img className="casino-wheel-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt={`Roulette wheel artwork with contract payout multipliers for ${assetLabel} wagers`} draggable="false" /><div className={`casino-wheel-spin-window ${wheelSpinning ? 'casino-wheel-spin-window-active' : ''}`} aria-live="polite" aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel settled from the on-chain result'} style={{ transform: `rotate(${wheelRotation}deg)` }}><img className="casino-wheel-spin-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt="" aria-hidden="true" draggable="false" /></div><div className={`casino-wheel-pointer ${wheelSpinning ? 'casino-wheel-pointer-live' : ''}`} /></div><div className="casino-wheel-telemetry" aria-live="polite"><div><span className="casino-wheel-telemetry-label mono">{wheelSpinning ? 'ROUND SIGNAL' : 'WHEEL STATUS'}</span><strong>{wheelSpinning ? 'SETTLING' : lastSettlement?.game === 'wheel' ? 'VERIFIED' : 'READY'}</strong></div><div className="casino-wheel-telemetry-result"><span className="casino-wheel-telemetry-label mono">{lastSettlement?.game === 'wheel' ? 'LAST RESULT' : 'ON-CHAIN RESULT'}</span><strong>{lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome}` : '—'}</strong><span className="mono">{lastSettlement?.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? `${wheelSegments[lastSettlement.outcome].label} / ${wheelSegments[lastSettlement.outcome].multiplier}` : 'AWAITING MOVE EVENT'}</span></div></div><figcaption className="casino-wheel-caption mono">{wheelSpinning ? 'Wallet approved / waiting for Move randomness' : lastSettlement?.game === 'wheel' ? 'Verified from the confirmed PlayEvent' : 'Choose a wager, then let the House spin'}</figcaption></figure></div>}
+                {activeGame === 'dice' && <div className="casino-game-stage casino-game-stage-dice casino-dice-console py-10"><CasinoStageSignal eyebrow="DICE RUN / 01—100" title="SET YOUR LINE" status={isSubmitting ? 'ROLLING' : diceOutcome === null ? 'READY' : 'VERIFIED'} detail="Choose above or under · the result is generated and settled by Sui randomness" tone={diceOutcome !== null ? 'verified' : isSubmitting ? 'signal' : 'warning'} /><figure className="casino-dice-stage"><div className={`casino-dice-art-frame ${isSubmitting ? 'casino-dice-art-frame-rolling' : ''}`}><img className="casino-dice-art" src={`${import.meta.env.BASE_URL}dice-run-art.png`} alt="High and low dice run artwork with a target number and Vice City scene" draggable="false" /><div className="casino-dice-art-target" aria-live="polite" aria-label={diceOutcome === null ? (isSubmitting ? 'Dice outcome pending wallet approval and on-chain settlement' : `Target ${diceLine} out of 100`) : `On-chain roll result ${diceOutcome} out of 100`}><span className="mono text-[9px] text-[#ff2dbd]">{diceOutcome === null ? (isSubmitting ? 'WAITING FOR SETTLEMENT' : 'TARGET') : 'ON-CHAIN ROLL'}</span><strong>{diceOutcome ?? (isSubmitting ? '—' : diceLine)}</strong><span className="mono text-[10px] text-[#f7f8ff]">/ 100</span></div><span className="casino-dice-art-mode">{diceAbove ? 'ROLL ABOVE' : 'ROLL UNDER'} {diceLine}</span></div><figcaption className="casino-dice-caption mono mt-6 text-center text-[10px] text-[#ffdf5d]">{isSubmitting ? 'Waiting for wallet approval and Move / Random settlement' : diceOutcome === null ? 'Choose a side, then press Review & sign' : 'Result settled from Move / Random'}</figcaption></figure><div className="casino-dice-controls mt-8"><div className="casino-dice-readout-grid"><div className="casino-dice-readout casino-dice-readout-bet"><span className="casino-dice-readout-label mono">ACTIVE BET</span><strong>BET {diceAbove ? 'ABOVE' : 'UNDER'}</strong><span className="casino-dice-readout-value mono">LINE {diceLine} / 100</span></div><div className={`casino-dice-readout casino-dice-readout-result ${diceOutcome !== null ? 'casino-dice-readout-confirmed' : ''}`} aria-live="polite"><span className="casino-dice-readout-label mono">{isSubmitting ? 'SETTLEMENT STATUS' : diceOutcome === null ? 'ROUND STATUS' : 'CONFIRMED RESULT'}</span><strong>{isSubmitting ? 'PENDING' : diceOutcome === null ? 'READY' : `RESULT ${diceOutcome}`}</strong><span className="casino-dice-readout-value mono">{diceOutcome === null ? 'ON-CHAIN RANDOMNESS' : 'VERIFIED / MOVE EVENT'}</span></div></div><div className="casino-dice-track-panel"><div className="casino-dice-track-heading"><span className="casino-dice-readout-label mono">THRESHOLD TRACK</span><span className="casino-dice-track-mode mono">{diceAbove ? 'ROLL ABOVE LINE' : 'ROLL UNDER LINE'}</span></div><div className="casino-dice-range-wrap mt-5"><span className="casino-dice-target-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceLine - 5) / 90) * 100))}%` }} aria-hidden="true" /><input aria-label="Dice target line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => { setDiceLine(Number(event.target.value)); setDiceOutcome(null); setWagerConfirmed(false); }} className="casino-range w-full" />{diceOutcome !== null && <span className="casino-dice-result-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceOutcome - 5) / 90) * 100))}%` }} aria-hidden="true"><span>RESULT {diceOutcome}</span></span>}</div><div className="casino-dice-range-labels mono mt-3 flex justify-between text-[9px] text-[#73878b]"><span>5 / LOW</span><span>50 / MID</span><span>95 / HIGH</span></div><p className="casino-dice-track-note mono mt-3 text-[8px] text-[#73878b]">{diceOutcome === null ? 'Pink track = target line · the roll appears after wallet approval' : 'Pink track = target · yellow marker = confirmed on-chain result'}</p></div><button type="button" aria-pressed={diceAbove} onClick={() => { setDiceAbove((current) => !current); setDiceOutcome(null); setWagerConfirmed(false); }} disabled={isSubmitting} className="casino-dice-side-button outline-button mt-6 w-full px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]"><span className="casino-dice-side-button-signal" aria-hidden="true" /><span>Choose {diceAbove ? 'above' : 'under'} the line</span><span className="casino-dice-side-button-state mono" aria-hidden="true">{diceAbove ? 'ABOVE' : 'UNDER'}</span></button></div></div>}
                 {activeGame === 'blackjack' && (assetIsJason && jasonTableV2Enabled
                   ? <JasonBlackjackTableStage
                     table={jasonTable}

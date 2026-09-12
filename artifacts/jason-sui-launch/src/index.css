@@ -9671,3 +9671,258 @@ mysten-dapp-kit-connect-modal {
     animation: none;
   }
 }
+
+/* Shared live-stage language: every room exposes the same signal, state, and
+   proof hierarchy while keeping each game's artwork and controls intact. */
+.casino-game-stage {
+  display: grid;
+  gap: .8rem;
+}
+.casino-stage-signal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  overflow: hidden;
+  border: 1px solid rgba(103,199,255,.28);
+  background:
+    linear-gradient(110deg, rgba(103,199,255,.09), rgba(5,8,23,.9) 62%),
+    #050817;
+  padding: .8rem 1rem;
+  box-shadow: inset 0 1px 0 rgba(247,248,255,.07);
+}
+.casino-stage-signal::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: #67c7ff;
+  box-shadow: 0 0 16px rgba(103,199,255,.55);
+  content: '';
+}
+.casino-stage-signal-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.casino-stage-signal-copy > span {
+  color: #67c7ff;
+  font-size: .48rem;
+  letter-spacing: .14em;
+}
+.casino-stage-signal-copy strong {
+  margin-top: .26rem;
+  color: #f7f8ff;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  letter-spacing: .06em;
+  line-height: .9;
+}
+.casino-stage-signal-copy small {
+  margin-top: .35rem;
+  overflow: hidden;
+  color: #8fa0ba;
+  font-size: .55rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.casino-stage-signal-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .4rem;
+  border: 1px solid rgba(103,199,255,.38);
+  background: rgba(103,199,255,.06);
+  padding: .42rem .55rem;
+  color: #67c7ff;
+  font-size: .48rem;
+  letter-spacing: .1em;
+  white-space: nowrap;
+}
+.casino-stage-signal-status i {
+  width: .38rem;
+  height: .38rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+.casino-stage-signal-signal {
+  border-color: rgba(103,199,255,.4);
+}
+.casino-stage-signal-signal::before {
+  background: #67c7ff;
+}
+.casino-stage-signal-verified {
+  border-color: rgba(221,255,63,.45);
+  background:
+    linear-gradient(110deg, rgba(221,255,63,.1), rgba(5,8,23,.9) 62%),
+    #050817;
+}
+.casino-stage-signal-verified::before {
+  background: #ddff3f;
+  box-shadow: 0 0 16px rgba(221,255,63,.6);
+}
+.casino-stage-signal-verified .casino-stage-signal-copy > span,
+.casino-stage-signal-verified .casino-stage-signal-status {
+  color: #ddff3f;
+}
+.casino-stage-signal-verified .casino-stage-signal-status {
+  border-color: rgba(221,255,63,.42);
+  background: rgba(221,255,63,.06);
+}
+.casino-stage-signal-warning {
+  border-color: rgba(255,223,93,.34);
+  background:
+    linear-gradient(110deg, rgba(255,223,93,.07), rgba(5,8,23,.9) 62%),
+    #050817;
+}
+.casino-stage-signal-warning::before {
+  background: #ffdf5d;
+  box-shadow: 0 0 16px rgba(255,223,93,.48);
+}
+.casino-stage-signal-warning .casino-stage-signal-copy > span,
+.casino-stage-signal-warning .casino-stage-signal-status {
+  color: #ffdf5d;
+}
+.casino-stage-signal-warning .casino-stage-signal-status {
+  border-color: rgba(255,223,93,.38);
+  background: rgba(255,223,93,.05);
+}
+.casino-solo-round-table {
+  min-height: 530px;
+  border-radius: 46% / 38%;
+}
+.casino-solo-round-table .casino-round-dealer {
+  top: 7%;
+  width: min(42%, 310px);
+}
+.casino-solo-seat {
+  position: absolute;
+  z-index: 2;
+  right: 50%;
+  bottom: 7%;
+  width: min(52%, 420px);
+  min-height: 150px;
+  border: 1px solid rgba(103,199,255,.82);
+  border-radius: 14px;
+  background:
+    linear-gradient(145deg, rgba(15,53,75,.94), rgba(5,20,39,.92)),
+    #050817;
+  padding: .85rem;
+  box-shadow: 0 0 0 1px rgba(103,199,255,.12), 0 0 28px rgba(103,199,255,.16), inset 0 1px 0 rgba(247,248,255,.1);
+  transform: translateX(50%);
+}
+.casino-solo-seat::before {
+  position: absolute;
+  top: 0;
+  right: .9rem;
+  left: .9rem;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(103,199,255,.9), transparent);
+  content: '';
+}
+.casino-solo-seat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.casino-solo-seat-top > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .2rem;
+}
+.casino-solo-seat-top span,
+.casino-solo-seat-meta {
+  color: #67c7ff;
+  font-size: .46rem;
+  letter-spacing: .1em;
+}
+.casino-solo-seat-top strong {
+  color: #f7f8ff;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: .07em;
+  line-height: .9;
+}
+.casino-solo-seat-score {
+  border: 1px solid rgba(103,199,255,.36);
+  border-radius: 999px;
+  background: rgba(103,199,255,.07);
+  padding: .25rem .4rem;
+  white-space: nowrap;
+}
+.casino-solo-seat-cards {
+  justify-content: flex-start;
+  min-height: 4.15rem;
+  margin: .65rem 0 .35rem;
+  border-top: 1px solid rgba(247,248,255,.1);
+  border-bottom: 1px solid rgba(247,248,255,.1);
+  padding: .4rem .2rem;
+}
+.casino-solo-seat-empty {
+  color: #73878b;
+  font-size: .5rem;
+  letter-spacing: .08em;
+}
+.casino-solo-seat-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  color: #8191ad;
+}
+.casino-solo-seat-meta span:last-child {
+  color: #ddff3f;
+  text-align: right;
+}
+.casino-solo-round-table + .casino-blackjack-readout {
+  margin-top: .1rem;
+}
+@media (max-width: 767px) {
+  .casino-stage-signal {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .65rem;
+    padding: .75rem .8rem;
+  }
+  .casino-stage-signal-copy small {
+    white-space: normal;
+  }
+  .casino-solo-round-table {
+    min-height: 610px;
+  }
+  .casino-solo-round-table .casino-round-dealer {
+    top: 6%;
+    width: min(70%, 310px);
+  }
+  .casino-solo-seat {
+    right: 50%;
+    bottom: 7%;
+    width: min(74%, 360px);
+  }
+}
+@media (max-width: 560px) {
+  .casino-solo-round-table {
+    min-height: 760px;
+    border-radius: 28px;
+  }
+  .casino-solo-round-table .casino-round-dealer {
+    top: 5%;
+  }
+  .casino-solo-round-table .casino-round-table-live-core {
+    display: none;
+  }
+  .casino-solo-seat {
+    bottom: 5%;
+    width: calc(100% - 2rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-stage-signal-status i {
+    animation: none;
+  }
+}
