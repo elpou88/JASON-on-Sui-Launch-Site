@@ -1004,42 +1004,68 @@ function JasonBlackjackTableStage({
             <div>
               <span className="mono text-[8px] text-[#ff2dbd]">FIND A TABLE</span>
                <h3>Open lobbies and live tables</h3>
-               <p>Tables stay listed from lobby creation through the active round. Join open seats before the host deals, or watch a live table until it settles.</p>
+              <p>Every discovered table stays visible from lobby creation through the active round. Pick an open seat, or watch any live table until it settles.</p>
             </div>
             <button type="button" className="outline-button px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || lobbiesLoading} onClick={onRefreshLobbies}>{lobbiesLoading ? 'Scanning…' : 'Refresh lobbies'}</button>
           </div>
           {lobbiesError && <p className="mt-3 text-[10px] text-[#ff806b]">{lobbiesError}</p>}
            {!lobbiesLoading && !lobbiesError && !lobbies.length && <div className="casino-blackjack-lobby-empty"><span className="mono">NO OPEN OR LIVE TABLES FOUND</span><p>Create the first lobby above, or refresh after another wallet opens one.</p></div>}
-          {lobbies.length > 0 && <div className="casino-blackjack-lobby-grid">
-            {lobbies.map((lobby) => {
+          {lobbies.length > 0 && (() => {
+            const openLobbyCount = lobbies.filter((lobby) => lobby.phase === 0).length;
+            const liveLobbyCount = lobbies.filter((lobby) => lobby.phase === 1).length;
+            const orderedLobbies = [...lobbies].sort((left, right) => {
+              const leftSelected = left.id.toLowerCase() === tableId.toLowerCase();
+              const rightSelected = right.id.toLowerCase() === tableId.toLowerCase();
+              if (leftSelected !== rightSelected) return leftSelected ? -1 : 1;
+              if (left.phase !== right.phase) return left.phase === 0 ? -1 : 1;
+              const leftOpenSeats = left.seats.filter((seat) => !seat.occupied).length;
+              const rightOpenSeats = right.seats.filter((seat) => !seat.occupied).length;
+              if (leftOpenSeats !== rightOpenSeats) return rightOpenSeats - leftOpenSeats;
+              return Number(right.round - left.round);
+            });
+            return <>
+              <div className="casino-blackjack-lobby-summary" aria-live="polite">
+                <div><strong>{lobbies.length}</strong><span className="mono">TABLES FOUND</span></div>
+                <div><strong className="is-open">{openLobbyCount}</strong><span className="mono">OPEN TO JOIN</span></div>
+                <div><strong className="is-live">{liveLobbyCount}</strong><span className="mono">LIVE ROUNDS</span></div>
+                <p className="mono">Open tables first · live tables stay visible for watching</p>
+              </div>
+              <div className="casino-blackjack-lobby-grid" aria-label={`${lobbies.length} Blackjack tables`}>
+            {orderedLobbies.map((lobby) => {
               const openSeats = lobby.seats.filter((seat) => !seat.occupied).length;
               const joinedSeats = lobby.seats.filter((seat) => seat.occupied).length;
               const lobbySeconds = Math.max(0, Math.ceil(Number(lobby.lobbyDeadlineMs - BigInt(nowValue)) / 1000));
               const selected = lobby.id.toLowerCase() === tableId.toLowerCase();
-              const lobbyStake = lobby.seats.find((seat) => seat.occupied)?.stake;
+              const lobbyStakes = [...new Set(lobby.seats.filter((seat) => seat.occupied).map((seat) => seat.stake.toString()))];
+              const lobbyStake = lobbyStakes.length === 1 ? formatTokenAmount(BigInt(lobbyStakes[0]), assetDecimals, 2) : lobbyStakes.length > 1 ? 'VARIES' : '—';
               const isLobbyHost = lobby.host.toLowerCase() === normalizedAccount;
                const lobbyHasJoined = lobby.seats.some((seat) => seat.occupied && seat.player.toLowerCase() === normalizedAccount);
                const lobbyIsLive = lobby.phase === 1;
-               const lobbyStatus = lobbyIsLive ? 'ROUND IN PLAY' : 'OPEN FOR PLAYERS';
+              const lobbyStatus = lobbyIsLive ? `ROUND ${lobby.round.toString()} IN PLAY` : 'OPEN FOR PLAYERS';
                return <div key={lobby.id} className={`casino-blackjack-lobby-card ${selected ? 'is-selected' : ''} ${lobbyIsLive ? 'is-live' : ''}`}>
                 <div className="casino-blackjack-lobby-card-top">
                   <div className="casino-blackjack-lobby-host"><span className="casino-blackjack-lobby-avatar">{isLobbyHost ? 'YOU' : '♠'}</span><div><span className="mono">HOST</span><strong>{isLobbyHost ? 'Your lobby' : shortenAddress(lobby.host)}</strong></div></div>
-                   <span className="casino-blackjack-lobby-clock mono">{lobbyIsLive ? 'LIVE' : `${lobbySeconds}s`}</span>
+                  <span className="casino-blackjack-lobby-clock mono">{lobbyIsLive ? 'LIVE' : `${lobbySeconds}s LEFT`}</span>
                 </div>
                  <div className="casino-blackjack-lobby-availability mono"><i /> {lobbyStatus}</div>
                 <div className="casino-blackjack-lobby-card-stats">
                   <div><strong>{joinedSeats}/6</strong><span>seats filled</span></div>
                    <div><strong>{lobbyIsLive ? '—' : openSeats}</strong><span>{lobbyIsLive ? 'joining locked' : 'open seats'}</span></div>
-                  <div><strong>{lobbyStake ? formatTokenAmount(lobbyStake, assetDecimals, 2) : stake}</strong><span>{assetLabel} / seat</span></div>
+                  <div><strong>{lobbyStake === '—' ? stake : lobbyStake}</strong><span>{assetLabel} / seat</span></div>
+                </div>
+                <div className="casino-blackjack-lobby-seat-map" aria-label={`${joinedSeats} of 6 seats filled`}>
+                  {lobby.seats.map((seat, index) => <span key={index} className={seat.occupied ? 'is-filled' : ''} title={`Seat ${index + 1} ${seat.occupied ? 'filled' : 'open'}`} />)}
                 </div>
                 <span className="casino-blackjack-lobby-id mono">{lobby.id}</span>
                 <div className="casino-blackjack-lobby-card-actions">
-                  <button type="button" className="outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={() => onSelectLobby(lobby.id)}>{selected ? 'Table loaded' : 'View table'}</button>
-                    <button type="button" className={lobbyIsLive ? 'outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]' : 'lime-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]'} disabled={isSubmitting || lobbyIsLive || lobbyHasJoined || isLobbyHost} onClick={() => onJoinLobby(lobby.id)}>{lobbyIsLive ? 'In progress' : isLobbyHost ? 'Your lobby' : lobbyHasJoined ? 'Already seated' : 'Join table'}</button>
+                  <button type="button" className="outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting} onClick={() => onSelectLobby(lobby.id)}>{selected ? 'Table loaded' : lobbyIsLive ? 'Watch table' : 'View table'}</button>
+                  <button type="button" className={lobbyIsLive ? 'outline-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]' : 'lime-button px-3 py-2 text-[8px] font-bold uppercase tracking-[.12em]'} disabled={isSubmitting || lobbyIsLive || lobbyHasJoined || isLobbyHost} onClick={() => onJoinLobby(lobby.id)}>{lobbyIsLive ? 'Round live' : isLobbyHost ? 'Your lobby' : lobbyHasJoined ? 'Already seated' : 'Join table'}</button>
                 </div>
               </div>;
             })}
-          </div>}
+              </div>
+            </>;
+          })()}
         </div>
           <div className="casino-blackjack-v2-settings mono mt-3 grid gap-2 border border-[#67c7ff]/20 bg-[#67c7ff]/[.035] p-3 text-[8px] text-[#9eadaf] sm:grid-cols-[1fr_auto]">
             <span><strong className="text-[#67c7ff]">V2 TABLE RULES</strong> / {tableSettings}</span>
