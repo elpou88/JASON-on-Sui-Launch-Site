@@ -19,6 +19,7 @@ import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { Transaction, type TransactionArgument } from '@mysten/sui/transactions';
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
+import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import {
   expectedStructType,
   loadCasinoConfig,
@@ -1947,7 +1948,7 @@ export default function JasonCasino() {
           payout: parsedPayout,
           won,
         });
-        setWinCelebrationOpen(won);
+        setWinCelebrationOpen(true);
         setSubmittedRounds((current) => [{ game: `Blackjack ${action}`, digest }, ...current].slice(0, 4));
         setCasinoSaveStatus('saving');
         try {
@@ -2228,7 +2229,7 @@ export default function JasonCasino() {
              won,
            });
            setBlackjackPhase('settled');
-           setWinCelebrationOpen(won);
+           setWinCelebrationOpen(true);
            setWagerConfirmed(false);
            setCasinoSaveStatus('saving');
            try {
@@ -2552,7 +2553,7 @@ export default function JasonCasino() {
         : won;
       const revenueFee = parsedStake * 250n / 10_000n;
       setLastSettlement({ digest, game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won: displayWon });
-      setWinCelebrationOpen(displayWon);
+      setWinCelebrationOpen(true);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
       let databaseNotice = '';
       setCasinoSaveStatus('saving');
@@ -2638,31 +2639,42 @@ export default function JasonCasino() {
 
   return (
     <main className="casino-page min-h-[100dvh] text-[#f7f8ff]">
-      {winCelebrationOpen && lastSettlement?.won && <div className="casino-payout-celebration" role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
+      {winCelebrationOpen && lastSettlement && <div className={`casino-payout-celebration ${lastSettlement.payout > 0n ? 'is-cash-out' : 'is-loss'}`} role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
         <div className="casino-payout-card">
           <div className="casino-payout-grid" />
           <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
-          <div className="relative z-10">
+          <div className="casino-payout-layout relative z-10">
             <div className="casino-payout-art-wrap">
-              <img
-                id="casino-payout-title"
-                className="casino-payout-art"
-                src={`${import.meta.env.BASE_URL}cash-out-art.png`}
-                alt="Winner verified Jason cash-out artwork"
-                draggable="false"
-                onError={(event) => {
-                  const fallbackArtwork = lastSettlement.game === 'plinko'
-                    ? 'plinko-medium-risk-art.png'
-                    : lastSettlement.game === 'blackjack'
-                      ? 'jason-blackjack-table.png'
-                      : 'casino-slot-art.png';
-                  event.currentTarget.onerror = null;
-                  event.currentTarget.src = `${import.meta.env.BASE_URL}${fallbackArtwork}`;
-                  event.currentTarget.alt = `${lastSettlement.game} winning artwork`;
-                }}
-              />
-              <strong className="casino-payout-art-amount" aria-label={`Gross winning payout ${formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}>+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong>
-              <span className="casino-payout-art-caption">GROSS PAYOUT / STAKE + WINNINGS</span>
+              {lastSettlement.payout > 0n
+                ? <img
+                    className="casino-payout-art"
+                    src={`${import.meta.env.BASE_URL}cash-out-art.png`}
+                    alt="Verified JASON cash-out artwork"
+                    draggable="false"
+                    onError={(event) => {
+                      const fallbackArtwork = lastSettlement.game === 'plinko'
+                        ? 'plinko-medium-risk-art.png'
+                        : lastSettlement.game === 'blackjack'
+                          ? 'jason-blackjack-table.png'
+                          : 'casino-slot-art.png';
+                      event.currentTarget.onerror = null;
+                      event.currentTarget.src = `${import.meta.env.BASE_URL}${fallbackArtwork}`;
+                      event.currentTarget.alt = `${lastSettlement.game} settlement artwork`;
+                    }}
+                  />
+                : <div className="casino-payout-result-art" aria-hidden="true"><CircleDollarSign size={46} /><span>ROUND<br />SETTLED</span></div>}
+              <strong className="casino-payout-art-amount" aria-label={`Gross payout ${formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}>{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong>
+              <span className="casino-payout-art-caption">{lastSettlement.payout > 0n ? 'GROSS PAYOUT / STAKE + WINNINGS' : 'NO PAYOUT / RESULT VERIFIED'}</span>
+            </div>
+            <div className="casino-payout-summary">
+              <span className="casino-payout-eyebrow mono">{lastSettlement.payout > 0n ? 'CASH OUT / MOVE VERIFIED' : 'ROUND CLOSE / MOVE VERIFIED'}</span>
+              <strong id="casino-payout-title">{lastSettlement.payout > 0n ? 'CASH OUT VERIFIED' : 'ROUND SETTLED'}</strong>
+              <p>{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'} completed on-chain. The wallet change below is the confirmed result of this round.</p>
+              <div className="casino-payout-summary-grid">
+                <span><small>STAKE SENT</small><b>−{formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</b></span>
+                <span><small>WALLET NET</small><b className={lastSettlement.payout >= lastSettlement.stake ? 'is-positive' : 'is-negative'}>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</b></span>
+              </div>
+              <button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>{lastSettlement.payout > 0n ? 'Continue playing' : 'Close result'} <Check size={15} /></button>
             </div>
           </div>
         </div>
@@ -2808,7 +2820,16 @@ export default function JasonCasino() {
                     {assetIsJason && <div className="mb-4 border border-[#ffdf5d]/35 bg-[#ffdf5d]/[.05] p-3 text-[10px] leading-relaxed text-[#ffdf5d]">
                       Shared Blackjack V2 is not enabled for the currently published package. This live mainnet package uses the verified one-transaction Blackjack path; enable V2 only after the upgraded ABI is published and verified.
                     </div>}
-                    <BlackjackStage outcome={blackjackOutcome} session={blackjackSession} phase={blackjackPhase} isSubmitting={isSubmitting} onHit={() => void submitBlackjackAction('hit')} onStand={() => void submitBlackjackAction('stand')} onForfeit={() => void submitBlackjackAction('forfeit')} />
+                    <BlackjackArenaDemo
+                      phase={blackjackPhase}
+                      playerCards={blackjackSession?.playerCards}
+                      dealerCards={blackjackSession?.dealerCards}
+                      isSubmitting={isSubmitting}
+                      demoMode={!casinoConfig.enabled || !casinoConfig.network}
+                      onHit={() => void (blackjackSession ? submitBlackjackAction('hit') : submitRound())}
+                      onStand={() => void submitBlackjackAction('stand')}
+                      onForfeit={() => void submitBlackjackAction('forfeit')}
+                    />
                   </div>)}
               {activeGame === 'plinko' && <PlinkoStage outcome={plinkoOutcome} risk={plinkoRisk} isSubmitting={isSubmitting} dropState={plinkoDropState} settlement={lastSettlement?.game === 'plinko' ? lastSettlement : null} assetDecimals={assetDecimals} assetLabel={assetLabel} onRiskChange={(risk) => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} />}
             </div>

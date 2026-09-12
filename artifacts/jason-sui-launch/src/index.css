@@ -1852,6 +1852,102 @@ mysten-dapp-kit-connect-modal {
   line-height: 1.1;
   text-align: center;
 }
+.casino-payout-result-art {
+  display: grid;
+  min-height: 16rem;
+  place-items: center;
+  align-content: center;
+  gap: .8rem;
+  border: 1px solid rgba(255, 128, 107, .35);
+  background:
+    radial-gradient(circle, rgba(255, 128, 107, .16), transparent 58%),
+    linear-gradient(145deg, rgba(18, 25, 56, .9), rgba(5, 8, 23, .9));
+  color: #ff806b;
+}
+.casino-payout-result-art span {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: .6rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  line-height: 1.5;
+  text-align: center;
+}
+.casino-payout-summary {
+  display: grid;
+  gap: .9rem;
+  padding: 1rem 1rem 1rem .25rem;
+}
+.casino-payout-eyebrow {
+  color: #ddff3f;
+  font-size: .55rem;
+  letter-spacing: .16em;
+}
+.casino-payout-celebration.is-loss .casino-payout-eyebrow,
+.casino-payout-celebration.is-loss .casino-payout-art-caption {
+  color: #ff806b;
+}
+.casino-payout-summary > strong {
+  color: #f7f8ff;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: clamp(2.4rem, 6vw, 4.8rem);
+  letter-spacing: .04em;
+  line-height: .82;
+}
+.casino-payout-summary > p {
+  max-width: 34rem;
+  color: #9eadaf;
+  font-size: .78rem;
+  line-height: 1.55;
+}
+.casino-payout-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+}
+.casino-payout-summary-grid span {
+  display: grid;
+  gap: .35rem;
+  border: 1px solid rgba(247, 248, 255, .12);
+  background: rgba(255, 255, 255, .03);
+  padding: .7rem;
+}
+.casino-payout-summary-grid small {
+  color: #73878b;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: .5rem;
+  letter-spacing: .12em;
+}
+.casino-payout-summary-grid b {
+  color: #f7f8ff;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: .7rem;
+}
+.casino-payout-summary-grid b.is-positive { color: #ddff3f; }
+.casino-payout-summary-grid b.is-negative { color: #ff806b; }
+.casino-payout-continue {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: .55rem;
+  border: 1px solid rgba(221, 255, 63, .65);
+  background: rgba(221, 255, 63, .1);
+  padding: .7rem .85rem;
+  color: #ddff3f;
+  font-size: .58rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  transition: background-color .2s ease, transform .2s ease;
+}
+.casino-payout-continue:hover {
+  background: rgba(221, 255, 63, .2);
+  transform: translateY(-2px);
+}
+.casino-payout-celebration.is-loss .casino-payout-continue {
+  border-color: rgba(255, 128, 107, .5);
+  background: rgba(255, 128, 107, .08);
+  color: #ff806b;
+}
 .casino-payout-card::before {
   content: "";
   position: absolute;
@@ -1930,6 +2026,9 @@ mysten-dapp-kit-connect-modal {
 @media (max-width: 767px) {
   .casino-payout-layout { grid-template-columns: 1fr; }
   .casino-payout-art-wrap { order: -1; }
+  .casino-payout-summary { padding: 0 .25rem .25rem; }
+  .casino-payout-summary > strong { font-size: 3rem; }
+  .casino-payout-summary-grid { grid-template-columns: 1fr; }
 }
 .casino-scanline {
   background: linear-gradient(90deg, transparent, #ff2dbd 34%, #67c7ff 66%, transparent);
@@ -9752,6 +9851,27 @@ mysten-dapp-kit-connect-modal {
 .casino-stage-signal-signal {
   border-color: rgba(103,199,255,.4);
 }
+.casino-game-stage,
+.casino-special-console {
+  position: relative;
+}
+.casino-game-stage:has(.casino-stage-signal-signal)::after,
+.casino-special-console:has(.casino-stage-signal-signal)::after {
+  position: absolute;
+  inset: 3.1rem 0 auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(103,199,255,.8), transparent);
+  box-shadow: 0 0 18px rgba(103,199,255,.45);
+  content: '';
+  animation: casino-live-scan 2.4s ease-in-out infinite;
+}
+.casino-stage-signal-signal .casino-stage-signal-status i {
+  animation: casino-live-pulse 1.2s ease-in-out infinite;
+}
+.casino-stage-signal-verified .casino-stage-signal-status i {
+  animation: casino-verified-pulse 1.8s ease-in-out infinite;
+}
 .casino-stage-signal-signal::before {
   background: #67c7ff;
 }
@@ -9790,6 +9910,26 @@ mysten-dapp-kit-connect-modal {
 .casino-stage-signal-warning .casino-stage-signal-status {
   border-color: rgba(255,223,93,.38);
   background: rgba(255,223,93,.05);
+}
+@keyframes casino-live-scan {
+  0%, 100% { opacity: .15; transform: scaleX(.25); }
+  50% { opacity: 1; transform: scaleX(1); }
+}
+@keyframes casino-live-pulse {
+  0%, 100% { opacity: .55; transform: scale(.8); }
+  50% { opacity: 1; transform: scale(1.35); }
+}
+@keyframes casino-verified-pulse {
+  0%, 100% { opacity: .65; box-shadow: 0 0 8px currentColor; }
+  50% { opacity: 1; box-shadow: 0 0 18px currentColor; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-game-stage:has(.casino-stage-signal-signal)::after,
+  .casino-special-console:has(.casino-stage-signal-signal)::after,
+  .casino-stage-signal-signal .casino-stage-signal-status i,
+  .casino-stage-signal-verified .casino-stage-signal-status i {
+    animation: none;
+  }
 }
 .casino-solo-round-table {
   min-height: 530px;
