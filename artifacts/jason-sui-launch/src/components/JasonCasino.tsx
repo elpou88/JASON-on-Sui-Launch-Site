@@ -153,6 +153,16 @@ function shortenAddress(address: string) {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
+function normalizedSuiAddress(address: string | undefined) {
+  if (!address) return '';
+  const value = address.trim().toLowerCase().replace(/^0x/, '');
+  return /^[0-9a-f]+$/.test(value) ? value.padStart(64, '0') : value;
+}
+
+function sameSuiAddress(left: string | undefined, right: string | undefined) {
+  return Boolean(left && right && normalizedSuiAddress(left) === normalizedSuiAddress(right));
+}
+
 function gameCode(game: GameId) {
   if (game === 'poker') throw new Error('Poker preview is not connected to a settlement contract.');
   return game === 'jackpot' ? 0 : game === 'wheel' ? 1 : game === 'dice' ? 2 : game === 'blackjack' ? 3 : 4;
@@ -684,7 +694,7 @@ function CasinoLiveRoomPreview({
         <div className="casino-live-room-seats" aria-label="Live room seats">
           {Array.from({ length: 4 }, (_, index) => {
             const seat = activeGame === 'blackjack' ? occupiedSeats[index] : undefined;
-            const isMine = Boolean(seat && accountAddress && seat.player.toLowerCase() === accountAddress.toLowerCase());
+            const isMine = Boolean(seat && sameSuiAddress(seat.player, accountAddress));
             return (
               <div className={`casino-live-room-seat ${seat ? 'is-occupied' : ''} ${isMine ? 'is-mine' : ''}`} key={index}>
                 <span className="casino-live-room-seat-avatar">{seat ? isMine ? 'YOU' : String(index + 1).padStart(2, '0') : '+'}</span>
@@ -795,8 +805,8 @@ function JasonBlackjackTableStage({
     const interval = window.setInterval(() => setNowValue(Date.now()), 1_000);
     return () => window.clearInterval(interval);
   }, []);
-  const normalizedAccount = accountAddress?.toLowerCase();
-  const mySeat = table?.seats.findIndex((seat) => seat.occupied && seat.player.toLowerCase() === normalizedAccount);
+  const normalizedAccount = normalizedSuiAddress(accountAddress);
+  const mySeat = table?.seats.findIndex((seat) => seat.occupied && sameSuiAddress(seat.player, normalizedAccount));
   // The up-card is public during play, but the complete dealer hand is only
   // authoritative once the shared table has entered its completed phase.
   const dealerRevealComplete = Boolean(table?.phase === 2 && table.dealerResolved);
@@ -804,7 +814,11 @@ function JasonBlackjackTableStage({
   const dealerTotal = dealerRevealComplete && table ? blackjackHandTotal(table.dealerCards) : undefined;
   const mySeatView = mySeat !== undefined && mySeat >= 0 ? table?.seats[mySeat] : undefined;
   const nowMs = BigInt(nowValue);
-  const lobbyExpired = Boolean(table?.phase === 0 && nowMs >= (table.lobbyDeadlineMs || 0n));
+  const occupiedSeats = table?.seats.filter((seat) => seat.occupied) || [];
+  const allOccupiedSeatsReady = occupiedSeats.length > 0 && occupiedSeats.every((seat) => seat.ready);
+  // Once every funded seat is ready, the table is waiting for the deal, not
+  // an abandoned lobby. Do not let the join deadline hide the deal action.
+  const lobbyExpired = Boolean(table?.phase === 0 && !allOccupiedSeatsReady && nowMs >= (table.lobbyDeadlineMs || 0n));
   const turnExpired = Boolean(table?.phase === 1 && table.turnSeat !== 255 && nowMs >= (table.turnDeadlineMs || 0n));
   const canAct = Boolean(
     table?.phase === 1
@@ -814,18 +828,17 @@ function JasonBlackjackTableStage({
       && table.turnSeat === mySeat
       && mySeatView?.status === 0,
   );
-  const occupiedSeats = table?.seats.filter((seat) => seat.occupied) || [];
   const stakeInputDisabled = isSubmitting || Boolean(table?.phase && table.phase !== 0);
   const canStart = Boolean(
     table
       && table.phase === 0
       && !lobbyExpired
-      && table.host.toLowerCase() === normalizedAccount
+      && sameSuiAddress(table.host, normalizedAccount)
       && occupiedSeats.length >= 1
-      && occupiedSeats.every((seat) => seat.ready),
+       && allOccupiedSeatsReady,
   );
   const hasJoined = Boolean(mySeatView?.occupied);
-  const isHost = Boolean(table && table.host.toLowerCase() === normalizedAccount);
+  const isHost = Boolean(table && sameSuiAddress(table.host, normalizedAccount));
   const hostHasJoined = Boolean(isHost && hasJoined);
   const phaseLabel = !table
     ? 'TABLE ID REQUIRED'
@@ -1041,8 +1054,8 @@ function JasonBlackjackTableStage({
               const selected = lobby.id.toLowerCase() === tableId.toLowerCase();
               const lobbyStakes = [...new Set(lobby.seats.filter((seat) => seat.occupied).map((seat) => seat.stake.toString()))];
               const lobbyStake = lobbyStakes.length === 1 ? formatTokenAmount(BigInt(lobbyStakes[0]), assetDecimals, 2) : lobbyStakes.length > 1 ? 'VARIES' : '—';
-              const isLobbyHost = lobby.host.toLowerCase() === normalizedAccount;
-               const lobbyHasJoined = lobby.seats.some((seat) => seat.occupied && seat.player.toLowerCase() === normalizedAccount);
+              const isLobbyHost = sameSuiAddress(lobby.host, normalizedAccount);
+               const lobbyHasJoined = lobby.seats.some((seat) => seat.occupied && sameSuiAddress(seat.player, normalizedAccount));
                const lobbyIsLive = lobby.phase === 1;
               const lobbyStatus = lobbyIsLive ? `ROUND ${lobby.round.toString()} IN PLAY` : 'OPEN FOR PLAYERS';
                return <div key={lobby.id} className={`casino-blackjack-lobby-card ${selected ? 'is-selected' : ''} ${lobbyIsLive ? 'is-live' : ''}`}>
@@ -1171,7 +1184,7 @@ function JasonBlackjackTableStage({
 
           {Array.from({ length: 6 }, (_, index) => {
             const seat = table?.seats[index];
-            const isMine = Boolean(seat?.occupied && seat.player.toLowerCase() === normalizedAccount);
+               const isMine = Boolean(seat?.occupied && sameSuiAddress(seat.player, normalizedAccount));
             const isActive = Boolean(seat?.occupied && seat.status === 0);
             const isTurn = Boolean(table?.phase === 1 && table.turnSeat === index);
             const turnComplete = Boolean(seat?.occupied && table?.phase === 1 && seat.status !== 0);
@@ -1611,6 +1624,7 @@ export default function JasonCasino() {
   const walletModalRef = useRef<HTMLElement | null>(null);
   const slotTimer = useRef<number | null>(null);
   const submittingRef = useRef(false);
+  const autoStartTableRef = useRef<string | null>(null);
 
   const assetIsJason = asset === 'jason';
   const jasonTableV2Enabled = assetIsJason && casinoConfig.jasonTableV2Enabled;
@@ -1832,9 +1846,11 @@ export default function JasonCasino() {
           const object = response.object as { type?: string; version?: unknown; json?: Record<string, unknown> | null };
           if (!object.type || !expectedStructType(casinoConfig, 'JasonBlackjackTableV2')(object.type)) return null;
           const table = parseJasonBlackjackTable(tableId, object.version === undefined ? 0n : parseTableUint(object.version, 'object_version'), object.json);
+           const occupiedSeats = table.seats.filter((seat) => seat.occupied);
+           const allOccupiedSeatsReady = occupiedSeats.length > 0 && occupiedSeats.every((seat) => seat.ready);
            const lobbyStillOpen = table.phase === 0
-             && table.lobbyDeadlineMs > BigInt(Date.now())
-             && table.seats.some((seat) => !seat.occupied);
+             && (table.lobbyDeadlineMs > BigInt(Date.now()) || allOccupiedSeatsReady)
+             && (table.seats.some((seat) => !seat.occupied) || allOccupiedSeatsReady);
            const roundStillPlaying = table.phase === 1;
            return lobbyStillOpen || roundStillPlaying ? table : null;
         } catch {
@@ -2022,7 +2038,7 @@ export default function JasonCasino() {
         if (!Number.isInteger(playerTotal) || !Number.isInteger(dealerTotal) || parsedStake === null || parsedPayout === null || parsedFee === null || ![0, 1, 2, 3, 4].includes(resultCode)) {
           throw new Error(`Transaction ${digest} returned a malformed Blackjack settlement.`);
         }
-        if (settlementPlayer.toLowerCase() !== account.address.toLowerCase()) {
+        if (!sameSuiAddress(settlementPlayer, account.address)) {
           throw new Error(`Transaction ${digest} returned a Blackjack settlement for a different player.`);
         }
         if (parsedStake !== blackjackSession.wager) {
@@ -2158,7 +2174,7 @@ export default function JasonCasino() {
     if (['hit', 'stand', 'forfeit'].includes(action) && jasonTable && seatIndex !== undefined) {
       const actionSeat = jasonTable.seats[seatIndex];
       const turnExpired = jasonTable.phase !== 1 || jasonTable.turnSeat !== seatIndex || BigInt(Date.now()) >= jasonTable.turnDeadlineMs;
-      if (!actionSeat?.occupied || actionSeat.player.toLowerCase() !== account.address.toLowerCase()) {
+      if (!actionSeat?.occupied || !sameSuiAddress(actionSeat.player, account.address)) {
         setNotice('This wallet does not own the selected seat. Your action was blocked.');
         return;
       }
@@ -2354,7 +2370,7 @@ export default function JasonCasino() {
          const settlementEvent = events.find((event) => {
            if (!event.eventType.endsWith('::JasonBlackjackTableV2SettledEvent')) return false;
            const data = eventJson(event);
-           return typeof data?.player === 'string' && data.player.toLowerCase() === account.address.toLowerCase();
+            return typeof data?.player === 'string' && sameSuiAddress(data.player, account.address);
          });
          if (settlementEvent) {
            const settlementData = eventJson(settlementEvent);
@@ -2451,6 +2467,27 @@ export default function JasonCasino() {
       setIsSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    const table = jasonTable;
+    if (
+      !account
+      || !table
+      || table.phase !== 0
+      || isSubmitting
+      || !sameSuiAddress(table.host, account.address)
+    ) {
+      return;
+    }
+    const occupiedSeats = table.seats.filter((seat) => seat.occupied);
+    if (occupiedSeats.length < 2 || !occupiedSeats.every((seat) => seat.ready)) return;
+
+    const autoStartKey = `${table.id}:${table.round.toString()}:${table.actionSeq.toString()}`;
+    if (autoStartTableRef.current === autoStartKey) return;
+    autoStartTableRef.current = autoStartKey;
+    setNotice('All funded seats are ready. Opening the shared deal approval.');
+    void submitJasonTableAction('start');
+  }, [account?.address, isSubmitting, jasonTable]);
 
   const submitRound = async () => {
     if (activeGame === 'poker') {
