@@ -21,6 +21,7 @@ import { Transaction, type TransactionArgument } from '@mysten/sui/transactions'
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { PokerTablePreview } from '@/components/PokerTable';
+import { LiveAvatar } from '@/components/LiveAvatar';
 import {
   expectedStructType,
   loadCasinoConfig,
@@ -585,6 +586,7 @@ function BlackjackStage({
           </div>
           <div className="casino-round-dealer">
             <div className="casino-round-dealer-heading">
+                <LiveAvatar accent="pink" role="dealer" active={table?.phase === 1} />
               <div>
                 <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
                 <strong>THE HOUSE</strong>
@@ -1210,9 +1212,12 @@ function JasonBlackjackTableStage({
             return (
                <div key={index} className={`casino-round-seat casino-round-seat-${index} ${isMine ? 'is-mine' : ''} ${isTurn ? 'is-turn' : ''} ${turnComplete ? 'is-turn-complete' : ''} ${resultMeta ? `is-result-${resultMeta.tone}` : ''} ${seat?.occupied ? '' : 'is-empty'}`}>
                 <div className="casino-round-seat-top flex items-start justify-between gap-2">
-                  <div>
-                    <span className="mono text-[8px] text-[#73878b]">SEAT {index + 1} / {seat?.occupied ? isMine ? 'YOUR WALLET' : 'PLAYER' : 'OPEN'}</span>
-                    <strong className="mt-1 block text-xs text-[#f7f8ff]">{seat?.occupied ? shortenAddress(seat.player) : 'Open seat'}</strong>
+                   <div className="casino-round-seat-identity">
+                     {seat?.occupied && <LiveAvatar accent={isMine ? 'blue' : index % 3 === 0 ? 'pink' : index % 3 === 1 ? 'gold' : 'white'} active={isTurn} />}
+                     <div>
+                       <span className="mono text-[8px] text-[#73878b]">SEAT {index + 1} / {seat?.occupied ? isMine ? 'YOUR WALLET' : 'PLAYER' : 'OPEN'}</span>
+                       <strong className="mt-1 block text-xs text-[#f7f8ff]">{seat?.occupied ? shortenAddress(seat.player) : 'Open seat'}</strong>
+                     </div>
                   </div>
                     <span className={`casino-round-seat-status mono text-[8px] ${resultMeta ? `casino-seat-status-${resultMeta.tone}` : ''}`}>
                       {seat?.occupied

@@ -1,4 +1,5 @@
 import './poker-table.css';
+import { LiveAvatar } from '@/components/LiveAvatar';
 
 type PokerSeat = {
   position: string;
@@ -73,7 +74,7 @@ export function PokerTablePreview() {
           <small>POKER ROOM</small>
         </div>
         <div className="poker-dealer-station">
-          <div className="poker-dealer-avatar">J</div>
+          <div className="poker-dealer-avatar"><LiveAvatar accent="pink" role="dealer" active /></div>
           <div>
             <span className="mono">DEALER / LIVE FEED</span>
             <strong>THE HOUSE</strong>
@@ -98,9 +99,12 @@ export function PokerTablePreview() {
         {pokerSeats.map((seat) => (
           <div className={`poker-seat poker-seat-${seat.position} ${seat.state === 'open' ? 'is-open' : ''}`} key={seat.label}>
             <div className="poker-seat-heading">
-              <div>
-                <span className="mono">{seat.label} / {seat.state === 'open' ? 'OPEN' : 'PLAYER'}</span>
-                <strong>{seat.player}</strong>
+              <div className="poker-seat-identity">
+                {seat.state === 'occupied' && <LiveAvatar accent={seat.accent} active={seat.position === 'top-left'} />}
+                <div>
+                  <span className="mono">{seat.label} / {seat.state === 'open' ? 'OPEN' : 'PLAYER'}</span>
+                  <strong>{seat.player}</strong>
+                </div>
               </div>
               <span className={`poker-seat-led poker-seat-led-${seat.accent}`} />
             </div>

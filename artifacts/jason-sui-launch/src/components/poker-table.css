@@ -197,16 +197,12 @@
 }
 .poker-dealer-avatar {
   display: grid;
-  width: 2.15rem;
-  height: 2.15rem;
+  width: 2.7rem;
+  height: 3rem;
   flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid #ff2dbd;
-  border-radius: 50%;
-  color: #ff2dbd;
-  font-family: 'Bebas Neue', Impact, sans-serif;
-  font-size: 1.3rem;
+  place-items: end center;
 }
+.poker-dealer-avatar .live-avatar { transform: scale(.9); transform-origin: center bottom; }
 .poker-dealer-station > div:nth-child(2) {
   display: grid;
   min-width: 0;
@@ -349,6 +345,19 @@
   gap: .5rem;
 }
 .poker-seat-heading > div { min-width: 0; }
+.poker-seat-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .42rem;
+}
+.poker-seat-identity > div:last-child { min-width: 0; }
+.poker-seat .live-avatar {
+  flex: 0 0 auto;
+  margin: -.25rem -.12rem -.18rem;
+  transform: scale(.72);
+  transform-origin: center bottom;
+}
 .poker-seat-heading .mono { color: #73878b; font-size: .42rem; letter-spacing: .1em; }
 .poker-seat-heading strong {
   display: block;
