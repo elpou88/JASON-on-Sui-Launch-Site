@@ -1396,7 +1396,7 @@ public entry fun transfer_jason_blackjack_table_v2_host(
     });
 }
 
-/// Start a V2 round after at least two joined players have explicitly marked
+/// Start a V2 round after at least one joined player has explicitly marked
 /// themselves ready. The first occupied seat receives the first turn.
 public entry fun start_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
@@ -1428,7 +1428,7 @@ public entry fun start_jason_blackjack_table_v2(
         };
         index = index + 1;
     };
-    assert!(occupied_count >= 2, E_TABLE_NOT_READY);
+    assert!(occupied_count >= 1, E_TABLE_NOT_READY);
     assert!(balance::value(&house.vault) >= required_liquidity, E_INSUFFICIENT_VAULT);
     let mut generator = random::new_generator(randomness, ctx);
     vector::push_back(&mut table.dealer_cards, blackjack_draw(&mut generator));

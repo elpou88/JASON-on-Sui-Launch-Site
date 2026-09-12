@@ -738,10 +738,12 @@ function JasonBlackjackTableStage({
   tableId,
   accountAddress,
   stake,
+  stakePresets,
   assetDecimals,
   assetLabel,
   isSubmitting,
   onTableIdChange,
+  onStakeChange,
   onCreateTable,
   onRefresh,
   onJoin,
@@ -763,10 +765,12 @@ function JasonBlackjackTableStage({
   tableId: string;
   accountAddress?: string;
   stake: string;
+  stakePresets: Array<{ value: string; label: string }>;
   assetDecimals: number;
   assetLabel: string;
   isSubmitting: boolean;
   onTableIdChange: (value: string) => void;
+  onStakeChange: (value: string) => void;
   onCreateTable: () => void;
   onRefresh: () => void;
   onJoin: () => void;
@@ -808,12 +812,13 @@ function JasonBlackjackTableStage({
       && mySeatView?.status === 0,
   );
   const occupiedSeats = table?.seats.filter((seat) => seat.occupied) || [];
+  const stakeInputDisabled = isSubmitting || Boolean(table?.phase && table.phase !== 0);
   const canStart = Boolean(
     table
       && table.phase === 0
       && !lobbyExpired
       && table.host.toLowerCase() === normalizedAccount
-      && occupiedSeats.length >= 2
+      && occupiedSeats.length >= 1
       && occupiedSeats.every((seat) => seat.ready),
   );
   const hasJoined = Boolean(mySeatView?.occupied);
@@ -832,7 +837,7 @@ function JasonBlackjackTableStage({
       ? turnExpired ? 'TIMEOUT AVAILABLE' : `${Math.max(0, Math.ceil(Number(table.turnDeadlineMs - nowMs) / 1000))}s ON TURN`
       : 'NO ACTIVE DEADLINE';
   const tableSettings = table?.phase === 0
-    ? '2–6 players · all occupied seats must ready · lobby expires on-chain'
+    ? '1–6 players · all occupied seats must ready · lobby expires on-chain'
     : table?.phase === 1
       ? 'strict turn order · 30s action deadline · anyone can timeout an expired turn'
       : 'round settled on-chain · host can open a fresh rematch lobby';
@@ -893,11 +898,51 @@ function JasonBlackjackTableStage({
             <small>{table?.phase === 1 && table.turnSeat !== 255 ? `SEAT ${table.turnSeat + 1} HAS PRIORITY` : table?.phase === 0 ? 'OPEN SEATS ACCEPTING WAGERS' : 'PAYOUTS CONFIRMED ON-CHAIN'}</small>
           </div>
         </div>
+        <div className="casino-blackjack-stake-dock">
+          <div className="casino-blackjack-stake-dock-copy">
+            <span className="mono">STAKE YOUR SEAT</span>
+            <strong>{table?.phase === 0 ? 'Choose an amount, then join.' : table?.phase === 1 ? 'Stake locked for this round.' : 'Set the next round stake.'}</strong>
+            <small>{table?.phase === 0 ? 'Your wager stays in the shared table until the lobby is cancelled or the round settles.' : 'The amount is verified in the on-chain table ledger.'}</small>
+          </div>
+          <label className="casino-blackjack-stake-input">
+            <span className="mono">AMOUNT / {assetLabel}</span>
+            <div>
+              <input
+                type="number"
+                min="0"
+                step="0.000001"
+                value={stake}
+                disabled={stakeInputDisabled}
+                onChange={(event) => onStakeChange(event.target.value)}
+                aria-label={`Blackjack stake amount in ${assetLabel}`}
+              />
+              <span className="mono">{assetLabel}</span>
+            </div>
+          </label>
+          <div className="casino-blackjack-stake-actions">
+            {stakePresets.slice(0, 3).map((preset) => (
+              <button
+                key={preset.value}
+                type="button"
+                className="casino-blackjack-stake-preset"
+                disabled={stakeInputDisabled}
+                onClick={() => onStakeChange(preset.value)}
+              >
+                {preset.label}
+              </button>
+            ))}
+            {!table && <button type="button" className="lime-button casino-blackjack-stake-cta" disabled={isSubmitting} onClick={onCreateTable}>Open table</button>}
+            {table?.phase === 0 && !lobbyExpired && !hasJoined && <button type="button" className="lime-button casino-blackjack-stake-cta" disabled={isSubmitting} onClick={onJoin}>Join with {stake}</button>}
+            {table?.phase === 0 && !lobbyExpired && hasJoined && <button type="button" className="lime-button casino-blackjack-stake-cta" disabled={isSubmitting} onClick={() => onReady(!mySeatView?.ready)}>{mySeatView?.ready ? 'Seat ready' : 'Ready seat'}</button>}
+            {table?.phase === 1 && <span className="casino-blackjack-stake-locked mono">FUNDED / LOCKED</span>}
+            {table?.phase === 2 && <button type="button" className="outline-button casino-blackjack-stake-cta" disabled={isSubmitting} onClick={onRematch}>New round</button>}
+          </div>
+        </div>
         <div id="jason-blackjack-lobby" className="casino-blackjack-lobby-setup mt-5">
           <div className="casino-blackjack-lobby-setup-heading">
             <div>
               <span className="mono text-[8px] text-[#67c7ff]">HOW TO GET A SEAT</span>
-              <h3>Open a table, then invite the crew.</h3>
+              <h3>Open a table, then play when you’re ready.</h3>
             </div>
             <span className="casino-blackjack-lobby-step mono">1 / 3</span>
           </div>
@@ -912,7 +957,7 @@ function JasonBlackjackTableStage({
             </div>
             <div className={`casino-blackjack-lobby-step-card ${table?.phase === 1 ? 'is-complete' : table?.phase === 0 && canStart ? 'is-active' : ''}`}>
               <span>03</span>
-              <div><strong>Ready, then deal</strong><small>All occupied seats ready up before the host deals.</small></div>
+              <div><strong>Ready, then deal</strong><small>One to six ready seats can start the round.</small></div>
             </div>
           </div>
           {table?.phase === 1 && <div className="casino-blackjack-round-banner" aria-live="polite">
@@ -2697,10 +2742,12 @@ export default function JasonCasino() {
       tableId={jasonTableId}
       accountAddress={account?.address}
       stake={stake}
+      stakePresets={stakePresets}
       assetDecimals={assetDecimals}
       assetLabel={assetLabel}
       isSubmitting={isSubmitting}
       onTableIdChange={setJasonTableId}
+      onStakeChange={(value) => { setStake(value); setWagerConfirmed(false); }}
       onCreateTable={() => void submitJasonTableAction('create')}
       onRefresh={() => void refreshJasonBlackjackTable()}
       onJoin={() => void submitJasonTableAction('join')}
@@ -2916,6 +2963,8 @@ export default function JasonCasino() {
               <aside className="casino-wager-aside border-l-0 border-white/10 lg:border-l lg:pl-8">
                <div className="casino-wager-header"><div><span className="mono text-[9px] text-[#67c7ff]">WAGER CONTROL / {activeOption.kicker}</span><h4 className="display mt-2 text-3xl text-[#f7f8ff]">SET YOUR STAKE</h4></div><span className="casino-wager-network mono">{assetLabel} / {casinoConfig.network || 'OFFLINE'}</span></div>
                <div className="casino-wager-state"><span className="casino-status-pill casino-status-pill-live"><i /> {wagerState}</span><span>{activeOption.risk}</span><span>2.5% fee</span></div>
+                {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled && <div className="casino-blackjack-wager-moved mt-7"><span className="mono">STAKE CONTROL MOVED</span><strong>Use the live table dock above.</strong><p>Choose your JASON amount beside the table, then join or ready your seat without leaving the game view.</p></div>}
+                {!(activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) && <>
                <label className="casino-wager-field mt-7 block"><span className="mono text-[9px] text-[#73878b]">Stake amount / {houseStatus ? 'live limits' : 'enter an amount'}</span><div className="casino-wager-input mt-2 flex items-center border border-white/15 bg-[#050817]"><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} className="w-full bg-transparent px-4 py-4 text-xl text-[#f7f8ff] outline-none" /><span className="mono pr-4 text-[9px] text-[#67c7ff]">{assetLabel}</span></div></label>
               <div className="mt-3 flex justify-between text-[9px] text-[#73878b]"><span>MIN {houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals) : '—'}</span><span>MAX {houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals) : '—'}</span></div>
                <div className="casino-stake-presets mt-4 grid grid-cols-4 gap-2">{stakePresets.map((preset) => <button key={preset.value} type="button" disabled={isSubmitting} onClick={() => { setStake(preset.value); setWagerConfirmed(false); }} className="border border-white/15 px-2 py-2 text-[9px] text-[#9eadaf] transition-colors hover:border-[#ff2dbd] hover:text-[#f7f8ff]">{preset.label}</button>)}</div>
@@ -2927,7 +2976,8 @@ export default function JasonCasino() {
                    ? <div className="casino-sign-button mt-7 border border-[#67c7ff]/35 bg-[#67c7ff]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em] text-[#67c7ff]">Use Hit / Stand on the table</div>
                     : activeGame === 'poker'
                       ? <div className="casino-sign-button mt-7 border border-[#ff806b]/40 bg-[#ff806b]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em] text-[#ff806b]">Poker preview / wallet rail locked</div>
-                   : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>}
+                    : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>}
+                </>}
                <p className={`casino-notice casino-notice-${wagerState.toLowerCase()} mt-4 min-h-[58px] text-xs leading-relaxed`} role="status">{notice}</p>
                {lastSettlement && <div className="border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-3" data-testid="status-casino-settlement">
                  <div className="flex items-center justify-between gap-3">
