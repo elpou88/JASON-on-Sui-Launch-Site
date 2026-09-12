@@ -4047,9 +4047,13 @@ mysten-dapp-kit-connect-modal {
 .casino-seat-placeholder {
   position: relative;
   overflow: hidden;
-  display: grid;
-  height: 2.85rem;
-  width: 2rem;
+  display: inline-flex;
+  height: 4.25rem;
+  width: min(100%, 7rem);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .18rem;
   place-items: center;
   border: 1px dashed rgba(103,199,255,.46);
   border-radius: .35rem;
@@ -4060,6 +4064,30 @@ mysten-dapp-kit-connect-modal {
   font-size: 1.15rem;
   box-shadow: inset 0 0 12px rgba(103,199,255,.05);
   transition: background-color .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.casino-seat-placeholder-mark {
+  position: relative;
+  z-index: 1;
+  font-size: 1.45rem;
+  line-height: .8;
+}
+.casino-seat-placeholder small {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+  font-family: 'Space Mono', monospace;
+  font-size: .42rem;
+  letter-spacing: .08em;
+}
+.casino-seat-placeholder.is-create {
+  border-color: rgba(255,45,189,.62);
+  background:
+    linear-gradient(145deg, rgba(255,45,189,.12), rgba(5,8,23,.28)),
+    rgba(255,45,189,.035);
+  color: #ffdf5d;
+}
+.casino-seat-placeholder.is-create::before {
+  background: linear-gradient(90deg, transparent, rgba(255,45,189,.24), transparent);
 }
 .casino-seat-placeholder::before {
   position: absolute;
@@ -4073,16 +4101,7 @@ mysten-dapp-kit-connect-modal {
   animation: casino-seat-scan 2.8s ease-in-out infinite;
 }
 .casino-seat-placeholder::after {
-  position: absolute;
-  right: .18rem;
-  bottom: .14rem;
-  left: .18rem;
-  color: rgba(103,199,255,.58);
-  content: 'JOIN';
-  font-family: 'Space Mono', monospace;
-  font-size: .27rem;
-  letter-spacing: .06em;
-  line-height: 1;
+  display: none;
 }
 .casino-seat-placeholder:hover {
   border-color: #ddff3f;
@@ -5786,11 +5805,12 @@ mysten-dapp-kit-connect-modal {
    not a collection of disconnected admin cards. */
 .casino-round-table {
   min-height: 735px;
-  border: 1px solid rgba(103,199,255,.38);
-  border-radius: 34px;
+  border: 2px solid rgba(184,151,75,.75);
+  border-radius: 42px;
   background:
-    radial-gradient(ellipse at 50% 42%, rgba(20,136,116,.3), transparent 57%),
-    linear-gradient(145deg, #081b31, #071422 58%, #090c24);
+    radial-gradient(ellipse at 50% 42%, rgba(24,145,101,.58), transparent 57%),
+    repeating-linear-gradient(116deg, rgba(255,255,255,.018) 0 2px, transparent 2px 8px),
+    linear-gradient(145deg, #0b3a32, #08281f 58%, #061917);
   box-shadow:
     inset 0 0 0 1px rgba(247,248,255,.06),
     inset 0 -100px 130px rgba(3,5,17,.7),
@@ -5805,12 +5825,12 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-round-table::before {
   inset: 2.2%;
-  border: 1px solid rgba(103,199,255,.32);
-  border-radius: 29px;
+  border: 1px solid rgba(255,223,93,.56);
+  border-radius: 35px;
   box-shadow:
-    inset 0 0 0 7px rgba(5,8,23,.24),
-    inset 0 0 45px rgba(103,199,255,.08),
-    0 0 30px rgba(255,45,189,.08);
+    inset 0 0 0 7px rgba(5,8,23,.2),
+    inset 0 0 45px rgba(255,223,93,.1),
+    0 0 30px rgba(255,223,93,.12);
 }
 .casino-round-table::after {
   z-index: 0;
@@ -9055,7 +9075,7 @@ mysten-dapp-kit-connect-modal {
   box-shadow: inset 0 0 18px rgba(255, 45, 189, .08);
 }
 .casino-game-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: .7rem;
   align-items: stretch;
 }
@@ -9066,9 +9086,6 @@ mysten-dapp-kit-connect-modal {
   padding: 1rem;
   box-shadow: inset 0 1px 0 rgba(247, 248, 255, .05);
   isolation: isolate;
-}
-.casino-game-button:first-child {
-  grid-column: span 2;
 }
 .casino-game-button::before {
   position: absolute;
@@ -9097,25 +9114,6 @@ mysten-dapp-kit-connect-modal {
   box-shadow:
     inset 0 3px 0 #ff2dbd,
     0 20px 48px rgba(255, 45, 189, .12);
-}
-.casino-game-art {
-  inset: 0;
-  opacity: .5;
-  transform: scale(1.01);
-  transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .45s ease;
-}
-.casino-game-art img {
-  filter: saturate(.88) contrast(1.05);
-}
-.casino-game-art-shade {
-  background:
-    linear-gradient(180deg, rgba(5, 8, 23, .05), rgba(5, 8, 23, .34) 42%, rgba(5, 8, 23, .98)),
-    linear-gradient(90deg, rgba(5, 8, 23, .3), transparent 45%, rgba(255, 45, 189, .06));
-}
-.casino-game-button:hover .casino-game-art,
-.casino-game-button-active .casino-game-art {
-  opacity: .72;
-  transform: scale(1.07);
 }
 .casino-game-card-top {
   display: flex;
@@ -9648,7 +9646,12 @@ mysten-dapp-kit-connect-modal {
   min-width: 0;
   min-height: 28rem;
   overflow: hidden;
-  background: #08152b;
+  background:
+    linear-gradient(rgba(103, 199, 255, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103, 199, 255, .045) 1px, transparent 1px),
+    radial-gradient(circle at 50% 38%, rgba(255, 45, 189, .12), transparent 34%),
+    linear-gradient(145deg, #0b1730, #060b18 72%);
+  background-size: 46px 46px, 46px 46px, auto, auto;
 }
 .casino-live-room-art,
 .casino-live-room-vignette,
@@ -9657,23 +9660,6 @@ mysten-dapp-kit-connect-modal {
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.casino-live-room-art {
-  object-fit: cover;
-  object-position: center;
-  opacity: .72;
-  filter: saturate(.82) contrast(1.1) brightness(.78);
-  transform: scale(1.02);
-  transition: transform .65s ease, filter .65s ease;
-}
-.casino-live-room:hover .casino-live-room-art {
-  filter: saturate(1) contrast(1.12) brightness(.88);
-  transform: scale(1.05);
-}
-.casino-live-room-vignette {
-  background:
-    linear-gradient(180deg, rgba(4, 7, 18, .9) 0%, rgba(4, 7, 18, .08) 30%, rgba(4, 7, 18, .1) 52%, rgba(4, 7, 18, .96) 100%),
-    linear-gradient(90deg, rgba(4, 7, 18, .82), transparent 45%, rgba(4, 7, 18, .45));
 }
 .casino-live-room-scanline {
   height: 1px;
