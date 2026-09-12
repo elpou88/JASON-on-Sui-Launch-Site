@@ -839,7 +839,7 @@ function JasonBlackjackTableStage({
   const tableSettings = table?.phase === 0
     ? '1–6 players · all occupied seats must ready · lobby expires on-chain'
     : table?.phase === 1
-      ? 'strict turn order · 30s action deadline · anyone can timeout an expired turn'
+      ? 'strict turn order · 60s action deadline · anyone can timeout an expired turn'
       : 'round settled on-chain · host can open a fresh rematch lobby';
   const deadlineSeconds = table?.phase === 0
     ? Math.max(0, Math.ceil(Number(table.lobbyDeadlineMs - nowMs) / 1000))
@@ -2174,7 +2174,31 @@ export default function JasonCasino() {
       tx.setSender(account.address);
       tx.setGasBudget(casinoGasBudgetMist);
       const client = dAppKit.getClient(network);
+      let transactionTable = jasonTable;
       let wager: TransactionArgument | undefined;
+
+      // Timeout is permissionless, so always use the latest on-chain action
+      // sequence. The 1-second countdown can be correct while the table
+      // state is already one action behind due to gRPC read lag.
+      if (action === 'timeout') {
+        const latestResponse = await client.getObject({ objectId: tableId, include: { json: true } });
+        const latestObject = latestResponse.object as { type?: string; version?: unknown; json?: Record<string, unknown> | null };
+        if (!latestObject.type || !expectedStructType(casinoConfig, 'JasonBlackjackTableV2')(latestObject.type)) {
+          throw new Error('The live Blackjack table type is invalid. Refresh the table and try again.');
+        }
+        transactionTable = parseJasonBlackjackTable(
+          tableId,
+          latestObject.version === undefined ? 0n : parseTableUint(latestObject.version, 'object_version'),
+          latestObject.json,
+        );
+        setJasonTable(transactionTable);
+        if (transactionTable.phase !== 1 || transactionTable.turnSeat === 255) {
+          throw new Error('That Blackjack turn has already moved on. Refresh the table.');
+        }
+        if (BigInt(Date.now()) < transactionTable.turnDeadlineMs) {
+          throw new Error('The active turn has not expired yet. Wait until the 60-second deadline passes.');
+        }
+      }
 
       if (action === 'join') {
         const requestedStake = parseTokenAmount(stake, 6);
@@ -2222,14 +2246,14 @@ export default function JasonCasino() {
         if (ready === undefined) throw new Error('Choose whether your seat is ready.');
         tableArgs = [tx.object(tableId), tx.pure.bool(ready)];
       } else if (action === 'timeout') {
-        if (!jasonTable) throw new Error('The table state is stale. Refresh before timing out the turn.');
+        if (!transactionTable) throw new Error('The table state is stale. Refresh before timing out the turn.');
         tableArgs = [
           tx.object(tableId),
           tx.object(casinoConfig.jasonHouseId),
           tx.object(casinoConfig.revenueConfigId),
           tx.object('0x8'),
           tx.object('0x6'),
-          tx.pure.u64(jasonTable.actionSeq),
+          tx.pure.u64(transactionTable.actionSeq),
         ];
       } else if (action === 'hit' || action === 'stand' || action === 'forfeit') {
         if (!jasonTable || seatIndex === undefined) throw new Error('The table state is stale. Refresh before acting.');
@@ -2399,7 +2423,15 @@ export default function JasonCasino() {
         await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
       }
     } catch (error) {
-      setNotice(formatError(error));
+      const message = formatError(error);
+      const occupiedSeats = jasonTable?.seats.filter((seat) => seat.occupied) || [];
+      const singleReadySeat = action === 'start'
+        && jasonTable?.phase === 0
+        && occupiedSeats.length === 1
+        && occupiedSeats.every((seat) => seat.ready);
+      setNotice(singleReadySeat && message.includes('abort code: 11')
+        ? 'The connected mainnet package still rejects a one-seat deal. The Move source is ready, but the published package must be upgraded before solo Blackjack can start.'
+        : message);
       if (action !== 'create' && tableId) void refreshJasonBlackjackTable(tableId);
     } finally {
       submittingRef.current = false;

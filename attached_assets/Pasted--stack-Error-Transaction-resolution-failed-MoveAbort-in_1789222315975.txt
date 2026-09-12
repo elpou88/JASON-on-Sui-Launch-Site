@@ -1,0 +1,29 @@
+{
+stack: "Error: Transaction resolution failed: MoveAbort in 1st command, abort code: 11, in '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4::casino::start_jason_blackjack_table_v2' (instruction 212)
+    at chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/client-Dv7edji9.js:1:153356
+    at async chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/Transaction-Cqcdaqq3.js:1:27362
+    at async #g (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/Transaction-Cqcdaqq3.js:1:27639)
+    at async #m (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/Transaction-Cqcdaqq3.js:1:27210)
+    at async t.build (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/Transaction-Cqcdaqq3.js:1:26930)
+    at async rt (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-DvF32OaY.js:1:10371)
+    at async ct (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-DvF32OaY.js:1:11035)
+    at async mt (chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/utils-DvF32OaY.js:1:13053)
+    at async chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/ConfirmTransactionSui-1aT75lAF.js:2:4376
+    at async chrome-extension://fiikommddbeccaoicoejoniammnalkfa/chunks/ConfirmTransactionSui-1aT75lAF.js:2:4323",
+message: "Transaction resolution failed: MoveAbort in 1st command, abort code: 11, in '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4::casino::start_jason_blackjack_table_v2' (instruction 212)",
+executionError: {
+$kind: "MoveAbort",
+message: "MoveAbort in 1st command, abort code: 11, in '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4::casino::start_jason_blackjack_table_v2' (instruction 212)",
+command: 0,
+MoveAbort: {
+abortCode: "11",
+location: {
+package: "0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4",
+module: "casino",
+function: 31,
+instruction: 212,
+functionName: "start_jason_blackjack_table_v2"
+      }
+    }
+  }
+}
