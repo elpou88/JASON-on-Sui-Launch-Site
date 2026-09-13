@@ -21,15 +21,21 @@ function errorMessage(value: unknown, fallback: string) {
   return typeof value === 'string' ? value : fallback;
 }
 
-const DEFAULT_CHARACTER_URL = 'https://threejs.org/examples/models/gltf/Xbot.glb';
+const DEFAULT_CHARACTER_URL = 'https://raw.githubusercontent.com/TreyAirman7/ThreeJS_Models/main/female_human_1_with_walk_animation.glb';
+const CHARACTER_ASSETS = [
+  `${import.meta.env.BASE_URL}characters/female-walk.glb`,
+  `${import.meta.env.BASE_URL}characters/female-jog.glb`,
+  `${import.meta.env.BASE_URL}characters/male-two.glb`,
+  `${import.meta.env.BASE_URL}characters/male-three.glb`,
+] as const;
 const DEFAULT_MODEL_VERSION = 'v3.1-20260211';
 const TERMINAL_STATUSES = new Set(['succeeded', 'failed', 'canceled', 'cancelled']);
 
 const characterSpots = [
-  { id: 'aqua', position: [-2.75, 0.16, 0] as [number, number, number], rotation: [0, 0.24, 0] as [number, number, number], scale: 0.58, motionPhase: 0 },
-  { id: 'nova', position: [-1.18, 0.34, -0.3] as [number, number, number], rotation: [0, 0.1, 0] as [number, number, number], scale: 0.52, motionPhase: 1.3 },
-  { id: 'cipher', position: [1.18, 0.34, -0.3] as [number, number, number], rotation: [0, -0.1, 0] as [number, number, number], scale: 0.52, motionPhase: 2.6 },
-  { id: 'ace', position: [2.75, 0.16, 0] as [number, number, number], rotation: [0, -0.24, 0] as [number, number, number], scale: 0.58, motionPhase: 3.9 },
+  { id: 'aqua', url: CHARACTER_ASSETS[0], position: [-2.75, 0.16, 0] as [number, number, number], rotation: [0, 0.24, 0] as [number, number, number], scale: 0.58, motionPhase: 0 },
+  { id: 'nova', url: CHARACTER_ASSETS[1], position: [-1.18, 0.34, -0.3] as [number, number, number], rotation: [0, 0.1, 0] as [number, number, number], scale: 0.52, motionPhase: 1.3 },
+  { id: 'cipher', url: CHARACTER_ASSETS[2], position: [1.18, 0.34, -0.3] as [number, number, number], rotation: [0, -0.1, 0] as [number, number, number], scale: 0.52, motionPhase: 2.6 },
+  { id: 'ace', url: CHARACTER_ASSETS[3], position: [2.75, 0.16, 0] as [number, number, number], rotation: [0, -0.24, 0] as [number, number, number], scale: 0.58, motionPhase: 3.9 },
 ];
 
 function findOutputUrl(value: unknown): string | null {
@@ -55,9 +61,9 @@ function actionForName(name: string, requested: CharacterAction) {
   const normalized = name.toLowerCase();
   const matchers: Record<CharacterAction, RegExp[]> = {
     idle: [/idle/, /stand/],
-    deal: [/deal/, /reach/, /wave/, /walk/, /run/],
-    look: [/look/, /turn/, /inspect/, /walk/, /idle/],
-    celebrate: [/celebr/, /dance/, /jump/, /victory/, /run/, /walk/],
+    deal: [/deal/, /reach/, /wave/],
+    look: [/look/, /turn/, /inspect/, /idle/],
+    celebrate: [/celebr/, /dance/, /jump/, /victory/],
   };
   return matchers[requested].find((matcher) => matcher.test(normalized)) ? name : null;
 }
@@ -81,11 +87,18 @@ function RiggedCharacter({
   const { scene, animations } = useGLTF(url);
   const { actions, names } = useAnimations(animations, group);
   const clonedScene = useMemo(() => SkeletonUtils.clone(scene), [scene]);
+  const gestureBones = useMemo(() => {
+    const bones: Array<{ bone: THREE.Bone; rest: THREE.Euler }> = [];
+    clonedScene.traverse((object) => {
+      if (object.type !== 'Bone' || !/(hand|forearm|arm|wrist|shoulder)/i.test(object.name)) return;
+      bones.push({ bone: object as THREE.Bone, rest: object.rotation.clone() });
+    });
+    return bones.slice(0, 8);
+  }, [clonedScene]);
   const selectedName = names
     .map((name) => actionForName(name, action))
     .find(Boolean)
-    || names.find((name) => /idle/i.test(name))
-    || names[0];
+    || names.find((name) => /(idle|stand|deal|reach|look|turn|inspect|celebr|dance|jump|victory)/i.test(name));
 
   useEffect(() => {
     const selected = selectedName ? actions[selectedName] : undefined;
@@ -103,6 +116,14 @@ function RiggedCharacter({
     const time = clock.getElapsedTime() * 1.15 + motionPhase;
     group.current.position.y = position[1] + Math.sin(time) * 0.035;
     group.current.rotation.y = rotation[1] + Math.sin(time * 0.72) * 0.055;
+
+    const isAction = action !== 'idle';
+    const gestureAmount = isAction ? 0.18 : 0.065;
+    gestureBones.forEach(({ bone, rest }, index) => {
+      bone.rotation.copy(rest);
+      bone.rotation.z += Math.sin(time * 1.25 + index * 0.7) * gestureAmount * (index % 2 ? 0.7 : 1);
+      bone.rotation.x += Math.cos(time * 0.9 + motionPhase + index) * gestureAmount * 0.35;
+    });
   });
 
   return (
@@ -124,7 +145,7 @@ function RigStage({ url, action }: { url: string; action: CharacterAction }) {
       <directionalLight position={[4, 2, -1]} intensity={2.3} color="#ff2dbd" />
       <spotLight position={[0, 5, 3]} angle={0.55} penumbra={0.8} intensity={4} color="#ffdf5d" />
       {characterSpots.map((spot) => (
-        <RiggedCharacter key={spot.id} url={url} action={action} {...spot} />
+        <RiggedCharacter key={spot.id} action={action} {...spot} url={spot.url || url} />
       ))}
     </>
   );
@@ -146,7 +167,7 @@ export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
   const [modelVersion, setModelVersion] = useState(DEFAULT_MODEL_VERSION);
   const [prompt, setPrompt] = useState('realistic stylish casino poker player, full body, neutral stance, clean silhouette, game-ready character');
   const [imageUrl, setImageUrl] = useState('');
-  const [status, setStatus] = useState('FREE PUBLIC HUMANOID RIG · NO CREDITS');
+  const [status, setStatus] = useState('4 FREE HUMAN 3D RIGS · POKER MOTION');
   const [isGenerating, setIsGenerating] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
 
@@ -232,7 +253,7 @@ export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
             <button type="button" className="poker-rig-dock-close" onClick={() => setDockOpen(false)} aria-label="Close asset pipeline">×</button>
           </div>
           <p className="poker-rig-free-copy">
-            PUBLIC HUMANOID GLB ACTIVE. PAID AI GENERATION IS DISABLED, SO THIS TABLE WILL NOT SPEND CREDITS.
+             FOUR DIFFERENT HUMAN GLBS ARE ACTIVE, ONE PER SEAT. PAID AI GENERATION IS DISABLED, SO THIS TABLE WILL NOT SPEND CREDITS.
           </p>
         </div>
       ) : (
@@ -246,3 +267,4 @@ export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
 }
 
 useGLTF.preload(DEFAULT_CHARACTER_URL);
+CHARACTER_ASSETS.forEach((url) => useGLTF.preload(url));

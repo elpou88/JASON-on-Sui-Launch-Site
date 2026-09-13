@@ -172,24 +172,11 @@
   content: '';
   pointer-events: none;
 }
-.poker-table-art,
 .poker-table-vignette {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.poker-table-art {
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center center;
-  opacity: .98;
-  filter: saturate(.95) contrast(1.12) brightness(.82);
-  mix-blend-mode: normal;
-}
-.poker-arena-camera-dealer .poker-table-art { object-position: center 45%; }
-.poker-arena-camera-hero .poker-table-art { object-position: center 56%; }
 .poker-table-vignette {
   z-index: 1;
   background:

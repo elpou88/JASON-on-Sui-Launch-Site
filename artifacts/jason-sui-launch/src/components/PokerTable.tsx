@@ -46,7 +46,7 @@ export function PokerTablePreview() {
   const actionLabel = heroAction === 'folded' ? 'FOLDED / WATCHING' : heroAction === 'ready' ? 'YOUR ACTION' : `${heroAction.toUpperCase()} / SIMULATION`;
 
   return (
-    <section className={`poker-arena poker-arena-camera-${camera} ${sceneIsActive ? 'poker-arena-action-live' : ''}`} aria-label="Poker arena preview">
+    <section id="poker-table-preview" className={`poker-arena poker-arena-camera-${camera} ${sceneIsActive ? 'poker-arena-action-live' : ''}`} aria-label="Poker arena preview">
       <div className="poker-arena-topline">
         <div className="poker-camera-badge"><i /> LIVE TABLE / CAM 09 <span className="poker-camera-telemetry">60 FPS · HDR</span></div>
         <span className="poker-camera-title">JASON NO-LIMIT HOLD'EM <b>•</b> ARENA ROOM</span>
@@ -69,15 +69,8 @@ export function PokerTablePreview() {
         <strong>NO LIMIT · 6 SEATS · 09</strong>
       </div>
       <div className="poker-table">
-        <img
-          className="poker-table-art"
-           src={`${import.meta.env.BASE_URL}jason-poker-arena.png`}
-          alt=""
-          aria-hidden="true"
-          draggable="false"
-        />
         <div className="poker-table-vignette" aria-hidden="true" />
-         <PokerCharacterLayer action={characterAction} />
+        <PokerCharacterLayer action={characterAction} />
         <div className="poker-felt-print poker-felt-print-left">NO LIMIT HOLD'EM</div>
         <div className="poker-felt-print poker-felt-print-right">READ THE BLUFF · VERIFY THE HAND</div>
         <div className="poker-table-mark" aria-hidden="true">
