@@ -16,9 +16,9 @@ const communityCards = [
 ];
 
 const modelPlayerSeats = [
-  { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', position: 'top-left', character: 'jason', cards: [{ rank: 'Q', suit: '♠', color: 'black' }, { rank: '10', suit: '♠', color: 'black' }] },
-  { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', position: 'top-right', character: 'lucia', cards: [{ rank: 'A', suit: '♥', color: 'red' }, { rank: '8', suit: '♣', color: 'black' }] },
-  { name: 'SKIRT', seat: 'SEAT 02', stack: '16.8K', position: 'left', character: 'skirt', cards: [{ rank: 'J', suit: '♦', color: 'red' }, { rank: '6', suit: '♣', color: 'black' }] },
+  { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', position: 'top-left', character: 'jason' },
+  { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', position: 'top-right', character: 'lucia' },
+  { name: 'SKIRT', seat: 'SEAT 02', stack: '16.8K', position: 'left', character: 'skirt' },
 ] as const;
 
 function PokerCard({ rank, suit, color, small = false }: { rank: string; suit: string; color: string; small?: boolean }) {
@@ -58,26 +58,6 @@ function PokerTableSurface() {
     <Suspense fallback={<PokerTableFallback loading={true} />}>
       <PokerTableCanvas3D />
     </Suspense>
-  );
-}
-
-function PlayerSideCard({ seat }: { seat: (typeof modelPlayerSeats)[number] }) {
-  return (
-    <div className="poker-side-player-card" aria-label={`${seat.name} ${seat.seat} player information`}>
-      <div className="poker-player-station-heading">
-        <span><i />{seat.seat}</span>
-        <strong>{seat.name}</strong>
-      </div>
-      <div className="poker-player-station-body">
-        <div className="poker-player-station-cards">
-          {seat.cards.map((card) => <PokerCard key={`${seat.name}-${card.rank}-${card.suit}`} {...card} small />)}
-        </div>
-        <div className="poker-player-station-stack">
-          <span>STACK / {seat.name}</span>
-          <strong>{seat.stack}</strong>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -149,17 +129,11 @@ export function PokerTablePreview() {
                   facing={seat.character === 'jason' ? 'right' : seat.character === 'lucia' ? 'left' : 'right'}
                 />
              </div>
-             <PlayerSideCard seat={seat} />
            </div>
          ))}
         <div className="poker-table-vignette" aria-hidden="true" />
         <div className="poker-felt-print poker-felt-print-left">NO LIMIT HOLD'EM</div>
         <div className="poker-felt-print poker-felt-print-right">READ THE BLUFF · VERIFY THE HAND</div>
-        <div className="poker-table-mark" aria-hidden="true">
-          <span>SUI</span>
-          <strong>POKER ARENA</strong>
-          <small>NO LIMIT HOLD'EM</small>
-        </div>
         <div className="poker-community" aria-label="Preview community cards">
           <div className="poker-community-label mono">COMMUNITY / PREVIEW BOARD</div>
           <div className="poker-community-cards">
@@ -180,11 +154,6 @@ export function PokerTablePreview() {
           <div className="poker-hero-action-top">
             <span className="mono"><Eye size={12} /> SEAT 03 / THE VAULT</span>
             <strong>{actionLabel}</strong>
-          </div>
-          <div className="poker-hero-action-cards">
-            <PokerCard rank="Q" suit="♠" color="black" small />
-            <PokerCard rank="10" suit="♠" color="black" small />
-            <span className="poker-hero-action-hint">TABLE SIMULATION · NO FUNDS MOVED</span>
           </div>
           <div className="poker-hero-action-buttons">
             <button type="button" className="poker-action-fold" onClick={(event) => { event.stopPropagation(); handleHeroAction('folded'); }}>FOLD</button>

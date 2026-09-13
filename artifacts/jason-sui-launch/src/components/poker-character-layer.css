@@ -40,6 +40,11 @@
   overflow: hidden;
   pointer-events: none;
 }
+.poker-character-loading-blank {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .poker-3d-static-fallback img {
   display: block;
   width: auto;

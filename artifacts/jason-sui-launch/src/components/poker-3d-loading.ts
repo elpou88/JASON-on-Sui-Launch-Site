@@ -19,24 +19,9 @@ export function useWebGLAvailable() {
 export function useDeferred3D() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    let timer: number | undefined;
-    let idleHandle: number | undefined;
-    const start3D = () => setReady(true);
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
+    const frame = window.requestAnimationFrame(() => setReady(true));
 
-    if (typeof idleWindow.requestIdleCallback === 'function') {
-      idleHandle = idleWindow.requestIdleCallback(start3D, { timeout: 1600 });
-    } else {
-      timer = window.setTimeout(start3D, 1600);
-    }
-
-    return () => {
-      if (timer !== undefined) window.clearTimeout(timer);
-      if (idleHandle !== undefined) idleWindow.cancelIdleCallback?.(idleHandle);
-    };
+    return () => window.cancelAnimationFrame(frame);
   }, []);
   return ready;
 }

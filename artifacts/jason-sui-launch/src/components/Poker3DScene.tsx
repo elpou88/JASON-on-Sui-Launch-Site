@@ -64,7 +64,7 @@ function FbxCharacterModel({ action, facing }: { action: CharacterAction; facing
   const fit = useMemo(() => fitCharacter(source, 2.62), [source]);
   const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
   const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
-  const facingRotation = facing === 'right' ? Math.PI / 8 : facing === 'left' ? -Math.PI / 8 : 0;
+  const facingRotation = facing === 'right' ? Math.PI / 2 : facing === 'left' ? -Math.PI / 2 : 0;
 
   return (
     <group position={[0, actionOffset, 0]} rotation={[0, actionTilt, 0]}>
@@ -96,7 +96,7 @@ function CharacterFallback({ label }: { label: string }) {
 export function PokerCharacterCanvas({ character, action, facing = 'center' }: { character: CharacterId; action: CharacterAction; facing?: CharacterFacing }) {
   const webglAvailable = useWebGLAvailable();
   const deferred3DReady = useDeferred3D();
-  if (!deferred3DReady || !webglAvailable) {
+  if (!webglAvailable) {
     return (
       <div className={`poker-3d-static-fallback poker-3d-static-fallback-${character}`} aria-label={`${character} 3D preview fallback`}>
         <img
@@ -107,6 +107,9 @@ export function PokerCharacterCanvas({ character, action, facing = 'center' }: {
         <span>{deferred3DReady ? 'LOCAL MODEL / WEBGL OFF' : 'LOCAL MODEL / 3D LOADING'}</span>
       </div>
     );
+  }
+  if (!deferred3DReady) {
+    return <div className="poker-character-loading-blank" aria-hidden="true" />;
   }
   return (
     <Canvas

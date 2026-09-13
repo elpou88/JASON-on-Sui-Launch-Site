@@ -17,6 +17,10 @@ type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
 type PokerCharacter = keyof typeof characterAssets;
 
 function CharacterReferenceFallback({ character, loading }: { character: CharacterId; loading: boolean }) {
+  if (loading) {
+    return <div className="poker-character-loading-blank" aria-hidden="true" />;
+  }
+
   return (
     <div className={`poker-3d-static-fallback poker-3d-static-fallback-${character}`} aria-label={`${character} reference preview`}>
       <img
