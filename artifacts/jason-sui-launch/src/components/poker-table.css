@@ -392,8 +392,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background:
-    #07141d;
+  background: transparent;
 }
 .poker-table-static-fallback img {
   position: absolute;
