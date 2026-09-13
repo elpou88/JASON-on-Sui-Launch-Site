@@ -198,7 +198,7 @@ export function PokerTableCanvas() {
       shadows
       events={disabledCanvasEvents}
     >
-      <CameraAim target={[0, 0.8, 0]} />
+      <CameraAim target={[0, 0.2, 0]} />
       <color attach="background" args={['#07141d']} />
       <ambientLight intensity={1.55} color="#d6f4ff" />
       <hemisphereLight intensity={1.7} color="#8ed9ff" groundColor="#06101b" />
