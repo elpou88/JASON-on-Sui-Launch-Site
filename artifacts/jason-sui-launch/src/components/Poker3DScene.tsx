@@ -14,6 +14,16 @@ export type CharacterId = 'jason' | 'lucia' | 'skirt';
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
 export type CharacterFacing = 'left' | 'right' | 'center';
 
+useGLTF.preload(assetUrl('jason/jason.glb'));
+useGLTF.preload(assetUrl('cyber/cyberleek.glb'));
+useLoader.preload(FBXLoader, assetUrl('lucia/GirlintheSkirt.fbx'));
+useLoader.preload(OBJLoader, assetUrl('table/poker-table.obj'));
+useLoader.preload(TextureLoader, [
+  assetUrl('table/table-basecolor.png'),
+  assetUrl('table/table-normal.png'),
+  assetUrl('table/table-roughness.png'),
+]);
+
 const disabledCanvasEvents = (_store: RootStore): EventManager<HTMLElement> => ({
   priority: 1,
   enabled: false,
@@ -95,7 +105,6 @@ function CharacterFallback({ label }: { label: string }) {
 
 export function PokerCharacterCanvas({ character, action, facing = 'center' }: { character: CharacterId; action: CharacterAction; facing?: CharacterFacing }) {
   const webglAvailable = useWebGLAvailable();
-  const deferred3DReady = useDeferred3D();
   if (!webglAvailable) {
     return (
       <div className={`poker-3d-static-fallback poker-3d-static-fallback-${character}`} aria-label={`${character} 3D preview fallback`}>
@@ -104,12 +113,9 @@ export function PokerCharacterCanvas({ character, action, facing = 'center' }: {
           alt=""
           draggable="false"
         />
-        <span>{deferred3DReady ? 'LOCAL MODEL / WEBGL OFF' : 'LOCAL MODEL / 3D LOADING'}</span>
+        <span>LOCAL MODEL / WEBGL OFF</span>
       </div>
     );
-  }
-  if (!deferred3DReady) {
-    return <div className="poker-character-loading-blank" aria-hidden="true" />;
   }
   return (
     <Canvas
@@ -174,12 +180,11 @@ function TableModel() {
 
 export function PokerTableCanvas() {
   const webglAvailable = useWebGLAvailable();
-  const deferred3DReady = useDeferred3D();
-  if (!deferred3DReady || !webglAvailable) {
+  if (!webglAvailable) {
     return (
       <div className="poker-table-static-fallback" aria-label="Poker table preview fallback">
         <img src={`${baseUrl}poker-table-fallback.png`} alt="" draggable="false" />
-         <span>{deferred3DReady ? '3D TABLE / WEBGL REQUIRED' : 'TABLE ART / 3D LOADING'}</span>
+        <span>3D TABLE / WEBGL REQUIRED</span>
       </div>
     );
   }
