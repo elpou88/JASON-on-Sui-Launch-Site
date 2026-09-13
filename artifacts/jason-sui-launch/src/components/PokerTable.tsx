@@ -16,9 +16,9 @@ const communityCards = [
 ];
 
 const modelPlayerSeats = [
-  { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', position: 'left', character: 'jason', cards: [{ rank: 'Q', suit: '♠', color: 'black' }, { rank: '10', suit: '♠', color: 'black' }] },
-  { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', position: 'right', character: 'lucia', cards: [{ rank: 'A', suit: '♥', color: 'red' }, { rank: '8', suit: '♣', color: 'black' }] },
-  { name: 'SKIRT', seat: 'SEAT 02', stack: '16.8K', position: 'top-left', character: 'skirt', cards: [{ rank: 'J', suit: '♦', color: 'red' }, { rank: '6', suit: '♣', color: 'black' }] },
+  { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', position: 'top-left', character: 'jason', cards: [{ rank: 'Q', suit: '♠', color: 'black' }, { rank: '10', suit: '♠', color: 'black' }] },
+  { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', position: 'top-right', character: 'lucia', cards: [{ rank: 'A', suit: '♥', color: 'red' }, { rank: '8', suit: '♣', color: 'black' }] },
+  { name: 'SKIRT', seat: 'SEAT 02', stack: '16.8K', position: 'left', character: 'skirt', cards: [{ rank: 'J', suit: '♦', color: 'red' }, { rank: '6', suit: '♣', color: 'black' }] },
 ] as const;
 
 function PokerCard({ rank, suit, color, small = false }: { rank: string; suit: string; color: string; small?: boolean }) {
@@ -146,7 +146,7 @@ export function PokerTablePreview() {
                 <UnrealPixelStreamingStage
                   action={characterAction}
                   character={seat.character}
-                  facing={seat.character === 'jason' ? 'right' : seat.character === 'lucia' ? 'left' : 'center'}
+                  facing={seat.character === 'skirt' ? 'right' : 'center'}
                 />
              </div>
              <PlayerSideCard seat={seat} />
