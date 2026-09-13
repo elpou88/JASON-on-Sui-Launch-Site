@@ -1,4 +1,4 @@
-import { Canvas, useLoader } from '@react-three/fiber';
+import { Canvas, useLoader, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Html, useGLTF } from '@react-three/drei';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { Box3, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three';
@@ -9,6 +9,15 @@ const assetUrl = (path: string) => `${baseUrl}poker-assets/${path}`;
 
 type CharacterId = 'jason' | 'lucia';
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
+
+function CameraAim({ target }: { target: [number, number, number] }) {
+  const { camera } = useThree();
+  useEffect(() => {
+    camera.lookAt(...target);
+    camera.updateProjectionMatrix();
+  }, [camera, target]);
+  return null;
+}
 
 function supportsWebGL() {
   if (typeof document === 'undefined') return false;
@@ -41,7 +50,7 @@ function CharacterModel({ character, action }: { character: CharacterId; action:
   const jason = useGLTF(assetUrl('jason/jason.glb'));
   const lucia = useGLTF(assetUrl('cyber/cyberleek.glb'));
   const source = character === 'jason' ? jason.scene : lucia.scene;
-  const fit = useMemo(() => fitCharacter(source, character === 'jason' ? 3.75 : 3.55), [source, character]);
+  const fit = useMemo(() => fitCharacter(source, character === 'jason' ? 2.7 : 2.55), [source, character]);
   const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
   const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
 
@@ -83,10 +92,11 @@ export function PokerCharacterCanvas({ character, action }: { character: Charact
   return (
     <Canvas
       className="poker-character-canvas"
-      camera={{ position: [0, 1.55, 5.1], fov: 30 }}
+      camera={{ position: [0, 0.28, 5.9], fov: 34 }}
       dpr={[1, 1.5]}
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
     >
+      <CameraAim target={[0, -0.25, 0]} />
       <ambientLight intensity={1.6} color="#cfe8ff" />
       <hemisphereLight intensity={1.35} color="#d6f4ff" groundColor="#06111f" />
       <spotLight position={[-2.8, 5, 3]} intensity={26} angle={0.52} penumbra={0.8} color="#91d9ff" castShadow />
@@ -132,7 +142,7 @@ function TableModel() {
   const center = bounds.getCenter(new Vector3());
 
   return (
-    <group scale={scale} position={[-center.x * scale, -bounds.min.y * scale - 0.34, -center.z * scale]} rotation={[0, Math.PI / 2, 0]}>
+    <group scale={scale} position={[-center.x * scale, -bounds.min.y * scale, -center.z * scale]} rotation={[0, Math.PI / 2, 0]}>
       <primitive object={table} />
     </group>
   );
@@ -143,19 +153,20 @@ export function PokerTableCanvas() {
   if (!webglAvailable) {
     return (
       <div className="poker-table-static-fallback" aria-label="Poker table preview fallback">
-        <img src={`${baseUrl}poker-table-clean.png`} alt="" draggable="false" />
-        <span>LOCAL TABLE / WEBGL OFF</span>
+        <img src={`${baseUrl}poker-table-fallback.png`} alt="" draggable="false" />
+        <span>3D TABLE / WEBGL REQUIRED</span>
       </div>
     );
   }
   return (
     <Canvas
       className="poker-table-canvas"
-      camera={{ position: [0, 5.8, 6.6], fov: 38 }}
+      camera={{ position: [0, 7.8, 6.4], fov: 40 }}
       dpr={[1, 1.5]}
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
       shadows
     >
+      <CameraAim target={[0, 0.8, 0]} />
       <color attach="background" args={['#07141d']} />
       <ambientLight intensity={1.55} color="#d6f4ff" />
       <hemisphereLight intensity={1.7} color="#8ed9ff" groundColor="#06101b" />

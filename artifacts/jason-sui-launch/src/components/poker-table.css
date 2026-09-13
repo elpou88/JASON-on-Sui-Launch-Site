@@ -143,7 +143,8 @@
   position: relative;
   inset: auto;
   width: 100%;
-  height: 100%;
+  height: 78%;
+  align-self: end;
   min-height: 0;
   overflow: visible;
   background: transparent;
@@ -196,48 +197,27 @@
   width: 100%;
   height: clamp(600px, 44vw, 720px);
   min-height: 600px;
-  overflow: hidden;
+  overflow: visible;
   isolation: isolate;
-  border: 2px solid rgba(184, 151, 75, .82);
-  border-radius: 50% / 34%;
-  background: #06141f;
-  box-shadow:
-    inset 0 0 0 8px rgba(5, 8, 23, .5),
-    inset 0 -120px 150px rgba(3, 5, 17, .72),
-    0 25px 70px rgba(3, 5, 17, .4),
-    0 0 36px rgba(103, 199, 255, .08);
-  transform: perspective(1500px) rotateX(1.2deg);
-  transform-origin: center top;
-  transition: transform .65s cubic-bezier(.2, .8, .2, 1), filter .65s ease;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
 }
 .poker-table-model-shell {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 48%, rgba(28, 120, 99, .34), transparent 58%),
-    linear-gradient(145deg, #0c3540, #092d2d 52%, #061a23);
+  background: transparent;
   pointer-events: none;
 }
 .poker-table-model-shell::after {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: rgba(3, 8, 20, .18);
-  content: '';
-  pointer-events: none;
+  display: none;
 }
 .poker-table-model-shell::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 3;
-  height: 2.8rem;
-  background: linear-gradient(180deg, #06141f 0%, rgba(6, 20, 31, .82) 72%, transparent 100%);
-  content: '';
-  pointer-events: none;
+  display: none;
 }
 .poker-table-model-shell:not(.is-visible) iframe {
   opacity: 0;
@@ -262,33 +242,29 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: radial-gradient(ellipse at center, #0a6b63 0%, #063f43 52%, #041820 100%);
+  background:
+    #07141d;
 }
 .poker-table-static-fallback img {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 52%;
   object-fit: cover;
+  object-position: center top;
   opacity: .92;
-  filter: saturate(1.12) contrast(1.04);
-}
-.poker-table-static-fallback::after {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, transparent 18%, rgba(3, 5, 17, .1) 62%, rgba(3, 5, 17, .66) 100%);
-  content: '';
+  filter: saturate(1.08) contrast(1.04);
 }
 .poker-table-static-fallback span {
   position: absolute;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 1;
+  top: .9rem;
+  left: 50%;
   border: 1px solid rgba(103, 199, 255, .35);
   background: rgba(5, 8, 23, .72);
   padding: .28rem .42rem;
   color: #67c7ff;
   font: .38rem 'Space Mono', monospace;
   letter-spacing: .08em;
+  transform: translateX(-50%);
 }
 .poker-arena-camera-dealer .poker-table {
   transform: perspective(1500px) rotateX(1.2deg) scale(1.012) translateY(-.4rem);
@@ -298,41 +274,8 @@
   transform: perspective(1500px) rotateX(2deg) scale(1.035) translateY(.25rem);
   filter: saturate(1.12) contrast(1.06);
 }
-.poker-table::before {
-  position: absolute;
-  inset: 2%;
-  z-index: 1;
-  border: 1px solid rgba(255, 223, 93, .55);
-  border-radius: 48% / 32%;
-  box-shadow:
-    inset 0 0 0 7px rgba(5, 8, 23, .18),
-    inset 0 0 45px rgba(255, 223, 93, .1),
-    0 0 30px rgba(255, 223, 93, .12);
-  content: '';
-  pointer-events: none;
-}
-.poker-table::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(180deg, rgba(4, 7, 20, .48), rgba(4, 7, 20, .04) 38%, rgba(4, 7, 20, .7)),
-    linear-gradient(90deg, rgba(4, 7, 20, .58), transparent 23%, transparent 77%, rgba(4, 7, 20, .58)),
-    radial-gradient(ellipse at 50% 82%, rgba(255, 45, 189, .16), transparent 48%);
-  content: '';
-  pointer-events: none;
-}
 .poker-table-vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.poker-table-vignette {
-  z-index: 1;
-  opacity: .38;
-  background:
-    repeating-linear-gradient(112deg, transparent 0 27px, rgba(247, 248, 255, .024) 28px 29px),
-    radial-gradient(ellipse at 50% 45%, transparent 14%, rgba(3, 5, 17, .18) 62%, rgba(3, 5, 17, .62) 100%);
+  display: none;
 }
 .poker-actor-motion {
   position: absolute;

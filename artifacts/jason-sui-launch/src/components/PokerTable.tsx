@@ -56,7 +56,6 @@ function PlayerSideCard({ seat }: { seat: (typeof modelPlayerSeats)[number] }) {
 }
 
 export function PokerTablePreview() {
-  const [camera, setCamera] = useState<'wide' | 'dealer' | 'hero'>('wide');
   const [heroAction, setHeroAction] = useState<'ready' | 'called' | 'checked' | 'folded'>('ready');
   const [isReady, setIsReady] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -101,27 +100,14 @@ export function PokerTablePreview() {
   }
 
   return (
-    <section id="poker-table-preview" className={`poker-arena poker-arena-camera-${camera} ${sceneIsActive ? 'poker-arena-action-live' : ''}`} aria-label="Poker arena preview">
+    <section id="poker-table-preview" className={`poker-arena ${sceneIsActive ? 'poker-arena-action-live' : ''}`} aria-label="Poker arena preview">
       <div className="poker-arena-topline">
-        <div className="poker-camera-badge"><i /> LIVE TABLE / CAM 09 <span className="poker-camera-telemetry">60 FPS · HDR</span></div>
+        <div className="poker-camera-badge"><i /> LIVE TABLE / 3D SCENE <span className="poker-camera-telemetry">LOCAL ASSETS · HDR</span></div>
         <span className="poker-camera-title">JASON NO-LIMIT HOLD'EM <b>•</b> ARENA ROOM</span>
         <div className="poker-camera-signal">
           <button type="button" className={`poker-control-button ${soundOn ? 'is-active' : ''}`} onClick={() => setSoundOn((value) => !value)} aria-label={soundOn ? 'Mute table audio' : 'Enable table audio'} title={soundOn ? 'Mute table audio' : 'Enable table audio'}>{soundOn ? <Volume2 size={13} /> : <AudioLines size={13} />}</button>
           <span>WALLET RAIL <strong>OFFLINE</strong></span>
         </div>
-      </div>
-      <div className="poker-view-controls" aria-label="Poker camera controls">
-        <span className="poker-view-label"><Camera size={13} /> CAMERA</span>
-        {(['wide', 'dealer', 'hero'] as const).map((mode) => (
-          <button type="button" key={mode} className={camera === mode ? 'is-active' : ''} onClick={() => setCamera(mode)}>
-            {mode === 'wide' ? 'WIDE' : mode === 'dealer' ? 'DEALER CAM' : 'YOUR SEAT'}
-          </button>
-        ))}
-        <button type="button" className="poker-control-button poker-expand-button" aria-label="Toggle immersive table view" title="Immersive view"><Maximize2 size={13} /></button>
-      </div>
-      <div className="poker-arena-stamp" aria-hidden="true">
-        <span>SUI ARENA / PRIVATE ROOM</span>
-        <strong>NO LIMIT · 6 SEATS · 09</strong>
       </div>
       <div className="poker-table-layout">
         <aside className="poker-character-side poker-character-side-left" aria-label="Jason side of the poker table">
@@ -174,7 +160,7 @@ export function PokerTablePreview() {
           <div className="poker-hero-stack-readout"><span>YOUR STACK</span><strong>{(heroStack / 1000).toFixed(1)}K</strong></div>
         </div>
         <div className="poker-table-footer mono">
-           <span><i /> LIVE FEED / {camera.toUpperCase()}</span>
+            <span><i /> LIVE TABLE / 3D SCENE</span>
            <strong>READ THE BLUFF. VERIFY THE HAND.</strong>
            <span><LockKeyhole size={11} /> PREVIEW ROOM / NO WALLET ACTIONS</span>
         </div>
