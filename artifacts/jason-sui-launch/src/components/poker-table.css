@@ -122,7 +122,7 @@
 .poker-expand-button { margin-left: .25rem; }
 .poker-table-layout {
   display: block;
-  padding-top: clamp(4rem, 6vw, 6rem);
+  padding-top: clamp(7rem, 10vw, 10rem);
 }
 .poker-character-side {
   position: relative;
@@ -220,6 +220,7 @@
 }
 .poker-table-player-top-left,
 .poker-table-player-top-right {
+  z-index: 1;
   top: -24%;
   width: min(24%, 17rem);
   height: 36%;
@@ -351,7 +352,7 @@
 .poker-table-model-shell {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
   overflow: hidden;
   background: transparent;
   pointer-events: none;
