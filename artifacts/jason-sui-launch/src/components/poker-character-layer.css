@@ -2,6 +2,7 @@
   position: absolute;
   z-index: 3;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -35,43 +36,6 @@
   line-height: 1.4;
   letter-spacing: .02em;
   text-transform: none;
-}
-
-.poker-rig-badge {
-  position: absolute;
-  top: 4.8rem;
-  left: 1.25rem;
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: .18rem .38rem;
-  border: 1px solid rgba(103, 199, 255, .32);
-  background: rgba(5, 8, 23, .72);
-  padding: .42rem .55rem;
-  color: #67c7ff;
-  font: .42rem 'Space Mono', monospace;
-  letter-spacing: .08em;
-  pointer-events: none;
-  text-transform: uppercase;
-}
-
-.poker-rig-badge strong { grid-column: 2; }
-.poker-rig-badge small {
-  grid-column: 2;
-  overflow: hidden;
-  max-width: 18rem;
-  color: #9eadaf;
-  font-size: .36rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.poker-rig-live-dot {
-  grid-row: 1 / span 2;
-  width: .42rem;
-  height: .42rem;
-  border-radius: 50%;
-  background: #ddff3f;
-  box-shadow: 0 0 10px rgba(221, 255, 63, .84);
 }
 
 .poker-rig-dock {
@@ -162,7 +126,6 @@
 }
 
 @media (max-width: 767px) {
-  .poker-rig-badge { top: 4.8rem; left: .8rem; }
   .poker-rig-dock {
     top: auto;
     right: .8rem;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AudioLines, Camera, Eye, LockKeyhole, Maximize2, ShieldCheck, Sparkles, Volume2 } from 'lucide-react';
-import { PokerCharacterLayer } from './PokerCharacterLayer';
+import { UnrealPixelStreamingStage } from './UnrealPixelStreamingStage';
 import './poker-table.css';
 
 const communityCards = [
@@ -70,7 +70,7 @@ export function PokerTablePreview() {
       </div>
       <div className="poker-table">
         <div className="poker-table-vignette" aria-hidden="true" />
-        <PokerCharacterLayer action={characterAction} />
+        <UnrealPixelStreamingStage action={characterAction} />
         <div className="poker-felt-print poker-felt-print-left">NO LIMIT HOLD'EM</div>
         <div className="poker-felt-print poker-felt-print-right">READ THE BLUFF · VERIFY THE HAND</div>
         <div className="poker-table-mark" aria-hidden="true">
