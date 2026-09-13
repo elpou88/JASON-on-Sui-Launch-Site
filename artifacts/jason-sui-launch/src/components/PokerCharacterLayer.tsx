@@ -13,6 +13,12 @@ const characterAssets = {
   nova: `${baseUrl}poker-actor-nova.png`,
 } as const;
 
+const fallbackAssets = {
+  jason: `${baseUrl}poker-jason-transparent.png`,
+  lucia: `${baseUrl}poker-lucia-transparent.png`,
+  skirt: `${baseUrl}poker-lucia-transparent.png`,
+} as const;
+
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
 type PokerCharacter = keyof typeof characterAssets;
 
@@ -24,7 +30,7 @@ function CharacterReferenceFallback({ character, loading }: { character: Charact
   return (
     <div className={`poker-3d-static-fallback poker-3d-static-fallback-${character}`} aria-label={`${character} reference preview`}>
       <img
-        src={`${baseUrl}${character === 'jason' ? 'poker-jason-reference.png' : 'poker-lucia-reference.png'}`}
+        src={fallbackAssets[character as keyof typeof fallbackAssets]}
         alt=""
         draggable="false"
       />

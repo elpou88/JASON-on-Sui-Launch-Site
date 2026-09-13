@@ -8,6 +8,11 @@ import { useEffect, useMemo } from 'react';
 import { useDeferred3D, useWebGLAvailable } from './poker-3d-loading';
 
 const baseUrl = import.meta.env.BASE_URL || '/';
+const fallbackAssets = {
+  jason: `${baseUrl}poker-jason-transparent.png`,
+  lucia: `${baseUrl}poker-lucia-transparent.png`,
+  skirt: `${baseUrl}poker-lucia-transparent.png`,
+} as const;
 const assetUrl = (path: string) => `${baseUrl}poker-assets/${path}`;
 
 export type CharacterId = 'jason' | 'lucia' | 'skirt';
@@ -109,7 +114,7 @@ export function PokerCharacterCanvas({ character, action, facing = 'center' }: {
     return (
       <div className={`poker-3d-static-fallback poker-3d-static-fallback-${character}`} aria-label={`${character} 3D preview fallback`}>
         <img
-          src={`${baseUrl}${character === 'jason' ? 'poker-jason-reference.png' : 'poker-lucia-reference.png'}`}
+          src={fallbackAssets[character]}
           alt=""
           draggable="false"
         />
