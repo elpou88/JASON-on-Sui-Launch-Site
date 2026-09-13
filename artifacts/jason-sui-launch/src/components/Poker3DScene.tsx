@@ -35,6 +35,15 @@ function useWebGLAvailable() {
   return available;
 }
 
+function useDeferred3D() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 850);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return ready;
+}
+
 function fitCharacter(object: Object3D, targetHeight: number) {
   const bounds = new Box3().setFromObject(object);
   const size = bounds.getSize(new Vector3());
@@ -47,9 +56,7 @@ function fitCharacter(object: Object3D, targetHeight: number) {
 }
 
 function CharacterModel({ character, action }: { character: CharacterId; action: CharacterAction }) {
-  const jason = useGLTF(assetUrl('jason/jason.glb'));
-  const lucia = useGLTF(assetUrl('cyber/cyberleek.glb'));
-  const source = character === 'jason' ? jason.scene : lucia.scene;
+  const source = useGLTF(assetUrl(character === 'jason' ? 'jason/jason.glb' : 'cyber/cyberleek.glb')).scene;
   const fit = useMemo(() => fitCharacter(source, character === 'jason' ? 2.7 : 2.55), [source, character]);
   const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
   const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
@@ -77,7 +84,8 @@ function CharacterFallback({ label }: { label: string }) {
 
 export function PokerCharacterCanvas({ character, action }: { character: CharacterId; action: CharacterAction }) {
   const webglAvailable = useWebGLAvailable();
-  if (!webglAvailable) {
+  const deferred3DReady = useDeferred3D();
+  if (!deferred3DReady || !webglAvailable) {
     return (
       <div className={`poker-3d-static-fallback poker-3d-static-fallback-${character}`} aria-label={`${character} 3D preview fallback`}>
         <img
@@ -85,7 +93,7 @@ export function PokerCharacterCanvas({ character, action }: { character: Charact
           alt=""
           draggable="false"
         />
-        <span>LOCAL MODEL / WEBGL OFF</span>
+        <span>{deferred3DReady ? 'LOCAL MODEL / WEBGL OFF' : 'LOCAL MODEL / 3D LOADING'}</span>
       </div>
     );
   }
@@ -93,7 +101,7 @@ export function PokerCharacterCanvas({ character, action }: { character: Charact
     <Canvas
       className="poker-character-canvas"
       camera={{ position: [0, 0.28, 5.9], fov: 34 }}
-      dpr={[1, 1.5]}
+      dpr={[1, 1.25]}
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
     >
       <CameraAim target={[0, -0.25, 0]} />
@@ -150,11 +158,12 @@ function TableModel() {
 
 export function PokerTableCanvas() {
   const webglAvailable = useWebGLAvailable();
-  if (!webglAvailable) {
+  const deferred3DReady = useDeferred3D();
+  if (!deferred3DReady || !webglAvailable) {
     return (
       <div className="poker-table-static-fallback" aria-label="Poker table preview fallback">
         <img src={`${baseUrl}poker-table-fallback.png`} alt="" draggable="false" />
-        <span>3D TABLE / WEBGL REQUIRED</span>
+         <span>{deferred3DReady ? '3D TABLE / WEBGL REQUIRED' : 'TABLE ART / 3D LOADING'}</span>
       </div>
     );
   }
@@ -162,7 +171,7 @@ export function PokerTableCanvas() {
     <Canvas
       className="poker-table-canvas"
       camera={{ position: [0, 7.8, 6.4], fov: 40 }}
-      dpr={[1, 1.5]}
+      dpr={[1, 1.25]}
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
       shadows
     >
@@ -178,6 +187,3 @@ export function PokerTableCanvas() {
     </Canvas>
   );
 }
-
-useGLTF.preload(assetUrl('jason/jason.glb'));
-useGLTF.preload(assetUrl('cyber/cyberleek.glb'));

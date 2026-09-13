@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -20,7 +20,6 @@ import type { SuiClientTypes } from '@mysten/sui/client';
 import { Transaction, type TransactionArgument } from '@mysten/sui/transactions';
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
-import { PokerTablePreview } from '@/components/PokerTable';
 import { LiveAvatar } from '@/components/LiveAvatar';
 import {
   expectedStructType,
@@ -37,6 +36,7 @@ type PlinkoRisk = 'low' | 'medium' | 'high';
 type PlinkoDropState = 'ready' | 'dropping' | 'settled';
 type WagerAsset = 'sui' | 'jason';
 type SubmittedRound = { game: string; digest: string };
+const PokerTablePreview = lazy(() => import('@/components/PokerTable'));
 type PlaySettlement = {
   digest: string;
   game: GameId;
@@ -3042,7 +3042,11 @@ export default function JasonCasino() {
               {activeGame === 'blackjack'
                 ? renderBlackjackTable()
                 : activeGame === 'poker'
-                  ? <PokerTablePreview />
+                  ? (
+                    <Suspense fallback={<div className="casino-game-stage casino-blackjack-console-note"><strong>POKER TABLE IS WAKING UP</strong><p>The table and characters are loading their enhanced 3D view. The lightweight preview stays available while they load.</p></div>}>
+                      <PokerTablePreview />
+                    </Suspense>
+                  )
                   : <CasinoLiveRoomPreview
                     activeGame={activeGame}
                     assetLabel={assetLabel}
