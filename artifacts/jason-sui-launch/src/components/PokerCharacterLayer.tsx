@@ -14,14 +14,27 @@ const CHARACTER_ASSETS = [
   `${baseUrl}characters/mesh2motion-female.glb`,
   `${baseUrl}characters/mesh2motion-male-10.glb`,
   `${baseUrl}characters/mesh2motion-female-31.glb`,
+  `${baseUrl}characters/mesh2motion-male.glb`,
+  `${baseUrl}characters/mesh2motion-female.glb`,
 ] as const;
 
 const characterSpots = [
-  { id: 'aqua', url: CHARACTER_ASSETS[0], position: [-3.15, -0.52, -0.25] as [number, number, number], rotation: [0, 0.18, 0] as [number, number, number], scale: 0.82 },
-  { id: 'nova', url: CHARACTER_ASSETS[1], position: [-1.35, -0.44, -0.45] as [number, number, number], rotation: [0, 0.06, 0] as [number, number, number], scale: 0.78 },
-  { id: 'cipher', url: CHARACTER_ASSETS[2], position: [1.35, -0.44, -0.45] as [number, number, number], rotation: [0, -0.06, 0] as [number, number, number], scale: 0.78 },
-  { id: 'ace', url: CHARACTER_ASSETS[3], position: [3.15, -0.52, -0.25] as [number, number, number], rotation: [0, -0.18, 0] as [number, number, number], scale: 0.82 },
+  { id: 'aqua', url: CHARACTER_ASSETS[0], position: [-3.75, -0.82, -0.08] as [number, number, number], rotation: [0, 0.38, 0] as [number, number, number], scale: 0.68 },
+  { id: 'nova', url: CHARACTER_ASSETS[1], position: [-2.15, -0.62, -0.38] as [number, number, number], rotation: [0, 0.18, 0] as [number, number, number], scale: 0.67 },
+  { id: 'cipher', url: CHARACTER_ASSETS[2], position: [-0.72, -0.54, -0.52] as [number, number, number], rotation: [0, 0.06, 0] as [number, number, number], scale: 0.64 },
+  { id: 'ace', url: CHARACTER_ASSETS[3], position: [0.72, -0.54, -0.52] as [number, number, number], rotation: [0, -0.06, 0] as [number, number, number], scale: 0.64 },
+  { id: 'rook', url: CHARACTER_ASSETS[4], position: [2.15, -0.62, -0.38] as [number, number, number], rotation: [0, -0.18, 0] as [number, number, number], scale: 0.67 },
+  { id: 'wisp', url: CHARACTER_ASSETS[5], position: [3.75, -0.82, -0.08] as [number, number, number], rotation: [0, -0.38, 0] as [number, number, number], scale: 0.68 },
 ];
+
+const seatedPlayers = [
+  { id: 'aqua', name: 'AQUA', stack: '18.4K', image: `${baseUrl}poker-actor-aqua.png`, className: 'aqua' },
+  { id: 'nova', name: 'NOVA', stack: '22.3K', image: `${baseUrl}poker-actor-nova.png`, className: 'nova' },
+  { id: 'cipher', name: 'CIPHER', stack: '19.8K', image: `${baseUrl}poker-actor-cipher.png`, className: 'cipher' },
+  { id: 'ace', name: 'ACE', stack: '17.9K', image: `${baseUrl}poker-actor-ace.png`, className: 'ace' },
+  { id: 'rook', name: 'ROOK', stack: '14.6K', image: `${baseUrl}poker-actor-nova.png`, className: 'rook' },
+  { id: 'wisp', name: 'WISP', stack: '26.1K', image: `${baseUrl}poker-actor-aqua.png`, className: 'wisp' },
+] as const;
 
 function animationForAction(name: string, requested: CharacterAction) {
   const normalized = name.toLowerCase();
@@ -102,7 +115,20 @@ export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
   const [webglSupported] = useState(supportsWebGL);
 
   return (
-    <div className="poker-character-layer" aria-label="Free CC0 rigged character layer">
+    <div className={`poker-character-layer ${webglSupported ? 'has-webgl' : 'is-static'} poker-character-layer-action-${action}`} aria-label="Six seated poker players">
+      <div className="poker-seated-player-layer" aria-hidden="true">
+        {seatedPlayers.map((player, index) => (
+          <div className={`poker-static-player poker-static-player-${player.className}`} key={player.id}>
+            <img src={player.image} alt="" />
+            <div className="poker-static-player-rail">
+              <span><i />{player.name}</span>
+              <strong>{player.stack}</strong>
+            </div>
+            <div className="poker-static-player-chips"><i /><i /><i /></div>
+            {index === 2 && <b className="poker-static-player-focus">YOUR TABLE</b>}
+          </div>
+        ))}
+      </div>
       {webglSupported ? (
         <Canvas
           className="poker-character-canvas"

@@ -24,7 +24,7 @@ export function UnrealPixelStreamingStage({ action }: { action: CharacterAction 
         {freeRigPreviewEnabled ? (
           <>
             <PokerCharacterLayer action={action} />
-            <span className="unreal-pixel-stage-free-label">4 PLAYERS / FREE MESH2MOTION RIG</span>
+            <span className="unreal-pixel-stage-free-label">6 SEATS / 4 CC0 RIGS + VARIANTS</span>
           </>
         ) : (
           <>

@@ -6,12 +6,159 @@
   pointer-events: none;
 }
 
+.poker-seated-player-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.poker-static-player {
+  position: absolute;
+  top: 0;
+  width: 15%;
+  min-width: 7rem;
+  max-width: 12rem;
+  aspect-ratio: 200 / 260;
+  filter: drop-shadow(0 1.1rem .8rem rgba(1, 5, 13, .72));
+  transform-origin: 50% 92%;
+}
+
+.poker-static-player > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  opacity: .98;
+}
+
+.poker-static-player-rail {
+  position: absolute;
+  right: 4%;
+  bottom: 8%;
+  left: 4%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem;
+  border: 1px solid rgba(103, 199, 255, .3);
+  background: rgba(5, 8, 23, .86);
+  padding: .22rem .3rem;
+  color: #f7f8ff;
+  font: .38rem 'Space Mono', monospace;
+  letter-spacing: .08em;
+}
+
+.poker-static-player-rail span {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+}
+
+.poker-static-player-rail span i {
+  width: .28rem;
+  height: .28rem;
+  border-radius: 50%;
+  background: #67c7ff;
+  box-shadow: 0 0 7px currentColor;
+}
+
+.poker-static-player-rail strong {
+  color: #ddff3f;
+  font-size: .42rem;
+}
+
+.poker-static-player-chips {
+  position: absolute;
+  right: 5%;
+  bottom: 1%;
+  display: flex;
+  align-items: flex-end;
+  gap: .12rem;
+}
+
+.poker-static-player-chips i {
+  display: block;
+  width: .55rem;
+  height: .16rem;
+  border: 1px solid rgba(255, 255, 255, .58);
+  border-radius: 50%;
+  background: #ff2dbd;
+  box-shadow: 0 -.12rem 0 #ff2dbd, 0 -.24rem 0 rgba(255, 45, 189, .72);
+}
+
+.poker-static-player-chips i:nth-child(2) {
+  background: #ffdf5d;
+  box-shadow: 0 -.12rem 0 #ffdf5d, 0 -.24rem 0 rgba(255, 223, 93, .72);
+}
+
+.poker-static-player-chips i:nth-child(3) {
+  background: #67c7ff;
+  box-shadow: 0 -.12rem 0 #67c7ff, 0 -.24rem 0 rgba(103, 199, 255, .72);
+}
+
+.poker-static-player-focus {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  border: 1px solid rgba(221, 255, 63, .72);
+  background: rgba(5, 8, 23, .84);
+  padding: .22rem .3rem;
+  color: #ddff3f;
+  font: .34rem 'Space Mono', monospace;
+  letter-spacing: .1em;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.poker-static-player-aqua { top: 12%; left: 0%; transform: rotate(-4deg); }
+.poker-static-player-nova { top: 3%; left: 16.5%; transform: rotate(-2deg); }
+.poker-static-player-cipher { top: 0%; left: 33.5%; transform: rotate(-1deg); }
+.poker-static-player-ace { top: 0%; right: 33.5%; transform: rotate(1deg); }
+.poker-static-player-rook { top: 3%; right: 16.5%; transform: rotate(2deg); }
+.poker-static-player-wisp { top: 12%; right: 0%; transform: rotate(4deg); }
+
+.poker-character-layer-action-deal .poker-static-player-cipher img,
+.poker-character-layer-action-deal .poker-static-player-ace img {
+  animation: poker-static-reach 1.35s ease-in-out infinite;
+}
+
+.poker-character-layer-action-look .poker-static-player-nova img,
+.poker-character-layer-action-look .poker-static-player-rook img {
+  animation: poker-static-look 2.2s ease-in-out infinite;
+}
+
+.poker-character-layer-action-celebrate .poker-static-player-ace img,
+.poker-character-layer-action-celebrate .poker-static-player-wisp img {
+  animation: poker-static-celebrate 1.1s ease-in-out infinite;
+}
+
+@keyframes poker-static-reach {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  45% { transform: translateY(.36rem) rotate(-1.8deg); }
+}
+
+@keyframes poker-static-look {
+  0%, 100% { transform: rotate(0); }
+  40% { transform: rotate(2.5deg); }
+}
+
+@keyframes poker-static-celebrate {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-.5rem); }
+}
+
 .poker-character-canvas {
   position: absolute !important;
   inset: 0;
   width: 100% !important;
   height: 100% !important;
   pointer-events: none;
+}
+
+.poker-character-layer.has-webgl .poker-character-canvas {
+  visibility: hidden;
 }
 
 .poker-rig-fallback {
@@ -126,6 +273,20 @@
 }
 
 @media (max-width: 767px) {
+  .poker-static-player {
+    width: 19%;
+    min-width: 4.5rem;
+  }
+  .poker-static-player-rail {
+    font-size: .3rem;
+    letter-spacing: .04em;
+  }
+  .poker-static-player-rail strong {
+    font-size: .32rem;
+  }
+  .poker-static-player-chips {
+    display: none;
+  }
   .poker-rig-dock {
     top: auto;
     right: .8rem;
