@@ -158,7 +158,26 @@
   height: 100%;
 }
 .poker-character-side .unreal-pixel-stage-free-label { display: none; }
+.poker-character-side-left .poker-character-layer {
+  transform: translateX(12%);
+}
+.poker-character-side-right .poker-character-layer {
+  transform: translateX(-12%);
+}
 .poker-character-side .poker-sketchfab-seat {
+  pointer-events: none;
+}
+.poker-character-side::before {
+  position: absolute;
+  right: 8%;
+  bottom: 5.8rem;
+  left: 8%;
+  height: 2.2rem;
+  border: 1px solid rgba(184, 151, 75, .55);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(28, 120, 99, .24), transparent 68%);
+  box-shadow: 0 0 22px rgba(103, 199, 255, .12);
+  content: '';
   pointer-events: none;
 }
 .poker-side-player-card {
@@ -182,8 +201,8 @@
   border: 2px solid rgba(184, 151, 75, .82);
   border-radius: 50% / 34%;
   background:
-    radial-gradient(ellipse at 50% 48%, rgba(28, 120, 99, .74), transparent 58%),
-    repeating-linear-gradient(118deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 8px),
+    linear-gradient(180deg, rgba(3, 8, 20, .06), rgba(3, 8, 20, .18)),
+    url('/poker-table-reference.png') center / cover no-repeat,
     linear-gradient(145deg, #0c3540, #092d2d 52%, #061a23);
   box-shadow:
     inset 0 0 0 8px rgba(5, 8, 23, .5),
@@ -193,6 +212,13 @@
   transform: perspective(1500px) rotateX(1.2deg);
   transform-origin: center top;
   transition: transform .65s cubic-bezier(.2, .8, .2, 1), filter .65s ease;
+}
+.poker-table > .poker-felt-print,
+.poker-table > .poker-table-mark,
+.poker-table > .poker-community,
+.poker-table > .poker-chip-tray,
+.poker-table > .poker-table-footer {
+  display: none;
 }
 .poker-table-3d-asset {
   position: absolute;
@@ -770,8 +796,8 @@
   position: absolute;
   z-index: 8;
   right: 50%;
-  bottom: 4.3rem;
-  width: min(42%, 390px);
+  bottom: 10%;
+  width: min(46%, 390px);
   border: 1px solid rgba(255, 45, 189, .7);
   background: linear-gradient(140deg, rgba(11, 18, 48, .96), rgba(5, 8, 23, .9));
   box-shadow: 0 18px 46px rgba(3, 5, 17, .6), 0 0 28px rgba(255, 45, 189, .12);
