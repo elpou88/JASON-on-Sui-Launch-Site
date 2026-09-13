@@ -1,7 +1,9 @@
 .poker-character-layer {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 28rem;
   overflow: hidden;
   pointer-events: none;
 }
@@ -156,6 +158,97 @@
   height: 100% !important;
   pointer-events: none;
 }
+.poker-character-fallback {
+  position: absolute;
+  inset: 4% 0 0;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  color: rgba(247, 248, 255, .78);
+  pointer-events: none;
+  text-align: center;
+}
+.poker-character-fallback-figure {
+  position: relative;
+  width: min(7.8rem, 86%);
+  height: min(19rem, 78%);
+  filter: drop-shadow(0 1.1rem .8rem rgba(1, 5, 13, .72));
+  transform-origin: 50% 92%;
+}
+.poker-character-fallback-head {
+  position: absolute;
+  top: 1%;
+  left: 50%;
+  width: 3.2rem;
+  height: 3.8rem;
+  border: 2px solid rgba(247, 248, 255, .52);
+  border-radius: 48% 48% 45% 45%;
+  background: radial-gradient(circle at 38% 34%, rgba(255, 223, 93, .62), rgba(103, 199, 255, .2) 46%, rgba(5, 8, 23, .9) 74%);
+  transform: translateX(-50%);
+}
+.poker-character-fallback-body {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  width: 5rem;
+  height: 9.2rem;
+  border: 2px solid rgba(103, 199, 255, .48);
+  border-radius: 1.8rem 1.8rem .7rem .7rem;
+  background: linear-gradient(135deg, rgba(255, 45, 189, .55), rgba(5, 8, 23, .92) 64%);
+  transform: translateX(-50%);
+}
+.poker-character-fallback-arm,
+.poker-character-fallback-leg {
+  position: absolute;
+  display: block;
+  border: 2px solid rgba(103, 199, 255, .4);
+  border-radius: 999px;
+  background: rgba(5, 8, 23, .84);
+  transform-origin: top center;
+}
+.poker-character-fallback-arm {
+  top: 25%;
+  width: .95rem;
+  height: 7.5rem;
+}
+.poker-character-fallback-arm-near { left: 14%; transform: rotate(50deg); }
+.poker-character-fallback-arm-far { right: 14%; transform: rotate(-50deg); }
+.poker-character-fallback-leg {
+  top: 67%;
+  width: 1.15rem;
+  height: 7rem;
+}
+.poker-character-fallback-leg-near { left: 32%; transform: rotate(3deg); }
+.poker-character-fallback-leg-far { right: 32%; transform: rotate(-3deg); }
+.poker-character-fallback strong {
+  margin-bottom: .25rem;
+  border: 1px solid rgba(221, 255, 63, .36);
+  background: rgba(5, 8, 23, .8);
+  padding: .24rem .38rem;
+  color: #ddff3f;
+  font: .38rem 'Space Mono', monospace;
+  letter-spacing: .1em;
+}
+.poker-character-layer-character-lucia .poker-character-fallback-body {
+  width: 4.1rem;
+  border-color: rgba(255, 45, 189, .56);
+  background: linear-gradient(135deg, rgba(255, 45, 189, .68), rgba(5, 8, 23, .92) 64%);
+}
+.poker-character-layer-action-deal .poker-character-fallback-arm-near,
+.poker-character-layer-action-deal .poker-character-fallback-arm-far {
+  animation: poker-fallback-deal 1.35s ease-in-out infinite;
+}
+.poker-character-layer-action-celebrate .poker-character-fallback-figure {
+  animation: poker-fallback-celebrate 1.1s ease-in-out infinite;
+}
+@keyframes poker-fallback-deal {
+  0%, 100% { transform: rotate(50deg); }
+  45% { transform: rotate(35deg) translateY(.45rem); }
+}
+@keyframes poker-fallback-celebrate {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-.5rem); }
+}
 
 .poker-character-layer-mode-sketchfab .poker-character-canvas {
   display: none;
@@ -167,20 +260,18 @@
 
 .poker-sketchfab-seats {
   position: absolute;
-  z-index: 5;
   inset: 0;
   pointer-events: none;
 }
 
 .poker-sketchfab-seat {
   position: absolute;
-  top: 16%;
-  bottom: 0;
-  width: 40%;
-  height: 78%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background: transparent;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .poker-sketchfab-seat-left {
@@ -196,6 +287,7 @@
   width: 100%;
   height: 100%;
   border: 0;
+  pointer-events: none;
 }
 
 .poker-character-source-copy {

@@ -120,8 +120,61 @@
   color: #f7f8ff;
 }
 .poker-expand-button { margin-left: .25rem; }
+.poker-table-layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 16vw) minmax(0, 1fr) minmax(10rem, 16vw);
+  align-items: stretch;
+  gap: clamp(.7rem, 1.8vw, 1.6rem);
+}
+.poker-character-side {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: clamp(600px, 44vw, 720px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .6rem;
+  overflow: visible;
+  pointer-events: none;
+}
+.poker-character-side-left { justify-items: end; }
+.poker-character-side-right { justify-items: start; }
+.poker-character-side .unreal-pixel-stage {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+  pointer-events: none;
+}
+.poker-character-side .poker-character-layer {
+  min-height: 0;
+  overflow: visible;
+}
+.poker-character-side .unreal-pixel-stage-free .poker-character-layer {
+  inset: 0;
+  height: 100%;
+}
+.poker-character-side .unreal-pixel-stage-free-label { display: none; }
+.poker-character-side .poker-sketchfab-seat {
+  pointer-events: none;
+}
+.poker-side-player-card {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 13rem);
+  border: 1px solid rgba(103, 199, 255, .3);
+  background: linear-gradient(145deg, rgba(7, 21, 39, .9), rgba(5, 8, 23, .68));
+  box-shadow: 0 14px 28px rgba(3, 5, 17, .28), inset 0 1px 0 rgba(247, 248, 255, .08);
+  padding: .55rem .62rem .62rem;
+}
+.poker-character-side-right .poker-side-player-card { transform: rotate(2deg); }
+.poker-character-side-left .poker-side-player-card { transform: rotate(-2deg); }
 .poker-table {
   position: relative;
+  width: 100%;
   height: clamp(600px, 44vw, 720px);
   min-height: 600px;
   overflow: hidden;
@@ -140,6 +193,18 @@
   transform: perspective(1500px) rotateX(1.2deg);
   transform-origin: center top;
   transition: transform .65s cubic-bezier(.2, .8, .2, 1), filter .65s ease;
+}
+.poker-table-3d-asset {
+  position: absolute;
+  inset: 13% 13% 25%;
+  z-index: 0;
+  width: 74%;
+  height: 62%;
+  border: 0;
+  opacity: .16;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: saturate(.7) contrast(1.12);
 }
 .poker-arena-camera-dealer .poker-table {
   transform: perspective(1500px) rotateX(1.2deg) scale(1.012) translateY(-.4rem);
@@ -481,6 +546,55 @@
 .poker-chip-stack-pink i { background: #ff2dbd; }
 .poker-chip-stack-gold i { background: #ffdf5d; }
 .poker-chip-stack-blue i { background: #67c7ff; }
+.poker-chip-tray.is-call { animation: poker-chip-tray-call .95s ease both; }
+.poker-chip-tray.is-fold { animation: poker-chip-tray-fold .95s ease both; }
+.poker-moving-chips {
+  position: absolute;
+  z-index: 9;
+  right: 38%;
+  bottom: 13%;
+  display: flex;
+  align-items: flex-end;
+  gap: .12rem;
+  pointer-events: none;
+}
+.poker-moving-chips i {
+  display: block;
+  width: .82rem;
+  height: .28rem;
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 50%;
+  background: #ff2dbd;
+  box-shadow: 0 -.18rem 0 #ff2dbd, 0 -.36rem 0 rgba(255, 45, 189, .82);
+}
+.poker-moving-chips i:nth-child(2) {
+  background: #ffdf5d;
+  box-shadow: 0 -.18rem 0 #ffdf5d, 0 -.36rem 0 rgba(255, 223, 93, .82);
+}
+.poker-moving-chips i:nth-child(3) {
+  background: #67c7ff;
+  box-shadow: 0 -.18rem 0 #67c7ff, 0 -.36rem 0 rgba(103, 199, 255, .82);
+}
+.poker-moving-chips-call { animation: poker-chips-to-pot .95s cubic-bezier(.2, .75, .2, 1) both; }
+.poker-moving-chips-fold { animation: poker-chips-to-fold .95s cubic-bezier(.2, .75, .2, 1) both; }
+@keyframes poker-chips-to-pot {
+  0% { opacity: 0; transform: translate(-4rem, 2rem) rotate(-12deg) scale(.72); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(8rem, -15rem) rotate(18deg) scale(1); }
+}
+@keyframes poker-chips-to-fold {
+  0% { opacity: 0; transform: translate(-4rem, 2rem) rotate(-12deg) scale(.72); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-11rem, 1rem) rotate(-28deg) scale(.88); }
+}
+@keyframes poker-chip-tray-call {
+  0%, 100% { filter: none; transform: rotate(-4deg); }
+  44% { filter: brightness(1.45); transform: translateY(-.35rem) rotate(-4deg); }
+}
+@keyframes poker-chip-tray-fold {
+  0%, 100% { filter: none; transform: rotate(-4deg); }
+  44% { filter: saturate(.5); transform: translateX(.45rem) rotate(-1deg); }
+}
 .poker-player-station {
   position: absolute;
   z-index: 7;
@@ -707,12 +821,29 @@
   transition: transform .2s ease, border-color .2s ease, background .2s ease;
 }
 .poker-hero-action-buttons button:hover { transform: translateY(-2px); }
+.poker-hero-action-buttons button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+  transform: none;
+}
 .poker-action-fold { background: rgba(255, 45, 189, .09); color: #ff8ad5; }
 .poker-action-fold:hover { border-color: #ff2dbd; }
 .poker-action-quiet { background: rgba(247, 248, 255, .04); color: #c9cede; }
 .poker-action-quiet:hover { border-color: #67c7ff; }
 .poker-action-call { border-color: rgba(221, 255, 63, .55) !important; background: #ddff3f; color: #050817; }
 .poker-action-call:hover { background: #f7f8ff; }
+.poker-hero-stack-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: .4rem;
+  border-top: 1px solid rgba(247, 248, 255, .1);
+  padding-top: .42rem;
+  color: #73878b;
+  font: .39rem 'Space Mono', monospace;
+  letter-spacing: .08em;
+}
+.poker-hero-stack-readout strong { color: #ddff3f; font-size: .52rem; }
 .poker-arena-console {
   display: flex;
   align-items: center;
@@ -753,6 +884,21 @@
 }
 .poker-ready-button:hover,
 .poker-ready-button.is-ready { background: #ddff3f; color: #050817; }
+.poker-console-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.poker-reset-button {
+  border: 1px solid rgba(255, 45, 189, .6);
+  background: rgba(255, 45, 189, .1);
+  padding: .5rem .7rem;
+  color: #ff8ad5;
+  cursor: pointer;
+  font: 700 .5rem 'Space Mono', monospace;
+  letter-spacing: .09em;
+}
+.poker-reset-button:hover { border-color: #ff2dbd; background: rgba(255, 45, 189, .2); }
 .poker-table-footer {
   position: absolute;
   z-index: 7;
@@ -798,7 +944,27 @@
   0%, 100% { opacity: .72; }
   50% { opacity: 1; }
 }
+@media (max-width: 1100px) and (min-width: 768px) {
+  .poker-table-layout {
+    grid-template-columns: minmax(8rem, 13vw) minmax(0, 1fr) minmax(8rem, 13vw);
+    gap: .7rem;
+  }
+  .poker-side-player-card { width: 100%; }
+}
 @media (max-width: 767px) {
+  .poker-table-layout {
+    grid-template-columns: 1fr;
+    gap: .8rem;
+  }
+  .poker-character-side {
+    min-height: 270px;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .poker-character-side-left { order: 1; justify-items: start; }
+  .poker-table { order: 2; }
+  .poker-character-side-right { order: 3; justify-items: end; }
+  .poker-side-player-card { width: min(100%, 18rem); }
+  .poker-table-3d-asset { inset: 19% 8% 29%; width: 84%; height: 52%; opacity: .12; }
   .poker-arena-topline { grid-template-columns: 1fr auto; }
   .poker-camera-title { display: none; }
   .poker-table { min-height: 860px; border-radius: 28px; }
@@ -822,6 +988,7 @@
   .poker-hero-action { right: 1rem; bottom: 4.2rem; left: 1rem; width: auto; transform: none; }
   .poker-console-status { min-width: 0; flex-direction: column; align-items: flex-start; gap: .22rem; line-height: 1.25; }
   .poker-console-status small { margin-left: 0; }
+  .poker-console-actions { justify-content: space-between; }
 }
 @media (max-width: 460px) {
   .poker-table { min-height: 1040px; }

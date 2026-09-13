@@ -3,11 +3,12 @@ import { PokerCharacterLayer } from './PokerCharacterLayer';
 import './unreal-pixel-streaming-stage.css';
 
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
+type CharacterId = 'jason' | 'lucia';
 
 const streamUrl = (import.meta.env.VITE_UNREAL_PIXEL_STREAM_URL || '').trim();
 const freeRigPreviewEnabled = (import.meta.env.VITE_FREE_RIG_PREVIEW || 'true').trim().toLowerCase() !== 'false';
 
-export function UnrealPixelStreamingStage({ action }: { action: CharacterAction }) {
+export function UnrealPixelStreamingStage({ action, character = 'jason' }: { action: CharacterAction; character?: CharacterId }) {
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -23,7 +24,7 @@ export function UnrealPixelStreamingStage({ action }: { action: CharacterAction 
       <div className={`unreal-pixel-stage unreal-pixel-stage-offline ${freeRigPreviewEnabled ? 'unreal-pixel-stage-free' : ''}`} role="status">
         {freeRigPreviewEnabled ? (
           <>
-            <PokerCharacterLayer action={action} />
+            <PokerCharacterLayer action={action} character={character} />
             <span className="unreal-pixel-stage-free-label">6 SEATS / 4 CC0 RIGS + VARIANTS</span>
           </>
         ) : (
