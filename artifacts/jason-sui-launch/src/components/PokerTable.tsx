@@ -146,7 +146,7 @@ export function PokerTablePreview() {
                 <UnrealPixelStreamingStage
                   action={characterAction}
                   character={seat.character}
-                  facing={seat.character === 'skirt' ? 'right' : 'center'}
+                  facing={seat.character === 'jason' ? 'right' : seat.character === 'lucia' ? 'left' : 'right'}
                 />
              </div>
              <PlayerSideCard seat={seat} />

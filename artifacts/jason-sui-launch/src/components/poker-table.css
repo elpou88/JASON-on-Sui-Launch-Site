@@ -219,9 +219,9 @@
 }
 .poker-table-player-top-left,
 .poker-table-player-top-right {
-  top: -16%;
+  top: -24%;
   width: min(24%, 17rem);
-  height: 40%;
+  height: 36%;
 }
 .poker-table-player-top-left { left: 24%; }
 .poker-table-player-top-right { right: 19%; }
