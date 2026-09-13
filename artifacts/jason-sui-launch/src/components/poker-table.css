@@ -122,6 +122,7 @@
 .poker-expand-button { margin-left: .25rem; }
 .poker-table-layout {
   display: block;
+  padding-top: clamp(4rem, 6vw, 6rem);
 }
 .poker-character-side {
   position: relative;
@@ -244,7 +245,7 @@
 }
 .poker-table-player-top-left .poker-character-layer,
 .poker-table-player-top-right .poker-character-layer {
-  transform: translateY(16%) scale(.82);
+  transform: translateY(42%) scale(.82);
   transform-origin: center bottom;
 }
 .poker-table-player-character-skirt {
@@ -263,7 +264,7 @@
   filter: drop-shadow(0 .8rem .7rem rgba(1, 5, 13, .72));
 }
 .poker-table-player-top-right .poker-character-layer {
-  transform: translateY(16%) scale(.82) scaleX(-1);
+  transform: translateY(42%) scale(.82) scaleX(-1);
 }
 .poker-table-player-front .poker-character-layer {
   transform: scale(1.08);
@@ -1062,6 +1063,7 @@
   .poker-table-layout {
     grid-template-columns: 1fr;
     gap: .8rem;
+    padding-top: 2rem;
   }
   .poker-character-side {
     min-height: 270px;
