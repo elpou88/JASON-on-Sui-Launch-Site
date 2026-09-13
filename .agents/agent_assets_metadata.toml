@@ -1,0 +1,58 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "JgU0MsdGAkifP7BC1bmQC"
+uri = "file://artifacts/jason-sui-launch/public/poker-actor-aqua.png"
+type = "image"
+title = "Aqua character cutout"
+description = "Transparent PNG cutout of the turquoise character for image-to-video animation."
+logical_id = "ea976bcf-3699-4dcb-812e-bd91f59a2f6e"
+content_hash = "sha256:536130c509bad5ac5d0904df978b8f2ad7bea85434d184d87bf0edac37f01fe1"
+size = 84098
+mtime_ms = 1789303628336
+storage_uri = "gcs://replit-rams-assets-archer/rams/assets/repl:619fee9d-927c-4827-8c96-879e987d229c/ea976bcf-3699-4dcb-812e-bd91f59a2f6e/dff78824-6261-4ba5-b634-1b71aa7ad343"
+storage_version_token = "1789304436766585"
+content_type = "image/png"
+
+[[outputs]]
+id = "KJx7bmHfpgm5RtPRsy2Nq"
+uri = "file://artifacts/jason-sui-launch/public/poker-actor-nova.png"
+type = "image"
+title = "Nova character cutout"
+description = "Transparent PNG cutout of the black-shirt character for image-to-video animation."
+logical_id = "faa49f1a-c14c-4cd1-bf20-bb000c253cc1"
+content_hash = "sha256:e257a31ef64e52254d0bb2007f0f3e163820b116ca18104742ede5c5e338fabc"
+size = 124199
+mtime_ms = 1789303628337
+storage_uri = "gcs://replit-rams-assets-archer/rams/assets/repl:619fee9d-927c-4827-8c96-879e987d229c/faa49f1a-c14c-4cd1-bf20-bb000c253cc1/0dc44eea-9609-4869-888a-01e63c543fac"
+storage_version_token = "1789304437488627"
+content_type = "image/png"
+
+[[outputs]]
+id = "2up1unACzeJT95f6p6H7t"
+uri = "file://artifacts/jason-sui-launch/public/poker-actor-cipher.png"
+type = "image"
+title = "Cipher character cutout"
+description = "Transparent PNG cutout of the hooded character for image-to-video animation."
+logical_id = "6656d031-7592-4eb4-8b42-f7a91b72ac0c"
+content_hash = "sha256:0f744b28862d0e8548de26223b9325379194059b7c685ba8fac8c7c593c83e25"
+size = 119001
+mtime_ms = 1789303628337
+storage_uri = "gcs://replit-rams-assets-archer/rams/assets/repl:619fee9d-927c-4827-8c96-879e987d229c/6656d031-7592-4eb4-8b42-f7a91b72ac0c/e52a238f-e489-4d52-835b-270942cbc665"
+storage_version_token = "1789304438222898"
+content_type = "image/png"
+
+[[outputs]]
+id = "ZaLQol8bS1Mz0jVM_P6iY"
+uri = "file://artifacts/jason-sui-launch/public/poker-actor-ace.png"
+type = "image"
+title = "Ace character cutout"
+description = "Transparent PNG cutout of the red-jacket character for image-to-video animation."
+logical_id = "31826f56-ea8b-4dcc-8134-2538131f0f1b"
+content_hash = "sha256:afc55606008b4d5930e36c0656b0aea652463d453eedc19f61b7074c19804137"
+size = 135867
+mtime_ms = 1789303628336
+storage_uri = "gcs://replit-rams-assets-archer/rams/assets/repl:619fee9d-927c-4827-8c96-879e987d229c/31826f56-ea8b-4dcc-8134-2538131f0f1b/65512871-6f0f-47f8-9a35-1a1e4580e33c"
+storage_version_token = "1789304438967567"
+content_type = "image/png"
