@@ -110,14 +110,22 @@ export function PokerTablePreview() {
         </div>
       </div>
       <div className="poker-table-layout">
-        <aside className="poker-character-side poker-character-side-left" aria-label="Jason side of the poker table">
-          <UnrealPixelStreamingStage action={characterAction} character="jason" />
-          <PlayerSideCard seat={modelPlayerSeats[0]} />
-        </aside>
-         <div className="poker-table">
+        <div className="poker-table">
           <div className="poker-table-model-shell is-visible" aria-hidden="true">
             <PokerTableCanvas />
           </div>
+        <div className="poker-table-player poker-table-player-left" aria-label="Jason seated at the poker table">
+          <div className="poker-table-player-stage">
+            <UnrealPixelStreamingStage action={characterAction} character="jason" />
+          </div>
+          <PlayerSideCard seat={modelPlayerSeats[0]} />
+        </div>
+        <div className="poker-table-player poker-table-player-right" aria-label="Lucia seated at the poker table">
+          <div className="poker-table-player-stage">
+            <UnrealPixelStreamingStage action={characterAction} character="lucia" />
+          </div>
+          <PlayerSideCard seat={modelPlayerSeats[1]} />
+        </div>
         <div className="poker-table-vignette" aria-hidden="true" />
         <div className="poker-felt-print poker-felt-print-left">NO LIMIT HOLD'EM</div>
         <div className="poker-felt-print poker-felt-print-right">READ THE BLUFF · VERIFY THE HAND</div>
@@ -165,10 +173,6 @@ export function PokerTablePreview() {
            <span><LockKeyhole size={11} /> PREVIEW ROOM / NO WALLET ACTIONS</span>
         </div>
         </div>
-        <aside className="poker-character-side poker-character-side-right" aria-label="Lucia side of the poker table">
-          <UnrealPixelStreamingStage action={characterAction} character="lucia" />
-          <PlayerSideCard seat={modelPlayerSeats[1]} />
-        </aside>
       </div>
        <div className="poker-arena-console">
           <div className="poker-console-status"><span className="poker-status-dot" /> {isReady ? 'YOU ARE READY / WAITING FOR HAND' : 'WAITING ROOM / TABLE IS OPEN'} <small>ROUND 1482 · ACTION SEQ {String(actionSequence).padStart(3, '0')}</small></div>
