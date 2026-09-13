@@ -51,6 +51,7 @@
 }
 .poker-3d-static-fallback-jason img { height: 94%; }
 .poker-3d-static-fallback-lucia img { height: 92%; }
+.poker-3d-static-fallback-skirt img { height: 94%; }
 .poker-3d-static-fallback span {
   position: absolute;
   right: 50%;
@@ -70,6 +71,25 @@
 .poker-character-layer-character-lucia .poker-character-image {
   transform: translateX(-50%) scale(.9);
 }
+.poker-character-static-asset {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+}
+.poker-character-static-asset img {
+  display: block;
+  width: auto;
+  height: 96%;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 1.1rem .8rem rgba(1, 5, 13, .72));
+}
+.poker-character-layer-character-nova .poker-character-static-asset img { height: 88%; }
+.poker-character-layer-character-cipher .poker-character-static-asset img { height: 90%; }
+.poker-character-layer-character-ace .poker-character-static-asset img { height: 92%; }
 .poker-character-seat-label {
   position: absolute;
   right: 50%;

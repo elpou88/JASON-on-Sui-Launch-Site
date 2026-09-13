@@ -1,14 +1,25 @@
 import { Canvas, useLoader, useThree } from '@react-three/fiber';
+import type { EventManager, RootStore } from '@react-three/fiber';
 import { ContactShadows, Environment, Html, useGLTF } from '@react-three/drei';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { Box3, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three';
 import { useEffect, useMemo, useState } from 'react';
 
 const baseUrl = import.meta.env.BASE_URL || '/';
 const assetUrl = (path: string) => `${baseUrl}poker-assets/${path}`;
 
-type CharacterId = 'jason' | 'lucia';
+export type CharacterId = 'jason' | 'lucia' | 'skirt';
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
+
+const disabledCanvasEvents = (_store: RootStore): EventManager<HTMLElement> => ({
+  priority: 1,
+  enabled: false,
+  connected: undefined,
+  handlers: {} as EventManager<HTMLElement>['handlers'],
+  connect: () => undefined,
+  disconnect: () => undefined,
+});
 
 function CameraAim({ target }: { target: [number, number, number] }) {
   const { camera } = useThree();
@@ -55,7 +66,7 @@ function fitCharacter(object: Object3D, targetHeight: number) {
   };
 }
 
-function CharacterModel({ character, action }: { character: CharacterId; action: CharacterAction }) {
+function GltfCharacterModel({ character, action }: { character: Exclude<CharacterId, 'skirt'>; action: CharacterAction }) {
   const source = useGLTF(assetUrl(character === 'jason' ? 'jason/jason.glb' : 'cyber/cyberleek.glb')).scene;
   const fit = useMemo(() => fitCharacter(source, character === 'jason' ? 2.7 : 2.55), [source, character]);
   const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
@@ -68,6 +79,27 @@ function CharacterModel({ character, action }: { character: CharacterId; action:
       </group>
     </group>
   );
+}
+
+function FbxCharacterModel({ action }: { action: CharacterAction }) {
+  const source = useLoader(FBXLoader, assetUrl('lucia/GirlintheSkirt.fbx'));
+  const fit = useMemo(() => fitCharacter(source, 2.62), [source]);
+  const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
+  const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
+
+  return (
+    <group position={[0, actionOffset, 0]} rotation={[0, actionTilt, 0]}>
+      <group scale={fit.scale} position={fit.position}>
+        <primitive object={source} rotation={[0, Math.PI, 0]} />
+      </group>
+    </group>
+  );
+}
+
+function CharacterModel({ character, action }: { character: CharacterId; action: CharacterAction }) {
+  return character === 'skirt'
+    ? <FbxCharacterModel action={action} />
+    : <GltfCharacterModel character={character} action={action} />;
 }
 
 function CharacterFallback({ label }: { label: string }) {
@@ -103,6 +135,7 @@ export function PokerCharacterCanvas({ character, action }: { character: Charact
       camera={{ position: [0, 0.28, 5.9], fov: 34 }}
       dpr={[1, 1.25]}
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+      events={disabledCanvasEvents}
     >
       <CameraAim target={[0, -0.25, 0]} />
       <ambientLight intensity={1.6} color="#cfe8ff" />
@@ -174,6 +207,7 @@ export function PokerTableCanvas() {
       dpr={[1, 1.25]}
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
       shadows
+      events={disabledCanvasEvents}
     >
       <CameraAim target={[0, 0.8, 0]} />
       <color attach="background" args={['#07141d']} />

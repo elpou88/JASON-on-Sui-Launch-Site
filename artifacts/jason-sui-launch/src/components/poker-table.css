@@ -217,6 +217,48 @@
 .poker-table-player-right {
   right: 1%;
 }
+.poker-table-player-top-left,
+.poker-table-player-top-right {
+  top: 0;
+  width: min(24%, 17rem);
+  height: 48%;
+}
+.poker-table-player-top-left { left: 19%; }
+.poker-table-player-top-right { right: 19%; }
+.poker-table-player-front {
+  top: 30%;
+  left: 38%;
+  z-index: 2;
+  width: min(24%, 17rem);
+  height: 50%;
+}
+.poker-table-player-top-left .poker-table-player-stage,
+.poker-table-player-top-right .poker-table-player-stage {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+}
+.poker-table-player-front .poker-table-player-stage {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 100%);
+}
+.poker-table-player-top-left .poker-character-layer,
+.poker-table-player-top-right .poker-character-layer {
+  transform: scale(1.04);
+  transform-origin: center bottom;
+}
+.poker-table-player-top-right .poker-character-layer {
+  transform: scale(1.04) scaleX(-1);
+}
+.poker-table-player-front .poker-character-layer {
+  transform: scale(1.08);
+  transform-origin: center bottom;
+}
+.poker-table-player-front .poker-side-player-card {
+  right: -10%;
+  bottom: 0;
+  left: -10%;
+  border-color: rgba(255, 45, 189, .48);
+}
 .poker-table-player-stage {
   position: absolute;
   inset: 0 0 15%;

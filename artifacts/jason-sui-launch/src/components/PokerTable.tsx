@@ -13,8 +13,11 @@ const communityCards = [
 ];
 
 const modelPlayerSeats = [
-  { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', side: 'left', cards: [{ rank: 'Q', suit: '♠', color: 'black' }, { rank: '10', suit: '♠', color: 'black' }] },
-  { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', side: 'right', cards: [{ rank: 'A', suit: '♥', color: 'red' }, { rank: '8', suit: '♣', color: 'black' }] },
+  { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', position: 'left', character: 'jason', cards: [{ rank: 'Q', suit: '♠', color: 'black' }, { rank: '10', suit: '♠', color: 'black' }] },
+  { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', position: 'right', character: 'lucia', cards: [{ rank: 'A', suit: '♥', color: 'red' }, { rank: '8', suit: '♣', color: 'black' }] },
+  { name: 'SKIRT', seat: 'SEAT 02', stack: '16.8K', position: 'top-left', character: 'skirt', cards: [{ rank: 'J', suit: '♦', color: 'red' }, { rank: '6', suit: '♣', color: 'black' }] },
+  { name: 'CIPHER', seat: 'SEAT 05', stack: '24.2K', position: 'top-right', character: 'cipher', cards: [{ rank: 'K', suit: '♣', color: 'black' }, { rank: '4', suit: '♥', color: 'red' }] },
+  { name: 'ACE', seat: 'SEAT 04', stack: '20.1K', position: 'front', character: 'ace', cards: [{ rank: '9', suit: '♦', color: 'red' }, { rank: '9', suit: '♣', color: 'black' }] },
 ] as const;
 
 function PokerCard({ rank, suit, color, small = false }: { rank: string; suit: string; color: string; small?: boolean }) {
@@ -114,18 +117,14 @@ export function PokerTablePreview() {
           <div className="poker-table-model-shell is-visible" aria-hidden="true">
             <PokerTableCanvas />
           </div>
-        <div className="poker-table-player poker-table-player-left" aria-label="Jason seated at the poker table">
-          <div className="poker-table-player-stage">
-            <UnrealPixelStreamingStage action={characterAction} character="jason" />
-          </div>
-          <PlayerSideCard seat={modelPlayerSeats[0]} />
-        </div>
-        <div className="poker-table-player poker-table-player-right" aria-label="Lucia seated at the poker table">
-          <div className="poker-table-player-stage">
-            <UnrealPixelStreamingStage action={characterAction} character="lucia" />
-          </div>
-          <PlayerSideCard seat={modelPlayerSeats[1]} />
-        </div>
+         {modelPlayerSeats.map((seat) => (
+           <div key={seat.name} className={`poker-table-player poker-table-player-${seat.position}`} aria-label={`${seat.name} seated at the poker table`}>
+             <div className="poker-table-player-stage">
+               <UnrealPixelStreamingStage action={characterAction} character={seat.character} />
+             </div>
+             <PlayerSideCard seat={seat} />
+           </div>
+         ))}
         <div className="poker-table-vignette" aria-hidden="true" />
         <div className="poker-felt-print poker-felt-print-left">NO LIMIT HOLD'EM</div>
         <div className="poker-felt-print poker-felt-print-right">READ THE BLUFF · VERIFY THE HAND</div>
