@@ -70,6 +70,10 @@ export function PokerTablePreview() {
         />
         <div className="poker-table-vignette" aria-hidden="true" />
         <div className="poker-actor-motion" aria-hidden="true">
+          <span className="poker-actor-cutout poker-actor-cutout-aqua" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}jason-poker-arena.png)` }} />
+          <span className="poker-actor-cutout poker-actor-cutout-nova" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}jason-poker-arena.png)` }} />
+          <span className="poker-actor-cutout poker-actor-cutout-cipher" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}jason-poker-arena.png)` }} />
+          <span className="poker-actor-cutout poker-actor-cutout-ace" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}jason-poker-arena.png)` }} />
           <span className="poker-actor-spotlight poker-actor-spotlight-aqua" />
           <span className="poker-actor-spotlight poker-actor-spotlight-nova" />
           <span className="poker-actor-spotlight poker-actor-spotlight-cipher" />

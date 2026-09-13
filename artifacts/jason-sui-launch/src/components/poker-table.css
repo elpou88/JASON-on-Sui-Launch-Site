@@ -202,6 +202,36 @@
   inset: 0;
   pointer-events: none;
 }
+.poker-actor-cutout {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: .82;
+  transform-origin: center center;
+  will-change: transform, filter;
+}
+.poker-actor-cutout-aqua {
+  clip-path: polygon(0 20%, 20% 20%, 20% 62%, 0 62%);
+  animation: poker-aqua-breathe 4.8s ease-in-out infinite;
+}
+.poker-actor-cutout-nova {
+  clip-path: polygon(21% 16%, 45% 16%, 45% 59%, 21% 59%);
+  animation: poker-nova-breathe 5.3s ease-in-out .35s infinite;
+}
+.poker-actor-cutout-cipher {
+  clip-path: polygon(51% 15%, 73% 15%, 73% 59%, 51% 59%);
+  animation: poker-cipher-breathe 5.1s ease-in-out .7s infinite;
+}
+.poker-actor-cutout-ace {
+  clip-path: polygon(74% 19%, 100% 19%, 100% 64%, 74% 64%);
+  animation: poker-ace-breathe 4.6s ease-in-out .95s infinite;
+}
+.poker-arena-action-live .poker-actor-cutout-aqua { animation: poker-aqua-react 1.5s cubic-bezier(.2, .8, .2, 1) both; }
+.poker-arena-action-live .poker-actor-cutout-nova { animation: poker-nova-react 1.75s cubic-bezier(.2, .8, .2, 1) .12s both; }
+.poker-arena-action-live .poker-actor-cutout-cipher { animation: poker-cipher-react 1.9s cubic-bezier(.2, .8, .2, 1) .22s both; }
+.poker-arena-action-live .poker-actor-cutout-ace { animation: poker-ace-react 1.65s cubic-bezier(.2, .8, .2, 1) .35s both; }
 .poker-actor-spotlight {
   position: absolute;
   width: 8rem;
@@ -230,6 +260,43 @@
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.72); }
   35% { opacity: .9; transform: translate(-50%, -50%) scale(1.02); }
   100% { opacity: .16; transform: translate(-50%, -50%) scale(1.18); }
+}
+@keyframes poker-aqua-breathe {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
+  48% { transform: translate3d(.12rem, -.18rem, 0) scale(1.006); filter: brightness(1.04); }
+}
+@keyframes poker-nova-breathe {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0); filter: brightness(1); }
+  46% { transform: translate3d(-.12rem, -.24rem, 0) rotate(-.12deg) scale(1.005); filter: brightness(1.04); }
+  70% { transform: translate3d(.08rem, 0, 0) rotate(.1deg); }
+}
+@keyframes poker-cipher-breathe {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
+  52% { transform: translate3d(.08rem, -.2rem, 0) scale(1.005); filter: brightness(1.05); }
+}
+@keyframes poker-ace-breathe {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0); filter: brightness(1); }
+  50% { transform: translate3d(-.1rem, -.16rem, 0) rotate(.13deg) scale(1.006); filter: brightness(1.04); }
+}
+@keyframes poker-aqua-react {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  34% { transform: translate3d(.3rem, -.35rem, 0) scale(1.012); }
+  100% { transform: translate3d(.04rem, -.05rem, 0) scale(1.002); }
+}
+@keyframes poker-nova-react {
+  0% { transform: translate3d(0, 0, 0) rotate(0); }
+  36% { transform: translate3d(-.35rem, -.18rem, 0) rotate(-.35deg) scale(1.01); }
+  100% { transform: translate3d(-.02rem, -.03rem, 0) rotate(0) scale(1.002); }
+}
+@keyframes poker-cipher-react {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  38% { transform: translate3d(.18rem, -.42rem, 0) scale(1.012); }
+  100% { transform: translate3d(.03rem, -.04rem, 0) scale(1.002); }
+}
+@keyframes poker-ace-react {
+  0% { transform: translate3d(0, 0, 0) rotate(0); }
+  34% { transform: translate3d(-.32rem, -.2rem, 0) rotate(.32deg) scale(1.01); }
+  100% { transform: translate3d(-.03rem, -.03rem, 0) rotate(0) scale(1.002); }
 }
 @keyframes poker-scene-push {
   0% { transform: scale(1); filter: saturate(.95) contrast(1.12) brightness(.82); }
@@ -731,6 +798,7 @@
 @media (prefers-reduced-motion: reduce) {
   .poker-camera-badge i,
   .poker-table-footer i,
+  .poker-actor-cutout,
   .poker-arena-action-live .poker-actor-spotlight,
   .poker-arena-action-live .poker-table-art {
     animation: none;
