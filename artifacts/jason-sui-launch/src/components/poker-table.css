@@ -223,7 +223,19 @@
 .poker-table-model-shell::after {
   position: absolute;
   inset: 0;
+  z-index: 2;
   background: rgba(3, 8, 20, .18);
+  content: '';
+  pointer-events: none;
+}
+.poker-table-model-shell::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: 2.8rem;
+  background: linear-gradient(180deg, #06141f 0%, rgba(6, 20, 31, .82) 72%, transparent 100%);
   content: '';
   pointer-events: none;
 }
