@@ -219,9 +219,9 @@
 }
 .poker-table-player-top-left,
 .poker-table-player-top-right {
-  top: 5%;
+  top: -16%;
   width: min(24%, 17rem);
-  height: 48%;
+  height: 40%;
 }
 .poker-table-player-top-left { left: 24%; }
 .poker-table-player-top-right { right: 19%; }
@@ -234,8 +234,9 @@
 }
 .poker-table-player-top-left .poker-table-player-stage,
 .poker-table-player-top-right .poker-table-player-stage {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+  inset: 0 0 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
 }
 .poker-table-player-front .poker-table-player-stage {
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 100%);
