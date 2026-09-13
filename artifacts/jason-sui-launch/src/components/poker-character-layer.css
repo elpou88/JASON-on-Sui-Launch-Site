@@ -157,8 +157,104 @@
   pointer-events: none;
 }
 
-.poker-character-layer.has-webgl .poker-character-canvas {
-  visibility: hidden;
+.poker-character-layer-mode-sketchfab .poker-character-canvas {
+  display: none;
+}
+
+.poker-character-layer-mode-sketchfab .poker-seated-player-layer {
+  display: none;
+}
+
+.poker-sketchfab-seats {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  pointer-events: none;
+}
+
+.poker-sketchfab-seat {
+  position: absolute;
+  top: 16%;
+  bottom: 0;
+  width: 40%;
+  height: 78%;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.poker-sketchfab-seat-left {
+  left: 4%;
+}
+
+.poker-sketchfab-seat-right {
+  right: 4%;
+}
+
+.poker-sketchfab-seat iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.poker-character-source-copy {
+  margin: 0;
+  color: #9eadaf;
+  font: .42rem/1.4 'Space Grotesk', sans-serif;
+}
+
+.poker-character-source-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .32rem;
+}
+
+.poker-character-source-actions button,
+.poker-character-source-actions a {
+  border: 1px solid rgba(103, 199, 255, .34);
+  background: rgba(103, 199, 255, .06);
+  padding: .38rem .35rem;
+  color: #67c7ff;
+  cursor: pointer;
+  font: 700 .38rem 'Space Mono', monospace;
+  letter-spacing: .06em;
+  text-align: center;
+  text-decoration: none;
+}
+
+.poker-character-source-actions button:hover,
+.poker-character-source-actions button.is-active,
+.poker-character-source-actions a:hover {
+  border-color: #ddff3f;
+  background: rgba(221, 255, 63, .12);
+  color: #ddff3f;
+}
+
+.poker-character-source-actions a {
+  grid-column: 1 / -1;
+  border-color: rgba(255, 45, 189, .35);
+  color: #ff8bd2;
+}
+
+.poker-rig-dock-action {
+  color: #ddff3f;
+}
+
+.poker-character-layer-mode-rigged .poker-sketchfab-seats {
+  display: none;
+}
+
+.poker-character-layer-mode-sketchfab .poker-rig-dock {
+  display: none;
+}
+
+.poker-character-layer-mode-rigged .poker-rig-dock {
+  top: 7.8rem;
+}
+
+.poker-character-layer-mode-sketchfab .poker-rig-dock {
+  top: 7.8rem;
 }
 
 .poker-rig-fallback {
@@ -212,6 +308,9 @@
   color: #ffdf5d;
   font: .42rem 'Space Mono', monospace;
   letter-spacing: .09em;
+}
+.poker-rig-dock-heading > span:first-child {
+  color: #67c7ff;
 }
 .poker-rig-dock-close {
   border: 0;
@@ -296,6 +395,14 @@
   }
   .poker-rig-dock-toggle { top: auto; bottom: 7.1rem; left: .8rem; }
   .poker-rig-dock label:nth-of-type(2) { display: none; }
+
+  .poker-sketchfab-seat {
+    top: 4%;
+    width: 48%;
+    height: 58%;
+  }
+  .poker-sketchfab-seat-left { left: -5%; }
+  .poker-sketchfab-seat-right { right: -5%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

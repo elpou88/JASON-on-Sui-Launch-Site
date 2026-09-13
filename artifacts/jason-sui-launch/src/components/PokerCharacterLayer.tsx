@@ -9,6 +9,25 @@ type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
 
 const baseUrl = import.meta.env.BASE_URL || '/';
 const ANIMATION_LIBRARY_URL = `${baseUrl}characters/mesh2motion-human-animations.glb`;
+const SKETCHFAB_MODELS = {
+  jason: {
+    label: 'JASON',
+    title: 'GTA 6 Jason character on Sketchfab',
+    embed: 'https://sketchfab.com/models/09d34f386e96450b94fe2f9e80085d33/embed?autostart=1&preload=1&ui_infos=0&ui_watermark=0&ui_stop=0&ui_theatre=1&ui_controls=0&ui_settings=0&ui_help=0&ui_annotations=0&transparent=1',
+    source: 'https://sketchfab.com/3d-models/gta-6-jason-grand-theft-auto-vi-09d34f386e96450b94fe2f9e80085d33',
+  },
+  lucia: {
+    label: 'LUCIA',
+    title: 'GTA 6 Lucia character on Sketchfab',
+    embed: 'https://sketchfab.com/models/9b78319ffbb74892844e262d2003ab5e/embed?autostart=1&preload=1&ui_infos=0&ui_watermark=0&ui_stop=0&ui_theatre=1&ui_controls=0&ui_settings=0&ui_help=0&ui_annotations=0&transparent=1',
+    source: 'https://sketchfab.com/3d-models/gta-6-lucia-grand-theft-auto-vi-9b78319ffbb74892844e262d2003ab5e',
+  },
+} as const;
+type SketchfabModelId = keyof typeof SKETCHFAB_MODELS;
+const modelSeats: Array<{ id: SketchfabModelId; label: string; className: string }> = [
+  { id: 'jason', label: 'JASON / SEAT 01', className: 'poker-sketchfab-seat-left' },
+  { id: 'lucia', label: 'LUCIA / SEAT 06', className: 'poker-sketchfab-seat-right' },
+];
 const CHARACTER_ASSETS = [
   `${baseUrl}characters/mesh2motion-male.glb`,
   `${baseUrl}characters/mesh2motion-female.glb`,
@@ -113,9 +132,12 @@ function supportsWebGL() {
 
 export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
   const [webglSupported] = useState(supportsWebGL);
+  const [displayMode, setDisplayMode] = useState<'sketchfab' | 'rigged'>('sketchfab');
+  const [sketchfabModel, setSketchfabModel] = useState<SketchfabModelId>('jason');
+  const activeSketchfabModel = SKETCHFAB_MODELS[sketchfabModel];
 
   return (
-    <div className={`poker-character-layer ${webglSupported ? 'has-webgl' : 'is-static'} poker-character-layer-action-${action}`} aria-label="Six seated poker players">
+    <div className={`poker-character-layer ${webglSupported ? 'has-webgl' : 'is-static'} poker-character-layer-mode-${displayMode} poker-character-layer-action-${action}`} aria-label="Six seated poker players">
       <div className="poker-seated-player-layer" aria-hidden="true">
         {seatedPlayers.map((player, index) => (
           <div className={`poker-static-player poker-static-player-${player.className}`} key={player.id}>
@@ -129,7 +151,25 @@ export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
           </div>
         ))}
       </div>
-      {webglSupported ? (
+      {displayMode === 'sketchfab' ? (
+        <div className="poker-sketchfab-seats" aria-label="Hosted Sketchfab poker players">
+          {modelSeats.map((seat) => {
+            const model = SKETCHFAB_MODELS[seat.id];
+            return (
+              <div className={`poker-sketchfab-seat ${seat.className}`} key={seat.id}>
+                <iframe
+                  src={model.embed}
+                  title={model.title}
+                  allow="autoplay; fullscreen; xr-spatial-tracking"
+                  allowFullScreen
+                  loading="eager"
+                  aria-label={seat.label}
+                />
+              </div>
+            );
+          })}
+        </div>
+      ) : webglSupported ? (
         <Canvas
           className="poker-character-canvas"
           camera={{ position: [0, 0.82, 9], fov: 26 }}
@@ -146,6 +186,24 @@ export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
           <span>WebGL is disabled in this browser preview. The CC0 Mesh2Motion rig remains ready for a WebGL-capable browser.</span>
         </div>
       )}
+      <div className="poker-rig-dock">
+        <div className="poker-rig-dock-heading">
+          <span>CHARACTER SOURCE / LIVE PREVIEW</span>
+          <span className="poker-rig-dock-action">{action.toUpperCase()}</span>
+        </div>
+        <p className="poker-character-source-copy">
+          {displayMode === 'sketchfab'
+            ? 'Creator-hosted Jason model. Interact with the viewer to inspect the rig.'
+            : 'Local CC0 rig fallback. Poker actions drive the motion clips.'}
+        </p>
+        <div className="poker-character-source-actions">
+          <button type="button" className={displayMode === 'sketchfab' ? 'is-active' : ''} onClick={() => setDisplayMode('sketchfab')}>LIVE MODEL</button>
+          <button type="button" className={displayMode === 'rigged' ? 'is-active' : ''} onClick={() => setDisplayMode('rigged')}>LOCAL RIG</button>
+          <button type="button" className={sketchfabModel === 'jason' ? 'is-active' : ''} onClick={() => { setSketchfabModel('jason'); setDisplayMode('sketchfab'); }}>JASON</button>
+          <button type="button" className={sketchfabModel === 'lucia' ? 'is-active' : ''} onClick={() => { setSketchfabModel('lucia'); setDisplayMode('sketchfab'); }}>LUCIA</button>
+          <a href={activeSketchfabModel.source} target="_blank" rel="noreferrer">OPEN SOURCE ↗</a>
+        </div>
+      </div>
     </div>
   );
 }

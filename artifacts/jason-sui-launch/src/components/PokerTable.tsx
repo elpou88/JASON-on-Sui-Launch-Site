@@ -11,6 +11,11 @@ const communityCards = [
   { rank: '2', suit: '♠', color: 'black' },
 ];
 
+const modelPlayerSeats = [
+  { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', side: 'left', cards: [{ rank: 'Q', suit: '♠', color: 'black' }, { rank: '10', suit: '♠', color: 'black' }] },
+  { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', side: 'right', cards: [{ rank: 'A', suit: '♥', color: 'red' }, { rank: '8', suit: '♣', color: 'black' }] },
+] as const;
+
 function PokerCard({ rank, suit, color, small = false }: { rank: string; suit: string; color: string; small?: boolean }) {
   return (
     <div className={`poker-card poker-card-${color} ${small ? 'is-small' : ''}`} aria-hidden="true">
@@ -74,9 +79,9 @@ export function PokerTablePreview() {
         <div className="poker-felt-print poker-felt-print-left">NO LIMIT HOLD'EM</div>
         <div className="poker-felt-print poker-felt-print-right">READ THE BLUFF · VERIFY THE HAND</div>
         <div className="poker-table-mark" aria-hidden="true">
-          <span>J</span>
-          <strong>JASON</strong>
-          <small>POKER ROOM</small>
+          <span>SUI</span>
+          <strong>POKER ARENA</strong>
+          <small>NO LIMIT HOLD'EM</small>
         </div>
         <div className="poker-community" aria-label="Preview community cards">
           <div className="poker-community-label mono">COMMUNITY / PREVIEW BOARD</div>
@@ -93,6 +98,23 @@ export function PokerTablePreview() {
           <ChipStack tone="gold" amount="500" />
           <ChipStack tone="blue" amount="1K" />
         </div>
+        {modelPlayerSeats.map((seat) => (
+          <div className={`poker-player-station poker-player-station-${seat.side}`} key={seat.name}>
+            <div className="poker-player-station-heading">
+              <span><i />{seat.seat}</span>
+              <strong>{seat.name}</strong>
+            </div>
+            <div className="poker-player-station-body">
+              <div className="poker-player-station-cards">
+                {seat.cards.map((card) => <PokerCard key={`${seat.name}-${card.rank}-${card.suit}`} {...card} small />)}
+              </div>
+              <div className="poker-player-station-stack">
+                <span>STACK / JASON</span>
+                <strong>{seat.stack}</strong>
+              </div>
+            </div>
+          </div>
+        ))}
         <div className="poker-hero-action">
           <div className="poker-hero-action-top">
             <span className="mono"><Eye size={12} /> SEAT 03 / THE VAULT</span>
