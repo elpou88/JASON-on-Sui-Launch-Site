@@ -1604,7 +1604,12 @@ export default function JasonCasino() {
   const currentNetwork = useCurrentNetwork();
   const account = connection.account;
   const [asset, setAsset] = useState<WagerAsset>(casinoConfig.jasonEnabled ? 'jason' : 'sui');
-  const [activeGame, setActiveGame] = useState<GameId>('blackjack');
+  const [activeGame, setActiveGame] = useState<GameId>(() => {
+    const requestedGame = new URLSearchParams(window.location.search).get('game');
+    return requestedGame && gameOptions.some((game) => game.id === requestedGame)
+      ? requestedGame as GameId
+      : 'blackjack';
+  });
   const [walletPickerOpen, setWalletPickerOpen] = useState(false);
   const [stake, setStake] = useState('0.01');
   const [isSubmitting, setIsSubmitting] = useState(false);

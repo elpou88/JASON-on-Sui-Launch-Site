@@ -71,15 +71,14 @@ export function PokerTablePreview() {
         <div className="poker-table-vignette" aria-hidden="true" />
         <div className="poker-actor-motion" aria-hidden="true">
           {[
-            ['aqua', 'poker-actor-aqua.png'],
-            ['nova', 'poker-actor-nova.png'],
-            ['cipher', 'poker-actor-cipher.png'],
-            ['ace', 'poker-actor-ace.png'],
-          ].map(([actor, asset]) => (
+            'aqua',
+            'nova',
+            'cipher',
+            'ace',
+          ].map((actor) => (
             <span className={`poker-actor poker-actor-${actor}`} key={actor}>
-              <img className="poker-actor-body" src={`${import.meta.env.BASE_URL}${asset}`} alt="" />
-              <img className="poker-actor-head" src={`${import.meta.env.BASE_URL}${asset}`} alt="" />
-              <img className="poker-actor-hands" src={`${import.meta.env.BASE_URL}${asset}`} alt="" />
+              <img className="poker-actor-head" src={`${import.meta.env.BASE_URL}jason-poker-arena.png`} alt="" />
+              <img className="poker-actor-hands" src={`${import.meta.env.BASE_URL}jason-poker-arena.png`} alt="" />
             </span>
           ))}
           <span className="poker-actor-spotlight poker-actor-spotlight-aqua" />

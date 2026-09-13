@@ -179,34 +179,36 @@
   pointer-events: none;
 }
 .poker-table-art {
-  z-index: -2;
+  z-index: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center center;
-  opacity: .96;
+  opacity: .98;
   filter: saturate(.95) contrast(1.12) brightness(.82);
   mix-blend-mode: normal;
 }
 .poker-arena-camera-dealer .poker-table-art { object-position: center 45%; }
 .poker-arena-camera-hero .poker-table-art { object-position: center 56%; }
 .poker-table-vignette {
-  z-index: 0;
+  z-index: 1;
   background:
     repeating-linear-gradient(112deg, transparent 0 27px, rgba(247, 248, 255, .024) 28px 29px),
     radial-gradient(ellipse at 50% 45%, transparent 14%, rgba(3, 5, 17, .18) 62%, rgba(3, 5, 17, .62) 100%);
 }
 .poker-actor-motion {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   inset: 0;
   pointer-events: none;
 }
 .poker-actor {
   position: absolute;
+  inset: 0;
   display: block;
   pointer-events: none;
   transform-origin: center center;
+  contain: layout paint;
   will-change: transform;
 }
 .poker-actor > img {
@@ -215,53 +217,49 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: fill;
-  opacity: .98;
-}
-.poker-actor-body {
-  z-index: 1;
-  animation: poker-body-breathe 3.8s ease-in-out infinite;
+  object-fit: cover;
+  object-position: center center;
+  filter: saturate(.95) contrast(1.12) brightness(.82);
+  opacity: .94;
+  transform-origin: center center;
+  will-change: transform;
 }
 .poker-actor-head {
-  z-index: 2;
-  animation: poker-head-idle 3.6s ease-in-out .2s infinite;
+  z-index: 1;
+  clip-path: polygon(18% 3%, 76% 3%, 90% 23%, 82% 48%, 68% 58%, 28% 56%, 10% 37%);
+  animation: poker-head-idle 5.4s ease-in-out .2s infinite;
 }
 .poker-actor-hands {
-  z-index: 3;
-  animation: poker-hands-idle 3.2s ease-in-out .4s infinite;
+  z-index: 2;
+  clip-path: polygon(15% 72%, 62% 72%, 66% 84%, 58% 100%, 25% 100%, 12% 88%);
+  animation: poker-hands-idle 4.1s ease-in-out .4s infinite;
 }
-.poker-actor-aqua {
-  top: 22%;
-  left: -1%;
-  width: 21%;
-  aspect-ratio: 200 / 260;
+.poker-actor-aqua .poker-actor-head {
+  clip-path: polygon(3% 23%, 8% 17%, 14% 15%, 20% 20%, 22% 32%, 19% 40%, 13% 44%, 7% 41%, 3% 34%);
 }
-.poker-actor-nova {
-  top: 17%;
-  left: 19%;
-  width: 28%;
-  aspect-ratio: 270 / 290;
+.poker-actor-aqua .poker-actor-hands {
+  clip-path: polygon(5% 39%, 14% 38%, 21% 42%, 25% 48%, 22% 55%, 13% 56%, 6% 51%);
 }
-.poker-actor-cipher {
-  top: 17%;
-  left: 49%;
-  width: 25%;
-  aspect-ratio: 240 / 290;
+.poker-actor-nova .poker-actor-head {
+  clip-path: polygon(21% 18%, 25% 13%, 31% 12%, 36% 17%, 37% 27%, 34% 36%, 29% 40%, 24% 36%, 21% 29%);
 }
-.poker-actor-ace {
-  top: 21%;
-  right: -1%;
-  width: 29%;
-  aspect-ratio: 289 / 280;
+.poker-actor-nova .poker-actor-hands {
+  clip-path: polygon(23% 39%, 30% 38%, 35% 42%, 40% 48%, 38% 55%, 30% 55%, 24% 50%);
 }
-.poker-actor-aqua .poker-actor-head { clip-path: polygon(0 0, 100% 0, 100% 73%, 0 73%); }
-.poker-actor-aqua .poker-actor-hands { clip-path: polygon(0 69%, 100% 69%, 100% 100%, 0 100%); }
-.poker-actor-nova .poker-actor-head { clip-path: polygon(20% 0, 75% 0, 78% 44%, 12% 44%); }
-.poker-actor-nova .poker-actor-hands { clip-path: polygon(0 58%, 100% 58%, 100% 100%, 0 100%); }
-.poker-actor-cipher .poker-actor-head { clip-path: polygon(20% 0, 86% 0, 93% 48%, 12% 48%); }
-.poker-actor-cipher .poker-actor-hands { clip-path: polygon(0 62%, 100% 62%, 100% 100%, 0 100%); }
-.poker-actor-ace .poker-actor-head { clip-path: polygon(19% 0, 83% 0, 90% 54%, 10% 54%); }
-.poker-actor-ace .poker-actor-hands { clip-path: polygon(0 63%, 100% 63%, 100% 100%, 0 100%); }
+.poker-actor-cipher .poker-actor-head {
+  clip-path: polygon(52% 17%, 57% 12%, 64% 12%, 69% 17%, 72% 28%, 69% 37%, 64% 40%, 57% 37%, 52% 30%);
+}
+.poker-actor-cipher .poker-actor-hands {
+  clip-path: polygon(52% 40%, 59% 38%, 65% 42%, 70% 48%, 69% 55%, 60% 55%, 54% 51%);
+}
+.poker-actor-ace .poker-actor-head {
+  clip-path: polygon(77% 20%, 82% 15%, 89% 14%, 95% 19%, 99% 29%, 98% 38%, 93% 43%, 85% 41%, 79% 35%);
+}
+.poker-actor-ace .poker-actor-hands {
+  clip-path: polygon(76% 40%, 85% 38%, 92% 42%, 99% 48%, 100% 56%, 90% 57%, 82% 52%);
+}
+.poker-arena-camera-dealer .poker-actor > img { object-position: center 45%; }
+.poker-arena-camera-hero .poker-actor > img { object-position: center 56%; }
 .poker-arena-action-live .poker-actor-head {
   animation: poker-head-react 1.65s cubic-bezier(.2, .8, .2, 1) both;
 }
@@ -294,19 +292,15 @@
   35% { opacity: .9; transform: translate(-50%, -50%) scale(1.02); }
   100% { opacity: .16; transform: translate(-50%, -50%) scale(1.18); }
 }
-@keyframes poker-body-breathe {
-  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1); }
-  50% { transform: translate3d(0, -.3rem, 0) scaleY(1.016); }
-}
 @keyframes poker-head-idle {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0); }
-  35% { transform: translate3d(.2rem, -.18rem, 0) rotate(-.55deg); }
-  67% { transform: translate3d(-.16rem, .03rem, 0) rotate(.38deg); }
+  35% { transform: translate3d(.14rem, -.12rem, 0) rotate(-.7deg); }
+  67% { transform: translate3d(-.11rem, .02rem, 0) rotate(.48deg); }
 }
 @keyframes poker-hands-idle {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  44% { transform: translate3d(.28rem, -.2rem, 0); }
-  72% { transform: translate3d(-.18rem, .05rem, 0); }
+  44% { transform: translate3d(.23rem, -.14rem, 0) rotate(-.35deg); }
+  72% { transform: translate3d(-.14rem, .04rem, 0) rotate(.2deg); }
 }
 @keyframes poker-head-react {
   0% { transform: translate3d(0, 0, 0) rotate(0); }
