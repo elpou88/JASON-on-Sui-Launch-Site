@@ -586,7 +586,7 @@ function BlackjackStage({
           </div>
           <div className="casino-round-dealer">
             <div className="casino-round-dealer-heading">
-                <LiveAvatar accent="pink" role="dealer" active={table?.phase === 1} />
+                <LiveAvatar accent="pink" role="dealer" active={phase === 'active'} />
               <div>
                 <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
                 <strong>THE HOUSE</strong>

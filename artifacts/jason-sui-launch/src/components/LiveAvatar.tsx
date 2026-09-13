@@ -11,10 +11,13 @@ export function LiveAvatar({ accent = 'blue', active = false, role = 'player' }:
       aria-hidden="true"
     >
       <span className="live-avatar-signal" />
+      <span className="live-avatar-hair" />
       <span className="live-avatar-head" />
+      <span className="live-avatar-neck" />
       <span className="live-avatar-body" />
       <span className="live-avatar-arm live-avatar-arm-left" />
       <span className="live-avatar-arm live-avatar-arm-right" />
+      <span className="live-avatar-card" />
     </span>
   );
 }
