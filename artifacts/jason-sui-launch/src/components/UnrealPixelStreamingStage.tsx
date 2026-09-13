@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { PokerCharacterLayer } from './PokerCharacterLayer';
+import type { CharacterFacing } from './Poker3DScene';
 import './unreal-pixel-streaming-stage.css';
 
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
-type CharacterId = 'jason' | 'lucia' | 'skirt' | 'nova' | 'ace' | 'cipher';
+type CharacterId = 'jason' | 'lucia' | 'skirt' | 'nova';
 
 const streamUrl = (import.meta.env.VITE_UNREAL_PIXEL_STREAM_URL || '').trim();
 const freeRigPreviewEnabled = (import.meta.env.VITE_FREE_RIG_PREVIEW || 'true').trim().toLowerCase() !== 'false';
 
-export function UnrealPixelStreamingStage({ action, character = 'jason' }: { action: CharacterAction; character?: CharacterId }) {
+export function UnrealPixelStreamingStage({ action, character = 'jason', facing = 'center' }: { action: CharacterAction; character?: CharacterId; facing?: CharacterFacing }) {
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -24,7 +25,7 @@ export function UnrealPixelStreamingStage({ action, character = 'jason' }: { act
       <div className={`unreal-pixel-stage unreal-pixel-stage-offline ${freeRigPreviewEnabled ? 'unreal-pixel-stage-free' : ''}`} role="status">
         {freeRigPreviewEnabled ? (
           <>
-            <PokerCharacterLayer action={action} character={character} />
+             <PokerCharacterLayer action={action} character={character} facing={facing} />
             <span className="unreal-pixel-stage-free-label">6 SEATS / 4 CC0 RIGS + VARIANTS</span>
           </>
         ) : (

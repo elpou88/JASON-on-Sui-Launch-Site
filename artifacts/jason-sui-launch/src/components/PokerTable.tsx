@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AudioLines, Camera, Eye, LockKeyhole, Maximize2, ShieldCheck, Sparkles, Volume2 } from 'lucide-react';
 import { UnrealPixelStreamingStage } from './UnrealPixelStreamingStage';
-import { PokerTableCanvas } from './Poker3DScene';
 import './poker-table.css';
+import { useDeferred3D, useWebGLAvailable } from './poker-3d-loading';
+
+const baseUrl = import.meta.env.BASE_URL || '/';
+const PokerTableCanvas3D = lazy(() => import('./Poker3DScene').then(({ PokerTableCanvas }) => ({ default: PokerTableCanvas })));
 
 const communityCards = [
   { rank: 'A', suit: '♠', color: 'black' },
@@ -16,8 +19,6 @@ const modelPlayerSeats = [
   { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', position: 'left', character: 'jason', cards: [{ rank: 'Q', suit: '♠', color: 'black' }, { rank: '10', suit: '♠', color: 'black' }] },
   { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', position: 'right', character: 'lucia', cards: [{ rank: 'A', suit: '♥', color: 'red' }, { rank: '8', suit: '♣', color: 'black' }] },
   { name: 'SKIRT', seat: 'SEAT 02', stack: '16.8K', position: 'top-left', character: 'skirt', cards: [{ rank: 'J', suit: '♦', color: 'red' }, { rank: '6', suit: '♣', color: 'black' }] },
-  { name: 'CIPHER', seat: 'SEAT 05', stack: '24.2K', position: 'top-right', character: 'cipher', cards: [{ rank: 'K', suit: '♣', color: 'black' }, { rank: '4', suit: '♥', color: 'red' }] },
-  { name: 'ACE', seat: 'SEAT 04', stack: '20.1K', position: 'front', character: 'ace', cards: [{ rank: '9', suit: '♦', color: 'red' }, { rank: '9', suit: '♣', color: 'black' }] },
 ] as const;
 
 function PokerCard({ rank, suit, color, small = false }: { rank: string; suit: string; color: string; small?: boolean }) {
@@ -35,6 +36,28 @@ function ChipStack({ tone, amount }: { tone: 'pink' | 'gold' | 'blue'; amount: s
       <i /><i /><i />
       <strong>{amount}</strong>
     </div>
+  );
+}
+
+function PokerTableFallback({ loading }: { loading: boolean }) {
+  return (
+    <div className="poker-table-static-fallback" aria-label="Poker table preview fallback">
+      <img src={`${baseUrl}poker-table-fallback.png`} alt="" draggable="false" />
+      <span>{loading ? 'TABLE ART / 3D LOADING' : '3D TABLE / WEBGL REQUIRED'}</span>
+    </div>
+  );
+}
+
+function PokerTableSurface() {
+  const webglAvailable = useWebGLAvailable();
+  const deferred3DReady = useDeferred3D();
+  if (!webglAvailable || !deferred3DReady) {
+    return <PokerTableFallback loading={webglAvailable && !deferred3DReady} />;
+  }
+  return (
+    <Suspense fallback={<PokerTableFallback loading={true} />}>
+      <PokerTableCanvas3D />
+    </Suspense>
   );
 }
 
@@ -115,12 +138,16 @@ export function PokerTablePreview() {
       <div className="poker-table-layout">
         <div className="poker-table">
           <div className="poker-table-model-shell is-visible" aria-hidden="true">
-            <PokerTableCanvas />
+             <PokerTableSurface />
           </div>
-         {modelPlayerSeats.map((seat) => (
-           <div key={seat.name} className={`poker-table-player poker-table-player-${seat.position}`} aria-label={`${seat.name} seated at the poker table`}>
-             <div className="poker-table-player-stage">
-               <UnrealPixelStreamingStage action={characterAction} character={seat.character} />
+           {modelPlayerSeats.map((seat) => (
+            <div key={seat.name} className={`poker-table-player poker-table-player-${seat.position} poker-table-player-character-${seat.character}`} aria-label={`${seat.name} seated at the poker table`}>
+              <div className="poker-table-player-stage">
+                <UnrealPixelStreamingStage
+                  action={characterAction}
+                  character={seat.character}
+                  facing={seat.character === 'jason' ? 'right' : seat.character === 'lucia' ? 'left' : 'center'}
+                />
              </div>
              <PlayerSideCard seat={seat} />
            </div>

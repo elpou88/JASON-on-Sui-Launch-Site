@@ -4,13 +4,15 @@ import { ContactShadows, Environment, Html, useGLTF } from '@react-three/drei';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { Box3, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useDeferred3D, useWebGLAvailable } from './poker-3d-loading';
 
 const baseUrl = import.meta.env.BASE_URL || '/';
 const assetUrl = (path: string) => `${baseUrl}poker-assets/${path}`;
 
 export type CharacterId = 'jason' | 'lucia' | 'skirt';
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
+export type CharacterFacing = 'left' | 'right' | 'center';
 
 const disabledCanvasEvents = (_store: RootStore): EventManager<HTMLElement> => ({
   priority: 1,
@@ -30,31 +32,6 @@ function CameraAim({ target }: { target: [number, number, number] }) {
   return null;
 }
 
-function supportsWebGL() {
-  if (typeof document === 'undefined') return false;
-  try {
-    const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
-  } catch {
-    return false;
-  }
-}
-
-function useWebGLAvailable() {
-  const [available, setAvailable] = useState(supportsWebGL);
-  useEffect(() => setAvailable(supportsWebGL()), []);
-  return available;
-}
-
-function useDeferred3D() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setReady(true), 850);
-    return () => window.clearTimeout(timer);
-  }, []);
-  return ready;
-}
-
 function fitCharacter(object: Object3D, targetHeight: number) {
   const bounds = new Box3().setFromObject(object);
   const size = bounds.getSize(new Vector3());
@@ -66,40 +43,42 @@ function fitCharacter(object: Object3D, targetHeight: number) {
   };
 }
 
-function GltfCharacterModel({ character, action }: { character: Exclude<CharacterId, 'skirt'>; action: CharacterAction }) {
+function GltfCharacterModel({ character, action, facing }: { character: Exclude<CharacterId, 'skirt'>; action: CharacterAction; facing: CharacterFacing }) {
   const source = useGLTF(assetUrl(character === 'jason' ? 'jason/jason.glb' : 'cyber/cyberleek.glb')).scene;
   const fit = useMemo(() => fitCharacter(source, character === 'jason' ? 2.7 : 2.55), [source, character]);
   const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
   const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
+  const facingRotation = facing === 'right' ? Math.PI - Math.PI / 8 : facing === 'left' ? Math.PI + Math.PI / 8 : Math.PI;
 
   return (
     <group position={[0, actionOffset, 0]} rotation={[0, actionTilt, 0]}>
       <group scale={fit.scale} position={fit.position}>
-        <primitive object={source} rotation={[0, Math.PI, 0]} />
+        <primitive object={source} rotation={[0, facingRotation, 0]} />
       </group>
     </group>
   );
 }
 
-function FbxCharacterModel({ action }: { action: CharacterAction }) {
+function FbxCharacterModel({ action, facing }: { action: CharacterAction; facing: CharacterFacing }) {
   const source = useLoader(FBXLoader, assetUrl('lucia/GirlintheSkirt.fbx'));
   const fit = useMemo(() => fitCharacter(source, 2.62), [source]);
   const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
   const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
+  const facingRotation = facing === 'right' ? Math.PI / 8 : facing === 'left' ? -Math.PI / 8 : 0;
 
   return (
     <group position={[0, actionOffset, 0]} rotation={[0, actionTilt, 0]}>
       <group scale={fit.scale} position={fit.position}>
-        <primitive object={source} rotation={[0, Math.PI, 0]} />
+        <primitive object={source} rotation={[0, facingRotation, 0]} />
       </group>
     </group>
   );
 }
 
-function CharacterModel({ character, action }: { character: CharacterId; action: CharacterAction }) {
+function CharacterModel({ character, action, facing }: { character: CharacterId; action: CharacterAction; facing: CharacterFacing }) {
   return character === 'skirt'
-    ? <FbxCharacterModel action={action} />
-    : <GltfCharacterModel character={character} action={action} />;
+    ? <FbxCharacterModel action={action} facing={facing} />
+    : <GltfCharacterModel character={character} action={action} facing={facing} />;
 }
 
 function CharacterFallback({ label }: { label: string }) {
@@ -114,7 +93,7 @@ function CharacterFallback({ label }: { label: string }) {
   );
 }
 
-export function PokerCharacterCanvas({ character, action }: { character: CharacterId; action: CharacterAction }) {
+export function PokerCharacterCanvas({ character, action, facing = 'center' }: { character: CharacterId; action: CharacterAction; facing?: CharacterFacing }) {
   const webglAvailable = useWebGLAvailable();
   const deferred3DReady = useDeferred3D();
   if (!deferred3DReady || !webglAvailable) {
@@ -133,7 +112,8 @@ export function PokerCharacterCanvas({ character, action }: { character: Charact
     <Canvas
       className="poker-character-canvas"
       camera={{ position: [0, 0.28, 5.9], fov: 34 }}
-      dpr={[1, 1.25]}
+      dpr={[0.8, 1]}
+      frameloop="demand"
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
       events={disabledCanvasEvents}
     >
@@ -142,7 +122,7 @@ export function PokerCharacterCanvas({ character, action }: { character: Charact
       <hemisphereLight intensity={1.35} color="#d6f4ff" groundColor="#06111f" />
       <spotLight position={[-2.8, 5, 3]} intensity={26} angle={0.52} penumbra={0.8} color="#91d9ff" castShadow />
       <pointLight position={[2.4, 1.4, 2]} intensity={9} color={character === 'jason' ? '#67c7ff' : '#ff70c6'} />
-      <CharacterModel character={character} action={action} />
+       <CharacterModel character={character} action={action} facing={facing} />
       <ContactShadows position={[0, -1.7, 0]} opacity={0.72} scale={4.4} blur={2.8} far={3.5} color="#01050d" />
       <Environment preset="city" environmentIntensity={0.28} />
     </Canvas>
@@ -204,7 +184,8 @@ export function PokerTableCanvas() {
     <Canvas
       className="poker-table-canvas"
       camera={{ position: [0, 7.8, 6.4], fov: 40 }}
-      dpr={[1, 1.25]}
+      dpr={[0.8, 1]}
+      frameloop="demand"
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
       shadows
       events={disabledCanvasEvents}

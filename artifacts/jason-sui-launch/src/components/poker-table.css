@@ -219,11 +219,11 @@
 }
 .poker-table-player-top-left,
 .poker-table-player-top-right {
-  top: 0;
+  top: 5%;
   width: min(24%, 17rem);
   height: 48%;
 }
-.poker-table-player-top-left { left: 19%; }
+.poker-table-player-top-left { left: 24%; }
 .poker-table-player-top-right { right: 19%; }
 .poker-table-player-front {
   top: 30%;
@@ -245,6 +245,21 @@
 .poker-table-player-top-right .poker-character-layer {
   transform: scale(1.04);
   transform-origin: center bottom;
+}
+.poker-table-player-character-skirt {
+  top: -2%;
+  left: 24%;
+  width: min(22%, 16rem);
+  height: 41%;
+  z-index: 4;
+}
+.poker-table-player-character-skirt .poker-table-player-stage {
+  inset: 0 0 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
+}
+.poker-table-player-character-skirt .poker-character-canvas {
+  filter: drop-shadow(0 .8rem .7rem rgba(1, 5, 13, .72));
 }
 .poker-table-player-top-right .poker-character-layer {
   transform: scale(1.04) scaleX(-1);
@@ -281,8 +296,20 @@
   transform: scale(1.16);
   transform-origin: center bottom;
 }
+.poker-table-player-character-skirt .poker-character-layer {
+  transform: translate(3%, 7%) scale(1.12) rotate(-3deg);
+  transform-origin: center bottom;
+}
 .poker-table-player-right .poker-character-layer {
   transform: scale(1.16) scaleX(-1);
+}
+.poker-table-player-left .poker-character-layer {
+  transform: rotateZ(4deg) scale(1.16) translateX(4%);
+  transform-origin: center bottom;
+}
+.poker-table-player-right .poker-character-layer {
+  transform: rotateZ(-4deg) scale(1.16) translateX(-4%);
+  transform-origin: center bottom;
 }
 .poker-table-player-stage .poker-character-seat-glow,
 .poker-table-player-stage .poker-character-seat-label,
@@ -444,18 +471,6 @@
   width: 28%;
   aspect-ratio: 270 / 290;
 }
-.poker-actor-cipher {
-  top: 17%;
-  left: 49%;
-  width: 25%;
-  aspect-ratio: 240 / 290;
-}
-.poker-actor-ace {
-  top: 21%;
-  right: -1%;
-  width: 29%;
-  aspect-ratio: 289 / 280;
-}
 .poker-actor-aqua .poker-actor-head {
   clip-path: polygon(3% 23%, 8% 17%, 14% 15%, 20% 20%, 22% 32%, 19% 40%, 13% 44%, 7% 41%, 3% 34%);
 }
@@ -467,18 +482,6 @@
 }
 .poker-actor-nova .poker-actor-hands {
   clip-path: polygon(23% 39%, 30% 38%, 35% 42%, 40% 48%, 38% 55%, 30% 55%, 24% 50%);
-}
-.poker-actor-cipher .poker-actor-head {
-  clip-path: polygon(52% 17%, 57% 12%, 64% 12%, 69% 17%, 72% 28%, 69% 37%, 64% 40%, 57% 37%, 52% 30%);
-}
-.poker-actor-cipher .poker-actor-hands {
-  clip-path: polygon(52% 40%, 59% 38%, 65% 42%, 70% 48%, 69% 55%, 60% 55%, 54% 51%);
-}
-.poker-actor-ace .poker-actor-head {
-  clip-path: polygon(77% 20%, 82% 15%, 89% 14%, 95% 19%, 99% 29%, 98% 38%, 93% 43%, 85% 41%, 79% 35%);
-}
-.poker-actor-ace .poker-actor-hands {
-  clip-path: polygon(76% 40%, 85% 38%, 92% 42%, 99% 48%, 100% 56%, 90% 57%, 82% 52%);
 }
 .poker-arena-action-live .poker-actor-head {
   animation: poker-head-react 1.65s cubic-bezier(.2, .8, .2, 1) both;
@@ -498,15 +501,11 @@
 }
 .poker-actor-spotlight-aqua { top: 38%; left: 14%; border-color: rgba(103, 199, 255, .55); }
 .poker-actor-spotlight-nova { top: 34%; left: 33%; border-color: rgba(255, 45, 189, .5); }
-.poker-actor-spotlight-cipher { top: 34%; left: 61%; border-color: rgba(103, 199, 255, .5); }
-.poker-actor-spotlight-ace { top: 38%; left: 86%; border-color: rgba(255, 223, 93, .5); }
 .poker-arena-action-live .poker-actor-spotlight {
   animation: poker-actor-react 1.45s cubic-bezier(.2, .8, .2, 1) both;
 }
 .poker-arena-action-live .poker-actor-spotlight-aqua { animation-delay: .05s; }
 .poker-arena-action-live .poker-actor-spotlight-nova { animation-delay: .18s; }
-.poker-arena-action-live .poker-actor-spotlight-cipher { animation-delay: .3s; }
-.poker-arena-action-live .poker-actor-spotlight-ace { animation-delay: .42s; }
 @keyframes poker-actor-react {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.72); }
   35% { opacity: .9; transform: translate(-50%, -50%) scale(1.02); }
