@@ -32,6 +32,38 @@
   transform-origin: center bottom;
   user-select: none;
 }
+.poker-3d-static-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+  pointer-events: none;
+}
+.poker-3d-static-fallback img {
+  display: block;
+  width: auto;
+  height: 92%;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 1.1rem .8rem rgba(1, 5, 13, .72)) saturate(1.04);
+}
+.poker-3d-static-fallback-jason img { height: 94%; }
+.poker-3d-static-fallback-lucia img { height: 92%; }
+.poker-3d-static-fallback span {
+  position: absolute;
+  right: 50%;
+  bottom: 1.8%;
+  border: 1px solid rgba(103, 199, 255, .38);
+  background: rgba(5, 8, 23, .78);
+  padding: .24rem .4rem;
+  color: #67c7ff;
+  font: .34rem 'Space Mono', monospace;
+  letter-spacing: .08em;
+  transform: translateX(50%);
+  white-space: nowrap;
+}
 .poker-character-layer-character-jason .poker-character-image {
   transform: translateX(-50%) scale(.94);
 }

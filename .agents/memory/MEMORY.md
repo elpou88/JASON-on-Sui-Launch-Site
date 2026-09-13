@@ -14,3 +14,4 @@
 - [JASON sports settlement](jason-sports-settlement.md) — Sports fixtures can be shown from ESPN now; sports wallet actions must stay fail-closed until JASON’s own mainnet rail exists.
 - [Wallet serialized PTBs](wallet-serialized-ptb.md) — Pre-resolve generic Sui PTBs before wallet approval when extensions reject their own object-type reconstruction.
 - [Free-tier character motion](free-tier-character-motion.md) — When AI video/background removal is unavailable, use locally masked character layers so actors move independently from the scene.
+- [Three.js preview fallback](threejs-preview-fallback.md) — Replit browser previews may lack WebGL; gate Canvas and keep a local visual fallback.

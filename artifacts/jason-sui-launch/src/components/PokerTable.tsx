@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AudioLines, Camera, Eye, LockKeyhole, Maximize2, ShieldCheck, Sparkles, Volume2 } from 'lucide-react';
 import { UnrealPixelStreamingStage } from './UnrealPixelStreamingStage';
+import { PokerTableCanvas } from './Poker3DScene';
 import './poker-table.css';
 
 const communityCards = [
@@ -10,8 +11,6 @@ const communityCards = [
   { rank: '7', suit: '♥', color: 'red' },
   { rank: '2', suit: '♠', color: 'black' },
 ];
-
-const pokerTableModelEmbed = 'https://sketchfab.com/models/82ccae234dc64199a36aa40bca12ce4c/embed?autostart=1&preload=1&ui_infos=0&ui_watermark=0&ui_stop=0&ui_theatre=1&ui_controls=0&ui_settings=0&ui_help=0&ui_annotations=0&transparent=1';
 
 const modelPlayerSeats = [
   { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', side: 'left', cards: [{ rank: 'Q', suit: '♠', color: 'black' }, { rank: '10', suit: '♠', color: 'black' }] },
@@ -65,7 +64,6 @@ export function PokerTablePreview() {
   const [pot, setPot] = useState(18600);
   const [heroStack, setHeroStack] = useState(12000);
   const [actionSequence, setActionSequence] = useState(19);
-  const [tableModelVisible, setTableModelVisible] = useState(false);
   const sceneIsActive = isReady || heroAction !== 'ready';
   const characterAction = heroAction === 'called'
     ? 'celebrate'
@@ -130,19 +128,10 @@ export function PokerTablePreview() {
           <UnrealPixelStreamingStage action={characterAction} character="jason" />
           <PlayerSideCard seat={modelPlayerSeats[0]} />
         </aside>
-        <div className="poker-table">
-         <div className={`poker-table-model-shell ${tableModelVisible ? 'is-visible' : ''}`} aria-hidden="true">
-           <iframe
-             className="poker-table-3d-asset"
-             src={pokerTableModelEmbed}
-             title="Poker table model"
-             allow="autoplay; fullscreen; xr-spatial-tracking"
-             allowFullScreen
-             loading="eager"
-             tabIndex={-1}
-             onLoad={() => window.setTimeout(() => setTableModelVisible(true), 1200)}
-           />
-         </div>
+         <div className="poker-table">
+          <div className="poker-table-model-shell is-visible" aria-hidden="true">
+            <PokerTableCanvas />
+          </div>
         <div className="poker-table-vignette" aria-hidden="true" />
         <div className="poker-felt-print poker-felt-print-left">NO LIMIT HOLD'EM</div>
         <div className="poker-felt-print poker-felt-print-right">READ THE BLUFF · VERIFY THE HAND</div>

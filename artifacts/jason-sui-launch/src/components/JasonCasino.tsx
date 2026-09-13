@@ -1610,6 +1610,13 @@ export default function JasonCasino() {
       ? requestedGame as GameId
       : 'blackjack';
   });
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('game') !== 'poker') return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('tables')?.scrollIntoView({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   const [walletPickerOpen, setWalletPickerOpen] = useState(false);
   const [stake, setStake] = useState('0.01');
   const [isSubmitting, setIsSubmitting] = useState(false);

@@ -1,0 +1,172 @@
+import { Canvas, useLoader } from '@react-three/fiber';
+import { ContactShadows, Environment, Html, useGLTF } from '@react-three/drei';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { Box3, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three';
+import { useEffect, useMemo, useState } from 'react';
+
+const baseUrl = import.meta.env.BASE_URL || '/';
+const assetUrl = (path: string) => `${baseUrl}poker-assets/${path}`;
+
+type CharacterId = 'jason' | 'lucia';
+type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
+
+function supportsWebGL() {
+  if (typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+function useWebGLAvailable() {
+  const [available, setAvailable] = useState(supportsWebGL);
+  useEffect(() => setAvailable(supportsWebGL()), []);
+  return available;
+}
+
+function fitCharacter(object: Object3D, targetHeight: number) {
+  const bounds = new Box3().setFromObject(object);
+  const size = bounds.getSize(new Vector3());
+  const center = bounds.getCenter(new Vector3());
+  const scale = size.y > 0 ? targetHeight / size.y : 1;
+  return {
+    scale,
+    position: [-center.x * scale, -bounds.min.y * scale - 1.72, -center.z * scale] as [number, number, number],
+  };
+}
+
+function CharacterModel({ character, action }: { character: CharacterId; action: CharacterAction }) {
+  const jason = useGLTF(assetUrl('jason/jason.glb'));
+  const lucia = useGLTF(assetUrl('cyber/cyberleek.glb'));
+  const source = character === 'jason' ? jason.scene : lucia.scene;
+  const fit = useMemo(() => fitCharacter(source, character === 'jason' ? 3.75 : 3.55), [source, character]);
+  const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
+  const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
+
+  return (
+    <group position={[0, actionOffset, 0]} rotation={[0, actionTilt, 0]}>
+      <group scale={fit.scale} position={fit.position}>
+        <primitive object={source} rotation={[0, Math.PI, 0]} />
+      </group>
+    </group>
+  );
+}
+
+function CharacterFallback({ label }: { label: string }) {
+  return (
+    <mesh position={[0, 0.4, 0]}>
+      <capsuleGeometry args={[0.46, 1.45, 8, 16]} />
+      <meshStandardMaterial color="#233c56" emissive="#10243b" emissiveIntensity={0.4} />
+      <Html center distanceFactor={7}>
+        <span className="poker-3d-loading">{label} / LOADING</span>
+      </Html>
+    </mesh>
+  );
+}
+
+export function PokerCharacterCanvas({ character, action }: { character: CharacterId; action: CharacterAction }) {
+  const webglAvailable = useWebGLAvailable();
+  if (!webglAvailable) {
+    return (
+      <div className={`poker-3d-static-fallback poker-3d-static-fallback-${character}`} aria-label={`${character} 3D preview fallback`}>
+        <img
+          src={`${baseUrl}${character === 'jason' ? 'poker-jason-reference.png' : 'poker-lucia-reference.png'}`}
+          alt=""
+          draggable="false"
+        />
+        <span>LOCAL MODEL / WEBGL OFF</span>
+      </div>
+    );
+  }
+  return (
+    <Canvas
+      className="poker-character-canvas"
+      camera={{ position: [0, 1.55, 5.1], fov: 30 }}
+      dpr={[1, 1.5]}
+      gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+    >
+      <ambientLight intensity={1.6} color="#cfe8ff" />
+      <hemisphereLight intensity={1.35} color="#d6f4ff" groundColor="#06111f" />
+      <spotLight position={[-2.8, 5, 3]} intensity={26} angle={0.52} penumbra={0.8} color="#91d9ff" castShadow />
+      <pointLight position={[2.4, 1.4, 2]} intensity={9} color={character === 'jason' ? '#67c7ff' : '#ff70c6'} />
+      <CharacterModel character={character} action={action} />
+      <ContactShadows position={[0, -1.7, 0]} opacity={0.72} scale={4.4} blur={2.8} far={3.5} color="#01050d" />
+      <Environment preset="city" environmentIntensity={0.28} />
+    </Canvas>
+  );
+}
+
+function prepareTable(source: Object3D, baseColor: Texture, normal: Texture, roughness: Texture) {
+  const table = source.clone(true);
+  baseColor.colorSpace = SRGBColorSpace;
+  table.traverse((child) => {
+    if (!(child instanceof Mesh)) return;
+    child.material = new MeshStandardMaterial({
+      map: baseColor,
+      normalMap: normal,
+      roughnessMap: roughness,
+      roughness: 0.66,
+      metalness: 0.12,
+      envMapIntensity: 0.55,
+    });
+    child.castShadow = true;
+    child.receiveShadow = true;
+  });
+  return table;
+}
+
+function TableModel() {
+  const source = useLoader(OBJLoader, assetUrl('table/poker-table.obj'));
+  const [baseColor, normal, roughness] = useLoader(TextureLoader, [
+    assetUrl('table/table-basecolor.png'),
+    assetUrl('table/table-normal.png'),
+    assetUrl('table/table-roughness.png'),
+  ]);
+  const table = useMemo(() => prepareTable(source, baseColor, normal, roughness), [source, baseColor, normal, roughness]);
+  const bounds = useMemo(() => new Box3().setFromObject(table), [table]);
+  const size = bounds.getSize(new Vector3());
+  const longestSide = Math.max(size.x, size.z);
+  const scale = longestSide > 0 ? 7.8 / longestSide : 1;
+  const center = bounds.getCenter(new Vector3());
+
+  return (
+    <group scale={scale} position={[-center.x * scale, -bounds.min.y * scale - 0.34, -center.z * scale]} rotation={[0, Math.PI / 2, 0]}>
+      <primitive object={table} />
+    </group>
+  );
+}
+
+export function PokerTableCanvas() {
+  const webglAvailable = useWebGLAvailable();
+  if (!webglAvailable) {
+    return (
+      <div className="poker-table-static-fallback" aria-label="Poker table preview fallback">
+        <img src={`${baseUrl}poker-table-clean.png`} alt="" draggable="false" />
+        <span>LOCAL TABLE / WEBGL OFF</span>
+      </div>
+    );
+  }
+  return (
+    <Canvas
+      className="poker-table-canvas"
+      camera={{ position: [0, 5.8, 6.6], fov: 38 }}
+      dpr={[1, 1.5]}
+      gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+      shadows
+    >
+      <color attach="background" args={['#07141d']} />
+      <ambientLight intensity={1.55} color="#d6f4ff" />
+      <hemisphereLight intensity={1.7} color="#8ed9ff" groundColor="#06101b" />
+      <spotLight position={[-4, 7, 4]} intensity={42} angle={0.52} penumbra={0.82} color="#a8e7ff" castShadow />
+      <spotLight position={[4, 5, 2]} intensity={32} angle={0.48} penumbra={0.8} color="#ff6ebd" />
+      <TableModel />
+      <ContactShadows position={[0, -0.35, 0]} opacity={0.58} scale={9} blur={2.8} far={5.5} color="#02040a" />
+      <Environment preset="night" environmentIntensity={0.38} />
+    </Canvas>
+  );
+}
+
+useGLTF.preload(assetUrl('jason/jason.glb'));
+useGLTF.preload(assetUrl('cyber/cyberleek.glb'));

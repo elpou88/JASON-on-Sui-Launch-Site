@@ -28,6 +28,8 @@ An unofficial Sui community mission hub where contributors can start public crew
 - `artifacts/jason-sui-launch/src/index.css` — visual system and responsive layout styles
 - `artifacts/jason-sui-launch/.replit-artifact/artifact.toml` — web artifact metadata and production settings
 - `artifacts/jason-sui-launch/public/jason-investor-brief.html` — downloadable investor brief
+- `artifacts/jason-sui-launch/src/components/Poker3DScene.tsx` — local OBJ/GLB poker scene and WebGL-safe preview fallback
+- `artifacts/jason-sui-launch/public/poker-assets/` — uploaded poker table and character model assets
 
 ## Architecture decisions
 
@@ -55,6 +57,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 ## Gotchas
 
 - The Vite config requires `PORT` and `BASE_PATH`; the managed Replit workflow supplies them.
+- Open `/casino?game=poker` to land directly on the poker table. The uploaded OBJ/GLB models render when WebGL is available; the preview uses local reference renders when the browser sandbox has no WebGL context.
 - Jason's Labs uses Sui's current mainnet GraphQL API at `https://graphql.mainnet.sui.io/graphql` for curve state, transaction forensics, object history, Move package inspection, and public wallet evidence. Do not reintroduce the deprecated fullnode JSON-RPC endpoint.
 - Railway uses the root `railway-server.mjs` for the site and `/api/news`; configure an X bearer token under `X_BEARER_TOKEN`, `TWITTER_BEARER_TOKEN`, `X_API_BEARER_TOKEN`, `TWITTER_ACCESS_TOKEN`, or `X_ACCESS_TOKEN`, or provide `TWITTER_API_KEY` plus `TWITTER_API_SECRET` so the server can exchange them for an app-only token (then redeploy so the server receives the variables).
 - Image generation requires `HUGGINGFACE_API_TOKEN`/`HF_TOKEN` and uses Hugging Face FLUX; provider failures are returned instead of silently falling back to a generic image route.
