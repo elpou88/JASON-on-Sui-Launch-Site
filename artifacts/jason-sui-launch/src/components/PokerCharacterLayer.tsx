@@ -3,8 +3,8 @@ import './poker-character-layer.css';
 const baseUrl = import.meta.env.BASE_URL || '/';
 
 const characterAssets = {
-  jason: `${baseUrl}poker-jason-reference.png`,
-  lucia: `${baseUrl}poker-lucia-reference.png`,
+  jason: `${baseUrl}poker-jason-seat.png`,
+  lucia: `${baseUrl}poker-lucia-seat.png`,
 } as const;
 
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
