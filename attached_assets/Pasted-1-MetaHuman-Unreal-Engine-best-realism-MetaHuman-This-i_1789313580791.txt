@@ -1,0 +1,167 @@
+1. 🥇 MetaHuman + Unreal Engine — best realism
+
+MetaHuman
+
+This is the route I'd choose if realistic human characters are the #1 priority.
+
+MetaHuman gives you realistic, rigged digital humans designed for real-time use. You can start from existing characters rather than modelling and rigging every person yourself.
+
+Then use Unreal's animation/mocap system to make:
+
+breathing
+looking around
+hand movements
+dealing cards
+picking up cards
+placing chips
+talking
+reacting to wins/losses
+facial expressions
+
+This will look much closer to a real casino/game than the basic GLBs you're currently using.
+
+The downside: Unreal is much heavier than your current website Three.js setup.
+
+2. 🥈 Character Creator 5 + iClone — probably the easiest professional pipeline
+
+Reallusion Character Creator
+
+Reallusion iClone
+
+This is extremely relevant to what you're asking for.
+
+Character Creator already handles realistic characters, clothing, rigging and customization, while iClone provides ready-made character animation and mocap workflows. Reallusion says Character Creator has 130,000+ assets and integrates with Unreal, Unity, Blender and other tools.
+
+iClone has a library of 2,000+ free assets, including characters, motions, props and scenes, and supports motion blending and mocap.
+
+For your casino, you could make:
+
+Jason
+ └─ male character
+ └─ casino clothes
+ └─ sitting animation
+ └─ poker gestures
+
+Player 2
+ └─ female character
+ └─ different clothes
+ └─ sitting animation
+
+Player 3
+ └─ male character
+ └─ suit
+ └─ sitting animation
+
+Dealer
+ └─ female/male
+ └─ dealing animation
+ └─ hand gestures
+
+This is much closer to what you're asking for than downloading random GLBs.
+
+3. MetaPerson — if you absolutely need WEB/GLB
+
+MetaPerson / Avatar SDK
+
+This is worth looking at if you must stay inside your current web/Three.js architecture.
+
+It produces full-body rigged avatars, GLB/glTF, and supports Web, Unity and Unreal. It also says the avatars are Mixamo-compatible.
+
+But I'd put it below MetaHuman/Character Creator for your particular goal because you're asking for a casino that looks like a proper game, not just avatars on a webpage.
+
+🚨 The important thing about your current project
+
+From the text you pasted:
+
+female jogging
+female walking
+male2 static
+male3 static
+
+and:
+
+male static character doesn’t have animation
+
+THAT is the problem.
+
+Your developer is trying to make a static character behave like a poker player through scripted gestures.
+
+That's not going to give you the result you want.
+
+If the model has no proper skeleton/animation system, code like:
+
+character.rotation.y += ...
+
+doesn't turn it into a living human.
+
+It just rotates the entire character.
+
+You need:
+
+REAL CHARACTER
+       ↓
+SKELETON
+       ↓
+ANIMATION RIG
+       ↓
+MOTION CLIPS
+       ↓
+ANIMATION BLENDING
+       ↓
+LIVE CHARACTER
+
+For example:
+
+Jason
+  ↓
+Idle
+  ↓
+LookAtTable
+  ↓
+ReachForChips
+  ↓
+PlaceChips
+  ↓
+LookAtCards
+  ↓
+ReactWin
+What I'd tell your developer
+
+Send them this:
+
+Developer instruction
+
+Stop trying to make the static GLB characters look alive through scripted rotation/position changes.
+
+I need REAL rigged humanoid characters with actual skeletal animation.
+
+The casino needs:
+
+realistic seated characters
+idle breathing/movement
+head/eye movement
+arm and hand movement
+reaching for chips
+placing chips
+picking up cards
+looking at cards
+win/lose reactions
+dealer dealing cards
+
+I don't want the camera/background moving to create the illusion of movement.
+
+Please use a character system with ready-made rigged characters and animation clips rather than static GLBs.
+
+Best options to investigate:
+
+MetaHuman + Unreal Engine
+Character Creator 5 + iClone
+MetaPerson/Avatar SDK if we absolutely need to remain Web/Three.js
+
+The priority is realistic LIVE characters, not simply displaying 3D models.
+
+My recommendation for Jason Casino
+
+If you want "holy shit, this actually looks like a game", I'd stop fighting the current basic GLB setup.
+
+Build the casino scene in Unreal Engine 5 + MetaHuman/Character Creator, get the characters moving properly there
