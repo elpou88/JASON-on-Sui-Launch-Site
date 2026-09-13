@@ -48,7 +48,7 @@ function GltfCharacterModel({ character, action, facing }: { character: Exclude<
   const fit = useMemo(() => fitCharacter(source, character === 'jason' ? 2.7 : 2.55), [source, character]);
   const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
   const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
-  const facingRotation = facing === 'right' ? Math.PI - Math.PI / 8 : facing === 'left' ? Math.PI + Math.PI / 8 : Math.PI;
+  const facingRotation = facing === 'right' ? -Math.PI / 8 : facing === 'left' ? Math.PI / 8 : 0;
 
   return (
     <group position={[0, actionOffset, 0]} rotation={[0, actionTilt, 0]}>
