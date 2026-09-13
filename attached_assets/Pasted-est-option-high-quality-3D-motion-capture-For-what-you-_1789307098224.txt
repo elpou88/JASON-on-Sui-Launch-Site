@@ -1,0 +1,95 @@
+est option: high-quality 3D + motion capture
+
+For what you're trying to build, I'd use:
+
+Realistic 3D characters → professional rig → mocap animations → Unreal Engine/Three.js
+
+That gives you the best balance of realistic appearance + actual interaction.
+
+6
+For Jason Casino I'd build it like this
+
+Characters
+
+Jason = main recognizable character
+3–5 different players
+Dealer
+Different clothes, faces and personalities
+High-quality realistic models
+Proper facial/body rigs
+
+Animations
+
+Instead of filming videos, use motion-capture animations:
+
+IDLE
+ ↓
+look around
+ ↓
+reach for chips
+ ↓
+place chips
+ ↓
+pick up cards
+ ↓
+look at cards
+ ↓
+wait
+ ↓
+win / celebrate
+
+The important part is that each character has its own skeleton.
+
+So when Jason moves his arm:
+
+Jason's body       → moves
+Jason's arms       → move
+Jason's head       → moves
+Jason's hands      → move
+
+Table              → stays
+Other players      → stay
+Camera             → stays
+City               → stays
+
+That's what you're currently missing.
+
+Where video DOES make sense
+
+Use video for things that don't need interaction:
+
+Excellent for:
+
+Miami/Jason City skyline
+Cars driving outside
+Neon signs
+Background crowds
+Cinematic intro
+Casino ambience
+Large environmental effects
+
+Don't use video for:
+
+Jason
+Dealer
+Players
+Cards
+Chips
+Anything the user needs to interact with
+If your priority is maximum realism
+
+There are two routes:
+
+A. Unreal Engine 5 — highest visual quality
+
+Best if you want the casino to look like a AAA game.
+
+B. Three.js / React Three Fiber — best for your existing website
+
+Much easier to integrate with your web casino and Sui wallet/contracts, but you need to be more careful with character quality, lighting and performance.
+
+For Jason Casino running directly on a website, I'd choose B, but use very good 3D assets and mocap, not basic models.
+
+And if you send me a 10–20 second recording of your current casino, I can tell you exactly what needs to change to get from the current result to realistic moving characters.
+
+Subir un vídeo
