@@ -221,9 +221,9 @@
 .poker-table-player-top-left,
 .poker-table-player-top-right {
   z-index: 1;
-  top: -38%;
-  width: min(24%, 17rem);
-  height: 52%;
+  top: -22%;
+  width: min(27%, 19rem);
+  height: 58%;
 }
 .poker-table-player-top-left { left: 24%; }
 .poker-table-player-top-right { right: 19%; }
@@ -237,8 +237,8 @@
 .poker-table-player-top-left .poker-table-player-stage,
 .poker-table-player-top-right .poker-table-player-stage {
   inset: 0 0 0;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
 }
 .poker-table-player-front .poker-table-player-stage {
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 100%);
@@ -246,15 +246,15 @@
 }
 .poker-table-player-top-left .poker-character-layer,
 .poker-table-player-top-right .poker-character-layer {
-  transform: translateY(18%) scale(1.04);
+  transform: translateY(28%) scale(1.16);
   transform-origin: center bottom;
   filter: brightness(1.16) saturate(1.1) drop-shadow(0 .8rem .8rem rgba(1, 5, 13, .72));
 }
 .poker-table-player-character-skirt {
-  top: 9%;
-  left: 1%;
-  width: min(28%, 19rem);
-  height: 62%;
+  top: -4%;
+  left: -3%;
+  width: min(32%, 22rem);
+  height: 72%;
   z-index: 4;
 }
 .poker-table-player-character-skirt .poker-table-player-stage {
@@ -266,7 +266,7 @@
   filter: drop-shadow(0 .8rem .7rem rgba(1, 5, 13, .72));
 }
 .poker-table-player-top-right .poker-character-layer {
-  transform: translateY(18%) scale(1.04) scaleX(-1);
+  transform: translateY(28%) scale(1.16) scaleX(-1);
 }
 .poker-table-player-front .poker-character-layer {
   transform: scale(1.08);
@@ -301,7 +301,7 @@
   transform-origin: center bottom;
 }
 .poker-table-player-character-skirt .poker-character-layer {
-  transform: translate(3%, 7%) scale(1.12) rotate(-3deg);
+  transform: translate(3%, 10%) scale(1.24) rotate(-3deg);
   transform-origin: center bottom;
 }
 .poker-table-player-right .poker-character-layer {
@@ -1068,7 +1068,7 @@
   .poker-table-layout {
     grid-template-columns: 1fr;
     gap: .8rem;
-    padding-top: 2rem;
+    padding-top: 5rem;
   }
   .poker-character-side {
     min-height: 270px;
