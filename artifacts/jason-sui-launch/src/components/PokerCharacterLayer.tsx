@@ -21,7 +21,7 @@ function errorMessage(value: unknown, fallback: string) {
   return typeof value === 'string' ? value : fallback;
 }
 
-const DEFAULT_CHARACTER_URL = 'https://threejs.org/examples/models/gltf/Soldier.glb';
+const DEFAULT_CHARACTER_URL = 'https://threejs.org/examples/models/gltf/Xbot.glb';
 const DEFAULT_MODEL_VERSION = 'v3.1-20260211';
 const TERMINAL_STATUSES = new Set(['succeeded', 'failed', 'canceled', 'cancelled']);
 
@@ -146,7 +146,7 @@ export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
   const [modelVersion, setModelVersion] = useState(DEFAULT_MODEL_VERSION);
   const [prompt, setPrompt] = useState('realistic stylish casino poker player, full body, neutral stance, clean silhouette, game-ready character');
   const [imageUrl, setImageUrl] = useState('');
-  const [status, setStatus] = useState('DEMO FALLBACK · REAL TRIPO3D RIG READY');
+  const [status, setStatus] = useState('FREE PUBLIC HUMANOID RIG · NO CREDITS');
   const [isGenerating, setIsGenerating] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
 
@@ -226,31 +226,19 @@ export function PokerCharacterLayer({ action }: { action: CharacterAction }) {
         <small>{status}</small>
       </div>
       {dockOpen ? (
-        <form className="poker-rig-dock" onSubmit={generateRig}>
-        <div className="poker-rig-dock-heading">
-          <span>REAL ASSET PIPELINE</span>
-          <button type="button" className="poker-rig-dock-close" onClick={() => setDockOpen(false)} aria-label="Close asset pipeline">×</button>
+        <div className="poker-rig-dock">
+          <div className="poker-rig-dock-heading">
+            <span>FREE ASSET MODE</span>
+            <button type="button" className="poker-rig-dock-close" onClick={() => setDockOpen(false)} aria-label="Close asset pipeline">×</button>
+          </div>
+          <p className="poker-rig-free-copy">
+            PUBLIC HUMANOID GLB ACTIVE. PAID AI GENERATION IS DISABLED, SO THIS TABLE WILL NOT SPEND CREDITS.
+          </p>
         </div>
-        <label>
-          <span>TRIPO3D MODEL VERSION</span>
-          <input value={modelVersion} onChange={(event) => setModelVersion(event.target.value)} spellCheck={false} />
-        </label>
-        <label>
-          <span>CHARACTER PROMPT</span>
-          <input value={prompt} onChange={(event) => setPrompt(event.target.value)} />
-        </label>
-        <label>
-          <span>CHARACTER REFERENCE IMAGE URL / OPTIONAL</span>
-          <input value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="https://…" inputMode="url" />
-        </label>
-        <button type="submit" disabled={isGenerating || !prompt.trim()}>
-          {isGenerating ? 'GENERATING…' : 'GENERATE TRIPO3D RIG'}
-        </button>
-        </form>
       ) : (
         <button type="button" className="poker-rig-dock-toggle" onClick={() => setDockOpen(true)}>
           <strong>3D ASSET PIPELINE</strong>
-          <small>{isGenerating ? 'GENERATING MODEL + RIG' : 'OPEN TRIPO3D CONTROLS'} ↗</small>
+          <small>{isGenerating ? 'FREE ASSET ACTIVE' : 'OPEN FREE ASSET INFO'} ↗</small>
         </button>
       )}
     </div>
