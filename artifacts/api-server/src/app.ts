@@ -11,6 +11,7 @@ const allowedOrigins = new Set(
     .map((origin) => origin.trim())
     .filter(Boolean),
 );
+const allowDevelopmentOrigins = process.env.NODE_ENV !== "production";
 
 app.use(
   pinoHttp({
@@ -34,7 +35,7 @@ app.use(
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin)) {
+      if (!origin || allowedOrigins.has(origin) || allowDevelopmentOrigins) {
         callback(null, true);
         return;
       }
@@ -46,5 +47,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
+app.use("/api-server/api", router);
 
 export default app;

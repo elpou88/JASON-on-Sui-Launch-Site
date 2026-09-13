@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AudioLines, Camera, Eye, LockKeyhole, Maximize2, ShieldCheck, Sparkles, Volume2 } from 'lucide-react';
+import { PokerCharacterLayer } from './PokerCharacterLayer';
 import './poker-table.css';
 
 const communityCards = [
@@ -34,6 +35,13 @@ export function PokerTablePreview() {
   const [isReady, setIsReady] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const sceneIsActive = isReady || heroAction !== 'ready';
+  const characterAction = heroAction === 'called'
+    ? 'celebrate'
+    : heroAction === 'checked'
+      ? 'deal'
+      : heroAction === 'folded'
+        ? 'look'
+        : 'idle';
 
   const actionLabel = heroAction === 'folded' ? 'FOLDED / WATCHING' : heroAction === 'ready' ? 'YOUR ACTION' : `${heroAction.toUpperCase()} / SIMULATION`;
 
@@ -69,6 +77,7 @@ export function PokerTablePreview() {
           draggable="false"
         />
         <div className="poker-table-vignette" aria-hidden="true" />
+         <PokerCharacterLayer action={characterAction} />
         <div className="poker-felt-print poker-felt-print-left">NO LIMIT HOLD'EM</div>
         <div className="poker-felt-print poker-felt-print-right">READ THE BLUFF · VERIFY THE HAND</div>
         <div className="poker-table-mark" aria-hidden="true">

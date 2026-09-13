@@ -1,0 +1,179 @@
+.poker-character-layer {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+}
+
+.poker-character-canvas {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none;
+}
+
+.poker-rig-fallback {
+  position: absolute;
+  top: 4.8rem;
+  right: 1.25rem;
+  display: grid;
+  max-width: 18rem;
+  gap: .3rem;
+  border: 1px solid rgba(255, 128, 107, .42);
+  background: rgba(5, 8, 23, .76);
+  padding: .55rem .65rem;
+  color: #ff806b;
+  font: .4rem 'Space Mono', monospace;
+  letter-spacing: .08em;
+  pointer-events: none;
+  text-transform: uppercase;
+}
+.poker-rig-fallback span {
+  color: #9eadaf;
+  font-size: .38rem;
+  line-height: 1.4;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+
+.poker-rig-badge {
+  position: absolute;
+  top: 4.8rem;
+  left: 1.25rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: .18rem .38rem;
+  border: 1px solid rgba(103, 199, 255, .32);
+  background: rgba(5, 8, 23, .72);
+  padding: .42rem .55rem;
+  color: #67c7ff;
+  font: .42rem 'Space Mono', monospace;
+  letter-spacing: .08em;
+  pointer-events: none;
+  text-transform: uppercase;
+}
+
+.poker-rig-badge strong { grid-column: 2; }
+.poker-rig-badge small {
+  grid-column: 2;
+  overflow: hidden;
+  max-width: 18rem;
+  color: #9eadaf;
+  font-size: .36rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.poker-rig-live-dot {
+  grid-row: 1 / span 2;
+  width: .42rem;
+  height: .42rem;
+  border-radius: 50%;
+  background: #ddff3f;
+  box-shadow: 0 0 10px rgba(221, 255, 63, .84);
+}
+
+.poker-rig-dock {
+  position: absolute;
+  z-index: 10;
+  top: 7.8rem;
+  left: 1.25rem;
+  display: grid;
+  width: min(16rem, calc(100% - 2.5rem));
+  gap: .45rem;
+  border: 1px solid rgba(103, 199, 255, .28);
+  background: linear-gradient(145deg, rgba(5, 8, 23, .92), rgba(11, 18, 48, .86));
+  padding: .62rem;
+  box-shadow: 0 14px 30px rgba(3, 5, 17, .38);
+  pointer-events: auto;
+}
+
+.poker-rig-dock-heading,
+.poker-rig-dock label {
+  display: grid;
+  gap: .2rem;
+}
+.poker-rig-dock-heading {
+  grid-template-columns: 1fr auto;
+  border-bottom: 1px solid rgba(247, 248, 255, .12);
+  padding-bottom: .4rem;
+  color: #ffdf5d;
+  font: .42rem 'Space Mono', monospace;
+  letter-spacing: .09em;
+}
+.poker-rig-dock-close {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #73878b;
+  cursor: pointer;
+  font: 1rem/1 'Space Grotesk', sans-serif;
+}
+.poker-rig-dock-close:hover { color: #f7f8ff; }
+.poker-rig-dock label span {
+  color: #73878b;
+  font: .37rem 'Space Mono', monospace;
+  letter-spacing: .08em;
+}
+.poker-rig-dock input {
+  min-width: 0;
+  border: 1px solid rgba(247, 248, 255, .14);
+  outline: none;
+  background: rgba(5, 8, 23, .78);
+  padding: .38rem .45rem;
+  color: #f7f8ff;
+  font: .5rem 'Space Grotesk', sans-serif;
+}
+.poker-rig-dock input:focus { border-color: rgba(103, 199, 255, .76); }
+.poker-rig-dock button {
+  border: 1px solid rgba(221, 255, 63, .62);
+  background: rgba(221, 255, 63, .12);
+  padding: .48rem .55rem;
+  color: #ddff3f;
+  cursor: pointer;
+  font: 700 .43rem 'Space Mono', monospace;
+  letter-spacing: .08em;
+}
+.poker-rig-dock button:hover:not(:disabled) { background: #ddff3f; color: #050817; }
+.poker-rig-dock button:disabled { cursor: wait; opacity: .55; }
+.poker-rig-dock-toggle {
+  position: absolute;
+  top: 7.8rem;
+  left: 1.25rem;
+  display: grid;
+  gap: .2rem;
+  border: 1px solid rgba(103, 199, 255, .32);
+  background: rgba(5, 8, 23, .82);
+  padding: .48rem .58rem;
+  color: #67c7ff;
+  cursor: pointer;
+  font: .42rem 'Space Mono', monospace;
+  letter-spacing: .08em;
+  pointer-events: auto;
+  text-align: left;
+}
+.poker-rig-dock-toggle:hover { border-color: rgba(221, 255, 63, .7); color: #ddff3f; }
+.poker-rig-dock-toggle small { color: #9eadaf; font-size: .36rem; }
+.poker-rig-loading {
+  color: #67c7ff;
+  font: .55rem 'Space Mono', monospace;
+  letter-spacing: .1em;
+}
+
+@media (max-width: 767px) {
+  .poker-rig-badge { top: 4.8rem; left: .8rem; }
+  .poker-rig-dock {
+    top: auto;
+    right: .8rem;
+    bottom: 7.1rem;
+    left: .8rem;
+    width: auto;
+  }
+  .poker-rig-dock-toggle { top: auto; bottom: 7.1rem; left: .8rem; }
+  .poker-rig-dock label:nth-of-type(2) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poker-character-canvas { display: none; }
+}
