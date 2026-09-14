@@ -91,26 +91,42 @@ export function PokerTablePreview() {
       </div>
       <div className="poker-table-layout">
         <div className="poker-immersive-backdrop" aria-hidden="true">
-          <div className="poker-backdrop-sky" />
-          <div className="poker-backdrop-grid" />
-          <div className="poker-backdrop-horizon" />
-          <div className="poker-backdrop-wall poker-backdrop-wall-left">
-            <span className="poker-backdrop-wall-mark">Sui</span>
-            <span className="poker-backdrop-wall-copy">MOVE FAST · BUILD OPEN</span>
+          <div className="poker-room-ceiling">
+            <span className="poker-room-ceiling-light poker-room-ceiling-light-left" />
+            <span className="poker-room-ceiling-light poker-room-ceiling-light-center" />
+            <span className="poker-room-ceiling-light poker-room-ceiling-light-right" />
           </div>
-          <div className="poker-backdrop-wall poker-backdrop-wall-right">
-            <span className="poker-backdrop-wall-mark">Sui</span>
-            <span className="poker-backdrop-wall-copy">ON-CHAIN TABLE 01</span>
+          <div className="poker-room-header">
+            <span className="poker-room-live-dot" /> <strong>DEPOSIT ARENA</strong><b>LIVE</b>
+            <div className="poker-room-header-actions"><span>◉ AFFECTED</span><span>↻ HISTORY</span><span>◈ HANDS</span><span>⌁ PREDICT</span></div>
           </div>
-          <div className="poker-backdrop-brand poker-backdrop-brand-left"><span className="poker-sui-glyph">S</span><strong>Sui</strong></div>
-          <div className="poker-backdrop-brand poker-backdrop-brand-right"><strong>JASON</strong><span>POKER CLUB</span></div>
-          <div className="poker-backdrop-rail poker-backdrop-rail-top" />
-          <div className="poker-backdrop-rail poker-backdrop-rail-bottom" />
+          <div className="poker-room-monitor poker-room-monitor-left">
+            <span className="poker-room-monitor-kicker">JASON PRO MODE / HOUSE EDITION</span>
+            <strong>BET <b>1,100</b></strong>
+            <small>SUI / PAUSED · JASON / 6 DECIMALS</small>
+          </div>
+          <div className="poker-room-monitor poker-room-monitor-right">
+            <span>ACTIVE TABLE / 06</span><span>SEAT 01 · JASON</span><span>SEAT 02 · LUCIA</span><span>SEAT 03 · THE VAULT</span><b>POT <strong>2,400</strong></b>
+          </div>
+          <div className="poker-room-back-wall">
+            <div className="poker-room-banner-row">
+              <span className="poker-sponsor-logo poker-sponsor-logo-muted">dopamint.fun</span>
+              <span className="poker-sponsor-logo poker-sponsor-logo-sui"><i className="poker-sui-symbol" />Sui</span>
+              <span className="poker-sponsor-logo poker-sponsor-logo-walrus">walrus</span>
+              <span className="poker-sponsor-logo poker-sponsor-logo-jason">JASON</span>
+              <span className="poker-sponsor-logo poker-sponsor-logo-sui"><i className="poker-sui-symbol" />Sui</span>
+              <span className="poker-sponsor-logo poker-sponsor-logo-muted">dopamint.fun</span>
+            </div>
+            <div className="poker-room-banner-glow" />
+          </div>
+          <div className="poker-room-floor" />
+          <div className="poker-room-spotlight poker-room-spotlight-left" />
+          <div className="poker-room-spotlight poker-room-spotlight-right" />
         </div>
         <div className="poker-table">
           <div className="poker-sui-table-surface" aria-hidden="true">
             <div className="poker-sui-table-top">
-              <span className="poker-sui-table-wordmark"><span className="poker-sui-felt-glyph">S</span><strong>Sui</strong></span>
+              <span className="poker-sui-table-wordmark"><i className="poker-sui-symbol poker-sui-symbol-large" /><strong>Sui</strong></span>
               <span className="poker-sui-table-kicker">JASON POKER CLUB / MAINNET ROOM</span>
               <span className="poker-sui-table-limit">NO LIMIT HOLD'EM</span>
             </div>
