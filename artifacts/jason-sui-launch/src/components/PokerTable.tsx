@@ -1,11 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AudioLines, Camera, Eye, LockKeyhole, Maximize2, ShieldCheck, Sparkles, Volume2 } from 'lucide-react';
 import { UnrealPixelStreamingStage } from './UnrealPixelStreamingStage';
 import './poker-table.css';
-import { useDeferred3D, useWebGLAvailable } from './poker-3d-loading';
-
-const baseUrl = import.meta.env.BASE_URL || '/';
-const PokerTableCanvas3D = lazy(() => import('./Poker3DScene').then(({ PokerTableCanvas }) => ({ default: PokerTableCanvas })));
 
 const communityCards = [
   { rank: 'A', suit: '♠', color: 'black' },
@@ -36,28 +32,6 @@ function ChipStack({ tone, amount }: { tone: 'pink' | 'gold' | 'blue'; amount: s
       <i /><i /><i />
       <strong>{amount}</strong>
     </div>
-  );
-}
-
-function PokerTableFallback({ loading }: { loading: boolean }) {
-  return (
-    <div className="poker-table-static-fallback" aria-label="Poker table preview fallback">
-      <img src={`${baseUrl}poker-table-fallback.png`} alt="" draggable="false" />
-      <span>{loading ? 'TABLE ART / 3D LOADING' : '3D TABLE / WEBGL REQUIRED'}</span>
-    </div>
-  );
-}
-
-function PokerTableSurface() {
-  const webglAvailable = useWebGLAvailable();
-  const deferred3DReady = useDeferred3D();
-  if (!webglAvailable || !deferred3DReady) {
-    return <PokerTableFallback loading={webglAvailable && !deferred3DReady} />;
-  }
-  return (
-    <Suspense fallback={<PokerTableFallback loading={true} />}>
-      <PokerTableCanvas3D />
-    </Suspense>
   );
 }
 
@@ -116,9 +90,32 @@ export function PokerTablePreview() {
         </div>
       </div>
       <div className="poker-table-layout">
+        <div className="poker-immersive-backdrop" aria-hidden="true">
+          <div className="poker-backdrop-sky" />
+          <div className="poker-backdrop-grid" />
+          <div className="poker-backdrop-horizon" />
+          <div className="poker-backdrop-wall poker-backdrop-wall-left">
+            <span className="poker-backdrop-wall-mark">Sui</span>
+            <span className="poker-backdrop-wall-copy">MOVE FAST · BUILD OPEN</span>
+          </div>
+          <div className="poker-backdrop-wall poker-backdrop-wall-right">
+            <span className="poker-backdrop-wall-mark">Sui</span>
+            <span className="poker-backdrop-wall-copy">ON-CHAIN TABLE 01</span>
+          </div>
+          <div className="poker-backdrop-brand poker-backdrop-brand-left"><span className="poker-sui-glyph">S</span><strong>Sui</strong></div>
+          <div className="poker-backdrop-brand poker-backdrop-brand-right"><strong>JASON</strong><span>POKER CLUB</span></div>
+          <div className="poker-backdrop-rail poker-backdrop-rail-top" />
+          <div className="poker-backdrop-rail poker-backdrop-rail-bottom" />
+        </div>
         <div className="poker-table">
-          <div className="poker-table-model-shell is-visible" aria-hidden="true">
-             <PokerTableSurface />
+          <div className="poker-sui-table-surface" aria-hidden="true">
+            <div className="poker-sui-table-top">
+              <span className="poker-sui-table-wordmark"><span className="poker-sui-felt-glyph">S</span><strong>Sui</strong></span>
+              <span className="poker-sui-table-kicker">JASON POKER CLUB / MAINNET ROOM</span>
+              <span className="poker-sui-table-limit">NO LIMIT HOLD'EM</span>
+            </div>
+            <div className="poker-sui-table-line poker-sui-table-line-left" />
+            <div className="poker-sui-table-line poker-sui-table-line-right" />
           </div>
            {modelPlayerSeats.map((seat) => (
             <div key={seat.name} className={`poker-table-player poker-table-player-${seat.position} poker-table-player-character-${seat.character}`} aria-label={`${seat.name} seated at the poker table`}>
