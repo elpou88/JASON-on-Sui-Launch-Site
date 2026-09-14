@@ -221,7 +221,7 @@
 .poker-table-player-top-left,
 .poker-table-player-top-right {
   z-index: 5;
-  top: -22%;
+  top: -40%;
   width: min(27%, 19rem);
   height: 58%;
 }
