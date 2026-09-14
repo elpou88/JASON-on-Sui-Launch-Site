@@ -559,7 +559,7 @@ function BlackjackStage({
         <div className="casino-round-table casino-solo-round-table" aria-label="Solo Blackjack table" aria-live="polite">
           <img
             className="casino-round-table-art"
-            src={`${import.meta.env.BASE_URL}jason-blackjack-table.png`}
+            src={`${import.meta.env.BASE_URL}jason-blackjack-table.png?v=2`}
             alt=""
             aria-hidden="true"
             draggable="false"

@@ -90,7 +90,7 @@ export function PokerTablePreview() {
       </div>
       <div className="poker-table-layout">
         <div className="poker-immersive-backdrop" aria-hidden="true">
-          <img src={`${import.meta.env.BASE_URL || '/'}sui-poker-arena.png`} alt="" />
+          <img src={`${import.meta.env.BASE_URL || '/'}sui-poker-arena.png?v=2`} alt="" />
         </div>
         <div className="poker-table poker-reference-overlay">
           {modelPlayerSeats.map((seat) => (
