@@ -223,7 +223,7 @@
   z-index: 5;
   top: -22%;
   width: min(27%, 19rem);
-  height: 62%;
+  height: 58%;
 }
 .poker-table-player-top-left { left: 24%; }
 .poker-table-player-top-right { right: 19%; }
@@ -316,11 +316,11 @@
   transform-origin: center bottom;
 }
 .poker-table-player-top-left .poker-character-layer {
-  transform: translateY(8%) scale(1.08);
+  transform: translateY(0) scale(.86);
   transform-origin: center bottom;
 }
 .poker-table-player-top-right .poker-character-layer {
-  transform: translateY(8%) scale(1.08) scaleX(-1);
+  transform: translateY(0) scale(.86) scaleX(-1);
   transform-origin: center bottom;
 }
 .poker-table-player-stage .poker-character-seat-glow,

@@ -188,7 +188,7 @@ export function PokerTableCanvas() {
   if (!webglAvailable) {
     return (
       <div className="poker-table-static-fallback" aria-label="Poker table preview fallback">
-        <img src={`${baseUrl}poker-table-fallback.png`} alt="" draggable="false" />
+        <img src={`${baseUrl}poker-table-transparent.png`} alt="" draggable="false" />
         <span>3D TABLE / WEBGL REQUIRED</span>
       </div>
     );
@@ -204,7 +204,6 @@ export function PokerTableCanvas() {
       events={disabledCanvasEvents}
     >
       <CameraAim target={[0, 0.2, 0]} />
-      <color attach="background" args={['#07141d']} />
       <ambientLight intensity={1.55} color="#d6f4ff" />
       <hemisphereLight intensity={1.7} color="#8ed9ff" groundColor="#06101b" />
       <spotLight position={[-4, 7, 4]} intensity={42} angle={0.52} penumbra={0.82} color="#a8e7ff" castShadow />
