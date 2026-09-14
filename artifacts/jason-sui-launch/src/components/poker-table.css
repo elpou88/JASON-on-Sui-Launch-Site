@@ -19,6 +19,7 @@
   pointer-events: none;
 }
 .poker-arena-topline {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -52,9 +53,14 @@
   animation: poker-live-pulse 1.5s ease-in-out infinite;
 }
 .poker-camera-title {
+  position: absolute;
+  top: calc(100% + .55rem);
+  left: .8rem;
+  width: 14rem;
   color: #f7f8ff;
   font-weight: 700;
-  text-align: center;
+  line-height: 1.45;
+  text-align: left;
   letter-spacing: .14em;
 }
 .poker-camera-title b {
@@ -301,7 +307,7 @@
   transform-origin: center bottom;
 }
 .poker-table-player-character-skirt .poker-character-layer {
-  transform: translate(3%, 10%) scale(1.24) rotate(-3deg);
+  transform: translate(3%, 10%) scale(.96) rotate(-3deg);
   transform-origin: center bottom;
 }
 .poker-table-player-right .poker-character-layer {
