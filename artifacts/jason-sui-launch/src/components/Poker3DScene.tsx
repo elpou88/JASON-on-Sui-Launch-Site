@@ -8,11 +8,6 @@ import { useEffect, useMemo } from 'react';
 import { useDeferred3D, useWebGLAvailable } from './poker-3d-loading';
 
 const baseUrl = import.meta.env.BASE_URL || '/';
-const fallbackAssets = {
-  jason: `${baseUrl}poker-jason-transparent.png`,
-  lucia: `${baseUrl}poker-lucia-transparent.png`,
-  skirt: `${baseUrl}poker-lucia-transparent.png`,
-} as const;
 const assetUrl = (path: string) => `${baseUrl}poker-assets/${path}`;
 
 export type CharacterId = 'jason' | 'lucia' | 'skirt';
@@ -111,16 +106,7 @@ function CharacterFallback({ label }: { label: string }) {
 export function PokerCharacterCanvas({ character, action, facing = 'center' }: { character: CharacterId; action: CharacterAction; facing?: CharacterFacing }) {
   const webglAvailable = useWebGLAvailable();
   if (!webglAvailable) {
-    return (
-      <div className={`poker-3d-static-fallback poker-3d-static-fallback-${character}`} aria-label={`${character} 3D preview fallback`}>
-        <img
-          src={fallbackAssets[character]}
-          alt=""
-          draggable="false"
-        />
-        <span>LOCAL MODEL / WEBGL OFF</span>
-      </div>
-    );
+    return <div className="poker-character-loading-blank" aria-hidden="true" />;
   }
   return (
     <Canvas

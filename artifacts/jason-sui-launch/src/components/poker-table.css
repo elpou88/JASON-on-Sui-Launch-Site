@@ -221,7 +221,7 @@
 .poker-table-player-top-left,
 .poker-table-player-top-right {
   z-index: 5;
-  top: -40%;
+  top: -48%;
   width: min(27%, 19rem);
   height: 58%;
 }
@@ -316,7 +316,7 @@
   transform-origin: center bottom;
 }
 .poker-table-player-top-left .poker-character-layer {
-  transform: translateY(0) scale(.86);
+  transform: translateY(0) scale(.78);
   transform-origin: center bottom;
 }
 .poker-table-player-top-right .poker-character-layer {
