@@ -13,11 +13,20 @@ const characterAssets = {
   nova: `${baseUrl}poker-actor-nova.png`,
 } as const;
 
+const characterReferenceAssets = {
+  jason: `${baseUrl}poker-jason-transparent.png`,
+  lucia: `${baseUrl}poker-lucia-transparent.png`,
+} as const;
+
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
 type PokerCharacter = keyof typeof characterAssets;
 
-function CharacterReferenceFallback() {
-  return <div className="poker-character-loading-blank" aria-hidden="true" />;
+function CharacterReferenceFallback({ character }: { character: 'jason' | 'lucia' }) {
+  return (
+    <div className="poker-character-reference-fallback" aria-hidden="true">
+      <img src={characterReferenceAssets[character]} alt="" draggable="false" />
+    </div>
+  );
 }
 
 export function PokerCharacterLayer({
@@ -39,9 +48,9 @@ export function PokerCharacterLayer({
       <div className="poker-character-seat-glow" aria-hidden="true" />
        {isBrowserModel && (
          !webglAvailable || !deferred3DReady ? (
-            <CharacterReferenceFallback />
+             <CharacterReferenceFallback character={character as 'jason' | 'lucia'} />
          ) : (
-            <Suspense fallback={<CharacterReferenceFallback />}>
+             <Suspense fallback={<CharacterReferenceFallback character={character as 'jason' | 'lucia'} />}>
               <PokerCharacterCanvas character={character as CharacterId} action={action} facing={facing} />
            </Suspense>
          )

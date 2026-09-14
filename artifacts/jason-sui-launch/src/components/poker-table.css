@@ -142,6 +142,14 @@
   background: #01050d;
   pointer-events: none;
 }
+.poker-immersive-backdrop > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  filter: saturate(1.08) contrast(1.04) brightness(.86);
+}
 .poker-backdrop-sky {
   position: absolute;
   inset: 0;
@@ -1711,4 +1719,40 @@
   .poker-arena-action-live .poker-actor-spotlight {
     animation: none;
   }
+}
+
+/* The supplied Sui arena is the visual source of truth for the poker room. */
+.poker-immersive-backdrop > :not(img) { display: none; }
+.poker-sui-table-wordmark {
+  gap: .45rem;
+  color: #f7fbff;
+  text-shadow: 0 0 .65rem rgba(77, 170, 255, .95);
+}
+.poker-sui-table-wordmark::before {
+  width: 1.35rem;
+  height: 1.65rem;
+  border: .18rem solid #6dbbff;
+  border-radius: 58% 58% 48% 48% / 62% 62% 38% 38%;
+  box-shadow: 0 0 .8rem rgba(54, 151, 255, .92);
+  content: '';
+  transform: rotate(2deg);
+}
+.poker-sui-table-wordmark strong {
+  font-size: clamp(1.4rem, 2.4vw, 2.2rem);
+  letter-spacing: -.06em;
+}
+.poker-sui-table-kicker,
+.poker-sui-table-limit { display: none; }
+
+/* Place the two remaining actors at the supplied arena table instead of above the room. */
+.poker-reference-overlay .poker-table-player-top-left,
+.poker-reference-overlay .poker-table-player-top-right {
+  top: 8%;
+  height: 58%;
+}
+.poker-reference-overlay .poker-table-player-top-left .poker-character-layer {
+  transform: translateY(0) scale(.78);
+}
+.poker-reference-overlay .poker-table-player-top-right .poker-character-layer {
+  transform: translateY(0) scale(.86) scaleX(-1);
 }
