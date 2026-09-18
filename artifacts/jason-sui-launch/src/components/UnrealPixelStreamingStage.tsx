@@ -4,7 +4,7 @@ import type { CharacterFacing } from './Poker3DScene';
 import './unreal-pixel-streaming-stage.css';
 
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
-type CharacterId = 'jason' | 'lucia' | 'skirt' | 'nova';
+type CharacterId = 'jason' | 'nova';
 
 const streamUrl = (import.meta.env.VITE_UNREAL_PIXEL_STREAM_URL || '').trim();
 const freeRigPreviewEnabled = (import.meta.env.VITE_FREE_RIG_PREVIEW || 'true').trim().toLowerCase() !== 'false';

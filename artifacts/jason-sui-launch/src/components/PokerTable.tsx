@@ -13,7 +13,7 @@ const communityCards = [
 
 const modelPlayerSeats = [
   { name: 'JASON', seat: 'SEAT 01', stack: '18.6K', position: 'top-left', character: 'jason' },
-  { name: 'LUCIA', seat: 'SEAT 06', stack: '21.4K', position: 'top-right', character: 'lucia' },
+  { name: 'FLAME', seat: 'SEAT 06', stack: '21.4K', position: 'top-right', character: 'jason' },
 ] as const;
 
 function PokerCard({ rank, suit, color, small = false }: { rank: string; suit: string; color: string; small?: boolean }) {

@@ -2,7 +2,6 @@ import { Canvas, useLoader, useThree } from '@react-three/fiber';
 import type { EventManager, RootStore } from '@react-three/fiber';
 import { ContactShadows, Environment, Html, useGLTF } from '@react-three/drei';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { Box3, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three';
 import { useEffect, useMemo } from 'react';
 import { useDeferred3D, useWebGLAvailable } from './poker-3d-loading';
@@ -10,13 +9,12 @@ import { useDeferred3D, useWebGLAvailable } from './poker-3d-loading';
 const baseUrl = import.meta.env.BASE_URL || '/';
 const assetUrl = (path: string) => `${baseUrl}poker-assets/${path}`;
 
-export type CharacterId = 'jason' | 'lucia' | 'skirt';
+export type CharacterId = 'jason';
 type CharacterAction = 'idle' | 'deal' | 'look' | 'celebrate';
 export type CharacterFacing = 'left' | 'right' | 'center';
 
 useGLTF.preload(assetUrl('jason/jason.glb'));
 useGLTF.preload(assetUrl('cyber/cyberleek.glb'));
-useLoader.preload(FBXLoader, assetUrl('lucia/GirlintheSkirt.fbx'));
 useLoader.preload(OBJLoader, assetUrl('table/poker-table.obj'));
 useLoader.preload(TextureLoader, [
   assetUrl('table/table-basecolor.png'),
@@ -69,26 +67,8 @@ function GltfCharacterModel({ character, action, facing }: { character: Exclude<
   );
 }
 
-function FbxCharacterModel({ action, facing }: { action: CharacterAction; facing: CharacterFacing }) {
-  const source = useLoader(FBXLoader, assetUrl('lucia/GirlintheSkirt.fbx'));
-  const fit = useMemo(() => fitCharacter(source, 2.62), [source]);
-  const actionOffset = action === 'celebrate' ? -0.12 : action === 'deal' ? 0.08 : 0;
-  const actionTilt = action === 'look' ? 0.08 : action === 'deal' ? -0.06 : 0;
-  const facingRotation = facing === 'right' ? Math.PI / 2 : facing === 'left' ? -Math.PI / 2 : 0;
-
-  return (
-    <group position={[0, actionOffset, 0]} rotation={[0, actionTilt, 0]}>
-      <group scale={fit.scale} position={fit.position}>
-        <primitive object={source} rotation={[0, facingRotation, 0]} />
-      </group>
-    </group>
-  );
-}
-
 function CharacterModel({ character, action, facing }: { character: CharacterId; action: CharacterAction; facing: CharacterFacing }) {
-  return character === 'skirt'
-    ? <FbxCharacterModel action={action} facing={facing} />
-    : <GltfCharacterModel character={character} action={action} facing={facing} />;
+  return <GltfCharacterModel character={character} action={action} facing={facing} />;
 }
 
 function CharacterFallback({ label }: { label: string }) {

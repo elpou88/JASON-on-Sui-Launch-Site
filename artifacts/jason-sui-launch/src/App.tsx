@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
-import cityDashboardImage from '@assets/image_1788724371439.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import JasonCasino from '@/components/JasonCasino';
 import JasonBetting from '@/components/JasonBetting';
@@ -15,11 +14,9 @@ import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 const queryClient = new QueryClient();
 
 const navItems = [
-  { label: 'World', href: '#world' },
-  { label: 'Characters', href: '#story' },
-  { label: 'Token', href: '#file' },
-  { label: 'News', href: '#news' },
-  { label: 'Community', href: '#crew' },
+  { label: 'Token', href: `${import.meta.env.BASE_URL}token` },
+  { label: 'News', href: `${import.meta.env.BASE_URL}news` },
+  { label: 'Community', href: `${import.meta.env.BASE_URL}missions` },
   { label: 'Casino', href: `${import.meta.env.BASE_URL}casino` },
   { label: 'Betting', href: `${import.meta.env.BASE_URL}betting` },
 ];
@@ -1042,9 +1039,8 @@ function Nav() {
           <span className="display text-3xl tracking-wide text-[#f5efd9]">$JASON</span>
         </a>
         <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
-          {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
-            <a href={labsUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-jasons-labs">Jason's Labs</a>
-           <a href={missionUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-mission-control">Mission control</a>
+             {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
+             <a href={labsUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-jasons-labs">Labs</a>
         </nav>
          <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_nav')} className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
            Open investor brief <ArrowUpRight size={14} />
@@ -1056,9 +1052,8 @@ function Nav() {
       {menuOpen && (
         <nav className="mobile-menu section-wrap border-t border-white/10 py-5 md:hidden" aria-label="Mobile navigation">
           <div className="flex flex-col gap-5">
-            {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
-              <a href={labsUrl} onClick={closeMenu} className="nav-link mono text-xs text-[#ddff3f]" data-testid="link-mobile-jasons-labs">Jason's Labs</a>
-             <a href={missionUrl} onClick={closeMenu} className="nav-link mono text-xs text-[#ddff3f]" data-testid="link-mobile-mission-control">Mission control</a>
+             {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
+              <a href={labsUrl} onClick={closeMenu} className="nav-link mono text-xs text-[#ddff3f]" data-testid="link-mobile-jasons-labs">Labs</a>
              <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="lime-button flex w-fit items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
           </div>
         </nav>
@@ -2760,23 +2755,76 @@ function NewsPage() {
 }
 
 function NftUtilityPage() {
+  const characterImage = `${import.meta.env.BASE_URL}jason-style-hero.png`;
   return (
-    <main className="destination-page min-h-[100dvh] text-[#f7f8ff]">
-      <DashboardDestinationHeader label="JASON / NFT / REWARDS / UTILITIES" />
-      <section id="nft" className="section-wrap py-16 sm:py-24">
-        <p className="mono text-[10px] text-[#ff2dbd]">More district / utility desk</p>
-        <h1 className="display mt-4 max-w-3xl text-6xl leading-[.86] text-[#f5efd9] sm:text-8xl">NFTS.<br /><span className="text-[#ff2dbd]">REWARDS.</span></h1>
-        <p className="mt-7 max-w-xl text-base leading-relaxed text-[#a8b2d0]">The More district is the utility lane for JASON collectibles, community rewards, and future holder access. Eligibility and activation rules are published before each program opens.</p>
-        <div className="mt-10 grid gap-3 md:grid-cols-3">
-          {communityMissionItems.slice(0, 3).map((item) => (
-            <article key={item.label} className="border border-white/10 bg-[#0b1230] p-5">
-              <span className="mono text-[9px]" style={{ color: item.color }}>{item.label}</span>
-              <h2 className="mt-3 text-xl text-[#f7f8ff]">{item.title}</h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#a8b2d0]">{item.copy}</p>
-            </article>
-          ))}
+    <main className="destination-page nft-page min-h-[100dvh] text-[#f7f8ff]">
+      <DashboardDestinationHeader label="JASON / BLUE FLAME PASS" />
+      <section id="nft" className="nft-page-hero section-wrap">
+        <div className="nft-page-copy">
+          <p className="mono text-[10px] text-[#ff2dbd]">Collectible access / clear revenue route</p>
+          <h1 className="display mt-4 max-w-3xl text-6xl leading-[.78] text-[#f5efd9] sm:text-8xl">BLUE<br /><span className="text-[#67c7ff]">FLAME</span><br /><span className="text-[#ff2dbd]">PASS.</span></h1>
+          <p className="mt-7 max-w-xl text-base leading-relaxed text-[#a8b2d0]">A character-first JASON collectible built around the new blue-flame identity. Hold the pass for future drops, holder missions, and access announcements.</p>
+          <div className="nft-page-badges mt-7">
+            <span>COLLECTION / BLUE FLAME//001</span>
+            <span>NETWORK / SUI</span>
+            <span>STATUS / IN DESIGN</span>
+          </div>
         </div>
-        <a href={missionUrl} className="lime-button mt-8 inline-flex items-center gap-2 px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Open Mission Control <ArrowUpRight size={14} /></a>
+        <div className="nft-collection-gallery" aria-label="Blue Flame Pass character previews">
+          <article className="nft-character-card nft-character-card-blue">
+            <div className="nft-character-art">
+              <span className="nft-character-code">BLUE SHIFT / 001</span>
+              <img src={characterImage} alt="Blue Flame Pass character preview with blue lighting" />
+            </div>
+            <div className="nft-character-card-copy">
+              <span className="mono text-[9px] text-[#67c7ff]">01 / ORIGIN</span>
+              <h2>Blue Shift</h2>
+              <p>Cold light. First signal. Full access potential.</p>
+            </div>
+          </article>
+          <article className="nft-character-card nft-character-card-pink">
+            <div className="nft-character-art">
+              <span className="nft-character-code">AFTERGLOW / 002</span>
+              <img src={characterImage} alt="Blue Flame Pass character preview with magenta lighting" />
+            </div>
+            <div className="nft-character-card-copy">
+              <span className="mono text-[9px] text-[#ff2dbd]">02 / AFTERGLOW</span>
+              <h2>Afterglow</h2>
+              <p>Magenta edge. Night mode. Same JASON signal.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section className="nft-revenue-panel section-wrap">
+        <div>
+          <span className="mono text-[9px] text-[#ddff3f]">PRIMARY SALE ROUTE</span>
+          <h2 className="display mt-3 text-4xl text-[#f5efd9] sm:text-6xl">EVERY SALE<br /><span className="text-[#ddff3f]">BACKS JASON.</span></h2>
+        </div>
+        <div className="nft-revenue-copy">
+          <div className="nft-revenue-stat">
+            <span>DESIGNATED DESTINATION</span>
+            <strong>100% → JASON TREASURY</strong>
+          </div>
+          <p>All primary-sale revenue is designated for the JASON treasury and future ecosystem build-out. The collection stays closed until the sale contract, treasury address, and on-chain revenue route are published for everyone to verify.</p>
+          <div className="nft-revenue-note"><ShieldAlert size={15} /> No mint is live. Never approve a transaction from an unofficial link.</div>
+        </div>
+      </section>
+      <section className="section-wrap nft-utility-grid">
+        {[
+          ['01', 'Holder drops', 'Future character drops and community releases announced through official JASON channels.', '#67c7ff'],
+          ['02', 'Mission access', 'A Sui-verifiable pass for eligible holder missions when each program is officially activated.', '#ff2dbd'],
+          ['03', 'Public proof', 'Sale terms, treasury destination, and activation rules published before any mint opens.', '#ddff3f'],
+        ].map(([index, title, copy, color]) => (
+          <article key={index} className="nft-utility-card">
+            <span className="display" style={{ color }}>{index}</span>
+            <h2>{title}</h2>
+            <p>{copy}</p>
+          </article>
+        ))}
+      </section>
+      <section className="section-wrap nft-page-footer">
+        <a href={missionUrl} className="lime-button inline-flex items-center gap-2 px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Open Mission Control <ArrowUpRight size={14} /></a>
+        <span className="mono text-[9px] text-[#73878b]">Official details only / mint date to be announced</span>
       </section>
     </main>
   );
@@ -3067,109 +3115,99 @@ function AdminPage() {
 }
 
 function CityDashboard() {
-  const sideLinks = [
-    { label: 'The City', detail: 'Explore. Play. Earn.', href: homeUrl, className: 'city-sidebar-city' },
-    { label: 'Buy Now', detail: 'Open token info', href: tokenUrl, className: 'city-sidebar-buy' },
-    { label: 'Catch the Latest', detail: 'Open official X feed', href: xUrl, className: 'city-sidebar-news', external: true },
-    { label: 'Casino', detail: 'Slots / table games', href: casinoUrl, className: 'city-sidebar-casino' },
-    { label: 'Betting', detail: 'Sports / esports / live', href: bettingUrl, className: 'city-sidebar-betting' },
-    { label: 'More', detail: 'NFTs / rewards / utilities', href: nftUrl, className: 'city-sidebar-more' },
+  const quickLinks = [
+    { label: 'Token', detail: 'Live market facts', href: tokenUrl, accent: 'pink' },
+    { label: 'Casino', detail: 'Play on Sui', href: casinoUrl, accent: 'blue' },
+    { label: 'Betting', detail: 'Follow the board', href: bettingUrl, accent: 'lime' },
+    { label: 'News', detail: 'Latest dispatches', href: newsUrl, accent: 'blue' },
   ];
-  const districtLinks = [
-    { label: 'Betting', href: bettingUrl, className: 'city-hotspot-betting' },
-    { label: 'Casino', href: casinoUrl, className: 'city-hotspot-casino' },
-    { label: 'News feed', href: newsUrl, className: 'city-hotspot-news' },
-    { label: 'Join the Crew / Telegram', href: telegramUrl, className: 'city-hotspot-community', external: true },
-    { label: "Jason's Labs", href: labsUrl, className: 'city-hotspot-labs' },
-    { label: 'NFT and rewards', href: nftUrl, className: 'city-hotspot-more' },
-  ];
-  const mobileLinks = [
-    { label: 'Buy Now', href: tokenUrl },
-    { label: 'News', href: newsUrl },
-    { label: 'Join Crew', href: telegramUrl, external: true },
-    { label: 'NFTs', href: nftUrl },
-    { label: 'Casino', href: casinoUrl },
-  ];
-
-  const renderHotspot = (link: { label: string; href: string; className: string; external?: boolean }) => (
-    <a
-      key={`${link.label}-${link.className}`}
-      href={link.href}
-      className={`city-hotspot ${link.className}`}
-      target={link.external ? '_blank' : undefined}
-      rel={link.external ? 'noreferrer' : undefined}
-      aria-label={link.label}
-    >
-      <span>{link.label}</span>
-    </a>
-  );
 
   return (
-    <section id="top" className="city-dashboard" aria-label="JASON City dashboard">
-      <div className="city-dashboard-viewport">
-        <div className="city-dashboard-canvas">
-          <img src={cityDashboardImage} alt="JASON City, a neon Sui open-world dashboard" className="city-dashboard-image" />
-          <div className="city-dashboard-vignette" aria-hidden="true" />
-          <div className="city-dashboard-topbar">
+    <section id="top" className="jason-hero" aria-label="JASON home">
+      <div className="jason-hero-orbit jason-hero-orbit-one" aria-hidden="true" />
+      <div className="jason-hero-orbit jason-hero-orbit-two" aria-hidden="true" />
+      <div className="jason-hero-inner">
+        <div className="jason-hero-copy">
+          <div className="jason-hero-kicker">
+            <span className="status-dot" />
+            <span>SUI MAINNET / NEW SIGNAL</span>
+          </div>
+          <h1 className="jason-hero-title">
+            <span className="jason-hero-title-small">THE NEW</span>
+            <strong>JASON</strong>
+            <em>HAS ARRIVED.</em>
+          </h1>
+          <p className="jason-hero-lede">
+            A sharper identity for the next phase of $JASON. Blue flame energy, magenta nights, and a community built on Sui.
+          </p>
+          <div className="jason-hero-actions">
+            <a href={tokenUrl} className="jason-hero-primary" onClick={() => trackConversion('hero_token_view')}>
+              Explore $JASON <ArrowUpRight size={17} />
+            </a>
+            <a href={missionUrl} className="jason-hero-secondary">
+              Join the crew <ArrowUpRight size={17} />
+            </a>
+          </div>
+          <div className="jason-hero-stats" aria-label="JASON status">
             <div>
-              <span className="city-dashboard-kicker">SUI MAINNET / COMMUNITY WORLD</span>
-              <h1 className="city-dashboard-title">JASON <span>CITY</span></h1>
+              <span>NETWORK</span>
+              <strong>SUI MAINNET</strong>
             </div>
-            <div className="city-dashboard-signal">
-              <span className="city-dashboard-signal-dot" />
-              <span><strong>LIVE SIGNAL</strong> Open world access</span>
+            <div>
+              <span>CURVE</span>
+              <strong>{marketSnapshot.curveProgress}</strong>
+            </div>
+            <div>
+              <span>STATUS</span>
+              <strong className="jason-hero-live"><i /> LIVE</strong>
             </div>
           </div>
-           <nav className="city-dashboard-sidebar" aria-label="JASON City navigation">
-             <div className="city-sidebar-brand">
-               <span className="city-sidebar-brand-mark">$</span>
-               <span className="city-sidebar-brand-name">JASON</span>
-             </div>
-             {sideLinks.map((link) => (
-               <a
-                 key={link.label}
-                 href={link.href}
-                 className={`city-sidebar-link ${link.className}`}
-                 target={link.external ? '_blank' : undefined}
-                 rel={link.external ? 'noreferrer' : undefined}
-               >
-                 <span className="city-sidebar-copy">
-                   <strong>{link.label}</strong>
-                   <small>{link.detail}</small>
-                 </span>
-                 <ArrowUpRight size={15} aria-hidden="true" />
-               </a>
-             ))}
-             <div className="city-sidebar-progress" aria-label="SuiPump bonding curve progress">
-               <span>LIVE / SUIPUMP BONDING CURVE</span>
-               <strong>30.5% PROGRESS</strong>
-             </div>
-           </nav>
-           <div className="city-dashboard-status" aria-label="JASON live status">
-             <span><b>CURVE</b>{marketSnapshot.curveProgress}</span>
-             <span><b>NEWS</b>PUBLIC FEED</span>
-             <span><b>CASINO</b>ONLINE</span>
-             <span><b>CREW</b>TELEGRAM LIVE</span>
-             <span><b>NETWORK</b>SUI MAINNET</span>
-           </div>
-           {districtLinks.map(renderHotspot)}
-            <div className="city-dashboard-command">
-              <div className="city-dashboard-command-copy">
-                <span className="city-dashboard-command-label">THE CITY IS LIVE</span>
-                <span>Explore the districts. Follow the signal. Find your crew.</span>
-              </div>
-              <div className="city-dashboard-command-links">
-                <a href={tokenUrl}>View token <ArrowUpRight size={14} /></a>
-                <a href={missionUrl}>Join a run <ArrowUpRight size={14} /></a>
-              </div>
-            </div>
-           <nav className="city-mobile-nav" aria-label="Quick access">
-             {mobileLinks.map((link) => (
-               <a key={link.label} href={link.href} target={link.external ? '_blank' : undefined} rel={link.external ? 'noreferrer' : undefined}>
-                 {link.label}
-               </a>
-             ))}
-           </nav>
+        </div>
+
+        <div className="jason-hero-character">
+          <div className="jason-hero-character-glow" aria-hidden="true" />
+          <div className="jason-hero-character-frame">
+            <span className="jason-hero-frame-label">JASON / 001</span>
+            <span className="jason-hero-frame-line" aria-hidden="true" />
+            <img
+              src={`${import.meta.env.BASE_URL}jason-style-hero.png`}
+              alt="JASON character in a black hoodie with blue and magenta lighting"
+              className="jason-hero-character-image"
+            />
+            <span className="jason-hero-frame-mark">NEW LOOK<br />ACTIVE</span>
+          </div>
+          <div className="jason-hero-character-note">
+            <span className="jason-hero-note-index">01</span>
+            <span>
+              <strong>BLUE FLAME / MAGENTA EDGE</strong>
+              <small>Built for the next move.</small>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="jason-hero-quick-access">
+        <div className="jason-hero-quick-intro">
+          <span>DIRECT ACCESS</span>
+          <strong>Pick your lane.</strong>
+        </div>
+        <div className="jason-hero-quick-links">
+          {quickLinks.map((link) => (
+            <a key={link.label} href={link.href} className={`jason-hero-quick-link ${link.accent}`}>
+              <span>
+                <strong>{link.label}</strong>
+                <small>{link.detail}</small>
+              </span>
+              <ArrowUpRight size={16} />
+            </a>
+          ))}
+          <a href={telegramUrl} className="jason-hero-quick-link community" target="_blank" rel="noreferrer">
+            <span>
+              <strong>Community</strong>
+              <small>Find your crew</small>
+            </span>
+            <ArrowUpRight size={16} />
+          </a>
         </div>
       </div>
     </section>
@@ -3179,6 +3217,7 @@ function CityDashboard() {
 function Home() {
   return (
     <main className="jason-page min-h-[100dvh]" data-testid="page-home-dashboard">
+      <Nav />
       <CityDashboard />
     </main>
   );

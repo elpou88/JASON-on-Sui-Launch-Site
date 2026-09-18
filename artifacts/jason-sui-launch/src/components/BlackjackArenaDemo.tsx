@@ -207,7 +207,7 @@ export function BlackjackArenaDemo({
         <div className="bj-brand-lockup">
           <span className="bj-brand-mark">J</span>
           <div>
-            <span className="bj-kicker">JASON / VICE CITY</span>
+            <span className="bj-kicker">JASON / BLUE FLAME</span>
             <h1>BLACKJACK <em>ARENA</em></h1>
           </div>
         </div>
@@ -222,7 +222,7 @@ export function BlackjackArenaDemo({
         <div
           className="bj-room-art"
           aria-hidden="true"
-          style={{ '--bj-room-image': `url(${import.meta.env.BASE_URL}jason-blackjack-table.png)` } as CSSProperties}
+          style={{ '--bj-room-image': `url(${import.meta.env.BASE_URL}jason-style-hero.png)` } as CSSProperties}
         />
         <div className="bj-room-fade" aria-hidden="true" />
         <div className="bj-table-surface">
