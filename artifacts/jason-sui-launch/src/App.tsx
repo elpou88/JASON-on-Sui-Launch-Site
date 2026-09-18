@@ -2755,65 +2755,69 @@ function NewsPage() {
 }
 
 function NftUtilityPage() {
-  const characterImage = `${import.meta.env.BASE_URL}jason-style-hero.png`;
+  const characters = [
+    { slug: 'blue-shift', code: 'BLUE SHIFT', name: 'Blue Shift', trait: 'Cobalt signal / street racer', accent: '#67c7ff' },
+    { slug: 'afterglow', code: 'AFTERGLOW', name: 'Afterglow', trait: 'Violet pulse / night runner', accent: '#ff2dbd' },
+    { slug: 'void-runner', code: 'VOID RUNNER', name: 'Void Runner', trait: 'Obsidian armor / red eye', accent: '#ff6955' },
+    { slug: 'neon-oracle', code: 'NEON ORACLE', name: 'Neon Oracle', trait: 'Teal crest / future sight', accent: '#74d5e8' },
+    { slug: 'chrome-ghost', code: 'CHROME GHOST', name: 'Chrome Ghost', trait: 'Silver mask / stealth mode', accent: '#c7d4ff' },
+    { slug: 'plasma-born', code: 'PLASMA BORN', name: 'Plasma Born', trait: 'Orange heat / heavy hitter', accent: '#ffb347' },
+    { slug: 'starlet-9', code: 'STARLET 9', name: 'Starlet 9', trait: 'Lavender glow / pop signal', accent: '#d48cff' },
+    { slug: 'night-circuit', code: 'NIGHT CIRCUIT', name: 'Night Circuit', trait: 'Emerald code / courier', accent: '#8dff8a' },
+    { slug: 'redline', code: 'REDLINE', name: 'Redline', trait: 'Crimson suit / card shark', accent: '#ff526b' },
+    { slug: 'lunar-jason', code: 'LUNAR JASON', name: 'Lunar Jason', trait: 'Deep blue / lime velocity', accent: '#ddff3f' },
+  ];
+
   return (
     <main className="destination-page nft-page min-h-[100dvh] text-[#f7f8ff]">
-      <DashboardDestinationHeader label="JASON / BLUE FLAME PASS" />
+      <DashboardDestinationHeader label="JASON / ALIEN DRIVER COLLECTION" />
       <section id="nft" className="nft-page-hero section-wrap">
         <div className="nft-page-copy">
-          <p className="mono text-[10px] text-[#ff2dbd]">Collectible access / clear revenue route</p>
-          <h1 className="display mt-4 max-w-3xl text-6xl leading-[.78] text-[#f5efd9] sm:text-8xl">BLUE<br /><span className="text-[#67c7ff]">FLAME</span><br /><span className="text-[#ff2dbd]">PASS.</span></h1>
-          <p className="mt-7 max-w-xl text-base leading-relaxed text-[#a8b2d0]">A character-first JASON collectible built around the new blue-flame identity. Hold the pass for future drops, holder missions, and access announcements.</p>
+          <p className="mono text-[10px] text-[#ff2dbd]">Character showcase / sale incoming</p>
+          <h1 className="display mt-4 max-w-3xl text-6xl leading-[.78] text-[#f5efd9] sm:text-8xl">ALIEN<br /><span className="text-[#67c7ff]">DRIVER</span><br /><span className="text-[#ff2dbd]">CREW.</span></h1>
+          <p className="mt-7 max-w-xl text-base leading-relaxed text-[#a8b2d0]">Ten original alien characters from the JASON universe. This is a preview gallery for the upcoming NFT drop — no mint is open and no wallet action is available yet.</p>
           <div className="nft-page-badges mt-7">
-            <span>COLLECTION / BLUE FLAME//001</span>
+            <span>COLLECTION / ALIEN DRIVER//010</span>
             <span>NETWORK / SUI</span>
-            <span>STATUS / IN DESIGN</span>
+            <span>STATUS / INCOMING</span>
           </div>
         </div>
-        <div className="nft-collection-gallery" aria-label="Blue Flame Pass character previews">
-          <article className="nft-character-card nft-character-card-blue">
-            <div className="nft-character-art">
-              <span className="nft-character-code">BLUE SHIFT / 001</span>
-              <img src={characterImage} alt="Blue Flame Pass character preview with blue lighting" />
-            </div>
-            <div className="nft-character-card-copy">
-              <span className="mono text-[9px] text-[#67c7ff]">01 / ORIGIN</span>
-              <h2>Blue Shift</h2>
-              <p>Cold light. First signal. Full access potential.</p>
-            </div>
-          </article>
-          <article className="nft-character-card nft-character-card-pink">
-            <div className="nft-character-art">
-              <span className="nft-character-code">AFTERGLOW / 002</span>
-              <img src={characterImage} alt="Blue Flame Pass character preview with magenta lighting" />
-            </div>
-            <div className="nft-character-card-copy">
-              <span className="mono text-[9px] text-[#ff2dbd]">02 / AFTERGLOW</span>
-              <h2>Afterglow</h2>
-              <p>Magenta edge. Night mode. Same JASON signal.</p>
-            </div>
-          </article>
+        <div className="nft-collection-gallery" aria-label="Alien Driver Crew character previews">
+          {characters.map((character, index) => (
+            <article key={character.slug} className="nft-character-card" style={{ borderColor: `${character.accent}55` }}>
+              <div className="nft-character-art" style={{ '--character-accent': character.accent } as React.CSSProperties}>
+                <span className="nft-character-code">{character.code} / {String(index + 1).padStart(2, '0')}</span>
+                <img src={`${import.meta.env.BASE_URL}nft-characters/${character.slug}.png`} alt={`${character.name} alien character preview`} loading="lazy" />
+                <span className="nft-character-status">INCOMING</span>
+              </div>
+              <div className="nft-character-card-copy">
+                <span className="mono text-[9px]" style={{ color: character.accent }}>{String(index + 1).padStart(2, '0')} / ALIEN DRIVER</span>
+                <h2>{character.name}</h2>
+                <p>{character.trait}</p>
+              </div>
+            </article>
+          ))}
         </div>
       </section>
       <section className="nft-revenue-panel section-wrap">
         <div>
-          <span className="mono text-[9px] text-[#ddff3f]">PRIMARY SALE ROUTE</span>
-          <h2 className="display mt-3 text-4xl text-[#f5efd9] sm:text-6xl">EVERY SALE<br /><span className="text-[#ddff3f]">BACKS JASON.</span></h2>
+          <span className="mono text-[9px] text-[#ddff3f]">DROP STATUS / INCOMING</span>
+          <h2 className="display mt-3 text-4xl text-[#f5efd9] sm:text-6xl">THE DROP<br /><span className="text-[#ddff3f]">IS INCOMING.</span></h2>
         </div>
         <div className="nft-revenue-copy">
           <div className="nft-revenue-stat">
-            <span>DESIGNATED DESTINATION</span>
-            <strong>100% → JASON TREASURY</strong>
+            <span>SALE STATUS</span>
+            <strong>NOT LIVE / PREVIEW ONLY</strong>
           </div>
-          <p>All primary-sale revenue is designated for the JASON treasury and future ecosystem build-out. The collection stays closed until the sale contract, treasury address, and on-chain revenue route are published for everyone to verify.</p>
-          <div className="nft-revenue-note"><ShieldAlert size={15} /> No mint is live. Never approve a transaction from an unofficial link.</div>
+          <p>The Alien Driver Crew is being prepared for an upcoming NFT sale on Sui. Official mint timing, supply, price, contract, and treasury details will be published here before anything opens.</p>
+          <div className="nft-revenue-note"><ShieldAlert size={15} /> Showcase only. No mint is live and no wallet approval is requested.</div>
         </div>
       </section>
       <section className="section-wrap nft-utility-grid">
         {[
-          ['01', 'Holder drops', 'Future character drops and community releases announced through official JASON channels.', '#67c7ff'],
-          ['02', 'Mission access', 'A Sui-verifiable pass for eligible holder missions when each program is officially activated.', '#ff2dbd'],
-          ['03', 'Public proof', 'Sale terms, treasury destination, and activation rules published before any mint opens.', '#ddff3f'],
+          ['01', 'Ten alien drivers', 'A first crew of distinct alien characters built for the JASON universe.', '#67c7ff'],
+          ['02', 'Sale incoming', 'The collection is being prepared. Timing and mint details will be announced through official channels.', '#ff2dbd'],
+          ['03', 'Verify first', 'Only trust the contract, price, and mint link after they are published on this page.', '#ddff3f'],
         ].map(([index, title, copy, color]) => (
           <article key={index} className="nft-utility-card">
             <span className="display" style={{ color }}>{index}</span>
@@ -2824,7 +2828,7 @@ function NftUtilityPage() {
       </section>
       <section className="section-wrap nft-page-footer">
         <a href={missionUrl} className="lime-button inline-flex items-center gap-2 px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Open Mission Control <ArrowUpRight size={14} /></a>
-        <span className="mono text-[9px] text-[#73878b]">Official details only / mint date to be announced</span>
+        <span className="mono text-[9px] text-[#73878b]">Alien Driver Crew / mint date to be announced</span>
       </section>
     </main>
   );
