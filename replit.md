@@ -6,6 +6,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 
 - `pnpm install --frozen-lockfile` — install the workspace dependencies
 - `pnpm --filter @workspace/jason-sui-launch run dev` — run the mission control web app (requires `PORT` and `BASE_PATH`)
+- `PORT=23705 BASE_PATH=/ pnpm --filter @workspace/jason-sui-launch run build` — build the managed casino/mission-control artifact locally
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages

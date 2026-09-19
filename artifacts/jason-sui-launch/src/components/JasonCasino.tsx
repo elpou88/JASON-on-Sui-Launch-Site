@@ -3064,9 +3064,14 @@ export default function JasonCasino() {
                 <div className="modern-wheel-core"><strong>J</strong><small>ON SUI</small></div>
                 {wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} className={`modern-wheel-label ${segment.label === 'HOUSE' ? 'is-house' : ''}`} style={{ '--wheel-index': index, '--wheel-color': segment.color } as CSSProperties}><b>{segment.multiplier}</b><small>{segment.label}</small></span>)}
               </div>
+              <div className={`modern-wheel-result ${lastSettlement?.game === 'wheel' ? 'is-verified' : ''}`} aria-live="polite">
+                <span>RESULT</span>
+                <strong>{lastSettlement?.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? wheelSegments[lastSettlement.outcome].multiplier : '—'}</strong>
+                <small>{lastSettlement?.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? wheelSegments[lastSettlement.outcome].label : 'AWAITING SPIN'}</small>
+              </div>
             </div>
             <div className="modern-wheel-prize-rail" aria-label="Roulette payout guide">
-              <span className="modern-wheel-prize-title">PAYOUTS</span>
+              <span className="modern-wheel-prize-title"><small>PRIZE MAP</small><b>WIN MULTIPLIERS</b></span>
               {wheelSegments.filter((segment) => segment.label !== 'HOUSE').filter((segment, index, all) => all.findIndex((candidate) => candidate.label === segment.label) === index).map((segment) => <span key={segment.label} className="modern-wheel-prize" style={{ '--prize-color': segment.color } as CSSProperties}><i />{segment.label}<b>{segment.multiplier}</b></span>)}
               <span className="modern-wheel-prize modern-wheel-prize-house"><i />HOUSE<b>0X</b></span>
             </div>
@@ -3113,7 +3118,15 @@ export default function JasonCasino() {
             {Array.from({ length: 28 }, (_, index) => <i key={index} />)}
             <strong>{plinkoOutcome === null ? 'DROP' : plinkoMultiplierLabel(plinkoRisk, plinkoOutcome)}</strong>
           </div>
-          <div className="modern-plinko-payouts">{plinkoBins.map((bin) => <span key={bin} className={plinkoOutcome === bin ? 'is-hit' : ''}><b>{plinkoMultiplierLabel(plinkoRisk, bin)}</b><small>{bin + 1}</small></span>)}</div>
+          <div className="modern-plinko-result" aria-live="polite">
+            <span>LANDED PRIZE</span>
+            <strong>{plinkoOutcome === null ? '—' : plinkoMultiplierLabel(plinkoRisk, plinkoOutcome)}</strong>
+            <small>{plinkoOutcome === null ? 'AWAITING DROP' : `BIN ${plinkoOutcome + 1} / VERIFIED`}</small>
+          </div>
+          <div className="modern-plinko-payouts" aria-label="Plinko prize map">
+            <div className="modern-plinko-payout-heading"><span>PRIZE MAP</span><b>{plinkoRiskLabels[plinkoRisk]} RISK</b></div>
+            <div className="modern-plinko-payout-grid">{plinkoBins.map((bin) => <span key={bin} className={plinkoOutcome === bin ? 'is-hit' : ''}><b>{plinkoMultiplierLabel(plinkoRisk, bin)}</b><small>BIN {bin + 1}</small></span>)}</div>
+          </div>
         </div>
         <div className="modern-risk-picker" aria-label="Plinko risk">
           {(['low', 'medium', 'high'] as PlinkoRisk[]).map((risk) => <button key={risk} type="button" className={plinkoRisk === risk ? 'is-active' : ''} onClick={() => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{risk.toUpperCase()}</button>)}

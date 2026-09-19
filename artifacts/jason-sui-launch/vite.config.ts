@@ -4,7 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { ReplitConnectors } from '@replit/connectors-sdk';
 
-import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminSessionCookie, expiredAdminSessionCookie, isAdminRequest, verifyAdminPassword } from '../../admin-auth.mjs';
 import { createManualNewsId, loadManualNews, saveManualNews } from '../../manual-news-store.mjs';
@@ -849,7 +848,6 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    runtimeErrorOverlay(),
     adminApi,
     pollinationsDevApi,
     scamCasesDevApi,
