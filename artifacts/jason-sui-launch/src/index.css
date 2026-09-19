@@ -11465,7 +11465,7 @@ mysten-dapp-kit-connect-modal {
 .jason-hero-quick-links {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .jason-hero-quick-link {
   display: flex;
@@ -11555,6 +11555,7 @@ mysten-dapp-kit-connect-modal {
   .jason-hero-quick-link:nth-child(3) { border-top: 1px solid rgba(247,248,255,.12); }
   .jason-hero-quick-link:nth-child(4) { border-top: 1px solid rgba(247,248,255,.12); }
   .jason-hero-quick-link:nth-child(5) { border-top: 1px solid rgba(247,248,255,.12); }
+  .jason-hero-quick-link:nth-child(6) { border-top: 1px solid rgba(247,248,255,.12); }
 }
 @media (prefers-reduced-motion: reduce) {
   .jason-hero-character-image { animation: none; }

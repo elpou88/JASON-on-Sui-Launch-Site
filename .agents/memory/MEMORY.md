@@ -16,3 +16,4 @@
 - [Free-tier character motion](free-tier-character-motion.md) — When AI video/background removal is unavailable, use locally masked character layers so actors move independently from the scene.
 - [Three.js preview fallback](threejs-preview-fallback.md) — Replit browser previews may lack WebGL; gate Canvas and keep a local visual fallback.
 - [Reference-led poker visuals](reference-led-poker-visuals.md) — Use supplied room references as the primary visual and keep only requested character layers above them.
+- [Bundled preview artwork](bundled-preview-artwork.md) — Newly added image files can race Replit preview capture; bundle generated artwork through Vite imports for reliable rendering.
