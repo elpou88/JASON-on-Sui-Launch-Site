@@ -3202,12 +3202,11 @@ function CityDashboard() {
               alt="JASON character in a black hoodie with neon lighting"
               className="jason-hero-character-image"
             />
-            <span className="jason-hero-frame-mark">NEW LOOK<br />ACTIVE</span>
           </div>
           <div className="jason-hero-character-note">
             <span className="jason-hero-note-index">01</span>
             <span>
-                <strong>NEW SIGNAL / ACTIVE</strong>
+                <strong>JASON / NEXT MOVE</strong>
                 <small>Built for the next move.</small>
             </span>
           </div>
