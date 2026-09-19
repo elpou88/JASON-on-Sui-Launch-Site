@@ -2793,19 +2793,20 @@ function NftUtilityPage() {
 
   return (
     <main className="destination-page nft-page min-h-[100dvh] text-[#f7f8ff]">
-      <DashboardDestinationHeader label="JASON / ALIEN DRIVER COLLECTION" />
+      <DashboardDestinationHeader label="JASON / CREW COLLECTION" />
       <section id="nft" className="nft-page-hero section-wrap">
         <div className="nft-page-copy">
-          <p className="mono text-[10px] text-[#ff2dbd]">Character showcase / sale incoming</p>
-          <h1 className="display mt-4 max-w-3xl text-6xl leading-[.78] text-[#f5efd9] sm:text-8xl">ALIEN<br /><span className="text-[#67c7ff]">DRIVER</span><br /><span className="text-[#ff2dbd]">CREW.</span></h1>
-          <p className="mt-7 max-w-xl text-base leading-relaxed text-[#a8b2d0]">Ten original alien characters from the JASON universe. This is a preview gallery for the upcoming NFT drop — no mint is open and no wallet action is available yet.</p>
+          <p className="mono text-[10px] text-[#ff2dbd]">JASON'S CREW / P2E GAME INCOMING</p>
+          <h1 className="display mt-4 max-w-3xl text-6xl leading-[.78] text-[#f5efd9] sm:text-8xl">JASON'S<br /><span className="text-[#67c7ff]">CREW</span><br /><span className="text-[#ff2dbd]">IS COMING.</span></h1>
+          <p className="mt-7 max-w-xl text-base leading-relaxed text-[#a8b2d0]">Over 1,000 alien NFTs are incoming for the JASON universe. These ten featured characters preview the crew identity and future P2E game layer — no mint is open and no wallet action is available yet.</p>
           <div className="nft-page-badges mt-7">
-            <span>COLLECTION / ALIEN DRIVER//010</span>
+            <span>COLLECTION / JASON'S CREW</span>
+            <span>SUPPLY / 1,000+ NFTs</span>
             <span>NETWORK / SUI</span>
             <span>STATUS / INCOMING</span>
           </div>
         </div>
-        <div className="nft-collection-gallery" aria-label="Alien Driver Crew character previews">
+        <div className="nft-collection-gallery" aria-label="JASON'S CREW featured character previews">
           {characters.map((character, index) => (
             <article key={character.slug} className="nft-character-card" style={{ borderColor: `${character.accent}55` }}>
               <div className="nft-character-art" style={{ '--character-accent': character.accent } as React.CSSProperties}>
@@ -2824,23 +2825,23 @@ function NftUtilityPage() {
       </section>
       <section className="nft-revenue-panel section-wrap">
         <div>
-          <span className="mono text-[9px] text-[#ddff3f]">DROP STATUS / INCOMING</span>
-          <h2 className="display mt-3 text-4xl text-[#f5efd9] sm:text-6xl">THE DROP<br /><span className="text-[#ddff3f]">IS INCOMING.</span></h2>
+          <span className="mono text-[9px] text-[#ddff3f]">P2E GAME / INCOMING</span>
+          <h2 className="display mt-3 text-4xl text-[#f5efd9] sm:text-6xl">PLAY THE<br /><span className="text-[#ddff3f]">NEXT RUN.</span></h2>
         </div>
         <div className="nft-revenue-copy">
           <div className="nft-revenue-stat">
             <span>SALE STATUS</span>
             <strong>NOT LIVE / PREVIEW ONLY</strong>
           </div>
-          <p>The Alien Driver Crew is being prepared for an upcoming NFT sale on Sui. Official mint timing, supply, price, contract, and treasury details will be published here before anything opens.</p>
+          <p>JASON'S CREW is being prepared as the access layer for a future play-to-earn game experience on Sui. Official mint timing, final supply, price, contract, game rules, and treasury details will be published here before anything opens.</p>
           <div className="nft-revenue-note"><ShieldAlert size={15} /> Showcase only. No mint is live and no wallet approval is requested.</div>
         </div>
       </section>
       <section className="section-wrap nft-utility-grid">
         {[
-          ['01', 'Ten alien drivers', 'A first crew of distinct alien characters built for the JASON universe.', '#67c7ff'],
-          ['02', 'Sale incoming', 'The collection is being prepared. Timing and mint details will be announced through official channels.', '#ff2dbd'],
-          ['03', 'Verify first', 'Only trust the contract, price, and mint link after they are published on this page.', '#ddff3f'],
+          ['01', '1,000+ crew NFTs', 'A large incoming collection with featured alien characters built for the JASON universe.', '#67c7ff'],
+          ['02', 'P2E game layer', 'The crew is planned to connect with a future play-to-earn game experience and player progression.', '#ff2dbd'],
+          ['03', 'Drop incoming', 'Supply, price, mint timing, contract, and game details will be announced through official channels.', '#ddff3f'],
         ].map(([index, title, copy, color]) => (
           <article key={index} className="nft-utility-card">
             <span className="display" style={{ color }}>{index}</span>
@@ -2851,7 +2852,7 @@ function NftUtilityPage() {
       </section>
       <section className="section-wrap nft-page-footer">
         <a href={missionUrl} className="lime-button inline-flex items-center gap-2 px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Open Mission Control <ArrowUpRight size={14} /></a>
-        <span className="mono text-[9px] text-[#73878b]">Alien Driver Crew / mint date to be announced</span>
+        <span className="mono text-[9px] text-[#73878b]">JASON'S CREW / 1,000+ NFTs / mint date to be announced</span>
       </section>
     </main>
   );
