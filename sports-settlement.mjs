@@ -52,20 +52,37 @@ const SETTLEMENT_DOMAIN = Buffer.from("JASON_SPORTS_SETTLEMENT_V1", "utf8");
 const leagues = [
   ["football", "nfl", "NFL"],
   ["football", "college-football", "NCAA Football"],
+  ["football", "cfl", "CFL"],
   ["football", "xfl", "XFL"],
   ["basketball", "nba", "NBA"],
   ["basketball", "wnba", "WNBA"],
+  ["basketball", "mens-college-basketball", "NCAA Men"],
+  ["basketball", "womens-college-basketball", "NCAA Women"],
+  ["basketball", "euroleague", "EuroLeague"],
   ["hockey", "nhl", "NHL"],
   ["baseball", "mlb", "MLB"],
+  ["baseball", "college-baseball", "NCAA Baseball"],
   ["soccer", "eng.1", "Premier League"],
   ["soccer", "esp.1", "LaLiga"],
   ["soccer", "ger.1", "Bundesliga"],
   ["soccer", "ita.1", "Serie A"],
   ["soccer", "fra.1", "Ligue 1"],
   ["soccer", "uefa.champions", "UEFA Champions League"],
+  ["soccer", "uefa.europa", "UEFA Europa League"],
+  ["soccer", "usa.1", "MLS"],
+  ["soccer", "mex.1", "Liga MX"],
+  ["soccer", "bra.1", "Brasileirão"],
+  ["soccer", "arg.1", "Liga Profesional Argentina"],
+  ["soccer", "por.1", "Primeira Liga"],
+  ["soccer", "ned.1", "Eredivisie"],
+  ["soccer", "tur.1", "Süper Lig"],
+  ["soccer", "aus.1", "A-League"],
+  ["soccer", "jpn.1", "J1 League"],
+  ["soccer", "col.1", "Primera A"],
   ["racing", "f1", "Formula 1"],
   ["golf", "pga", "PGA Tour"],
   ["golf", "lpga", "LPGA"],
+  ["golf", "liv", "LIV Golf"],
   ["tennis", "atp", "ATP"],
   ["tennis", "wta", "WTA"],
   ["mma", "ufc", "UFC"],
@@ -460,13 +477,27 @@ function leagueForOffer(offer) {
 }
 
 async function fetchLeagueEvents(league, startTime, endTime) {
-  const url = new URL(`https://site.api.espn.com/apis/site/v2/sports/${league.sport}/${league.league}/scoreboard`);
-  url.searchParams.set("dates", `${dateKey(startTime)}-${dateKey(endTime)}`);
-  url.searchParams.set("limit", "100");
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`${league.label} ESPN feed returned HTTP ${response.status}`);
-  const payload = await response.json();
-  return payload.events || [];
+  const dates = [];
+  const cursor = new Date(startTime);
+  cursor.setUTCHours(0, 0, 0, 0);
+  const lastDay = new Date(endTime);
+  lastDay.setUTCHours(0, 0, 0, 0);
+  while (cursor <= lastDay) {
+    dates.push(dateKey(cursor));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  const results = await Promise.allSettled(dates.map(async (date) => {
+    const url = new URL(`https://site.api.espn.com/apis/site/v2/sports/${league.sport}/${league.league}/scoreboard`);
+    url.searchParams.set("dates", date);
+    url.searchParams.set("limit", "100");
+    const response = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error(`${league.label} ESPN feed returned HTTP ${response.status}`);
+    const payload = await response.json();
+    return payload.events || [];
+  }));
+  const successfulDays = results.filter((result) => result.status === "fulfilled");
+  if (!successfulDays.length) throw new Error(`${league.label} ESPN feed returned no readable days`);
+  return successfulDays.flatMap((result) => result.value);
 }
 
 async function loadFinalResults(offers) {

@@ -27,20 +27,37 @@ type EspnEvent = {
 const leagues: EspnLeague[] = [
   { sport: 'football', league: 'nfl', sportLabel: 'American Football', leagueLabel: 'NFL' },
   { sport: 'football', league: 'college-football', sportLabel: 'American Football', leagueLabel: 'NCAA Football' },
+  { sport: 'football', league: 'cfl', sportLabel: 'American Football', leagueLabel: 'CFL' },
   { sport: 'football', league: 'xfl', sportLabel: 'American Football', leagueLabel: 'XFL' },
   { sport: 'basketball', league: 'nba', sportLabel: 'Basketball', leagueLabel: 'NBA' },
   { sport: 'basketball', league: 'wnba', sportLabel: 'Basketball', leagueLabel: 'WNBA' },
+  { sport: 'basketball', league: 'mens-college-basketball', sportLabel: 'Basketball', leagueLabel: 'NCAA Men' },
+  { sport: 'basketball', league: 'womens-college-basketball', sportLabel: 'Basketball', leagueLabel: 'NCAA Women' },
+  { sport: 'basketball', league: 'euroleague', sportLabel: 'Basketball', leagueLabel: 'EuroLeague' },
   { sport: 'hockey', league: 'nhl', sportLabel: 'Hockey', leagueLabel: 'NHL' },
   { sport: 'baseball', league: 'mlb', sportLabel: 'Baseball', leagueLabel: 'MLB' },
+  { sport: 'baseball', league: 'college-baseball', sportLabel: 'Baseball', leagueLabel: 'NCAA Baseball' },
   { sport: 'soccer', league: 'eng.1', sportLabel: 'Football', leagueLabel: 'Premier League' },
   { sport: 'soccer', league: 'esp.1', sportLabel: 'Football', leagueLabel: 'LaLiga' },
   { sport: 'soccer', league: 'ger.1', sportLabel: 'Football', leagueLabel: 'Bundesliga' },
   { sport: 'soccer', league: 'ita.1', sportLabel: 'Football', leagueLabel: 'Serie A' },
   { sport: 'soccer', league: 'fra.1', sportLabel: 'Football', leagueLabel: 'Ligue 1' },
   { sport: 'soccer', league: 'uefa.champions', sportLabel: 'Football', leagueLabel: 'UEFA Champions League' },
+  { sport: 'soccer', league: 'uefa.europa', sportLabel: 'Football', leagueLabel: 'UEFA Europa League' },
+  { sport: 'soccer', league: 'usa.1', sportLabel: 'Football', leagueLabel: 'MLS' },
+  { sport: 'soccer', league: 'mex.1', sportLabel: 'Football', leagueLabel: 'Liga MX' },
+  { sport: 'soccer', league: 'bra.1', sportLabel: 'Football', leagueLabel: 'Brasileirão' },
+  { sport: 'soccer', league: 'arg.1', sportLabel: 'Football', leagueLabel: 'Liga Profesional Argentina' },
+  { sport: 'soccer', league: 'por.1', sportLabel: 'Football', leagueLabel: 'Primeira Liga' },
+  { sport: 'soccer', league: 'ned.1', sportLabel: 'Football', leagueLabel: 'Eredivisie' },
+  { sport: 'soccer', league: 'tur.1', sportLabel: 'Football', leagueLabel: 'Süper Lig' },
+  { sport: 'soccer', league: 'aus.1', sportLabel: 'Football', leagueLabel: 'A-League' },
+  { sport: 'soccer', league: 'jpn.1', sportLabel: 'Football', leagueLabel: 'J1 League' },
+  { sport: 'soccer', league: 'col.1', sportLabel: 'Football', leagueLabel: 'Primera A' },
   { sport: 'racing', league: 'f1', sportLabel: 'Racing', leagueLabel: 'Formula 1' },
   { sport: 'golf', league: 'pga', sportLabel: 'Golf', leagueLabel: 'PGA Tour' },
   { sport: 'golf', league: 'lpga', sportLabel: 'Golf', leagueLabel: 'LPGA' },
+  { sport: 'golf', league: 'liv', sportLabel: 'Golf', leagueLabel: 'LIV Golf' },
   { sport: 'tennis', league: 'atp', sportLabel: 'Tennis', leagueLabel: 'ATP' },
   { sport: 'tennis', league: 'wta', sportLabel: 'Tennis', leagueLabel: 'WTA' },
   { sport: 'mma', league: 'ufc', sportLabel: 'MMA', leagueLabel: 'UFC' },
@@ -84,11 +101,28 @@ function parseEvent(event: EspnEvent, league: EspnLeague): EspnFixture | null {
 }
 
 async function fetchLeague(league: EspnLeague, start: Date, end: Date, signal?: AbortSignal) {
-  const url = `${espnBase}/${league.sport}/${league.league}/scoreboard?dates=${dayKey(start)}-${dayKey(end)}&limit=100`;
-  const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`${league.leagueLabel} feed returned ${response.status}`);
-  const data = await response.json() as { events?: EspnEvent[] };
-  return (data.events ?? []).map((event) => parseEvent(event, league)).filter((event): event is EspnFixture => Boolean(event));
+  const dates: Date[] = [];
+  const cursor = new Date(start);
+  cursor.setHours(0, 0, 0, 0);
+  const lastDay = new Date(end);
+  lastDay.setHours(0, 0, 0, 0);
+  while (cursor <= lastDay) {
+    dates.push(new Date(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  const results = await Promise.allSettled(dates.map(async (date) => {
+    const url = `${espnBase}/${league.sport}/${league.league}/scoreboard?dates=${dayKey(date)}&limit=100`;
+    const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error(`${league.leagueLabel} feed returned ${response.status}`);
+    const data = await response.json() as { events?: EspnEvent[] };
+    return data.events ?? [];
+  }));
+  const successfulDays = results.filter((result): result is PromiseFulfilledResult<EspnEvent[]> => result.status === 'fulfilled');
+  if (!successfulDays.length) throw new Error(`${league.leagueLabel} feed returned no readable days`);
+  return successfulDays.flatMap((result) => result.value)
+    .map((event) => parseEvent(event, league))
+    .filter((event): event is EspnFixture => Boolean(event));
 }
 
 export async function getUpcomingEspnFixtures(signal?: AbortSignal) {
@@ -112,11 +146,9 @@ export const supportedSports = [
   'Basketball',
   'Hockey',
   'Baseball',
-  'Rugby',
   'Racing',
   'Golf',
   'Tennis',
   'MMA',
-  'Volleyball',
-  'Esports',
+  'Boxing',
 ].filter((sport, index, all) => all.indexOf(sport) === index);
