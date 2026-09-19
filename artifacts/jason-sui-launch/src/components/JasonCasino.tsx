@@ -3000,14 +3000,28 @@ export default function JasonCasino() {
             <span className="modern-room-status"><i /> {blackjackPhase === 'active' ? 'YOUR MOVE' : blackjackPhase === 'settled' ? 'VERIFIED' : 'READY'}</span>
           </div>
           <div className="modern-blackjack-engine">{renderBlackjackTable()}</div>
+          <div className="modern-blackjack-rules">
+            <div className="modern-blackjack-rules-title"><span className="modern-eyebrow">QUICK RULES</span><strong>Beat the dealer. Stay under 22.</strong></div>
+            <div className="modern-blackjack-rule-grid">
+              <span><b>HIT</b><small>Draw another card</small></span>
+              <span><b>STAND</b><small>Keep your hand</small></span>
+              <span><b>21</b><small>Best possible total</small></span>
+              <span><b>3:2</b><small>Natural blackjack payout</small></span>
+            </div>
+            <p>Your cards and the dealer total stay on the table. Use the buttons there when it is your move.</p>
+          </div>
         </div>
       );
     }
     if (activeGame === 'poker') {
       return (
-        <Suspense fallback={<div className="modern-stage-loading">POKER ROOM LOADING</div>}>
-          <PokerTablePreview />
-        </Suspense>
+        <div className="modern-poker-room">
+          <div className="modern-poker-room-banner"><span className="modern-eyebrow">06 / POKER</span><strong>NO-LIMIT AFTER HOURS</strong><span>PREVIEW ROOM / RAIL LOCKED</span></div>
+          <div className="modern-poker-room-stats"><span><small>TABLE</small><b>JASON HIGH STAKES</b></span><span><small>PLAYERS</small><b>06 SEATS</b></span><span><small>STATUS</small><b>PREVIEW</b></span></div>
+          <Suspense fallback={<div className="modern-stage-loading">POKER ROOM LOADING</div>}>
+            <PokerTablePreview />
+          </Suspense>
+        </div>
       );
     }
 
@@ -3022,9 +3036,11 @@ export default function JasonCasino() {
           <div className="modern-jackpot-scene">
             <div className="modern-neon-sign">JASON<br /><span>JACKPOT</span></div>
             <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character standing beside the jackpot machine" className="modern-jason modern-jason-jackpot" draggable="false" />
+            <div className="modern-jackpot-readout"><span>LIVE REEL FEED</span><strong>{slotSpinning ? 'ROLLING' : 'READY'}</strong><small>TRIPLE 7 PAYS 5X</small></div>
             <div className="modern-reels" aria-live="polite" aria-label={slotSpinning ? 'Slot reels spinning' : `Slot result ${slotSymbols.join(' ')}`}>
               {slotSymbols.map((symbol, index) => <span className={`modern-reel ${slotSpinning ? 'is-spinning' : ''}`} key={`${index}-${symbol}`}>{symbol}</span>)}
             </div>
+            <div className="modern-jackpot-paytable"><span>PAYTABLE</span><b>7 7 7</b><strong>5.00X</strong><small>ANY OTHER COMBO / 0X</small></div>
           </div>
           <div className="modern-stage-footer"><span>{slotSpinning ? 'ROUND IN PROGRESS' : lastSettlement?.game === 'jackpot' ? 'RESULT VERIFIED' : 'READY TO PLAY'}</span><b>TRIPLE 7 / 5X</b></div>
         </div>
@@ -3041,15 +3057,21 @@ export default function JasonCasino() {
           </div>
           <div className="modern-wheel-scene">
             <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character beside the roulette wheel" className="modern-jason modern-jason-wheel" draggable="false" />
+            <div className="modern-wheel-hud"><span>LIVE SIGNAL</span><strong>{wheelSpinning ? 'CALCULATING' : lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome}` : 'AWAITING SPIN'}</strong><small>12 OUTCOMES / 6 HOUSE SLOTS</small></div>
             <div className="modern-wheel-wrap">
               <span className="modern-wheel-pointer" aria-hidden="true" />
               <div className={`modern-wheel ${wheelSpinning ? 'is-spinning' : ''}`} style={{ transform: `rotate(${wheelRotation}deg)` }} aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel ready'}>
                 <div className="modern-wheel-core"><strong>J</strong><small>ON SUI</small></div>
-                {wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} className="modern-wheel-label" style={{ '--wheel-index': index, '--wheel-color': segment.color } as CSSProperties}>{segment.multiplier}</span>)}
+                {wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} className={`modern-wheel-label ${segment.label === 'HOUSE' ? 'is-house' : ''}`} style={{ '--wheel-index': index, '--wheel-color': segment.color } as CSSProperties}><b>{segment.multiplier}</b><small>{segment.label}</small></span>)}
               </div>
             </div>
+            <div className="modern-wheel-prize-rail" aria-label="Roulette payout guide">
+              <span className="modern-wheel-prize-title">PAYOUTS</span>
+              {wheelSegments.filter((segment) => segment.label !== 'HOUSE').filter((segment, index, all) => all.findIndex((candidate) => candidate.label === segment.label) === index).map((segment) => <span key={segment.label} className="modern-wheel-prize" style={{ '--prize-color': segment.color } as CSSProperties}><i />{segment.label}<b>{segment.multiplier}</b></span>)}
+              <span className="modern-wheel-prize modern-wheel-prize-house"><i />HOUSE<b>0X</b></span>
+            </div>
           </div>
-          <div className="modern-stage-footer"><span>{wheelSpinning ? 'WAITING FOR MOVE' : lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome} / VERIFIED` : 'READY TO SPIN'}</span><b>HOUSE SLOTS DISABLED</b></div>
+          <div className="modern-stage-footer"><span>{wheelSpinning ? 'WAITING FOR MOVE' : lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome} / VERIFIED` : 'READY TO SPIN'}</span><b>COLORED SLOTS PAY · HOUSE SLOTS 0X</b></div>
         </div>
       );
     }
@@ -3066,6 +3088,7 @@ export default function JasonCasino() {
             <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character for the high low dice game" className="modern-jason modern-jason-dice" draggable="false" />
             <div className={`modern-dice ${isSubmitting ? 'is-rolling' : ''}`} aria-live="polite"><span>{diceOutcome ?? diceLine}</span><small>/ 100</small></div>
             <div className="modern-dice-mode">{diceAbove ? 'ROLL ABOVE' : 'ROLL UNDER'} {diceLine}</div>
+            <div className="modern-dice-odds"><span>YOUR CALL</span><strong>{diceAbove ? 'HIGH' : 'LOW'}</strong><small>{diceAbove ? `ABOVE ${diceLine}` : `UNDER ${diceLine}`}</small></div>
           </div>
           <div className="modern-dice-track">
             <span>5</span><input aria-label="Dice target line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => { setDiceLine(Number(event.target.value)); setDiceOutcome(null); setWagerConfirmed(false); }} /><span>95</span>
@@ -3085,10 +3108,12 @@ export default function JasonCasino() {
         </div>
         <div className="modern-plinko-scene">
           <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character beside the Plinko board" className="modern-jason modern-jason-plinko" draggable="false" />
+          <div className="modern-plinko-banner"><span>RISK BOARD</span><strong>{plinkoRiskLabels[plinkoRisk]} LANE</strong><small>DROP / BOUNCE / VERIFY</small></div>
           <div className="modern-plinko-board">
             {Array.from({ length: 28 }, (_, index) => <i key={index} />)}
             <strong>{plinkoOutcome === null ? 'DROP' : plinkoMultiplierLabel(plinkoRisk, plinkoOutcome)}</strong>
           </div>
+          <div className="modern-plinko-payouts">{plinkoBins.map((bin) => <span key={bin} className={plinkoOutcome === bin ? 'is-hit' : ''}><b>{plinkoMultiplierLabel(plinkoRisk, bin)}</b><small>{bin + 1}</small></span>)}</div>
         </div>
         <div className="modern-risk-picker" aria-label="Plinko risk">
           {(['low', 'medium', 'high'] as PlinkoRisk[]).map((risk) => <button key={risk} type="button" className={plinkoRisk === risk ? 'is-active' : ''} onClick={() => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{risk.toUpperCase()}</button>)}
@@ -3116,7 +3141,7 @@ export default function JasonCasino() {
       </header>
       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
       <section className="casino-modern-hero">
-        <div className="casino-modern-hero-copy"><span className="modern-eyebrow">JASON / PRIVATE FLOOR</span><h1>PLAY<br /><em>AFTER DARK.</em></h1><p>Five rooms. One signed wager. Built for the Sui night shift.</p><a href="#games" className="modern-primary-cta">Enter the floor <ArrowLeft size={16} className="rotate-180" /></a></div>
+        <div className="casino-modern-hero-copy"><span className="modern-eyebrow">JASON / PRIVATE FLOOR</span><h1>PLAY<br /><em>AFTER DARK.</em></h1><p>Six rooms. One signed wager. Built for the Sui night shift.</p><a href="#games" className="modern-primary-cta">Enter the floor <ArrowLeft size={16} className="rotate-180" /></a></div>
         <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character watching over the casino floor" draggable="false" /><span className="modern-hero-tag">NEW JASON<br /><b>THE HOUSE DRIVER</b></span></div>
         <div className="casino-modern-hero-stats"><span><small>NETWORK</small><b>{casinoConfig.network || 'OFFLINE'}</b></span><span><small>ROUND</small><b>{houseStatus?.round.toString() || '—'}</b></span><span><small>VAULT</small><b>{houseStatus ? `${formatTokenAmount(houseStatus.vaultMist, assetDecimals, 2)} ${assetLabel}` : '—'}</b></span></div>
       </section>
