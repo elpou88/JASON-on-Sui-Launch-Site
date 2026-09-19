@@ -12704,6 +12704,460 @@ mysten-dapp-kit-connect-modal {
   .nft-utility-grid { grid-template-columns: 1fr; }
 }
 
+/* $JASON lounge pass
+   Direction: premium midnight lounge / editorial game rail.
+   The game art does the talking; controls stay quiet, legible, and close to
+   the play surface. This layer is presentation-only and leaves all transaction
+   stages and wallet states untouched. */
+.jason-casino-v2 {
+  --jc-bg: #0c0b10;
+  --jc-panel: #17151b;
+  --jc-panel-2: #201c24;
+  --jc-line: rgba(245,239,230,.14);
+  --jc-copy: #f3eee7;
+  --jc-muted: #948e99;
+  --jc-pink: #ef4b91;
+  --jc-cyan: #8fd4dc;
+  --jc-lime: #d3e878;
+  --jc-gold: #e8bd69;
+  --jc-orange: #ef8d66;
+  --jc-violet: #a796dc;
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 82% 0%, rgba(239,75,145,.12), transparent 30rem),
+    radial-gradient(circle at 8% 52%, rgba(143,212,220,.07), transparent 28rem),
+    linear-gradient(180deg, #100d13 0%, var(--jc-bg) 34%, #09090d 100%);
+}
+.jason-casino-v2::before {
+  opacity: .16;
+  background-size: 68px 68px;
+}
+.jason-casino-header {
+  border-bottom-color: rgba(245,239,230,.1);
+  background: rgba(12,11,16,.86);
+}
+.jason-casino-header-inner {
+  min-height: 72px;
+  width: min(1480px, calc(100% - 48px));
+}
+.jason-casino-brand {
+  gap: .75rem;
+}
+.jason-casino-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-color: var(--jc-pink);
+  background: rgba(239,75,145,.08);
+  color: var(--jc-pink);
+}
+.jason-casino-brand b {
+  font-size: 1.55rem;
+  letter-spacing: .08em;
+}
+.jason-casino-brand small {
+  margin-top: .28rem;
+  color: #aaa2ad;
+}
+.jason-casino-status {
+  color: #aaa2ad;
+}
+.jason-casino-status b {
+  color: var(--jc-lime);
+}
+.jason-casino-wallet {
+  gap: .8rem;
+}
+.jason-balance strong {
+  color: var(--jc-copy);
+  font-size: .72rem;
+}
+.jason-wallet-button {
+  min-height: 36px;
+  border-color: rgba(239,75,145,.55);
+  background: var(--jc-pink);
+  color: #221019;
+  padding-inline: .8rem;
+}
+.jason-wallet-button:hover {
+  border-color: var(--jc-copy);
+  background: var(--jc-copy);
+  color: #221019;
+}
+.jason-casino-shell {
+  width: min(1480px, calc(100% - 48px));
+  padding: 1.35rem 0 4rem;
+}
+.jason-casino-gamebar {
+  grid-template-columns: 8.25rem minmax(0, 1fr);
+  gap: 1rem;
+  border-bottom-color: rgba(245,239,230,.1);
+  padding-bottom: 1rem;
+}
+.jason-gamebar-label {
+  border-right-color: rgba(245,239,230,.12);
+}
+.jason-gamebar-label span {
+  color: var(--jc-pink);
+}
+.jason-gamebar-label strong {
+  color: var(--jc-copy);
+  font-size: 1.65rem;
+}
+.jason-game-switcher {
+  gap: .5rem;
+}
+.jason-game-tab {
+  position: relative;
+  isolation: isolate;
+  min-height: 68px;
+  overflow: hidden;
+  border-color: rgba(245,239,230,.12);
+  background: var(--jc-panel);
+  padding: .7rem .75rem;
+}
+.jason-game-tab::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(12,11,16,.96) 8%, rgba(12,11,16,.66) 54%, rgba(12,11,16,.22)),
+    var(--game-art) center / cover no-repeat;
+  content: "";
+  opacity: .5;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.jason-game-tab > * {
+  position: relative;
+  z-index: 1;
+}
+.jason-game-tab:hover {
+  border-color: color-mix(in srgb, var(--game-accent, var(--jc-pink)) 70%, var(--jc-copy));
+  background: var(--jc-panel-2);
+}
+.jason-game-tab:hover::before,
+.jason-game-tab.is-active::before {
+  opacity: .82;
+  transform: scale(1.04);
+}
+.jason-game-tab.is-active {
+  border-color: var(--game-accent, var(--jc-pink));
+  background: var(--jc-panel-2);
+  box-shadow: inset 0 2px 0 var(--game-accent, var(--jc-pink)), 0 10px 25px rgba(0,0,0,.18);
+}
+.jason-game-tab svg {
+  color: var(--game-accent, var(--jc-pink));
+}
+.jason-game-tab-number {
+  color: rgba(245,239,230,.56);
+}
+.jason-game-tab b {
+  color: var(--jc-copy);
+  font-size: .72rem;
+}
+.jason-game-tab small {
+  color: rgba(245,239,230,.62);
+}
+.jason-casino-main {
+  grid-template-columns: minmax(0, 1fr) 332px;
+  gap: 1rem;
+  padding-top: 1rem;
+}
+.jason-stage-card,
+.jason-wager-card,
+.jason-support-card,
+.jason-leaderboard {
+  border-color: rgba(245,239,230,.12);
+  background: rgba(23,21,27,.88);
+  box-shadow: 0 18px 50px rgba(0,0,0,.18);
+}
+.jason-stage-card {
+  border-radius: .2rem;
+}
+.jason-stage-head {
+  min-height: 74px;
+  border-bottom-color: rgba(245,239,230,.1);
+  padding: 1.05rem 1.15rem .95rem;
+}
+.jason-stage-head .mono {
+  color: var(--game-accent, var(--jc-pink));
+}
+.jason-stage-head h1 {
+  color: var(--jc-copy);
+  font-size: clamp(2rem, 4vw, 3.7rem);
+}
+.jason-stage-state {
+  margin-top: .25rem;
+}
+.jason-stage-visual {
+  min-height: 600px;
+  padding: .85rem;
+  background: #100e14;
+}
+.jason-stage-visual .casino-game-stage {
+  min-height: 560px;
+}
+.jason-stage-visual .casino-stage-signal {
+  min-height: 54px;
+  margin-bottom: .7rem;
+  border-color: rgba(245,239,230,.12);
+  background: rgba(12,11,16,.54);
+}
+.jason-stage-visual .casino-stage-signal-copy small,
+.jason-stage-visual .casino-stage-signal-broadcast {
+  display: none;
+}
+.jason-stage-visual .casino-stage-signal-copy {
+  gap: .18rem;
+}
+.jason-stage-visual .casino-stage-signal-copy strong {
+  color: var(--jc-copy);
+  font-size: .92rem;
+}
+.jason-stage-visual .casino-stage-signal-status {
+  color: var(--game-accent, var(--jc-pink));
+}
+.jason-stage-visual .casino-slot-art-frame,
+.jason-stage-visual .casino-wheel-art-frame,
+.jason-stage-visual .casino-dice-art-frame {
+  height: 440px;
+  border-color: color-mix(in srgb, var(--game-accent, var(--jc-pink)) 48%, var(--jc-line));
+  box-shadow: 0 20px 40px rgba(0,0,0,.24);
+}
+.jason-stage-visual .casino-slot-art,
+.jason-stage-visual .casino-wheel-art,
+.jason-stage-visual .casino-dice-art {
+  object-position: center;
+}
+.jason-stage-visual .casino-wheel-telemetry {
+  border-color: rgba(245,239,230,.12);
+  background: rgba(12,11,16,.48);
+}
+.jason-stage-visual .casino-wheel-caption,
+.jason-stage-visual .casino-dice-caption {
+  color: var(--jc-muted) !important;
+}
+.jason-stage-visual .casino-plinko-stage,
+.jason-stage-visual .casino-plinko-shell {
+  min-height: 540px;
+}
+.jason-stage-card-poker {
+  --game-accent: var(--jc-violet);
+}
+.jason-stage-card-poker .jason-stage-visual,
+.jason-stage-card-poker .casino-game-stage {
+  background: #0a0d18;
+}
+.jason-wager-card {
+  top: 88px;
+  border-radius: .2rem;
+  padding: 1.15rem;
+}
+.jason-wager-title {
+  border-bottom-color: rgba(245,239,230,.12);
+}
+.jason-wager-title h2 {
+  color: var(--jc-copy);
+  font-size: 2.25rem;
+}
+.jason-wager-title .mono {
+  color: var(--jc-pink);
+}
+.jason-asset-tag {
+  border-color: rgba(232,189,105,.42);
+  color: var(--jc-gold);
+}
+.jason-wager-meta {
+  border-bottom-color: rgba(245,239,230,.1);
+}
+.jason-stake-field > div {
+  border-color: rgba(143,212,220,.45);
+  background: #0d0c11;
+}
+.jason-stake-field input {
+  color: var(--jc-copy);
+}
+.jason-presets button {
+  border-color: rgba(245,239,230,.14);
+  background: rgba(245,239,230,.035);
+}
+.jason-presets button:hover:not(:disabled) {
+  border-color: var(--jc-pink);
+  color: var(--jc-copy);
+}
+.jason-confirm {
+  border-color: rgba(245,239,230,.12);
+  background: rgba(245,239,230,.035);
+}
+.jason-action-button {
+  min-height: 48px;
+  border-color: var(--jc-pink);
+  border-radius: .1rem;
+  background: var(--jc-pink);
+  color: #24101b;
+  box-shadow: none;
+  font-size: .57rem;
+}
+.jason-action-button:hover:not(:disabled) {
+  border-color: var(--jc-copy);
+  background: var(--jc-copy);
+  color: #24101b;
+  transform: translateY(-2px);
+}
+.jason-action-button:disabled {
+  opacity: .48;
+}
+.jason-notice {
+  border-left-color: var(--jc-pink);
+  color: #bdb5bf;
+}
+.jason-settlement {
+  border-color: rgba(211,232,120,.38);
+  background: rgba(211,232,120,.055);
+}
+.jason-settlement-head {
+  border-bottom-color: rgba(245,239,230,.12);
+}
+.jason-settlement-head span {
+  color: var(--jc-lime);
+}
+.jason-settlement details summary,
+.jason-settlement details a {
+  color: var(--jc-cyan);
+}
+.jason-support-grid {
+  gap: .65rem;
+  margin-top: 1rem;
+}
+.jason-support-card {
+  border-radius: .15rem;
+  box-shadow: none;
+}
+.jason-support-card summary,
+.jason-support-heading {
+  min-height: 62px;
+  padding: .85rem .95rem;
+}
+.jason-support-card summary strong,
+.jason-support-heading strong {
+  color: var(--jc-copy);
+}
+.jason-support-card summary > span:last-child {
+  color: var(--jc-cyan);
+}
+.jason-leaderboard {
+  margin-top: 1rem;
+  box-shadow: none;
+}
+.jason-leaderboard-head {
+  border-bottom-color: rgba(245,239,230,.1);
+}
+.jason-leaderboard-head h2 {
+  color: var(--jc-copy);
+  font-size: 2.3rem;
+}
+.jason-leaderboard-row {
+  border-color: rgba(245,239,230,.1);
+  background: rgba(245,239,230,.025);
+}
+.jason-casino-footer {
+  border-top-color: rgba(245,239,230,.1);
+}
+
+@media (max-width: 980px) {
+  .jason-casino-header-inner,
+  .jason-casino-shell,
+  .jason-casino-footer {
+    width: min(100% - 32px, 900px);
+  }
+  .jason-casino-main {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+  .jason-stage-visual .casino-slot-art-frame,
+  .jason-stage-visual .casino-wheel-art-frame,
+  .jason-stage-visual .casino-dice-art-frame {
+    height: 360px;
+  }
+}
+@media (max-width: 760px) {
+  .jason-casino-header-inner,
+  .jason-casino-shell,
+  .jason-casino-footer {
+    width: min(100% - 20px, 640px);
+  }
+  .jason-casino-shell {
+    padding-top: .75rem;
+  }
+  .jason-casino-gamebar {
+    padding-bottom: .65rem;
+  }
+  .jason-game-switcher {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .4rem;
+  }
+  .jason-game-tab {
+    min-height: 66px;
+    padding: .55rem .5rem;
+  }
+  .jason-game-tab b {
+    font-size: .62rem;
+  }
+  .jason-game-tab small {
+    display: block;
+  }
+  .jason-stage-head {
+    padding-inline: .85rem;
+  }
+  .jason-stage-visual {
+    min-height: 455px;
+    padding: .55rem;
+  }
+  .jason-stage-visual .casino-game-stage {
+    min-height: 430px;
+  }
+  .jason-stage-visual .casino-slot-art-frame,
+  .jason-stage-visual .casino-wheel-art-frame,
+  .jason-stage-visual .casino-dice-art-frame {
+    height: 285px;
+  }
+  .jason-stage-visual .casino-plinko-stage,
+  .jason-stage-visual .casino-plinko-shell {
+    min-height: 420px;
+  }
+  .jason-wager-card {
+    padding: .9rem;
+  }
+}
+@media (max-width: 420px) {
+  .jason-casino-header-inner {
+    min-height: 62px;
+  }
+  .jason-casino-brand b {
+    font-size: 1.25rem;
+  }
+  .jason-casino-brand small {
+    display: none;
+  }
+  .jason-wallet-button {
+    padding-inline: .55rem;
+  }
+  .jason-game-tab {
+    min-height: 60px;
+    padding: .45rem .35rem;
+  }
+  .jason-game-tab svg {
+    width: 13px;
+  }
+  .jason-game-tab b {
+    font-size: .55rem;
+  }
+  .jason-game-tab small {
+    font-size: .37rem;
+  }
+  .jason-stage-head h1 {
+    font-size: 1.9rem;
+  }
+}
+
 /* Final casino composition pass: the room should arrive before the marketing
    copy, and the compact header must never create a horizontal page scroll. */
 .casino-page > header .section-wrap {
