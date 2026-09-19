@@ -2990,6 +2990,168 @@ export default function JasonCasino() {
     );
   };
 
+  const renderModernGameStage = () => {
+    if (activeGame === 'blackjack') {
+      return (
+        <div className="modern-blackjack-room">
+          <div className="modern-blackjack-room-head">
+            <span className="modern-eyebrow">04 / BLACKJACK</span>
+            <strong>DEALER'S TABLE</strong>
+            <span className="modern-room-status"><i /> {blackjackPhase === 'active' ? 'YOUR MOVE' : blackjackPhase === 'settled' ? 'VERIFIED' : 'READY'}</span>
+          </div>
+          <div className="modern-blackjack-engine">{renderBlackjackTable()}</div>
+        </div>
+      );
+    }
+    if (activeGame === 'poker') {
+      return (
+        <Suspense fallback={<div className="modern-stage-loading">POKER ROOM LOADING</div>}>
+          <PokerTablePreview />
+        </Suspense>
+      );
+    }
+
+    if (activeGame === 'jackpot') {
+      return (
+        <div className="modern-game-stage modern-stage-jackpot">
+          <div className="modern-stage-copy">
+            <span className="modern-eyebrow">01 / JACKPOT</span>
+            <h2>Three reels.<br /><em>One pull.</em></h2>
+            <p>Every result is read from the confirmed Move event.</p>
+          </div>
+          <div className="modern-jackpot-scene">
+            <div className="modern-neon-sign">JASON<br /><span>JACKPOT</span></div>
+            <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character standing beside the jackpot machine" className="modern-jason modern-jason-jackpot" draggable="false" />
+            <div className="modern-reels" aria-live="polite" aria-label={slotSpinning ? 'Slot reels spinning' : `Slot result ${slotSymbols.join(' ')}`}>
+              {slotSymbols.map((symbol, index) => <span className={`modern-reel ${slotSpinning ? 'is-spinning' : ''}`} key={`${index}-${symbol}`}>{symbol}</span>)}
+            </div>
+          </div>
+          <div className="modern-stage-footer"><span>{slotSpinning ? 'ROUND IN PROGRESS' : lastSettlement?.game === 'jackpot' ? 'RESULT VERIFIED' : 'READY TO PLAY'}</span><b>TRIPLE 7 / 5X</b></div>
+        </div>
+      );
+    }
+
+    if (activeGame === 'wheel') {
+      return (
+        <div className="modern-game-stage modern-stage-wheel">
+          <div className="modern-stage-copy">
+            <span className="modern-eyebrow">02 / ROULETTE</span>
+            <h2>Spin the<br /><em>signal.</em></h2>
+            <p>One wheel. Twelve slots. The Move event is the only result that counts.</p>
+          </div>
+          <div className="modern-wheel-scene">
+            <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character beside the roulette wheel" className="modern-jason modern-jason-wheel" draggable="false" />
+            <div className="modern-wheel-wrap">
+              <span className="modern-wheel-pointer" aria-hidden="true" />
+              <div className={`modern-wheel ${wheelSpinning ? 'is-spinning' : ''}`} style={{ transform: `rotate(${wheelRotation}deg)` }} aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel ready'}>
+                <div className="modern-wheel-core"><strong>J</strong><small>ON SUI</small></div>
+                {wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} className="modern-wheel-label" style={{ '--wheel-index': index, '--wheel-color': segment.color } as CSSProperties}>{segment.multiplier}</span>)}
+              </div>
+            </div>
+          </div>
+          <div className="modern-stage-footer"><span>{wheelSpinning ? 'WAITING FOR MOVE' : lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome} / VERIFIED` : 'READY TO SPIN'}</span><b>HOUSE SLOTS DISABLED</b></div>
+        </div>
+      );
+    }
+
+    if (activeGame === 'dice') {
+      return (
+        <div className="modern-game-stage modern-stage-dice">
+          <div className="modern-stage-copy">
+            <span className="modern-eyebrow">03 / HIGH / LOW</span>
+            <h2>Pick a<br /><em>number.</em></h2>
+            <p>Set the line. Choose a side. Let Sui randomness roll.</p>
+          </div>
+          <div className="modern-dice-scene">
+            <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character for the high low dice game" className="modern-jason modern-jason-dice" draggable="false" />
+            <div className={`modern-dice ${isSubmitting ? 'is-rolling' : ''}`} aria-live="polite"><span>{diceOutcome ?? diceLine}</span><small>/ 100</small></div>
+            <div className="modern-dice-mode">{diceAbove ? 'ROLL ABOVE' : 'ROLL UNDER'} {diceLine}</div>
+          </div>
+          <div className="modern-dice-track">
+            <span>5</span><input aria-label="Dice target line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => { setDiceLine(Number(event.target.value)); setDiceOutcome(null); setWagerConfirmed(false); }} /><span>95</span>
+          </div>
+          <button type="button" className="modern-switch" aria-pressed={diceAbove} onClick={() => { setDiceAbove((current) => !current); setDiceOutcome(null); setWagerConfirmed(false); }} disabled={isSubmitting}>ROLL {diceAbove ? 'UNDER' : 'ABOVE'} THE LINE</button>
+          <div className="modern-stage-footer"><span>{diceOutcome === null ? 'NO RESULT YET' : `ROLL ${diceOutcome} / VERIFIED`}</span><b>ON-CHAIN RANDOMNESS</b></div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="modern-game-stage modern-stage-plinko">
+        <div className="modern-stage-copy">
+          <span className="modern-eyebrow">05 / PLINKO</span>
+          <h2>Drop into<br /><em>the dark.</em></h2>
+          <p>Pick your risk lane, then release the ball through the live board.</p>
+        </div>
+        <div className="modern-plinko-scene">
+          <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character beside the Plinko board" className="modern-jason modern-jason-plinko" draggable="false" />
+          <div className="modern-plinko-board">
+            {Array.from({ length: 28 }, (_, index) => <i key={index} />)}
+            <strong>{plinkoOutcome === null ? 'DROP' : plinkoMultiplierLabel(plinkoRisk, plinkoOutcome)}</strong>
+          </div>
+        </div>
+        <div className="modern-risk-picker" aria-label="Plinko risk">
+          {(['low', 'medium', 'high'] as PlinkoRisk[]).map((risk) => <button key={risk} type="button" className={plinkoRisk === risk ? 'is-active' : ''} onClick={() => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{risk.toUpperCase()}</button>)}
+        </div>
+        <div className="modern-stage-footer"><span>{plinkoDropState === 'dropping' ? 'BALL IN MOTION' : plinkoOutcome === null ? 'READY TO DROP' : 'RESULT VERIFIED'}</span><b>{plinkoRiskLabels[plinkoRisk]} RISK</b></div>
+      </div>
+    );
+  };
+
+  const renderModernCasino = () => (
+    <main className="casino-modern-page" data-testid="casino-modern-page">
+      {winCelebrationOpen && lastSettlement && <div className={`casino-payout-celebration ${lastSettlement.payout > 0n ? 'is-cash-out' : 'is-loss'}`} role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
+        <div className="casino-payout-card">
+          <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
+          <div className="casino-payout-layout">
+            <div className="casino-payout-art-wrap"><img className="casino-payout-art" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character celebrating a casino result" draggable="false" /><strong className="casino-payout-art-amount">{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong></div>
+            <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED</span><strong id="casino-payout-title">{lastSettlement.payout > 0n ? 'CASH OUT VERIFIED' : 'ROUND SETTLED'}</strong><p>{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'} completed on-chain.</p><button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
+          </div>
+        </div>
+      </div>}
+      <header className="casino-modern-header">
+        <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><span className="casino-modern-logo">J</span><span><b>$JASON</b><small>CASINO / SUI</small></span></a>
+        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#leaderboard">Leaderboard</a></nav>
+        <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
+      </header>
+      <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
+      <section className="casino-modern-hero">
+        <div className="casino-modern-hero-copy"><span className="modern-eyebrow">JASON / PRIVATE FLOOR</span><h1>PLAY<br /><em>AFTER DARK.</em></h1><p>Five rooms. One signed wager. Built for the Sui night shift.</p><a href="#games" className="modern-primary-cta">Enter the floor <ArrowLeft size={16} className="rotate-180" /></a></div>
+        <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character watching over the casino floor" draggable="false" /><span className="modern-hero-tag">NEW JASON<br /><b>THE HOUSE DRIVER</b></span></div>
+        <div className="casino-modern-hero-stats"><span><small>NETWORK</small><b>{casinoConfig.network || 'OFFLINE'}</b></span><span><small>ROUND</small><b>{houseStatus?.round.toString() || '—'}</b></span><span><small>VAULT</small><b>{houseStatus ? `${formatTokenAmount(houseStatus.vaultMist, assetDecimals, 2)} ${assetLabel}` : '—'}</b></span></div>
+      </section>
+      <section id="games" className="casino-modern-games">
+        <div className="casino-modern-section-heading"><span className="modern-eyebrow">CHOOSE YOUR ROOM</span><h2>The floor is open.</h2><p>Choose a game to load its live controls.</p></div>
+        <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+      </section>
+      <section id="floor" className="casino-modern-floor">
+        <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
+        <div className="casino-modern-room">
+          <div className="casino-modern-stage">{renderModernGameStage()}</div>
+          <aside className="casino-modern-wager">
+            <div className="modern-wager-head"><span className="modern-eyebrow">WAGER CONTROL</span><h3>Set your stake.</h3><div><span>{assetLabel}</span><span>{activeOption.risk}</span></div></div>
+            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled && <div className="modern-table-note">Stake control is on the live table.<button type="button" onClick={openJasonLobbyControls}>Jump to table <ArrowLeft size={14} className="rotate-180" /></button></div>}
+            {!(activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) && <>
+              <label className="modern-stake-field"><small>AMOUNT / {assetLabel}</small><div><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} /><b>{assetLabel}</b></div></label>
+              <div className="modern-stake-limits"><span>MIN {houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals) : '—'}</span><span>MAX {houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals) : '—'}</span></div>
+              <div className="modern-stake-presets">{stakePresets.map((preset) => <button key={preset.value} type="button" disabled={isSubmitting} onClick={() => { setStake(preset.value); setWagerConfirmed(false); }}>{preset.label}</button>)}</div>
+              {tokenStake !== null && <p className="modern-exact-wager" data-testid="casino-exact-wager"><small>EXACT INPUT</small><strong>{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong></p>}
+              {houseStatus && !activeHousePaused && <label className="modern-confirm"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} /><span>I understand this is a real {assetLabel} wager with a 2.5% fee.</span></label>}
+            </>}
+            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Poker preview / wallet rail locked.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
+            <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
+            {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{gameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong><a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
+          </aside>
+        </div>
+      </section>
+      <section id="leaderboard" className="casino-modern-ledger"><div><span className="modern-eyebrow">SETTLED ROUNDS / {assetLabel}</span><h2>House ledger.</h2><p>On-chain results, saved for the floor.</p></div>{casinoLeaderboard.length > 0 ? <div className="modern-ledger-list">{casinoLeaderboard.slice(0, 5).map((entry) => <div key={entry.playerAddress}><span>{String(entry.rank).padStart(2, '0')}</span><b>{shortenAddress(entry.playerAddress)}</b><small>{entry.wins} wins / {entry.gamesPlayed} games</small><strong>{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} {assetLabel}</strong></div>)}</div> : <p className="modern-empty-ledger">No settled rounds yet.</p>}</section>
+      <footer className="casino-modern-footer"><span>$JASON / HOUSE RULES</span><small>Every round is signed on Sui.</small></footer>
+    </main>
+  );
+
+  return renderModernCasino();
+
+  /*
   return (
     <main className="casino-page min-h-[100dvh] text-[#f7f8ff]">
       {winCelebrationOpen && lastSettlement && <div className={`casino-payout-celebration ${lastSettlement.payout > 0n ? 'is-cash-out' : 'is-loss'}`} role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
@@ -3251,4 +3413,5 @@ export default function JasonCasino() {
       <footer className="border-t border-white/10 bg-[#050817] py-7"><div className="section-wrap flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left"><div><span className="display text-2xl text-[#f7f8ff]">$JASON <span className="text-[#ff2dbd]">/</span> HOUSE RULES</span><span className="mono mt-1 block text-[8px] text-[#73878b]">Jason Labs · Sui · every round is signed</span></div><div className="flex items-center gap-2 text-[#67c7ff]"><Sparkles size={15} /><span className="mono text-[9px]">Verify the package before you play</span></div></div></footer>
     </main>
   );
+  */
 }
