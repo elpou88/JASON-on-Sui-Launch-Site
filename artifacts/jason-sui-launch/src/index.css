@@ -395,6 +395,257 @@
 @keyframes utility-sweep { 0%, 100% { transform: translateX(-35%); opacity: .35; } 50% { transform: translateX(180%); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .utility-pass::after { animation: none; } }
 
+/* JASON casino composition rebuild. The old casino selectors remain available to
+   the transaction stages, while this scoped shell owns the page rhythm. */
+.jason-casino-v2 {
+  --jc-bg: #090b13;
+  --jc-panel: #111522;
+  --jc-panel-2: #171b2a;
+  --jc-line: rgba(241,244,255,.14);
+  --jc-copy: #eff2f7;
+  --jc-muted: #81899e;
+  --jc-pink: #ff3fc2;
+  --jc-cyan: #63e7f2;
+  --jc-lime: #d8f35d;
+  --jc-gold: #ffd66b;
+  --jc-orange: #ff8d52;
+  --jc-violet: #9d7bff;
+  isolation: isolate;
+  overflow: clip;
+  background:
+    radial-gradient(circle at 75% 3%, rgba(255,63,194,.09), transparent 26rem),
+    radial-gradient(circle at 10% 35%, rgba(99,231,242,.07), transparent 28rem),
+    var(--jc-bg);
+  color: var(--jc-copy);
+}
+.jason-casino-v2::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  opacity: .32;
+  background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(to bottom, transparent, black 8%, black 90%, transparent);
+}
+.jason-casino-header {
+  position: sticky;
+  z-index: 30;
+  top: 0;
+  border-bottom: 1px solid var(--jc-line);
+  background: rgba(9,11,19,.9);
+  backdrop-filter: blur(18px);
+}
+.jason-casino-header-inner {
+  display: grid;
+  width: min(1440px, calc(100% - 32px));
+  min-height: 64px;
+  margin-inline: auto;
+  grid-template-columns: minmax(150px, 1fr) auto minmax(190px, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+.jason-casino-brand { display: inline-flex; align-items: center; gap: .65rem; color: var(--jc-copy); text-decoration: none; }
+.jason-casino-mark { display: grid; width: 2rem; height: 2rem; place-items: center; border: 1px solid var(--jc-pink); color: var(--jc-pink); font: 700 1.25rem/1 'Bebas Neue', sans-serif; }
+.jason-casino-brand b { display: block; font-size: 1.4rem; letter-spacing: .06em; line-height: .8; }
+.jason-casino-brand small { display: block; margin-top: .35rem; color: var(--jc-muted); font-size: .42rem; letter-spacing: .14em; }
+.jason-casino-status { display: flex; align-items: center; gap: .55rem; color: var(--jc-muted); font-size: .48rem; white-space: nowrap; }
+.jason-casino-status b { border-left: 1px solid var(--jc-line); padding-left: .55rem; color: var(--jc-lime); font: 700 .52rem 'Space Mono', monospace; letter-spacing: .08em; }
+.jason-status-dot { width: .42rem; height: .42rem; border-radius: 50%; background: var(--jc-lime); box-shadow: 0 0 14px rgba(216,243,93,.7); }
+.jason-header-round { border-left: 1px solid var(--jc-line); padding-left: .55rem; color: var(--jc-muted); font-size: .44rem; }
+.jason-casino-wallet { display: flex; justify-content: flex-end; align-items: center; gap: .65rem; }
+.jason-balance { display: grid; gap: .18rem; text-align: right; }
+.jason-balance span { color: var(--jc-muted); font-size: .42rem; }
+.jason-balance strong { color: var(--jc-gold); font: 700 .68rem 'Space Mono', monospace; }
+.jason-wallet-button { display: inline-flex; align-items: center; gap: .38rem; min-height: 32px; border: 1px solid rgba(99,231,242,.48); background: rgba(99,231,242,.06); padding: .45rem .65rem; color: var(--jc-cyan); cursor: pointer; font: 700 .5rem 'Space Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
+.jason-wallet-button:hover { border-color: var(--jc-lime); color: var(--jc-lime); }
+.jason-casino-shell { width: min(1440px, calc(100% - 32px)); margin-inline: auto; padding: 1rem 0 3rem; }
+.jason-casino-gamebar { display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: stretch; gap: .7rem; border-bottom: 1px solid var(--jc-line); padding-bottom: .8rem; }
+.jason-gamebar-label { display: grid; align-content: center; gap: .35rem; border-right: 1px solid var(--jc-line); }
+.jason-gamebar-label span { color: var(--jc-pink); font-size: .48rem; }
+.jason-gamebar-label strong { font: 400 1.45rem/.85 'Bebas Neue', sans-serif; letter-spacing: .03em; }
+.jason-game-switcher { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem; }
+.jason-game-tab { display: grid; min-width: 0; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: .1rem .4rem; border: 1px solid var(--jc-line); background: rgba(17,21,34,.72); padding: .6rem .65rem; color: var(--jc-muted); cursor: pointer; text-align: left; transition: transform .18s ease, border-color .18s ease, background-color .18s ease; }
+.jason-game-tab:hover { transform: translateY(-2px); border-color: rgba(99,231,242,.55); color: var(--jc-copy); }
+.jason-game-tab.is-active { border-color: var(--game-accent, var(--jc-pink)); background: color-mix(in srgb, var(--game-accent, var(--jc-pink)) 10%, var(--jc-panel)); color: var(--jc-copy); box-shadow: inset 0 2px 0 var(--game-accent, var(--jc-pink)); }
+.jason-game-tab svg { grid-row: 1 / span 2; color: var(--game-accent, var(--jc-cyan)); }
+.jason-game-tab-number { grid-column: 2; color: var(--jc-muted); font-size: .4rem; }
+.jason-game-tab b { grid-column: 2; overflow: hidden; font-size: .7rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.jason-game-tab small { display: none; }
+.jason-game-tab-jackpot { --game-accent: var(--jc-gold); }
+.jason-game-tab-wheel { --game-accent: var(--jc-cyan); }
+.jason-game-tab-dice { --game-accent: var(--jc-orange); }
+.jason-game-tab-plinko { --game-accent: var(--jc-lime); }
+.jason-game-tab-blackjack { --game-accent: var(--jc-pink); }
+.jason-game-tab-poker { --game-accent: var(--jc-violet); }
+.jason-casino-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: .8rem; align-items: start; padding-top: .8rem; }
+.jason-stage-card, .jason-wager-card, .jason-support-card, .jason-leaderboard { border: 1px solid var(--jc-line); background: rgba(17,21,34,.86); }
+.jason-stage-card { min-width: 0; overflow: hidden; }
+.jason-stage-card-jackpot { --game-accent: var(--jc-gold); }
+.jason-stage-card-wheel { --game-accent: var(--jc-cyan); }
+.jason-stage-card-dice { --game-accent: var(--jc-orange); }
+.jason-stage-card-plinko { --game-accent: var(--jc-lime); }
+.jason-stage-card-blackjack { --game-accent: var(--jc-pink); }
+.jason-stage-card-poker { --game-accent: var(--jc-violet); }
+.jason-stage-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 1px solid var(--jc-line); padding: .9rem 1rem .8rem; }
+.jason-stage-head > div { display: grid; gap: .3rem; }
+.jason-stage-head .mono { color: var(--game-accent, var(--jc-cyan)); font-size: .47rem; }
+.jason-stage-head h1 { margin: 0; font: 400 clamp(1.65rem, 4vw, 3rem)/.82 'Bebas Neue', sans-serif; letter-spacing: .03em; }
+.jason-stage-state { display: inline-flex; align-items: center; gap: .38rem; color: var(--jc-lime); font: 700 .48rem 'Space Mono', monospace; letter-spacing: .07em; }
+.jason-stage-state i { width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
+.jason-stage-state.paused, .jason-stage-state.settling { color: var(--jc-gold); }
+.jason-stage-state.confirmed { color: var(--jc-lime); }
+.jason-stage-visual { min-height: 540px; padding: .75rem; background: #0d101c; }
+.jason-stage-visual .casino-game-stage { min-height: 510px; border: 0; background: transparent; padding: 0; }
+.jason-stage-visual .casino-stage-signal { margin-bottom: .55rem; border-color: color-mix(in srgb, var(--game-accent, var(--jc-pink)) 35%, transparent); background: rgba(0,0,0,.2); }
+.jason-stage-visual .casino-stage-signal-status { color: var(--game-accent, var(--jc-pink)); }
+.jason-stage-jackpot { background: radial-gradient(circle at 70% 45%, rgba(255,214,107,.11), transparent 35%), #15130e; }
+.jason-stage-wheel { background: radial-gradient(circle at 50% 50%, rgba(99,231,242,.1), transparent 38%), #0c1520; }
+.jason-stage-dice { background: radial-gradient(circle at 25% 58%, rgba(255,141,82,.12), transparent 36%), #17110e; }
+.jason-stage-plinko { background: radial-gradient(circle at 50% 80%, rgba(216,243,93,.1), transparent 40%), #11160d; }
+.jason-stage-visual .casino-slot-art-frame, .jason-stage-visual .casino-wheel-art-frame, .jason-stage-visual .casino-dice-art-frame { height: 390px; border-color: color-mix(in srgb, var(--game-accent, var(--jc-pink)) 40%, var(--jc-line)); }
+.jason-stage-visual .casino-slot-art, .jason-stage-visual .casino-wheel-art, .jason-stage-visual .casino-dice-art { height: 100%; object-fit: cover; }
+.jason-stage-visual .casino-wheel-art-frame { max-width: 720px; margin-inline: auto; }
+.jason-stage-visual .casino-dice-art-frame { max-width: 760px; margin-inline: auto; }
+.jason-stage-visual .casino-dice-controls { max-width: 760px; margin-inline: auto; }
+.jason-stage-visual .casino-dice-readout { border-color: rgba(255,141,82,.36); background: rgba(255,141,82,.05); }
+.jason-stage-visual .casino-dice-target-marker { background: var(--jc-orange); }
+.jason-stage-visual .casino-dice-side-button { border-color: rgba(255,141,82,.5); color: var(--jc-orange); }
+.jason-stage-visual .casino-plinko-stage, .jason-stage-visual .casino-plinko-shell { min-height: 500px; }
+.jason-stage-loading { display: grid; min-height: 500px; place-content: center; gap: .55rem; color: var(--jc-violet); text-align: center; }
+.jason-stage-loading strong { font: 400 2rem 'Bebas Neue', sans-serif; }
+.jason-stage-loading span { color: var(--jc-muted); font: .55rem 'Space Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
+.jason-wager-card { position: sticky; top: 78px; padding: 1rem; }
+.jason-wager-title { display: flex; justify-content: space-between; gap: .75rem; align-items: flex-start; border-bottom: 1px solid var(--jc-line); padding-bottom: .8rem; }
+.jason-wager-title .mono { color: var(--jc-cyan); font-size: .46rem; }
+.jason-wager-title h2 { margin: .35rem 0 0; font: 400 2rem/.8 'Bebas Neue', sans-serif; }
+.jason-asset-tag { border: 1px solid rgba(255,214,107,.4); padding: .25rem .35rem; color: var(--jc-gold); font-size: .44rem; }
+.jason-wager-meta { display: flex; justify-content: space-between; gap: .35rem; border-bottom: 1px solid var(--jc-line); padding: .65rem 0; color: var(--jc-muted); font: .46rem 'Space Mono', monospace; text-transform: uppercase; }
+.jason-stake-field { display: grid; gap: .4rem; margin-top: 1rem; }
+.jason-stake-field > span { color: var(--jc-muted); font-size: .45rem; }
+.jason-stake-field > div { display: flex; align-items: center; border: 1px solid rgba(99,231,242,.38); background: #090b13; }
+.jason-stake-field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; padding: .85rem .7rem; color: var(--jc-copy); font: 700 1.2rem 'Space Mono', monospace; }
+.jason-stake-field b { padding-right: .65rem; color: var(--jc-cyan); font: .48rem 'Space Mono', monospace; }
+.jason-limit-row { display: flex; justify-content: space-between; margin-top: .45rem; color: var(--jc-muted); font-size: .4rem; }
+.jason-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; margin-top: .65rem; }
+.jason-presets button { border: 1px solid var(--jc-line); background: rgba(255,255,255,.03); padding: .42rem .2rem; color: var(--jc-muted); cursor: pointer; font: .46rem 'Space Mono', monospace; }
+.jason-presets button:hover:not(:disabled) { border-color: var(--jc-pink); color: var(--jc-copy); }
+.jason-exact-wager { display: grid; gap: .35rem; margin-top: .75rem; border: 1px solid rgba(255,214,107,.34); background: rgba(255,214,107,.06); padding: .65rem; color: var(--jc-gold); font-size: .42rem; line-height: 1.4; }
+.jason-exact-wager span { color: var(--jc-copy); font-size: .4rem; }
+.jason-exact-wager strong { font-size: .8rem; }
+.jason-exact-wager small { color: #b6a775; font: .46rem/1.4 'Space Grotesk', sans-serif; letter-spacing: 0; text-transform: none; }
+.jason-confirm { display: flex; gap: .5rem; margin-top: .8rem; border: 1px solid rgba(99,231,242,.24); background: rgba(99,231,242,.045); padding: .65rem; color: #aeb8c8; font-size: .6rem; line-height: 1.4; }
+.jason-confirm input { accent-color: var(--jc-pink); margin-top: .12rem; }
+.jason-action-button { display: inline-flex; width: 100%; justify-content: center; align-items: center; gap: .45rem; margin-top: 1rem; border: 1px solid var(--jc-lime); background: var(--jc-lime); padding: .78rem .65rem; color: #12170a; cursor: pointer; font: 700 .55rem 'Space Mono', monospace; letter-spacing: .05em; text-transform: uppercase; }
+.jason-action-button:hover:not(:disabled) { border-color: var(--jc-copy); background: var(--jc-copy); transform: translateY(-2px); }
+.jason-action-button:disabled { cursor: not-allowed; opacity: .45; }
+.jason-action-note, .jason-wager-moved { margin-top: 1rem; border: 1px solid rgba(99,231,242,.35); background: rgba(99,231,242,.06); padding: .7rem; color: var(--jc-cyan); font: .55rem/1.45 'Space Mono', monospace; }
+.jason-action-note.is-warning { border-color: rgba(255,141,82,.45); color: var(--jc-orange); }
+.jason-wager-moved { display: grid; gap: .4rem; }
+.jason-wager-moved strong { color: var(--jc-copy); font: 600 .75rem 'Space Grotesk', sans-serif; }
+.jason-wager-moved button { display: inline-flex; align-items: center; gap: .35rem; width: max-content; border: 0; background: transparent; padding: 0; color: var(--jc-cyan); cursor: pointer; font: .5rem 'Space Mono', monospace; text-transform: uppercase; }
+.jason-notice { min-height: 2.5rem; margin: .8rem 0 0; border-top: 1px solid var(--jc-line); padding-top: .65rem; color: var(--jc-muted); font-size: .65rem; line-height: 1.45; }
+.jason-notice.confirmed { color: var(--jc-lime); }
+.jason-notice.settling { color: var(--jc-gold); }
+.jason-error { display: flex; gap: .4rem; align-items: flex-start; margin-top: .6rem; border: 1px solid rgba(255,128,107,.35); background: rgba(255,128,107,.06); padding: .55rem; color: #ffb0a3; font-size: .58rem; line-height: 1.4; }
+.jason-settlement { margin-top: .75rem; border: 1px solid rgba(216,243,93,.4); background: rgba(216,243,93,.06); padding: .7rem; }
+.jason-settlement-head, .jason-settlement-grid { display: flex; justify-content: space-between; gap: .5rem; }
+.jason-settlement-head { color: var(--jc-lime); font-size: .48rem; }
+.jason-settlement-head b { color: var(--jc-muted); font: .45rem 'Space Mono', monospace; text-transform: uppercase; }
+.jason-settlement-grid { margin-top: .65rem; color: var(--jc-muted); font: .45rem 'Space Mono', monospace; }
+.jason-settlement-grid b { display: block; margin-top: .2rem; color: var(--jc-copy); font-size: .62rem; }
+.jason-settlement-grid .is-positive { color: var(--jc-lime); }
+.jason-settlement-grid .is-negative { color: #ff806b; }
+.jason-settlement details { margin-top: .65rem; border-top: 1px solid var(--jc-line); padding-top: .55rem; }
+.jason-settlement summary { color: var(--jc-muted); cursor: pointer; font-size: .43rem; }
+.jason-settlement a { display: inline-block; margin-top: .45rem; color: var(--jc-cyan); font: .5rem 'Space Mono', monospace; text-decoration: underline; }
+.jason-support-grid { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: .8rem; margin-top: .8rem; }
+.jason-support-card { min-width: 0; padding: .85rem; }
+.jason-support-card summary, .jason-support-heading { display: flex; justify-content: space-between; align-items: center; gap: .6rem; color: var(--jc-copy); cursor: pointer; list-style: none; }
+.jason-support-card summary::-webkit-details-marker { display: none; }
+.jason-support-card summary > span:first-child, .jason-support-heading > span { display: grid; gap: .25rem; }
+.jason-support-card summary .mono, .jason-support-heading .mono { color: var(--jc-pink); font-size: .43rem; }
+.jason-support-card summary strong, .jason-support-heading strong { font-size: .8rem; font-weight: 600; }
+.jason-support-card summary > span:last-child { color: var(--jc-cyan); font: .55rem 'Space Mono', monospace; }
+.jason-round-list, .jason-house-facts { display: grid; gap: .4rem; margin-top: .7rem; border-top: 1px solid var(--jc-line); padding-top: .65rem; }
+.jason-round-list a { overflow: hidden; border: 1px solid var(--jc-line); padding: .4rem; color: var(--jc-cyan); font: .46rem 'Space Mono', monospace; text-overflow: ellipsis; white-space: nowrap; }
+.jason-round-list p, .jason-house-facts { color: var(--jc-muted); font-size: .62rem; }
+.jason-house-facts span { display: flex; justify-content: space-between; gap: .6rem; border-bottom: 1px solid rgba(255,255,255,.06); padding-bottom: .35rem; }
+.jason-house-facts b { color: var(--jc-copy); font: .52rem 'Space Mono', monospace; }
+.jason-chat-card { overflow: hidden; }
+.jason-chat-card > :last-child { max-height: 230px; overflow: auto; margin-top: .55rem; }
+.jason-leaderboard { margin-top: .8rem; padding: 1rem; }
+.jason-leaderboard-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; border-bottom: 1px solid var(--jc-line); padding-bottom: .75rem; }
+.jason-leaderboard-head .mono { color: var(--jc-pink); font-size: .45rem; }
+.jason-leaderboard-head h2 { margin: .35rem 0 0; font: 400 1.8rem/.85 'Bebas Neue', sans-serif; }
+.jason-leaderboard-head > span { color: var(--jc-lime); font-size: .45rem; }
+.jason-leaderboard-head > span.is-error { color: #ff806b; }
+.jason-muted { color: var(--jc-muted); font-size: .65rem; }
+.jason-leaderboard-list { display: grid; gap: .35rem; margin-top: .7rem; }
+.jason-leaderboard-row { display: grid; grid-template-columns: 3rem minmax(0,1fr) auto; align-items: center; gap: .7rem; border-bottom: 1px solid rgba(255,255,255,.06); padding: .5rem 0; }
+.jason-leaderboard-row > span { color: var(--jc-cyan); font-size: 1.7rem; }
+.jason-leaderboard-row > div { display: grid; gap: .25rem; min-width: 0; }
+.jason-leaderboard-row > div b { overflow: hidden; color: var(--jc-copy); font-size: .5rem; text-overflow: ellipsis; }
+.jason-leaderboard-row > div small { color: var(--jc-muted); font-size: .58rem; }
+.jason-leaderboard-row > strong { color: var(--jc-lime); font: 700 .75rem 'Space Mono', monospace; text-align: right; }
+.jason-leaderboard-row > strong small { color: var(--jc-muted); font-size: .42rem; }
+.jason-casino-footer { display: flex; justify-content: space-between; width: min(1440px, calc(100% - 32px)); margin-inline: auto; border-top: 1px solid var(--jc-line); padding: 1.2rem 0 2rem; color: var(--jc-muted); }
+.jason-casino-footer .display { color: var(--jc-copy); font-size: 1.25rem; }
+.jason-casino-footer .mono { font-size: .45rem; }
+.jason-casino-v2 button:focus-visible, .jason-casino-v2 a:focus-visible, .jason-casino-v2 input:focus-visible, .jason-casino-v2 summary:focus-visible { outline: 2px solid var(--jc-cyan); outline-offset: 3px; }
+.jason-payout-simple { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding: 2rem; }
+.jason-payout-simple > div { display: grid; align-content: center; gap: .55rem; }
+.jason-payout-simple .mono { color: var(--jc-cyan); font-size: .48rem; }
+.jason-payout-simple > div:first-child strong { font: 400 2.7rem/.8 'Bebas Neue', sans-serif; }
+.jason-payout-simple > div:first-child b { color: var(--jc-lime); font: 700 1.2rem 'Space Mono', monospace; }
+.jason-payout-simple > div:nth-child(2) { color: var(--jc-muted); font-size: .65rem; }
+.jason-payout-simple > div:nth-child(2) > span { display: flex; justify-content: space-between; border-bottom: 1px solid var(--jc-line); padding: .4rem 0; }
+.jason-payout-simple > div:nth-child(2) > span strong { color: var(--jc-copy); }
+.jason-payout-simple p { margin: .2rem 0; }
+.jason-payout-simple .jason-action-button { margin-top: .2rem; }
+
+@media (max-width: 980px) {
+  .jason-casino-header-inner { grid-template-columns: 1fr auto; }
+  .jason-casino-status { grid-column: 1 / -1; grid-row: 2; justify-content: center; border-top: 1px solid var(--jc-line); padding: .45rem 0; }
+  .jason-casino-header-inner { padding: .55rem 0 0; }
+  .jason-casino-main { grid-template-columns: minmax(0, 1fr) 270px; }
+  .jason-casino-gamebar { grid-template-columns: 7rem minmax(0,1fr); }
+  .jason-game-tab { padding-inline: .42rem; }
+  .jason-game-tab b { font-size: .62rem; }
+}
+@media (max-width: 760px) {
+  .jason-casino-header-inner, .jason-casino-shell, .jason-casino-footer { width: min(100% - 20px, 640px); }
+  .jason-casino-header-inner { grid-template-columns: 1fr auto; min-height: 58px; }
+  .jason-casino-status { display: none; }
+  .jason-balance { display: none; }
+  .jason-casino-gamebar { display: block; border-bottom: 0; }
+  .jason-gamebar-label { display: flex; justify-content: space-between; border-right: 0; border-bottom: 1px solid var(--jc-line); padding: .5rem 0; }
+  .jason-gamebar-label strong { font-size: 1.25rem; }
+  .jason-game-switcher { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: .5rem; }
+  .jason-game-tab { min-height: 52px; }
+  .jason-game-tab small { display: block; grid-column: 2; overflow: hidden; color: var(--jc-muted); font-size: .42rem; text-overflow: ellipsis; white-space: nowrap; }
+  .jason-casino-main { display: flex; flex-direction: column; }
+  .jason-stage-card, .jason-wager-card { width: 100%; }
+  .jason-wager-card { position: static; }
+  .jason-stage-visual { min-height: 430px; padding: .55rem; }
+  .jason-stage-visual .casino-game-stage { min-height: 400px; }
+  .jason-stage-visual .casino-slot-art-frame, .jason-stage-visual .casino-wheel-art-frame, .jason-stage-visual .casino-dice-art-frame { height: 285px; }
+  .jason-support-grid { grid-template-columns: 1fr; }
+  .jason-payout-simple { grid-template-columns: 1fr; gap: 1rem; padding: 1.1rem; }
+}
+@media (max-width: 390px) {
+  .jason-game-switcher { gap: .25rem; }
+  .jason-game-tab { padding: .45rem .35rem; }
+  .jason-game-tab b { font-size: .54rem; }
+  .jason-game-tab-number { font-size: .35rem; }
+  .jason-stage-head { padding-inline: .7rem; }
+  .jason-stage-head h1 { font-size: 2rem; }
+  .jason-stage-state { font-size: .4rem; }
+  .jason-leaderboard-row { grid-template-columns: 2.3rem minmax(0,1fr); }
+  .jason-leaderboard-row > strong { grid-column: 2; text-align: left; }
+}
+
 .arena-shell {
   position: relative;
   isolation: isolate;
