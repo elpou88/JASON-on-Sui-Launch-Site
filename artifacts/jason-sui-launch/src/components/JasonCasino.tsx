@@ -145,6 +145,18 @@ const gameOptions: Array<{ id: GameId; label: string; kicker: string; descriptio
   { id: 'baccarat', label: 'Baccarat', kicker: '15 / player vs banker', description: 'Call Player or Banker and settle the hand from two protocol-random draws.', icon: Spade, risk: 'Classic odds', art: 'jason-blackjack-table.png' },
   { id: 'crash', label: 'Crash', kicker: '16 / cashout point', description: 'Set your cashout point and verify whether the chain reaches it before the crash.', icon: Zap, risk: 'Up to 20x', art: 'roulette-wheel-art.png' },
 ];
+const modernRoomInstructions: Partial<Record<GameId, string>> = {
+  coinflip: 'Choose HEADS or TAILS. Your signed round reveals the coin result.',
+  rps: 'Choose ROCK, PAPER, or SCISSORS. The house throw is revealed after settlement.',
+  limbo: 'Choose a target multiplier. The random result must clear your target to win.',
+  mines: 'Choose a risk lane. The signed round reveals whether the resolved tile is safe.',
+  keno: 'Choose one number from 0 to 9. The house draw is revealed after settlement.',
+  hilo: 'Choose LOW or HIGH. The house card is revealed after settlement.',
+  range: 'Choose a winning-band width around 50. The roll must land inside that band.',
+  tower: 'Choose a floor. The settled signal shows which floor the round reached.',
+  baccarat: 'Choose PLAYER or BANKER. The deal resolves to PLAYER, BANKER, or TIE.',
+  crash: 'Choose a cashout point. The settled result shows whether the round reached it.',
+};
 const wheelSegments = [
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
@@ -3246,7 +3258,17 @@ export default function JasonCasino() {
               activeGame === 'tower' ? <>Choose your<br /><em>floor.</em></> :
               activeGame === 'baccarat' ? <>Back your<br /><em>side.</em></> :
               <>Ride the<br /><em>line.</em></>}</h2>
-            <p>{activeOption.description} The upgraded Move branch owns the outcome, payout, and audit event.</p>
+            <p>{modernRoomInstructions[activeGame] ?? activeOption.description} The signed Move result is final.</p>
+            <div className="modern-room-howto" aria-label="How to play">
+              <span className="modern-room-howto-label">HOW TO PLAY</span>
+              <div className="modern-room-steps">
+                <span><b>01</b> CHOOSE</span>
+                <i aria-hidden="true">→</i>
+                <span><b>02</b> SET STAKE</span>
+                <i aria-hidden="true">→</i>
+                <span><b>03</b> SIGN</span>
+              </div>
+            </div>
           </div>
 
           {activeGame === 'coinflip' && <div className="modern-coinflip-scene">

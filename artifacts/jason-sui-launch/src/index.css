@@ -16615,6 +16615,44 @@ mysten-dapp-kit-connect-modal {
   line-height: 1.45;
   text-align: right;
 }
+.casino-modern-page .modern-room-howto {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: .25rem;
+  padding: .65rem .8rem;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: linear-gradient(90deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .015));
+  color: var(--modern-muted);
+  font: .46rem/1 'Space Mono', monospace;
+  letter-spacing: .1em;
+}
+.casino-modern-page .modern-room-howto-label {
+  color: var(--room-accent);
+  white-space: nowrap;
+}
+.casino-modern-page .modern-room-steps {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .7rem;
+}
+.casino-modern-page .modern-room-steps span {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  white-space: nowrap;
+}
+.casino-modern-page .modern-room-steps b {
+  color: var(--modern-copy);
+  font-size: .52rem;
+}
+.casino-modern-page .modern-room-steps i {
+  color: var(--room-accent);
+  font-style: normal;
+}
 .casino-modern-page .modern-stage-arcade > [class$="-scene"] {
   grid-column: 1;
   grid-row: 2;
@@ -16825,6 +16863,22 @@ mysten-dapp-kit-connect-modal {
   }
   .casino-modern-page .modern-stage-arcade .modern-stage-copy p {
     display: none;
+  }
+  .casino-modern-page .modern-room-howto {
+    display: grid;
+    gap: .5rem;
+    margin-top: .8rem;
+    padding: .55rem .65rem;
+  }
+  .casino-modern-page .modern-room-steps {
+    justify-content: space-between;
+    gap: .3rem;
+  }
+  .casino-modern-page .modern-room-steps i {
+    display: none;
+  }
+  .casino-modern-page .modern-room-steps span {
+    font-size: .4rem;
   }
   .casino-modern-page .modern-stage-arcade > [class$="-scene"] {
     min-height: 20rem;
