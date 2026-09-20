@@ -120,6 +120,7 @@ const mistPerSui = 1_000_000_000n;
 const casinoGasBudgetMist = 100_000_000n;
 const wheelSpinDurationMs = 2_400;
 const wheelSettleDurationMs = 1_900;
+const diceResultRevealDurationMs = 1_200;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
@@ -2840,7 +2841,19 @@ export default function JasonCasino() {
         }
         await new Promise((resolve) => window.setTimeout(resolve, wheelSettleDurationMs));
       }
-       if (activeGame === 'dice') setDiceOutcome(confirmedOutcome);
+        if (activeGame === 'dice') {
+          // Paint the verified roll before showing the payout celebration. Without
+          // this handoff, both state updates can batch into one render and the
+          // reward modal hides the dice result on slower wallets/browsers.
+          setDiceOutcome(confirmedOutcome);
+          setNotice(`Dice result confirmed: ${confirmedOutcome} / 100. Reviewing the round before showing the reward.`);
+          await new Promise<void>((resolve) => {
+            window.requestAnimationFrame(() => {
+              window.requestAnimationFrame(() => resolve());
+            });
+          });
+          await new Promise((resolve) => window.setTimeout(resolve, diceResultRevealDurationMs));
+        }
        if (activeGame === 'plinko' && plinkoResult) {
          setPlinkoDropState('dropping');
          setPlinkoOutcome(null);
