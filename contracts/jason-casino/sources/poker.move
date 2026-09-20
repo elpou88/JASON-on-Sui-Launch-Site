@@ -1,6 +1,5 @@
 module jason_casino::poker;
 
-use sui::balance::{Self, Balance};
 use sui::clock::{Self, Clock};
 use sui::coin::{Self, Coin};
 use sui::event;
@@ -58,7 +57,7 @@ const E_INVALID_ASSET: u64 = 12;
 /// A shared, non-custodial Texas Hold'em table. Every buy-in and payout stays
 /// in the object or is transferred by Move; the browser never owns the pot or
 /// supplies cards, winners, or payout amounts.
-public struct PokerTable<T> has key {
+public struct PokerTable<phantom T> has key {
     id: UID,
     asset: u8,
     host: address,
@@ -73,17 +72,17 @@ public struct PokerTable<T> has key {
     current_bet: u64,
     min_raise: u64,
     small_blind: u64,
-    pot: Balance<T>,
+    pot: Coin<T>,
     deck: vector<u8>,
     community_cards: vector<u8>,
     seats: vector<PokerSeat<T>>,
 }
 
-public struct PokerSeat<T> has store {
+public struct PokerSeat<phantom T> has store {
     occupied: bool,
     ready: bool,
     player: address,
-    stack: Balance<T>,
+    stack: Coin<T>,
     buy_in: u64,
     committed: u64,
     street_committed: u64,
@@ -159,7 +158,7 @@ public entry fun create_sui_poker_table(
 ) {
     let amount = coin::value(&stake);
     assert!(amount >= MIN_SUI_BUY_IN && amount <= MAX_SUI_BUY_IN, E_INVALID_STAKE);
-    create_table<SUI>(coin::into_balance(stake), amount, ASSET_SUI, clock, ctx);
+    create_table<SUI>(stake, amount, ASSET_SUI, clock, ctx);
 }
 
 public entry fun create_jason_poker_table(
@@ -169,7 +168,7 @@ public entry fun create_jason_poker_table(
 ) {
     let amount = coin::value(&stake);
     assert!(amount >= MIN_JASON_BUY_IN && amount <= MAX_JASON_BUY_IN, E_INVALID_STAKE);
-    create_table<SUIPUMP>(coin::into_balance(stake), amount, ASSET_JASON, clock, ctx);
+    create_table<SUIPUMP>(stake, amount, ASSET_JASON, clock, ctx);
 }
 
 public entry fun join_sui_poker_table(
@@ -177,7 +176,7 @@ public entry fun join_sui_poker_table(
     stake: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
-    join_table<SUI>(table, coin::into_balance(stake), ASSET_SUI, ctx);
+    join_table<SUI>(table, stake, ASSET_SUI, ctx);
 }
 
 public entry fun join_jason_poker_table(
@@ -185,7 +184,7 @@ public entry fun join_jason_poker_table(
     stake: Coin<SUIPUMP>,
     ctx: &mut TxContext,
 ) {
-    join_table<SUIPUMP>(table, coin::into_balance(stake), ASSET_JASON, ctx);
+    join_table<SUIPUMP>(table, stake, ASSET_JASON, ctx);
 }
 
 public entry fun set_sui_poker_ready(table: &mut PokerTable<SUI>, ready: bool, ctx: &mut TxContext) {
@@ -315,7 +314,7 @@ public entry fun cancel_jason_poker_table(table: &mut PokerTable<SUIPUMP>, ctx: 
 }
 
 fun create_table<T>(
-    stake: Balance<T>,
+    stake: Coin<T>,
     amount: u64,
     asset: u8,
     clock: &Clock,
@@ -351,7 +350,7 @@ fun create_table<T>(
         current_bet: 0,
         min_raise: 0,
         small_blind: 0,
-        pot: balance::zero<T>(),
+        pot: coin::zero<T>(ctx),
         deck: vector::empty<u8>(),
         community_cards: vector::empty<u8>(),
         seats: vector[seat],
@@ -363,13 +362,13 @@ fun create_table<T>(
 
 fun join_table<T>(
     table: &mut PokerTable<T>,
-    stake: Balance<T>,
+    stake: Coin<T>,
     asset: u8,
     ctx: &mut TxContext,
 ) {
     assert!(table.phase == PHASE_LOBBY, E_NOT_LOBBY);
     assert!(table.asset == asset, E_INVALID_ASSET);
-    let amount = balance::value(&stake);
+    let amount = coin::value(&stake);
     if (asset == ASSET_SUI) {
         assert!(amount >= MIN_SUI_BUY_IN && amount <= MAX_SUI_BUY_IN, E_INVALID_STAKE);
     } else {
@@ -465,8 +464,8 @@ fun start_table<T>(
     deal_hole_cards(table);
     let small_index = next_occupied(table, table.button_seat);
     let big_index = next_occupied(table, small_index);
-    commit_amount<T>(table, small_index, small_blind);
-    commit_amount<T>(table, big_index, big_blind);
+    commit_amount<T>(table, small_index as u64, small_blind, ctx);
+    commit_amount<T>(table, big_index as u64, big_blind, ctx);
     table.phase = PHASE_ACTIVE;
     table.turn_seat = next_actionable(table, big_index);
     table.turn_deadline_ms = clock::timestamp_ms(clock) + TURN_MS;
@@ -506,7 +505,7 @@ fun act<T>(
     };
     let stack = {
         let seat = vector::borrow(&table.seats, index);
-        balance::value(&seat.stack)
+        coin::value(&seat.stack)
     };
     let mut committed_amount = 0u64;
     if (action == ACTION_FOLD) {
@@ -519,7 +518,7 @@ fun act<T>(
         let required = table.current_bet - current_street;
         assert!(required > 0, E_ILLEGAL_ACTION);
         committed_amount = if (stack < required) { stack } else { required };
-        commit_amount<T>(table, index, committed_amount);
+        commit_amount<T>(table, index, committed_amount, ctx);
         if (stack <= required) {
             let seat = vector::borrow_mut(&mut table.seats, index);
             seat.status = SEAT_ALL_IN;
@@ -528,10 +527,10 @@ fun act<T>(
         assert!(amount >= table.current_bet + table.min_raise, E_INVALID_RAISE);
         assert!(amount > current_street && amount - current_street <= stack, E_INVALID_RAISE);
         committed_amount = amount - current_street;
-        commit_amount<T>(table, index, committed_amount);
+        commit_amount<T>(table, index, committed_amount, ctx);
         table.min_raise = amount - table.current_bet;
         table.current_bet = amount;
-        if (balance::value(&vector::borrow(&table.seats, index).stack) == 0) {
+        if (coin::value(&vector::borrow(&table.seats, index).stack) == 0) {
             let seat = vector::borrow_mut(&mut table.seats, index);
             seat.status = SEAT_ALL_IN;
         };
@@ -642,7 +641,7 @@ fun settle_table<T>(table: &mut PokerTable<T>, ctx: &mut TxContext) {
         // have at least one non-folded seat and therefore a winner.
         winner_count = 1;
     };
-    let pot_value = balance::value(&table.pot);
+    let pot_value = coin::value(&table.pot);
     let fee = pot_value * FEE_BPS / BASIS_POINTS;
     let distributable = pot_value - fee;
     let share = distributable / winner_count;
@@ -659,21 +658,22 @@ fun settle_table<T>(table: &mut PokerTable<T>, ctx: &mut TxContext) {
                 let extra = if (paid_winners == 0) { remainder } else { 0 };
                 let value = share + extra;
                 paid_winners = paid_winners + 1;
-                let winnings = coin::from_balance(balance::split(&mut table.pot, value), ctx);
+                let winnings = coin::split(&mut table.pot, value, ctx);
                 transfer::public_transfer(winnings, player);
                 value
             } else {
                 0
             };
-            let returned_stack = {
+            let stack_value = {
                 let seat = vector::borrow_mut(&mut table.seats, index);
                 seat.status = SEAT_SETTLED;
                 seat.payout = payout;
                 seat.fee = if (index == 0) { fee } else { 0 };
-                balance::withdraw_all(&mut seat.stack)
+                coin::value(&seat.stack)
             };
-            if (balance::value(&returned_stack) > 0) {
-                transfer::public_transfer(coin::from_balance(returned_stack, ctx), player);
+            if (stack_value > 0) {
+                let seat = vector::borrow_mut(&mut table.seats, index);
+                transfer::public_transfer(coin::split(&mut seat.stack, stack_value, ctx), player);
             };
             event::emit(PokerSettlementEvent {
                 table_id: object::uid_to_inner(&table.id),
@@ -690,7 +690,7 @@ fun settle_table<T>(table: &mut PokerTable<T>, ctx: &mut TxContext) {
         index = index + 1;
     };
     if (fee > 0) {
-        transfer::public_transfer(coin::from_balance(balance::split(&mut table.pot, fee), ctx), REVENUE_RECIPIENT);
+        transfer::public_transfer(coin::split(&mut table.pot, fee, ctx), REVENUE_RECIPIENT);
     };
     table.phase = PHASE_COMPLETE;
     table.turn_seat = NO_TURN;
@@ -708,8 +708,10 @@ fun cancel_table<T>(table: &mut PokerTable<T>, ctx: &mut TxContext) {
         let seat = vector::borrow_mut(&mut table.seats, index);
         if (seat.occupied) {
             let player = seat.player;
-            let held = balance::withdraw_all(&mut seat.stack);
-            transfer::public_transfer(coin::from_balance(held, ctx), player);
+            let stack_value = coin::value(&seat.stack);
+            if (stack_value > 0) {
+                transfer::public_transfer(coin::split(&mut seat.stack, stack_value, ctx), player);
+            };
         };
         index = index + 1;
     };
@@ -756,16 +758,16 @@ fun deal_hole_cards<T>(table: &mut PokerTable<T>) {
     };
 }
 
-fun commit_amount<T>(table: &mut PokerTable<T>, index: u64, amount: u64) {
+fun commit_amount<T>(table: &mut PokerTable<T>, index: u64, amount: u64, ctx: &mut TxContext) {
     if (amount > 0) {
         let moved = {
             let seat = vector::borrow_mut(&mut table.seats, index);
-            let moved = balance::split(&mut seat.stack, amount);
+            let moved = coin::split(&mut seat.stack, amount, ctx);
             seat.committed = seat.committed + amount;
             seat.street_committed = seat.street_committed + amount;
             moved
         };
-        balance::join(&mut table.pot, moved);
+        coin::join(&mut table.pot, moved);
     };
 }
 
@@ -830,7 +832,7 @@ fun next_occupied<T>(table: &PokerTable<T>, from: u8): u8 {
     let count = vector::length(&table.seats) as u8;
     let mut offset = 1u8;
     while (offset <= count) {
-        let index = ((from as u64 + offset as u64) % count as u64);
+        let index = (((from as u64) + (offset as u64)) % (count as u64));
         if (vector::borrow(&table.seats, index).occupied) return index as u8;
         offset = offset + 1;
     };
@@ -841,7 +843,7 @@ fun next_actionable<T>(table: &PokerTable<T>, from: u8): u8 {
     let count = vector::length(&table.seats) as u8;
     let mut offset = 1u8;
     while (offset <= count) {
-        let index = ((from as u64 + offset as u64) % count as u64);
+        let index = (((from as u64) + (offset as u64)) % (count as u64));
         let seat = vector::borrow(&table.seats, index);
         if (seat.occupied && seat.status == SEAT_ACTIVE) return index as u8;
         offset = offset + 1;
@@ -1006,7 +1008,7 @@ fun kicker_score(ranks: &vector<u8>): u64 {
     let mut score = 0u64;
     let mut i = 0u64;
     while (i < vector::length(ranks)) {
-        score = score * 15 + *vector::borrow(ranks, i) as u64;
+        score = score * 15 + (*vector::borrow(ranks, i) as u64);
         i = i + 1;
     };
     score
@@ -1017,7 +1019,7 @@ fun kicker_score_excluding(ranks: &vector<u8>, excluded: u8): u64 {
     let mut i = 0u64;
     while (i < vector::length(ranks)) {
         let rank = *vector::borrow(ranks, i);
-        if (rank != excluded) score = score * 15 + rank as u64;
+        if (rank != excluded) score = score * 15 + (rank as u64);
         i = i + 1;
     };
     score
