@@ -140,11 +140,11 @@ const wheelSegments = [
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
   { label: 'PURPLE', multiplier: '2X', color: '#9a8cff' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
-  { label: 'RED', multiplier: '3X', color: '#d37dff' },
+  { label: 'RED', multiplier: '3X', color: '#ff5d6c' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
-  { label: 'YELLOW', multiplier: '5X', color: '#c2b6ff' },
+  { label: 'YELLOW', multiplier: '5X', color: '#f6d777' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
 ];
 // The published Move package generates twelve wheel outcomes (0–11).
