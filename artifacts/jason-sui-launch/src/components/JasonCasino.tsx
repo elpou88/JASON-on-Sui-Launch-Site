@@ -123,7 +123,6 @@ const wheelSettleDurationMs = 1_900;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-const jasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const suiPlayPaused = true;
 const gameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jackpot-jason-art.png' },
@@ -135,17 +134,17 @@ const gameOptions: Array<{ id: GameId; label: string; kicker: string; descriptio
 ];
 const wheelSegments = [
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
-  { label: 'HOUSE', multiplier: '—', color: '#222848' },
-  { label: 'GREEN', multiplier: '1.75X', color: '#4fe0a0' },
-  { label: 'HOUSE', multiplier: '—', color: '#222848' },
-  { label: 'PURPLE', multiplier: '2X', color: '#a879ff' },
-  { label: 'HOUSE', multiplier: '—', color: '#222848' },
-  { label: 'RED', multiplier: '3X', color: '#ff6b84' },
-  { label: 'HOUSE', multiplier: '—', color: '#222848' },
+  { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
+  { label: 'GREEN', multiplier: '1.75X', color: '#58d7ca' },
+  { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
+  { label: 'PURPLE', multiplier: '2X', color: '#9a8cff' },
+  { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
+  { label: 'RED', multiplier: '3X', color: '#d37dff' },
+  { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
-  { label: 'HOUSE', multiplier: '—', color: '#222848' },
-  { label: 'YELLOW', multiplier: '5X', color: '#ffdf5d' },
-  { label: 'HOUSE', multiplier: '—', color: '#222848' },
+  { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
+  { label: 'YELLOW', multiplier: '5X', color: '#c2b6ff' },
+  { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
 ];
 // The published Move package generates twelve wheel outcomes (0–11).
 // Keep the animation aligned with the event's slot numbering.
@@ -1092,11 +1091,22 @@ function JasonBlackjackTableStage({
             <button type="button" className="outline-button px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || lobbiesLoading} onClick={onRefreshLobbies}>{lobbiesLoading ? 'Scanning…' : 'Refresh lobbies'}</button>
           </div>
           {lobbiesError && <p className="mt-3 text-[10px] text-[#ff806b]">{lobbiesError}</p>}
-           {!lobbiesLoading && !lobbiesError && !lobbies.length && <div className="casino-blackjack-lobby-empty"><span className="mono">NO OPEN OR LIVE TABLES FOUND</span><p>Create the first lobby above, or refresh after another wallet opens one.</p></div>}
-          {lobbies.length > 0 && (() => {
-            const openLobbyCount = lobbies.filter((lobby) => lobby.phase === 0).length;
-            const liveLobbyCount = lobbies.filter((lobby) => lobby.phase === 1).length;
-            const orderedLobbies = [...lobbies].sort((left, right) => {
+          {(() => {
+            const visibleLobbies = lobbies.filter((lobby) => {
+              if (lobby.phase === 1) return true;
+              if (lobby.phase !== 0) return false;
+              const occupiedSeats = lobby.seats.filter((seat) => seat.occupied);
+              const allOccupiedSeatsReady = occupiedSeats.length > 0 && occupiedSeats.every((seat) => seat.ready);
+              const openSeats = lobby.seats.some((seat) => !seat.occupied);
+              return allOccupiedSeatsReady || (openSeats && lobby.lobbyDeadlineMs > BigInt(nowValue));
+            });
+            if (!lobbiesLoading && !lobbiesError && !visibleLobbies.length) {
+              return <div className="casino-blackjack-lobby-empty"><span className="mono">NO OPEN OR LIVE TABLES FOUND</span><p>Expired and settled tables are removed automatically. Create the first lobby above, or refresh after another wallet opens one.</p></div>;
+            }
+            if (!visibleLobbies.length) return null;
+            const openLobbyCount = visibleLobbies.filter((lobby) => lobby.phase === 0).length;
+            const liveLobbyCount = visibleLobbies.filter((lobby) => lobby.phase === 1).length;
+            const orderedLobbies = [...visibleLobbies].sort((left, right) => {
               const leftSelected = left.id.toLowerCase() === tableId.toLowerCase();
               const rightSelected = right.id.toLowerCase() === tableId.toLowerCase();
               if (leftSelected !== rightSelected) return leftSelected ? -1 : 1;
@@ -1108,12 +1118,12 @@ function JasonBlackjackTableStage({
             });
             return <>
               <div className="casino-blackjack-lobby-summary" aria-live="polite">
-                <div><strong>{lobbies.length}</strong><span className="mono">TABLES FOUND</span></div>
+                 <div><strong>{visibleLobbies.length}</strong><span className="mono">TABLES FOUND</span></div>
                 <div><strong className="is-open">{openLobbyCount}</strong><span className="mono">OPEN TO JOIN</span></div>
                 <div><strong className="is-live">{liveLobbyCount}</strong><span className="mono">LIVE ROUNDS</span></div>
-                <p className="mono">Open tables first · live tables stay visible for watching</p>
+                 <p className="mono">Open tables first · settled tables clear from this list</p>
               </div>
-              <div className="casino-blackjack-lobby-grid" aria-label={`${lobbies.length} Blackjack tables`}>
+               <div className="casino-blackjack-lobby-grid" aria-label={`${visibleLobbies.length} Blackjack tables`}>
             {orderedLobbies.map((lobby) => {
               const openSeats = lobby.seats.filter((seat) => !seat.occupied).length;
               const joinedSeats = lobby.seats.filter((seat) => seat.occupied).length;
@@ -1588,13 +1598,13 @@ function statusLabel(status: HouseStatus | null, loading: boolean) {
   return 'LIVE READ';
 }
 
-async function listAllJasonCoins(client: JasonCoinClient, owner: string) {
+async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinType: string) {
   const coins: JasonCoin[] = [];
   let cursor: string | null = null;
   do {
     const page = await client.listCoins({
       owner,
-      coinType: jasonCoinType,
+      coinType,
       limit: 50,
       cursor,
     });
@@ -1688,6 +1698,7 @@ export default function JasonCasino() {
   const [jasonTableLoading, setJasonTableLoading] = useState(false);
   const [jasonLobbies, setJasonLobbies] = useState<JasonBlackjackLobbyView[]>([]);
   const jasonLobbiesRef = useRef<JasonBlackjackLobbyView[]>([]);
+  const jasonLobbiesRequestRef = useRef(0);
   const [jasonLobbiesError, setJasonLobbiesError] = useState<string | null>(null);
   const [jasonLobbiesLoading, setJasonLobbiesLoading] = useState(false);
   const [plinkoRisk, setPlinkoRisk] = useState<PlinkoRisk>('medium');
@@ -1715,7 +1726,7 @@ export default function JasonCasino() {
   const activeHouseId = assetIsJason ? casinoConfig.jasonHouseId : casinoConfig.houseId;
   const activeHouseEnabled = assetIsJason ? casinoConfig.jasonEnabled : casinoConfig.enabled;
   const activeHousePaused = (!assetIsJason && suiPlayPaused) || Boolean(houseStatus?.paused);
-  const activeCoinType = assetIsJason ? jasonCoinType : undefined;
+  const activeCoinType = assetIsJason ? casinoConfig.jasonCoinType : undefined;
   const activeOption = gameOptions.find((game) => game.id === activeGame) || gameOptions[0];
   const walletLabel = account ? `${connection.wallet?.name || 'Sui wallet'} · ${shortenAddress(account.address)}` : 'Connect a Sui wallet';
   const walletBalanceLabel = account && balance !== null ? `${formatTokenAmount(balance, assetDecimals, 4)} ${assetLabel}` : 'Connect wallet';
@@ -1895,6 +1906,8 @@ export default function JasonCasino() {
   };
 
   const refreshJasonBlackjackLobbies = async () => {
+    const requestId = jasonLobbiesRequestRef.current + 1;
+    jasonLobbiesRequestRef.current = requestId;
     if (!jasonTableV2Enabled || !casinoConfig.network) {
       jasonLobbiesRef.current = [];
       setJasonLobbies([]);
@@ -1928,7 +1941,7 @@ export default function JasonCasino() {
           const object = response.object as { type?: string; version?: unknown; json?: Record<string, unknown> | null };
           if (!object.type || !expectedStructType(casinoConfig, 'JasonBlackjackTableV2')(object.type)) return null;
           const table = parseJasonBlackjackTable(tableId, object.version === undefined ? 0n : parseTableUint(object.version, 'object_version'), object.json);
-           const occupiedSeats = table.seats.filter((seat) => seat.occupied);
+            const occupiedSeats = table.seats.filter((seat) => seat.occupied);
            const allOccupiedSeatsReady = occupiedSeats.length > 0 && occupiedSeats.every((seat) => seat.ready);
            const lobbyStillOpen = table.phase === 0
              && (table.lobbyDeadlineMs > BigInt(Date.now()) || allOccupiedSeatsReady)
@@ -1939,16 +1952,18 @@ export default function JasonCasino() {
           return null;
         }
       }));
-       const nextLobbies = tables.filter((table): table is JasonBlackjackLobbyView => table !== null);
+      if (requestId !== jasonLobbiesRequestRef.current) return;
+      const nextLobbies = tables.filter((table): table is JasonBlackjackLobbyView => table !== null);
        jasonLobbiesRef.current = nextLobbies;
        setJasonLobbies(nextLobbies);
       setJasonLobbiesError(null);
     } catch (error) {
+      if (requestId !== jasonLobbiesRequestRef.current) return;
       jasonLobbiesRef.current = [];
       setJasonLobbies([]);
       setJasonLobbiesError(formatError(error));
     } finally {
-      setJasonLobbiesLoading(false);
+      if (requestId === jasonLobbiesRequestRef.current) setJasonLobbiesLoading(false);
     }
   };
 
@@ -2314,14 +2329,14 @@ export default function JasonCasino() {
       if (action === 'join') {
         const requestedStake = parseTokenAmount(stake, 6);
         if (requestedStake === null || requestedStake <= 0n) throw new Error('Enter a valid positive JASON stake.');
-        const freshBalances = await readWalletBalances(client, account.address, jasonCoinType);
+        const freshBalances = await readWalletBalances(client, account.address, casinoConfig.jasonCoinType);
         if (freshBalances.sui < casinoGasBudgetMist) {
           throw new Error(`Keep at least ${formatTokenAmount(casinoGasBudgetMist, 9, 3)} SUI in the wallet for table gas.`);
         }
         if (houseStatus && (requestedStake < houseStatus.minBet || requestedStake > houseStatus.maxBet)) {
           throw new Error(`Choose a JASON stake between ${formatTokenAmount(houseStatus.minBet, 6)} and ${formatTokenAmount(houseStatus.maxBet, 6)}.`);
         }
-        const coins = await listAllJasonCoins(client, account.address);
+        const coins = await listAllJasonCoins(client, account.address, casinoConfig.jasonCoinType);
         const sortedCoins = [...coins].sort((left, right) => {
           const difference = BigInt(right.balance) - BigInt(left.balance);
           return difference > 0n ? 1 : difference < 0n ? -1 : 0;
@@ -2691,7 +2706,7 @@ export default function JasonCasino() {
       if (!assetIsJason) {
         [wager] = tx.splitCoins(tx.gas, [requestedStake]);
       } else {
-        const coins = await listAllJasonCoins(client, account.address);
+         const coins = await listAllJasonCoins(client, account.address, casinoConfig.jasonCoinType);
         if (!coins.length) throw new Error('No JASON coins were found in the connected wallet.');
         const listedBalance = coins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
         const sortedCoins = [...coins].sort((left, right) => {
@@ -3062,7 +3077,7 @@ export default function JasonCasino() {
               <span className="modern-wheel-pointer" aria-hidden="true" />
               <div className={`modern-wheel ${wheelSpinning ? 'is-spinning' : ''}`} style={{ transform: `rotate(${wheelRotation}deg)` }} aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel ready'}>
                 <div className="modern-wheel-core"><strong>J</strong><small>ON SUI</small></div>
-                {wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} className={`modern-wheel-label ${segment.label === 'HOUSE' ? 'is-house' : ''}`} style={{ '--wheel-index': index, '--wheel-color': segment.color } as CSSProperties}><b>{segment.multiplier}</b><small>{segment.label}</small></span>)}
+                 {wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} className={`modern-wheel-label ${segment.label === 'HOUSE' ? 'is-house' : ''} ${lastSettlement?.game === 'wheel' && lastSettlement.outcome === index ? 'is-hit' : ''}`} style={{ '--wheel-index': index, '--wheel-color': segment.color } as CSSProperties} aria-label={`Slot ${index}: ${segment.label}, ${segment.multiplier}`}><b>{segment.multiplier}</b><small>{segment.label}</small></span>)}
               </div>
               <div className={`modern-wheel-result ${lastSettlement?.game === 'wheel' ? 'is-verified' : ''}`} aria-live="polite">
                 <span>RESULT</span>

@@ -2,6 +2,7 @@ export type CasinoNetwork = 'testnet' | 'devnet' | 'mainnet';
 
 export type CasinoConfig = {
   network: CasinoNetwork | null;
+  jasonCoinType: string;
   packageId: string;
   originalPackageId: string;
   packageLineage: string[];
@@ -32,6 +33,7 @@ const knownMainnetPreviousPackage = '0x0181780b0d56f09557679a8e46335ed941a550e51
 const knownMainnetIntermediatePackage = '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b';
 const knownMainnetOlderPackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
 const knownMainnetJasonTable = '0xe3412f5f7f017df06ffbcf8415c7b3f86cdb2adbe97f91afa883b086abd67261';
+const defaultJasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const knownMainnetLegacyPackages = new Set([
   knownMainnetPreviousPackage,
   knownMainnetIntermediatePackage,
@@ -69,6 +71,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     ? env.VITE_JASON_CASINO_NETWORK.trim().toLowerCase()
     : '';
   const network = networks.has(rawNetwork as CasinoNetwork) ? rawNetwork as CasinoNetwork : null;
+  const jasonCoinType = readId(env, 'VITE_JASON_COIN_TYPE') || defaultJasonCoinType;
   const configuredPackageId = readId(env, 'VITE_JASON_CASINO_PACKAGE_ID');
   const packageId = canonicalPackageId(network, configuredPackageId);
   const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID');
@@ -105,6 +108,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
 
   return {
     network,
+    jasonCoinType,
     packageId,
     originalPackageId,
     packageLineage,
