@@ -2779,6 +2779,47 @@ mysten-dapp-kit-connect-modal {
   flex-direction: column;
   gap: .8rem;
 }
+.casino-v2-console .casino-blackjack-table-shell > * {
+  order: 10;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-table-header {
+  order: 0;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-round-table {
+  order: 1;
+  margin-top: .1rem;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-live-strip {
+  order: 2;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-stake-dock {
+  order: 3;
+  margin-top: 0;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-turn-dock {
+  order: 4;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-round-table-controls {
+  order: 5;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-settlement-card {
+  order: 6;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-lobby-setup {
+  order: 7;
+  margin-top: 0;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-lobby-browser {
+  order: 8;
+  margin-top: 0;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-v2-settings {
+  order: 9;
+  margin-top: 0;
+}
+.casino-v2-console .casino-blackjack-table-shell > .casino-blackjack-money-strip {
+  order: 10;
+}
 .casino-blackjack-table-header,
 .casino-plinko-board-header,
 .casino-plinko-risk-heading {
