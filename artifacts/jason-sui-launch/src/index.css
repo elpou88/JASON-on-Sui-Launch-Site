@@ -14217,8 +14217,8 @@ mysten-dapp-kit-connect-modal {
 .modern-wheel-scene { position: relative; min-height: 24rem; grid-column: 1 / -1; }
 .modern-wheel-wrap { position: absolute; right: 8%; top: 50%; width: min(26rem, 58vw); aspect-ratio: 1; transform: translateY(-43%); }
 .modern-wheel-pointer { position: absolute; top: -1.1rem; left: calc(50% - .6rem); z-index: 5; width: 0; height: 0; border-right: .6rem solid transparent; border-left: .6rem solid transparent; border-top: 1.4rem solid #c2b6ff; filter: drop-shadow(0 0 9px #c2b6ff); }
-.modern-wheel { position: relative; width: 100%; height: 100%; border: 1rem solid #1a2c43; border-radius: 50%; background: conic-gradient(#67c7ff 0 8.33%, #182b42 8.33% 16.66%, #58d7ca 16.66% 25%, #182b42 25% 33.33%, #9a8cff 33.33% 41.66%, #182b42 41.66% 50%, #d37dff 50% 58.33%, #182b42 58.33% 66.66%, #67c7ff 66.66% 75%, #182b42 75% 83.33%, #c2b6ff 83.33% 91.66%, #182b42 91.66% 100%); box-shadow: 0 0 0 .35rem rgba(103, 199, 255, .75), 0 0 40px rgba(103, 199, 255, .2); transition: transform 1.8s cubic-bezier(.15,.85,.2,1); }
-.modern-wheel.is-spinning { transition-duration: 2.4s; }
+.modern-wheel { position: relative; width: 100%; height: 100%; border: 1rem solid #1a2c43; border-radius: 50%; background: conic-gradient(from -15deg, #67c7ff 0 8.33%, #182b42 8.33% 16.66%, #58d7ca 16.66% 25%, #182b42 25% 33.33%, #9a8cff 33.33% 41.66%, #182b42 41.66% 50%, #d37dff 50% 58.33%, #182b42 58.33% 66.66%, #67c7ff 66.66% 75%, #182b42 75% 83.33%, #c2b6ff 83.33% 91.66%, #182b42 91.66% 100%); box-shadow: 0 0 0 .35rem rgba(103, 199, 255, .75), 0 0 0 .7rem rgba(243, 74, 167, .13), 0 0 40px rgba(103, 199, 255, .2); transition: transform 1.8s cubic-bezier(.15,.85,.2,1); will-change: transform; backface-visibility: hidden; }
+.modern-wheel.is-spinning { transition-duration: 2.4s; filter: saturate(1.16) brightness(1.08); }
 .modern-wheel::after { position: absolute; inset: .75rem; border: 1px dashed rgba(255,255,255,.32); border-radius: 50%; content: ''; }
 .modern-wheel-core { position: absolute; inset: 31%; z-index: 3; display: grid; place-content: center; border: 3px solid #9a8cff; border-radius: 50%; background: #080f19; box-shadow: 0 0 22px rgba(154, 140, 255, .35); text-align: center; }
 .modern-wheel-core strong { color: #c2b6ff; font: 3.5rem/.7 'Bebas Neue', sans-serif; }
@@ -14634,19 +14634,38 @@ mysten-dapp-kit-connect-modal {
 /* Roulette: the wheel only carries the slot labels; the payout rail is the
    single place where the player reads the prize map. */
 .casino-modern-page .modern-wheel-wrap {
-  filter: drop-shadow(0 22px 36px rgba(0, 0, 0, .4));
+  filter: drop-shadow(0 28px 42px rgba(0, 0, 0, .5));
 }
 .casino-modern-page .modern-wheel {
+  border: 1.35rem solid #18243a;
   border-color: #252938;
-  box-shadow: 0 0 0 .35rem rgba(243, 74, 167, .7), 0 0 0 .65rem rgba(243, 74, 167, .08), 0 0 60px rgba(243, 74, 167, .28);
+  box-shadow: 0 0 0 .35rem rgba(243, 74, 167, .78), 0 0 0 .72rem rgba(243, 74, 167, .16), 0 0 0 .9rem rgba(103, 199, 255, .12), 0 0 60px rgba(243, 74, 167, .3), inset 0 0 0 1px rgba(255, 255, 255, .16);
 }
 .casino-modern-page .modern-wheel::before {
   position: absolute;
-  inset: 2.1rem;
-  border: 1px solid rgba(255, 255, 255, .16);
+  inset: 1.65rem;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, .22);
   border-radius: 50%;
-  box-shadow: inset 0 0 30px rgba(0, 0, 0, .35);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, .42), 0 0 0 .42rem rgba(5, 12, 25, .2);
   content: '';
+  pointer-events: none;
+}
+.casino-modern-page .modern-wheel::after {
+  inset: .6rem;
+  z-index: 1;
+  border: 1px dashed rgba(255, 255, 255, .38);
+  box-shadow: inset 0 0 18px rgba(4, 10, 20, .45);
+}
+.casino-modern-page .modern-wheel-wrap::before {
+  border-width: 2px;
+  border-color: rgba(103, 199, 255, .28);
+  box-shadow: 0 0 0 .55rem rgba(243, 74, 167, .06), 0 0 28px rgba(103, 199, 255, .2);
+}
+.casino-modern-page .modern-wheel-wrap::after {
+  border-width: 1px;
+  border-color: rgba(246, 215, 119, .22);
+  box-shadow: 0 0 0 .6rem rgba(246, 215, 119, .035);
 }
 .casino-modern-page .modern-wheel-label {
   top: 6%;
@@ -15236,6 +15255,7 @@ mysten-dapp-kit-connect-modal {
 }
 
 .casino-modern-page .modern-plinko-board {
+  position: relative;
   width: min(31rem, 55vw);
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: .8rem 1.1rem;
@@ -15247,6 +15267,42 @@ mysten-dapp-kit-connect-modal {
     rgba(8, 18, 28, .94);
   background-size: 2.2rem 2.2rem;
   box-shadow: 0 0 0 .45rem rgba(158, 230, 93, .08), 0 20px 44px rgba(0, 0, 0, .42), inset 0 0 32px rgba(158, 230, 93, .12);
+}
+.casino-modern-page .modern-plinko-ball {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  z-index: 5;
+  width: clamp(.65rem, 1.5vw, 1rem);
+  height: clamp(.65rem, 1.5vw, 1rem);
+  border: 2px solid #fff4a8;
+  border-radius: 999px;
+  background: #ffdf5d;
+  box-shadow: 0 0 0 3px rgba(255, 45, 189, .24), 0 0 18px rgba(255, 223, 93, .95), 0 0 34px rgba(255, 45, 189, .72);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  will-change: left, top, transform;
+}
+.casino-modern-page .modern-plinko-ball.is-dropping {
+  animation: modern-plinko-ball-drop 1.65s cubic-bezier(.2, .78, .18, 1) both;
+}
+.casino-modern-page .modern-plinko-ball.is-settled {
+  top: 78%;
+  left: var(--plinko-target-x);
+  animation: modern-plinko-ball-land .32s ease-out both;
+}
+@keyframes modern-plinko-ball-drop {
+  0% { left: 50%; top: 8%; transform: translate(-50%, -50%) scale(1); }
+  14% { left: 43%; top: 24%; transform: translate(-50%, -50%) scale(.9); }
+  29% { left: 59%; top: 40%; transform: translate(-50%, -50%) scale(1.05); }
+  45% { left: 42%; top: 55%; transform: translate(-50%, -50%) scale(.92); }
+  62% { left: 62%; top: 68%; transform: translate(-50%, -50%) scale(1.04); }
+  80% { left: calc(var(--plinko-target-x) + 4%); top: 75%; transform: translate(-50%, -50%) scale(.95); }
+  100% { left: var(--plinko-target-x); top: 78%; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes modern-plinko-ball-land {
+  from { opacity: .55; transform: translate(-50%, -50%) scale(1.3); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 .casino-modern-page .modern-plinko-board i {
   justify-self: center;
@@ -15610,10 +15666,20 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-modern-page .modern-wheel-pointer {
   z-index: 7;
-  filter: drop-shadow(0 0 10px #f6d777);
+  top: -1.45rem;
+  border-top-color: #f6d777;
+  filter: drop-shadow(0 0 10px #f6d777) drop-shadow(0 4px 4px rgba(0, 0, 0, .65));
+  transform-origin: 50% 0;
+}
+.casino-modern-page .modern-wheel-wrap:has(.modern-wheel.is-spinning) .modern-wheel-pointer {
+  animation: casino-wheel-pointer-tick .26s ease-in-out infinite alternate;
 }
 .casino-modern-page .modern-wheel-result.is-verified {
   border-left-width: 4px;
+}
+@keyframes casino-wheel-pointer-tick {
+  from { transform: translateY(0) rotate(-2deg); }
+  to { transform: translateY(.22rem) rotate(2deg); }
 }
 @keyframes casino-wheel-hit-pulse {
   from { transform: translate(-50%, -50%) rotate(calc(var(--wheel-index) * 30deg)) translateY(-6.45rem) rotate(calc(var(--wheel-index) * -30deg)) scale(1); }

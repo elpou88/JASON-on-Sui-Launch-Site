@@ -119,7 +119,7 @@ const mistPerSui = 1_000_000_000n;
 // gas, even when the wager is paid in JASON.
 const casinoGasBudgetMist = 100_000_000n;
 const wheelSpinDurationMs = 2_400;
-const wheelSettleDurationMs = 1_900;
+const wheelSettleDurationMs = 650;
 const diceResultRevealDurationMs = 1_200;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
@@ -1366,6 +1366,7 @@ function JasonBlackjackTableStage({
 
 function PlinkoStage({
   outcome,
+  flightTarget,
   risk,
   isSubmitting,
   dropState,
@@ -1375,6 +1376,7 @@ function PlinkoStage({
   onRiskChange,
 }: {
   outcome: number | null;
+  flightTarget: number | null;
   risk: PlinkoRisk;
   isSubmitting: boolean;
   dropState: PlinkoDropState;
@@ -1389,7 +1391,9 @@ function PlinkoStage({
     : outcome === null
       ? isSubmitting ? 'WAITING FOR SETTLEMENT' : 'READY TO DROP'
       : `LANDED IN BIN ${outcome}`;
-  const ballTarget = outcome === null ? plinkoBinCenter(4) : plinkoBinCenter(outcome);
+  const ballTarget = outcome === null
+    ? plinkoBinCenter(flightTarget ?? 4)
+    : plinkoBinCenter(outcome);
   const payoutLabel = settlement
     ? formatTokenAmount(settlement.payout, assetDecimals, 6)
     : '—';
@@ -1704,6 +1708,7 @@ export default function JasonCasino() {
   const [jasonLobbiesLoading, setJasonLobbiesLoading] = useState(false);
   const [plinkoRisk, setPlinkoRisk] = useState<PlinkoRisk>('medium');
   const [plinkoOutcome, setPlinkoOutcome] = useState<number | null>(null);
+  const [plinkoFlightTarget, setPlinkoFlightTarget] = useState<number | null>(null);
   const [plinkoDropState, setPlinkoDropState] = useState<PlinkoDropState>('ready');
   const [wheelRotation, setWheelRotation] = useState(0);
   const [wheelSpinning, setWheelSpinning] = useState(false);
@@ -2683,6 +2688,7 @@ export default function JasonCasino() {
     }
     if (activeGame === 'plinko') {
       setPlinkoOutcome(null);
+      setPlinkoFlightTarget(null);
       setPlinkoDropState('ready');
     }
     setLastSettlement(null);
@@ -2830,8 +2836,6 @@ export default function JasonCasino() {
       }
       if (activeGame === 'wheel') {
         setNotice(`Round confirmed. Roulette is settling the on-chain result...`);
-        await new Promise((resolve) => window.setTimeout(resolve, wheelSpinDurationMs));
-        setWheelSpinning(false);
         if (confirmedOutcome !== null) {
           setWheelRotation((current) => {
             const currentDegrees = ((current % 360) + 360) % 360;
@@ -2839,6 +2843,11 @@ export default function JasonCasino() {
             return current + 1440 + targetDegrees;
           });
         }
+        // Keep the live spin class on the wheel while the verified target
+        // travels through the final easing pass. The result modal is held
+        // back until the pointer has visibly stopped on the winning slot.
+        await new Promise((resolve) => window.setTimeout(resolve, wheelSpinDurationMs));
+        setWheelSpinning(false);
         await new Promise((resolve) => window.setTimeout(resolve, wheelSettleDurationMs));
       }
         if (activeGame === 'dice') {
@@ -2855,11 +2864,20 @@ export default function JasonCasino() {
           await new Promise((resolve) => window.setTimeout(resolve, diceResultRevealDurationMs));
         }
        if (activeGame === 'plinko' && plinkoResult) {
+          // Keep the verified bin as an animation target without exposing the
+          // prize until the ball has visibly reached the bottom of the board.
+          setPlinkoFlightTarget(plinkoResult.bin);
          setPlinkoDropState('dropping');
          setPlinkoOutcome(null);
          await new Promise((resolve) => window.setTimeout(resolve, 1_650));
          setPlinkoOutcome(plinkoResult.bin);
          setPlinkoDropState('settled');
+          await new Promise<void>((resolve) => {
+            window.requestAnimationFrame(() => {
+              window.requestAnimationFrame(() => resolve());
+            });
+          });
+          await new Promise((resolve) => window.setTimeout(resolve, 650));
        }
       // The Move contract marks every non-zero Plinko return as `won`, but a
       // sub-1x result still loses money relative to the stake. Keep the raw
@@ -2932,6 +2950,7 @@ export default function JasonCasino() {
       if (activeGame === 'plinko') {
         setPlinkoDropState('ready');
         setPlinkoOutcome(null);
+        setPlinkoFlightTarget(null);
       }
       if (activeGame === 'blackjack') {
         setBlackjackPhase('ready');
@@ -3013,7 +3032,7 @@ export default function JasonCasino() {
         {activeGame === 'jackpot' && <div className="casino-game-stage casino-game-stage-jackpot"><CasinoStageSignal eyebrow="JACKPOT / THREE REELS" title="PULL THE HOUSE LEVER" status={slotSpinning ? 'SPINNING' : lastSettlement?.game === 'jackpot' ? 'VERIFIED' : 'READY'} detail="Three live reels · result from the confirmed PlayEvent" tone={lastSettlement?.game === 'jackpot' ? 'verified' : slotSpinning ? 'signal' : 'warning'} /><figure className="casino-slot-stage"><div className="casino-slot-art-frame"><img className="casino-slot-art" src={`${import.meta.env.BASE_URL}jackpot-jason-art.png`} alt={`Jason jackpot artwork with three reel windows and ${assetLabel} wager controls`} draggable="false" /><div className="casino-slot-reel-overlay" aria-live="polite" aria-label={slotSpinning ? 'Slot reels spinning' : `Slot result ${slotSymbols.join(' ')}`}>{slotSymbols.map((symbol, index) => <div className={`casino-slot-reel-window ${slotSpinning ? 'casino-slot-reel-window-spinning' : ''}`} key={index}><span className="casino-slot-digit" key={`${index}-${symbol}`}>{symbol}</span></div>)}</div></div><figcaption className="sr-only">Jason jackpot artwork with live reel overlays.</figcaption></figure></div>}
         {activeGame === 'wheel' && <div className="casino-game-stage casino-game-stage-wheel"><CasinoStageSignal eyebrow="ROULETTE / HOUSE SIGNAL" title="SPIN THE OUTCOME" status={wheelSpinning ? 'SPINNING' : lastSettlement?.game === 'wheel' ? 'VERIFIED' : 'READY'} detail="The pointer follows the confirmed slot" tone={lastSettlement?.game === 'wheel' ? 'verified' : wheelSpinning ? 'signal' : 'warning'} /><figure className="casino-wheel-stage"><div className="casino-wheel-art-frame"><div className="casino-wheel-frame-scanline" aria-hidden="true" /><img className="casino-wheel-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt={`Roulette wheel artwork with contract payout multipliers for ${assetLabel} wagers`} draggable="false" /><div className={`casino-wheel-spin-window ${wheelSpinning ? 'casino-wheel-spin-window-active' : ''}`} aria-live="polite" aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel settled from the on-chain result'} style={{ transform: `rotate(${wheelRotation}deg)` }}><img className="casino-wheel-spin-art" src={`${import.meta.env.BASE_URL}roulette-wheel-art.png`} alt="" aria-hidden="true" draggable="false" /></div><div className={`casino-wheel-pointer ${wheelSpinning ? 'casino-wheel-pointer-live' : ''}`} /></div><div className="casino-wheel-telemetry" aria-live="polite"><div><span className="casino-wheel-telemetry-label mono">{wheelSpinning ? 'ROUND SIGNAL' : 'WHEEL STATUS'}</span><strong>{wheelSpinning ? 'SETTLING' : lastSettlement?.game === 'wheel' ? 'VERIFIED' : 'READY'}</strong></div><div className="casino-wheel-telemetry-result"><span className="casino-wheel-telemetry-label mono">{lastSettlement?.game === 'wheel' ? 'LAST RESULT' : 'ON-CHAIN RESULT'}</span><strong>{lastSettlement?.game === 'wheel' ? `SLOT ${lastSettlement.outcome}` : '—'}</strong><span className="mono">{lastSettlement?.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? `${wheelSegments[lastSettlement.outcome].label} / ${wheelSegments[lastSettlement.outcome].multiplier}` : 'AWAITING MOVE EVENT'}</span></div></div><figcaption className="casino-wheel-caption mono">{wheelSpinning ? 'Wallet approved / waiting for Move randomness' : lastSettlement?.game === 'wheel' ? 'Verified from the confirmed PlayEvent' : 'Choose a wager, then let the House spin'}</figcaption></figure></div>}
         {activeGame === 'dice' && <div className="casino-game-stage casino-game-stage-dice casino-dice-console py-10"><CasinoStageSignal eyebrow="DICE RUN / 01—100" title="SET YOUR LINE" status={isSubmitting ? 'ROLLING' : diceOutcome === null ? 'READY' : 'VERIFIED'} detail="Choose a side · result settled by Sui randomness" tone={diceOutcome !== null ? 'verified' : isSubmitting ? 'signal' : 'warning'} /><figure className="casino-dice-stage"><div className={`casino-dice-art-frame ${isSubmitting ? 'casino-dice-art-frame-rolling' : ''}`}><img className="casino-dice-art" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue Flame Jason dice run artwork with a target number" draggable="false" /><div className="casino-dice-art-target" aria-live="polite" aria-label={diceOutcome === null ? (isSubmitting ? 'Dice outcome pending wallet approval and on-chain settlement' : `Target ${diceLine} out of 100`) : `On-chain roll result ${diceOutcome} out of 100`}><span className="mono text-[9px] text-[#ff2dbd]">{diceOutcome === null ? (isSubmitting ? 'WAITING FOR SETTLEMENT' : 'TARGET') : 'ON-CHAIN ROLL'}</span><strong>{diceOutcome ?? (isSubmitting ? '—' : diceLine)}</strong><span className="mono text-[10px] text-[#f7f8ff]">/ 100</span></div><span className="casino-dice-art-mode">{diceAbove ? 'ROLL ABOVE' : 'ROLL UNDER'} {diceLine}</span></div><figcaption className="casino-dice-caption mono mt-6 text-center text-[10px] text-[#ffdf5d]">{isSubmitting ? 'Waiting for Move settlement' : diceOutcome === null ? 'Choose a side, then sign' : 'Result settled from Move / Random'}</figcaption></figure><div className="casino-dice-controls mt-8"><div className="casino-dice-readout-grid"><div className="casino-dice-readout casino-dice-readout-bet"><span className="casino-dice-readout-label mono">ACTIVE BET</span><strong>BET {diceAbove ? 'ABOVE' : 'UNDER'}</strong><span className="casino-dice-readout-value mono">LINE {diceLine} / 100</span></div><div className={`casino-dice-readout casino-dice-readout-result ${diceOutcome !== null ? 'casino-dice-readout-confirmed' : ''}`} aria-live="polite"><span className="casino-dice-readout-label mono">{isSubmitting ? 'SETTLEMENT STATUS' : diceOutcome === null ? 'ROUND STATUS' : 'CONFIRMED RESULT'}</span><strong>{isSubmitting ? 'PENDING' : diceOutcome === null ? 'READY' : `RESULT ${diceOutcome}`}</strong><span className="casino-dice-readout-value mono">{diceOutcome === null ? 'ON-CHAIN RANDOMNESS' : 'VERIFIED / MOVE EVENT'}</span></div></div><div className="casino-dice-track-panel"><div className="casino-dice-track-heading"><span className="casino-dice-readout-label mono">THRESHOLD TRACK</span><span className="casino-dice-track-mode mono">{diceAbove ? 'ROLL ABOVE LINE' : 'ROLL UNDER LINE'}</span></div><div className="casino-dice-range-wrap mt-5"><span className="casino-dice-target-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceLine - 5) / 90) * 100))}%` }} aria-hidden="true" /><input aria-label="Dice target line" type="range" min="5" max="95" value={diceLine} disabled={isSubmitting} onChange={(event) => { setDiceLine(Number(event.target.value)); setDiceOutcome(null); setWagerConfirmed(false); }} className="casino-range w-full" />{diceOutcome !== null && <span className="casino-dice-result-marker" style={{ left: `${Math.max(0, Math.min(100, ((diceOutcome - 5) / 90) * 100))}%` }} aria-hidden="true"><span>RESULT {diceOutcome}</span></span>}</div><div className="casino-dice-range-labels mono mt-3 flex justify-between text-[9px] text-[#73878b]"><span>5 / LOW</span><span>50 / MID</span><span>95 / HIGH</span></div></div><button type="button" aria-pressed={diceAbove} onClick={() => { setDiceAbove((current) => !current); setDiceOutcome(null); setWagerConfirmed(false); }} disabled={isSubmitting} className="casino-dice-side-button outline-button mt-6 w-full px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]"><span className="casino-dice-side-button-signal" aria-hidden="true" /><span>Choose {diceAbove ? 'above' : 'under'} the line</span><span className="casino-dice-side-button-state mono" aria-hidden="true">{diceAbove ? 'ABOVE' : 'UNDER'}</span></button></div></div>}
-        {activeGame === 'plinko' && <PlinkoStage outcome={plinkoOutcome} risk={plinkoRisk} isSubmitting={isSubmitting} dropState={plinkoDropState} settlement={lastSettlement?.game === 'plinko' ? lastSettlement : null} assetDecimals={assetDecimals} assetLabel={assetLabel} onRiskChange={(risk) => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} />}
+        {activeGame === 'plinko' && <PlinkoStage outcome={plinkoOutcome} flightTarget={plinkoFlightTarget} risk={plinkoRisk} isSubmitting={isSubmitting} dropState={plinkoDropState} settlement={lastSettlement?.game === 'plinko' ? lastSettlement : null} assetDecimals={assetDecimals} assetLabel={assetLabel} onRiskChange={(risk) => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoFlightTarget(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} />}
       </div>
     );
   };
@@ -3144,7 +3163,14 @@ export default function JasonCasino() {
           <div className="modern-plinko-banner"><span>RISK BOARD</span><strong>{plinkoRiskLabels[plinkoRisk]} LANE</strong><small>DROP / BOUNCE / VERIFY</small></div>
           <div className="modern-plinko-board">
             {Array.from({ length: 28 }, (_, index) => <i key={index} />)}
-            <strong>{plinkoOutcome === null ? 'DROP' : plinkoMultiplierLabel(plinkoRisk, plinkoOutcome)}</strong>
+             {(plinkoDropState === 'dropping' || plinkoOutcome !== null) && (
+               <span
+                 className={`modern-plinko-ball ${plinkoDropState === 'dropping' ? 'is-dropping' : 'is-settled'}`}
+                 style={{ '--plinko-target-x': `${(((plinkoOutcome ?? plinkoFlightTarget ?? 4) + 0.5) / plinkoBins.length) * 100}%` } as CSSProperties}
+                 aria-hidden="true"
+               />
+             )}
+             <strong>{plinkoOutcome === null ? 'DROP' : plinkoMultiplierLabel(plinkoRisk, plinkoOutcome)}</strong>
           </div>
           <div className="modern-plinko-result" aria-live="polite">
             <span>LANDED PRIZE</span>
@@ -3153,11 +3179,11 @@ export default function JasonCasino() {
           </div>
           <div className="modern-plinko-payouts" aria-label="Plinko prize map">
             <div className="modern-plinko-payout-heading"><span>PRIZE MAP</span><b>{plinkoRiskLabels[plinkoRisk]} RISK</b></div>
-            <div className="modern-plinko-payout-grid">{plinkoBins.map((bin) => <span key={bin} className={plinkoOutcome === bin ? 'is-hit' : ''}><b>{plinkoMultiplierLabel(plinkoRisk, bin)}</b><small>BIN {bin + 1}</small></span>)}</div>
+             <div className="modern-plinko-payout-grid">{plinkoBins.map((bin) => <span key={bin} className={plinkoOutcome === bin ? 'is-hit' : ''}><b>{plinkoOutcome === null ? '—' : plinkoMultiplierLabel(plinkoRisk, bin)}</b><small>{plinkoOutcome === null ? 'HIDDEN UNTIL LANDING' : `BIN ${bin + 1}`}</small></span>)}</div>
           </div>
         </div>
         <div className="modern-risk-picker" aria-label="Plinko risk">
-          {(['low', 'medium', 'high'] as PlinkoRisk[]).map((risk) => <button key={risk} type="button" className={plinkoRisk === risk ? 'is-active' : ''} onClick={() => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{risk.toUpperCase()}</button>)}
+           {(['low', 'medium', 'high'] as PlinkoRisk[]).map((risk) => <button key={risk} type="button" className={plinkoRisk === risk ? 'is-active' : ''} onClick={() => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoFlightTarget(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{risk.toUpperCase()}</button>)}
         </div>
         <div className="modern-stage-footer"><span>{plinkoDropState === 'dropping' ? 'BALL IN MOTION' : plinkoOutcome === null ? 'READY TO DROP' : 'RESULT VERIFIED'}</span><b>{plinkoRiskLabels[plinkoRisk]} RISK</b></div>
       </div>
@@ -3398,7 +3424,7 @@ export default function JasonCasino() {
                    />
                    <p className="casino-special-caption">The room is intentionally visual until the published poker contract and verified hand settlement flow are connected. No wallet action is available from this preview.</p>
                  </div>}
-              {activeGame === 'plinko' && <PlinkoStage outcome={plinkoOutcome} risk={plinkoRisk} isSubmitting={isSubmitting} dropState={plinkoDropState} settlement={lastSettlement?.game === 'plinko' ? lastSettlement : null} assetDecimals={assetDecimals} assetLabel={assetLabel} onRiskChange={(risk) => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} />}
+              {activeGame === 'plinko' && <PlinkoStage outcome={plinkoOutcome} flightTarget={plinkoFlightTarget} risk={plinkoRisk} isSubmitting={isSubmitting} dropState={plinkoDropState} settlement={lastSettlement?.game === 'plinko' ? lastSettlement : null} assetDecimals={assetDecimals} assetLabel={assetLabel} onRiskChange={(risk) => { setPlinkoRisk(risk); setPlinkoOutcome(null); setPlinkoFlightTarget(null); setPlinkoDropState('ready'); setLastSettlement(null); setWagerConfirmed(false); }} />}
             </div>
 
               <aside className="casino-wager-aside border-l-0 border-white/10 lg:border-l lg:pl-8">
