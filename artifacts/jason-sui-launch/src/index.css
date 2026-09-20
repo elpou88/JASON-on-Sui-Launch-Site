@@ -6863,6 +6863,200 @@ mysten-dapp-kit-connect-modal {
     width: min(68%, 310px);
   }
 }
+
+/* Blackjack table visual cleanup: keep the live state, remove the dashboard
+   weight around it. The felt is the primary surface; cards and turn state are
+   the only elements that should carry strong contrast. */
+.casino-modern-page .casino-round-table {
+  min-height: 690px;
+  border: 1px solid rgba(176, 226, 203, .42);
+  border-radius: 46px / 38px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(39, 143, 111, .42), transparent 60%),
+    linear-gradient(145deg, #0b322e, #08231f 58%, #07171a);
+  box-shadow:
+    inset 0 0 0 6px rgba(4, 14, 19, .44),
+    inset 0 -90px 120px rgba(3, 9, 14, .48),
+    0 18px 56px rgba(3, 5, 17, .26);
+}
+.casino-modern-page .casino-round-table-art {
+  opacity: .16;
+  filter: saturate(.8) contrast(1.04) brightness(.9);
+  mix-blend-mode: screen;
+}
+.casino-modern-page .casino-round-table::before {
+  inset: 2.4%;
+  border: 1px solid rgba(176, 226, 203, .28);
+  border-radius: 40px;
+  box-shadow:
+    inset 0 0 0 5px rgba(4, 14, 19, .22),
+    inset 0 0 40px rgba(176, 226, 203, .05);
+}
+.casino-modern-page .casino-round-table::after {
+  background:
+    linear-gradient(180deg, rgba(4, 12, 18, .3), rgba(4, 12, 18, .02) 38%, rgba(4, 12, 18, .42)),
+    linear-gradient(90deg, rgba(4, 12, 18, .36), transparent 22%, transparent 78%, rgba(4, 12, 18, .36)),
+    repeating-linear-gradient(112deg, transparent 0 30px, rgba(247, 248, 255, .014) 31px 32px),
+    radial-gradient(ellipse at 50% 82%, rgba(128, 227, 195, .1), transparent 47%);
+}
+.casino-modern-page .casino-round-table-camera-bar {
+  color: rgba(236, 247, 241, .58);
+  border-bottom-color: rgba(236, 247, 241, .1);
+}
+.casino-modern-page .casino-round-table-camera-center {
+  color: rgba(236, 247, 241, .82);
+}
+.casino-modern-page .casino-round-table-camera-center b {
+  color: #86e8d1;
+}
+.casino-modern-page .casino-round-table-camera-signal {
+  color: #b8f879;
+}
+.casino-modern-page .casino-round-table-feed-stamp {
+  opacity: .55;
+}
+.casino-modern-page .casino-round-table-live-core {
+  width: min(31%, 245px);
+  border-color: rgba(134, 232, 209, .28);
+  background: rgba(5, 24, 28, .54);
+  box-shadow: 0 0 26px rgba(128, 227, 195, .06), inset 0 0 20px rgba(128, 227, 195, .035);
+  backdrop-filter: blur(4px);
+}
+.casino-modern-page .casino-round-table-live-core strong {
+  color: #b8f879;
+  font-size: 1.28rem;
+  text-shadow: 0 0 14px rgba(184, 248, 121, .18);
+}
+.casino-modern-page .casino-round-dealer,
+.casino-modern-page .casino-round-seat {
+  border-color: rgba(236, 247, 241, .16);
+  background:
+    linear-gradient(145deg, rgba(8, 27, 34, .78), rgba(4, 14, 20, .62)),
+    rgba(4, 14, 20, .55);
+  box-shadow: 0 12px 26px rgba(3, 5, 17, .28), inset 0 1px 0 rgba(236, 247, 241, .06);
+  backdrop-filter: blur(5px);
+}
+.casino-modern-page .casino-round-dealer {
+  top: 9%;
+  width: min(41%, 330px);
+  min-height: 104px;
+  border-color: rgba(134, 232, 209, .34);
+  box-shadow: 0 12px 26px rgba(3, 5, 17, .25), 0 0 22px rgba(128, 227, 195, .06);
+}
+.casino-modern-page .casino-round-dealer::before {
+  background: linear-gradient(90deg, transparent, rgba(134, 232, 209, .72), rgba(255, 223, 93, .62), transparent);
+  box-shadow: 0 0 10px rgba(128, 227, 195, .18);
+}
+.casino-modern-page .casino-round-dealer-live {
+  border-color: rgba(255, 105, 85, .3);
+  background: rgba(255, 105, 85, .045);
+}
+.casino-modern-page .casino-round-dealer-meta span:last-child {
+  color: rgba(134, 232, 209, .72);
+}
+.casino-modern-page .casino-round-seat {
+  width: min(23%, 245px);
+  min-height: 151px;
+  border-radius: 11px;
+  padding: .62rem;
+}
+.casino-modern-page .casino-round-seat::before {
+  background: linear-gradient(90deg, transparent, rgba(134, 232, 209, .5), transparent);
+  opacity: .42;
+}
+.casino-modern-page .casino-round-seat::after {
+  bottom: .55rem;
+  background: linear-gradient(90deg, transparent, rgba(236, 247, 241, .1), transparent);
+}
+.casino-modern-page .casino-round-seat.is-empty {
+  border-color: rgba(134, 232, 209, .2);
+  background:
+    linear-gradient(145deg, rgba(128, 227, 195, .035), rgba(4, 14, 20, .28)),
+    rgba(4, 14, 20, .24);
+}
+.casino-modern-page .casino-round-seat.is-mine {
+  border-color: rgba(103, 199, 255, .7);
+  background:
+    linear-gradient(145deg, rgba(15, 53, 69, .72), rgba(4, 19, 28, .68)),
+    rgba(4, 14, 20, .35);
+  box-shadow: 0 0 0 1px rgba(103, 199, 255, .1), 0 0 22px rgba(103, 199, 255, .12), inset 0 1px 0 rgba(236, 247, 241, .08);
+}
+.casino-modern-page .casino-round-seat.is-turn.is-mine {
+  border-color: #b8f879;
+  box-shadow: 0 0 0 1px rgba(184, 248, 121, .16), 0 0 26px rgba(184, 248, 121, .14), inset 0 1px 0 rgba(184, 248, 121, .16);
+}
+.casino-modern-page .casino-round-seat.is-turn-complete {
+  border-color: rgba(103, 199, 255, .48);
+  background: linear-gradient(145deg, rgba(15, 53, 69, .56), rgba(4, 19, 28, .66));
+  box-shadow: 0 0 0 1px rgba(103, 199, 255, .07), 0 0 18px rgba(103, 199, 255, .08), inset 0 1px 0 rgba(103, 199, 255, .12);
+}
+.casino-modern-page .casino-round-seat-cards {
+  min-height: 3.55rem;
+  margin: .35rem -.05rem .1rem;
+  border-color: rgba(134, 232, 209, .12);
+  background: rgba(3, 12, 17, .25);
+  padding: .24rem .28rem;
+}
+.casino-modern-page .casino-round-seat-cards .casino-playing-card {
+  height: 2.75rem;
+  width: 1.92rem;
+  min-width: 1.92rem;
+}
+.casino-modern-page .casino-seat-placeholder {
+  height: 3.45rem;
+  width: min(100%, 5.8rem);
+  border-color: rgba(134, 232, 209, .32);
+  background: rgba(128, 227, 195, .035);
+  color: rgba(134, 232, 209, .78);
+  box-shadow: inset 0 0 10px rgba(128, 227, 195, .035);
+}
+.casino-modern-page .casino-seat-placeholder.is-create {
+  border-color: rgba(255, 223, 93, .5);
+  background: rgba(255, 223, 93, .045);
+  color: #ffdf5d;
+}
+.casino-modern-page .casino-round-table-felt-markings {
+  color: rgba(184, 248, 121, .52);
+  opacity: .72;
+}
+.casino-modern-page .casino-round-table-center-mark {
+  border-color: rgba(134, 232, 209, .34);
+  outline-color: rgba(134, 232, 209, .1);
+  background: rgba(4, 14, 20, .06);
+  box-shadow: inset 0 0 18px rgba(128, 227, 195, .045), 0 0 14px rgba(128, 227, 195, .04);
+}
+.casino-modern-page .casino-round-table-center-mark span {
+  color: rgba(184, 248, 121, .72);
+}
+.casino-modern-page .casino-round-table-center-mark small {
+  color: rgba(134, 232, 209, .58);
+}
+.casino-modern-page .casino-round-table-chip-tray {
+  opacity: .62;
+  transform: scale(.82) rotate(-3deg);
+  transform-origin: right bottom;
+}
+.casino-modern-page .casino-round-table-feed-footer {
+  color: rgba(236, 247, 241, .5);
+  border-top-color: rgba(236, 247, 241, .1);
+}
+.casino-modern-page .casino-round-table-feed-proof {
+  color: rgba(134, 232, 209, .72);
+}
+
+@media (max-width: 767px) {
+  .casino-modern-page .casino-round-table {
+    min-height: 760px;
+    border-radius: 34px / 28px;
+  }
+  .casino-modern-page .casino-round-dealer {
+    width: min(58%, 330px);
+  }
+  .casino-modern-page .casino-round-seat {
+    width: min(27%, 245px);
+    min-height: 151px;
+  }
+}
 @media (max-width: 560px) {
   .casino-round-table {
     min-height: 1000px;
@@ -15302,22 +15496,34 @@ mysten-dapp-kit-connect-modal {
 .casino-modern-page .modern-wheel-label {
   top: 50%;
   left: 50%;
-  width: 4.25rem;
-  min-height: 2.35rem;
+  width: 3.9rem;
+  min-height: 2.2rem;
   z-index: 4;
   display: grid;
   align-content: center;
   justify-items: center;
   gap: .18rem;
-  padding: .3rem .2rem;
-  border: 1px solid color-mix(in srgb, var(--wheel-color) 70%, white 10%);
-  background: color-mix(in srgb, var(--wheel-color) 32%, #091322 68%);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, .32);
+  padding: .35rem .28rem .3rem;
+  border: 1px solid color-mix(in srgb, var(--wheel-color) 48%, white 8%);
+  border-radius: .18rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wheel-color) 18%, #07101d 82%), rgba(5, 8, 16, .78));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05), 0 4px 14px rgba(0, 0, 0, .34), 0 0 14px color-mix(in srgb, var(--wheel-color) 18%, transparent);
   transform: translate(-50%, -50%) rotate(calc(var(--wheel-index) * 30deg)) translateY(-6.45rem) rotate(calc(var(--wheel-index) * -30deg));
+}
+.casino-modern-page .modern-wheel-label::before {
+  position: absolute;
+  top: 0;
+  right: .5rem;
+  left: .5rem;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--wheel-color);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--wheel-color) 62%, transparent);
+  content: '';
 }
 .casino-modern-page .modern-wheel-label b {
   color: #fff;
-  font-size: clamp(.72rem, 1.25vw, 1rem);
+  font-size: clamp(.68rem, 1.12vw, .92rem);
   line-height: 1;
   text-shadow: 0 1px 8px rgba(0, 0, 0, .95);
 }
@@ -15329,8 +15535,13 @@ mysten-dapp-kit-connect-modal {
   text-shadow: 0 1px 7px rgba(0, 0, 0, .95);
 }
 .casino-modern-page .modern-wheel-label.is-house {
-  border-color: rgba(255, 255, 255, .2);
-  background: rgba(7, 14, 25, .75);
+  border-color: rgba(255, 255, 255, .12);
+  background: rgba(7, 14, 25, .68);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .035), 0 4px 12px rgba(0, 0, 0, .26);
+}
+.casino-modern-page .modern-wheel-label.is-house::before {
+  background: rgba(255, 255, 255, .22);
+  box-shadow: none;
 }
 .casino-modern-page .modern-wheel-label.is-house b,
 .casino-modern-page .modern-wheel-label.is-house small {
@@ -15339,9 +15550,14 @@ mysten-dapp-kit-connect-modal {
 .casino-modern-page .modern-wheel-label.is-hit {
   z-index: 6;
   border: 2px solid #f6d777;
+  border-radius: .2rem;
   background: color-mix(in srgb, var(--wheel-color) 54%, #10192b 46%);
   box-shadow: 0 0 0 .22rem rgba(246, 215, 119, .2), 0 0 22px color-mix(in srgb, var(--wheel-color) 72%, transparent);
   animation: casino-wheel-hit-pulse 1.1s ease-in-out infinite alternate;
+}
+.casino-modern-page .modern-wheel-label.is-hit::before {
+  background: #f6d777;
+  box-shadow: 0 0 8px rgba(246, 215, 119, .72);
 }
 .casino-modern-page .modern-wheel-label.is-hit::after {
   position: absolute;
@@ -15376,4 +15592,291 @@ mysten-dapp-kit-connect-modal {
     from { transform: translate(-50%, -50%) rotate(calc(var(--wheel-index) * 30deg)) translateY(-4.75rem) rotate(calc(var(--wheel-index) * -30deg)) scale(1); }
     to { transform: translate(-50%, -50%) rotate(calc(var(--wheel-index) * 30deg)) translateY(-4.75rem) rotate(calc(var(--wheel-index) * -30deg)) scale(1.06); }
   }
+}
+
+/* JASON / SUI table depth pass. Keep the physical surface after the modern
+   engine composition layer so the room does not flatten it into a panel. */
+.modern-blackjack-engine {
+  min-height: 35rem;
+  perspective: 1400px;
+  isolation: isolate;
+}
+.modern-blackjack-engine::before {
+  right: 7%;
+  bottom: 5%;
+  left: 7%;
+  height: 23rem;
+  border: 1px solid rgba(176, 226, 203, .42);
+  border-radius: 48% 48% 17% 17%;
+  background:
+    linear-gradient(180deg, rgba(128, 227, 195, .18), transparent 18%),
+    radial-gradient(ellipse at 50% 30%, rgba(45, 168, 126, .64), transparent 56%),
+    linear-gradient(160deg, #12463b, #0b2c25 55%, #061815);
+  box-shadow:
+    inset 0 0 0 10px rgba(4, 14, 19, .45),
+    inset 0 14px 26px rgba(236, 247, 241, .07),
+    inset 0 -70px 90px rgba(2, 10, 12, .45),
+    0 32px 74px rgba(0, 0, 0, .48),
+    0 0 38px rgba(128, 227, 195, .08);
+  transform: rotateX(24deg) translateZ(-28px);
+  transform-origin: center bottom;
+}
+.modern-blackjack-engine .casino-round-table {
+  min-height: 30rem;
+  border: 1px solid rgba(236, 247, 241, .24) !important;
+  border-radius: 44% 44% 16% 16%;
+  background:
+    linear-gradient(180deg, rgba(128, 227, 195, .08), transparent 20%),
+    radial-gradient(ellipse at 50% 38%, rgba(45, 168, 126, .32), transparent 58%),
+    linear-gradient(160deg, rgba(13, 62, 51, .92), rgba(7, 32, 27, .94) 60%, rgba(4, 19, 20, .98)) !important;
+  box-shadow:
+    inset 0 0 0 7px rgba(4, 14, 19, .38),
+    inset 0 14px 24px rgba(236, 247, 241, .045),
+    inset 0 -70px 100px rgba(2, 10, 12, .42),
+    0 26px 55px rgba(0, 0, 0, .28) !important;
+  transform: rotateX(9deg) translateZ(18px);
+  transform-style: preserve-3d;
+}
+.modern-blackjack-engine .casino-round-table::before {
+  inset: 2.1%;
+  border: 1px solid rgba(184, 248, 121, .28);
+  border-radius: 40% 40% 14% 14%;
+  box-shadow:
+    inset 0 0 0 5px rgba(4, 14, 19, .22),
+    inset 0 0 32px rgba(184, 248, 121, .05),
+    0 0 18px rgba(128, 227, 195, .05);
+}
+.modern-blackjack-engine .casino-round-table::after {
+  background:
+    linear-gradient(180deg, rgba(4, 12, 18, .2), transparent 32%, rgba(4, 12, 18, .42)),
+    linear-gradient(90deg, rgba(4, 12, 18, .3), transparent 20%, transparent 80%, rgba(4, 12, 18, .3)),
+    repeating-linear-gradient(112deg, transparent 0 32px, rgba(247, 248, 255, .012) 33px 34px),
+    radial-gradient(ellipse at 50% 82%, rgba(128, 227, 195, .1), transparent 48%);
+}
+.modern-blackjack-engine .casino-round-table-art {
+  opacity: .09;
+  filter: saturate(.65) contrast(1.04) brightness(.92);
+}
+.modern-blackjack-engine .casino-round-table-felt-markings {
+  top: 27%;
+  opacity: .62;
+}
+.modern-blackjack-engine .casino-round-table-center-mark {
+  border-color: rgba(184, 248, 121, .3);
+  outline-color: rgba(184, 248, 121, .1);
+  background: rgba(4, 14, 19, .08);
+  box-shadow: inset 0 0 18px rgba(184, 248, 121, .04);
+}
+.modern-blackjack-engine .casino-round-table-chip-tray {
+  opacity: .5;
+  transform: scale(.72) rotate(-3deg);
+  transform-origin: right bottom;
+}
+.modern-blackjack-engine .casino-round-table-live-core {
+  top: 31%;
+  width: min(29%, 230px);
+  border-color: rgba(184, 248, 121, .24);
+  background: rgba(4, 24, 26, .42);
+  box-shadow: 0 0 22px rgba(128, 227, 195, .06), inset 0 0 18px rgba(184, 248, 121, .03);
+  transform: translateX(-50%) translateZ(34px);
+}
+.modern-blackjack-engine .casino-round-dealer {
+  top: 8%;
+  width: min(42%, 340px);
+  min-height: 106px;
+  border-color: rgba(134, 232, 209, .36) !important;
+  background:
+    linear-gradient(145deg, rgba(8, 30, 35, .78), rgba(4, 16, 21, .65)),
+    rgba(4, 14, 19, .5) !important;
+  box-shadow:
+    0 16px 28px rgba(0, 0, 0, .3),
+    0 0 20px rgba(128, 227, 195, .08),
+    inset 0 1px 0 rgba(236, 247, 241, .08);
+  transform: translateX(-50%) translateZ(40px);
+}
+.modern-blackjack-engine .casino-round-dealer::before {
+  background: linear-gradient(90deg, transparent, #86e8d1, #f6d777, transparent);
+}
+.modern-blackjack-engine .casino-round-seat {
+  min-height: 151px;
+  border-color: rgba(236, 247, 241, .15) !important;
+  background:
+    linear-gradient(145deg, rgba(8, 29, 35, .66), rgba(4, 16, 21, .52)),
+    rgba(4, 14, 19, .4) !important;
+  box-shadow:
+    0 14px 25px rgba(0, 0, 0, .28),
+    inset 0 1px 0 rgba(236, 247, 241, .06);
+  transform: translateZ(28px);
+}
+.modern-blackjack-engine .casino-round-seat:hover {
+  transform: translateY(-3px) translateZ(32px);
+}
+.modern-blackjack-engine .casino-round-seat.is-mine {
+  border-color: rgba(103, 199, 255, .72) !important;
+  box-shadow:
+    0 0 0 1px rgba(103, 199, 255, .12),
+    0 0 24px rgba(103, 199, 255, .14),
+    0 14px 25px rgba(0, 0, 0, .28),
+    inset 0 1px 0 rgba(236, 247, 241, .08);
+}
+.modern-blackjack-engine .casino-round-seat.is-turn.is-mine {
+  border-color: #b8f879 !important;
+  box-shadow:
+    0 0 0 1px rgba(184, 248, 121, .18),
+    0 0 28px rgba(184, 248, 121, .16),
+    0 14px 25px rgba(0, 0, 0, .28),
+    inset 0 1px 0 rgba(184, 248, 121, .14);
+}
+.modern-blackjack-engine .casino-round-seat-cards {
+  min-height: 3.55rem;
+  border-color: rgba(134, 232, 209, .12);
+  background: rgba(3, 12, 17, .22);
+}
+.modern-blackjack-engine .casino-seat-placeholder {
+  height: 3.4rem;
+  width: min(100%, 5.7rem);
+  border-color: rgba(134, 232, 209, .32);
+  background: rgba(128, 227, 195, .035);
+  color: rgba(134, 232, 209, .78);
+}
+.modern-blackjack-engine .casino-seat-placeholder.is-create {
+  border-color: rgba(246, 215, 119, .46);
+  background: rgba(246, 215, 119, .04);
+  color: #f6d777;
+}
+
+@media (max-width: 760px) {
+  .modern-blackjack-engine {
+    min-height: 29rem;
+    padding-inline: .45rem;
+  }
+  .modern-blackjack-engine::before {
+    right: 2%;
+    left: 2%;
+    height: 19rem;
+  }
+  .modern-blackjack-engine .casino-round-table {
+    min-height: 25rem;
+  }
+  .modern-blackjack-engine .casino-round-dealer {
+    width: min(58%, 310px);
+  }
+  .modern-blackjack-engine .casino-round-seat {
+    min-height: 140px;
+  }
+}
+
+/* Compact perimeter seating: the table needs open felt around the action.
+   Empty seats are markers, not six large panels competing with the dealer. */
+.modern-blackjack-engine .casino-round-table-center-mark {
+  opacity: .34;
+  transform: translateY(1.2rem) scale(.78);
+}
+.modern-blackjack-engine .casino-round-table-chip-tray {
+  opacity: .32;
+  transform: scale(.58) rotate(-3deg);
+}
+.modern-blackjack-engine .casino-round-dealer {
+  top: 8%;
+  width: min(34%, 285px);
+  min-height: 84px;
+  padding: .58rem .7rem;
+  border-radius: 10px;
+  transform: translateX(-50%) translateZ(40px) scale(.94);
+}
+.modern-blackjack-engine .casino-round-dealer-heading strong {
+  font-size: .82rem;
+}
+.modern-blackjack-engine .casino-round-dealer-meta {
+  margin-top: .3rem;
+  font-size: .36rem;
+}
+.modern-blackjack-engine .casino-round-dealer .casino-blackjack-playing-cards {
+  min-height: 2.1rem;
+  margin: .2rem 0 0;
+  transform: scale(.76);
+  transform-origin: center top;
+}
+.modern-blackjack-engine .casino-round-seat {
+  width: min(18%, 170px);
+  min-height: 112px;
+  border-radius: 9px;
+  padding: .46rem;
+  background:
+    linear-gradient(145deg, rgba(8, 29, 35, .58), rgba(4, 16, 21, .38)),
+    rgba(4, 14, 19, .24) !important;
+  box-shadow:
+    0 10px 20px rgba(0, 0, 0, .22),
+    inset 0 1px 0 rgba(236, 247, 241, .05);
+}
+.modern-blackjack-engine .casino-round-seat-0 { top: 39%; left: 2.6%; }
+.modern-blackjack-engine .casino-round-seat-1 { top: 67%; left: 15%; }
+.modern-blackjack-engine .casino-round-seat-2 { right: 27%; bottom: 3.6%; }
+.modern-blackjack-engine .casino-round-seat-3 { bottom: 3.6%; left: 27%; }
+.modern-blackjack-engine .casino-round-seat-4 { top: 67%; right: 15%; }
+.modern-blackjack-engine .casino-round-seat-5 { top: 39%; right: 2.6%; }
+.modern-blackjack-engine .casino-round-seat.is-empty {
+  border-color: rgba(134, 232, 209, .18) !important;
+  background: rgba(4, 18, 22, .28) !important;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, .16);
+}
+.modern-blackjack-engine .casino-round-seat.is-empty .casino-round-seat-identity > div:last-child strong {
+  display: none;
+}
+.modern-blackjack-engine .casino-round-seat.is-empty .casino-round-seat-status {
+  padding: .16rem .28rem;
+  font-size: .4rem !important;
+}
+.modern-blackjack-engine .casino-round-seat-top {
+  gap: .3rem;
+}
+.modern-blackjack-engine .casino-round-seat-identity {
+  gap: .25rem;
+}
+.modern-blackjack-engine .casino-round-seat .live-avatar {
+  display: none;
+}
+.modern-blackjack-engine .casino-round-seat-cards {
+  min-height: 2.8rem;
+  margin: .22rem -.05rem .05rem;
+  padding: .18rem .22rem;
+  border-color: rgba(134, 232, 209, .08);
+}
+.modern-blackjack-engine .casino-round-seat-cards .casino-playing-card {
+  height: 2.25rem;
+  width: 1.56rem;
+  min-width: 1.56rem;
+}
+.modern-blackjack-engine .casino-seat-placeholder {
+  height: 2.55rem;
+  width: min(100%, 5rem);
+  gap: .08rem;
+  border-radius: .25rem;
+  font-size: .9rem;
+}
+.modern-blackjack-engine .casino-seat-placeholder-mark {
+  font-size: 1.1rem;
+}
+.modern-blackjack-engine .casino-seat-placeholder small {
+  font-size: .34rem;
+}
+.modern-blackjack-engine .casino-round-table-feed-footer {
+  bottom: .7rem;
+  font-size: .48rem;
+}
+
+@media (max-width: 760px) {
+  .modern-blackjack-engine .casino-round-dealer {
+    width: min(52%, 270px);
+    min-height: 78px;
+  }
+  .modern-blackjack-engine .casino-round-seat {
+    width: min(24%, 150px);
+    min-height: 104px;
+    padding: .38rem;
+  }
+  .modern-blackjack-engine .casino-round-seat-0 { left: 1.5%; }
+  .modern-blackjack-engine .casino-round-seat-1 { left: 10%; }
+  .modern-blackjack-engine .casino-round-seat-4 { right: 10%; }
+  .modern-blackjack-engine .casino-round-seat-5 { right: 1.5%; }
 }
