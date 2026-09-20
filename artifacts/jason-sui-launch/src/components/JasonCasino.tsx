@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -21,6 +21,7 @@ import { Transaction, type TransactionArgument } from '@mysten/sui/transactions'
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
+import { PokerTableOnchain } from '@/components/PokerTableOnchain';
 import {
   expectedStructType,
   loadCasinoConfig,
@@ -38,7 +39,6 @@ type PlinkoRisk = 'low' | 'medium' | 'high';
 type PlinkoDropState = 'ready' | 'dropping' | 'settled';
 type WagerAsset = 'sui' | 'jason';
 type SubmittedRound = { game: string; digest: string };
-const PokerTablePreview = lazy(() => import('@/components/PokerTable'));
 type PlaySettlement = {
   digest: string;
   game: GameId;
@@ -133,7 +133,7 @@ const gameOptions: Array<{ id: GameId; label: string; kicker: string; descriptio
   { id: 'dice', label: 'High / Low', kicker: '03 / dice run', description: 'Set the line, choose your side, and roll against secure Sui randomness.', icon: Dices, risk: 'Your odds', art: 'dice-run-art.png' },
   { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Deal one complete hand with secure randomness and verify the player and dealer totals on-chain.', icon: Spade, risk: 'Skill play', art: 'jason-blackjack-table.png' },
   { id: 'plinko', label: 'Plinko', kicker: '05 / risk board', description: 'Choose a volatility lane, release the ball, and verify the landing bin on-chain.', icon: CircleDot, risk: 'Volatility', art: 'plinko-board-art.png' },
-  { id: 'poker', label: 'Poker', kicker: '06 / no-limit arena', description: 'Read the bluff, verify the hand, and watch the room come alive before the wallet rail is connected.', icon: Spade, risk: 'Preview room', art: 'jason-poker-arena.png' },
+  { id: 'poker', label: 'Poker', kicker: '06 / no-limit arena', description: 'Open or join a shared table, fund your seat, and settle every turn through the published PokerTable contract.', icon: Spade, risk: 'Shared table', art: 'jason-poker-arena.png' },
   { id: 'coinflip', label: 'Coinflip', kicker: '07 / binary signal', description: 'Call heads or tails, then verify the coin result from the upgraded JASON package.', icon: CircleDot, risk: '1.96x max', art: 'dice-run-art.png' },
   { id: 'rps', label: 'RPS', kicker: '08 / three-way duel', description: 'Choose rock, paper, or scissors. The Move event resolves the opponent and payout.', icon: Sparkles, risk: '2.94x win', art: 'jason-style-hero.png' },
   { id: 'limbo', label: 'Limbo', kicker: '09 / target run', description: 'Set a low target for a sharper multiplier and let protocol randomness pick the result.', icon: Zap, risk: 'Variable odds', art: 'roulette-wheel-art.png' },
@@ -3140,11 +3140,23 @@ export default function JasonCasino() {
     if (activeGame === 'poker') {
       return (
         <div className="modern-poker-room">
-          <div className="modern-poker-room-banner"><span className="modern-eyebrow">06 / POKER</span><strong>NO-LIMIT AFTER HOURS</strong><span>PREVIEW ROOM / RAIL LOCKED</span></div>
-          <div className="modern-poker-room-stats"><span><small>TABLE</small><b>JASON HIGH STAKES</b></span><span><small>PLAYERS</small><b>06 SEATS</b></span><span><small>STATUS</small><b>PREVIEW</b></span></div>
-          <Suspense fallback={<div className="modern-stage-loading">POKER ROOM LOADING</div>}>
-            <PokerTablePreview />
-          </Suspense>
+          <div className="modern-poker-room-banner"><span className="modern-eyebrow">06 / POKER</span><strong>NO-LIMIT AFTER HOURS</strong><span>LIVE MOVE TABLE / WALLET RAIL ONLINE</span></div>
+          <div className="modern-poker-room-stats"><span><small>TABLE</small><b>JASON HIGH STAKES</b></span><span><small>PLAYERS</small><b>06 SEATS</b></span><span><small>STATUS</small><b>ON-CHAIN</b></span></div>
+          <PokerTableOnchain
+            packageId={casinoConfig.packageId}
+            network={casinoConfig.network || 'mainnet'}
+            accountAddress={account?.address || null}
+            currentNetwork={currentNetwork}
+            asset={asset}
+            jasonCoinType={casinoConfig.jasonCoinType}
+            stake={stake}
+            onStakeChange={(value) => { setStake(value); setWagerConfirmed(false); }}
+            assetDecimals={assetDecimals}
+            gasBudget={casinoGasBudgetMist}
+            isSubmitting={isSubmitting}
+            onBusyChange={setIsSubmitting}
+            onNotice={setNotice}
+          />
         </div>
       );
     }
@@ -3243,7 +3255,7 @@ export default function JasonCasino() {
       const hiloRank = outcome === null ? '—' : ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'][outcome] || String(outcome);
       const rangeWidth = Number(selectedChoice) || 5;
       const rangeResult = outcome === null ? 50 : Math.max(0, Math.min(100, outcome));
-      const crashResult = outcome === null ? null : (1 + outcome / 10).toFixed(2);
+      const crashResult = outcome === null ? null : (outcome / 10).toFixed(1);
       return (
         <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame}`}>
           <div className="modern-stage-copy">
@@ -3289,7 +3301,7 @@ export default function JasonCasino() {
 
           {activeGame === 'limbo' && <div className="modern-limbo-scene">
             <div className="modern-limbo-meter"><span className="modern-limbo-target" style={{ left: `${Math.min(92, Math.max(8, selectedChoice * 1.8))}%` }}><b>{selectedChoice}X</b><i /></span><span className="modern-limbo-baseline" /><strong>{outcome === null ? 'READY' : `${outcome}%`}</strong></div>
-            <div className="modern-limbo-readout"><small>SET TARGET</small><b>{selectedChoice}X</b><span>{outcome === null ? 'LOWER TARGET / HIGHER PAYOUT' : `SIGNAL ${outcome >= selectedChoice ? 'CLEARED' : 'MISSED'}`}</span></div>
+            <div className="modern-limbo-readout"><small>SET TARGET</small><b>{selectedChoice}X</b><span>{outcome === null ? 'LOWER TARGET / HIGHER PAYOUT' : `SIGNAL ${outcome <= selectedChoice ? 'CLEARED' : 'MISSED'}`}</span></div>
             <div className="modern-limbo-grid">{Array.from({ length: 8 }, (_, index) => <i key={index} />)}</div>
           </div>}
 
@@ -3341,7 +3353,7 @@ export default function JasonCasino() {
 
           {activeGame === 'crash' && <div className="modern-crash-scene">
             <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash multiplier chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className="modern-crash-line" d={outcome === null ? 'M0 190 C90 184 112 162 166 170 S250 108 310 125 S390 52 520 42' : `M0 190 C80 184 130 155 178 164 S250 101 300 118 S${Math.min(430, 330 + outcome)} ${Math.max(30, 100 - outcome / 2)} L${Math.min(430, 330 + outcome)} ${Math.max(30, 100 - outcome / 2)}`} /><circle className="modern-crash-dot" cx={outcome === null ? 470 : Math.min(430, 330 + outcome)} cy={outcome === null ? 48 : Math.max(30, 100 - outcome / 2)} r="6" /></svg><span className="modern-crash-axis">LIVE MULTIPLIER</span></div>
-            <div className="modern-crash-readout"><small>CASHOUT POINT</small><strong>{selectedChoice}X</strong><b>{crashResult ? `CRASHED AT ${crashResult}X` : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b></div>
+            <div className="modern-crash-readout"><small>CASHOUT POINT</small><strong>{selectedChoice}X</strong><b>{crashResult ? `SIGNAL STOPPED AT ${crashResult}X` : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b></div>
             <div className="modern-crash-presets">{choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}</div>
           </div>}
 
@@ -3432,7 +3444,7 @@ export default function JasonCasino() {
               {tokenStake !== null && <p className="modern-exact-wager" data-testid="casino-exact-wager"><small>EXACT INPUT</small><strong>{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong></p>}
               {houseStatus && !activeHousePaused && <label className="modern-confirm"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} /><span>I understand this is a real {assetLabel} wager with a 2.5% fee.</span></label>}
             </>}
-            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Poker preview / wallet rail locked.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
+            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
             {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{gameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong><a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
           </aside>

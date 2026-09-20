@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v5**; the ten-game extension in this working tree is an additive upgrade candidate and is not live until published and verified. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
+This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v7**; the ten-game extension and Blackjack V2 are additive upgrades published in that version. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
 
 ## Contract guarantees
 
@@ -16,7 +16,7 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 - `play_with_revenue` checks the existing vault against the selected wager's worst-case payout plus its 2.5% fee before accepting the stake. The wager itself is not counted as pre-existing reserve liquidity.
 - `JasonHouse` uses the published `0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP` type, six decimals, a default 1 JASON minimum, and a default 10,000 JASON maximum. It starts paused and has separate capability-gated funding, limits, withdrawal, and play entrypoints.
 - The additive play branch currently defines ten additional one-transaction game codes: Coinflip (`5`), RPS (`6`), Limbo (`7`), Mines (`8`), Keno (`9`), Hi/Lo (`10`), Range (`11`), Tower (`12`), Baccarat (`13`), and Crash (`14`). Each has its own Move randomness branch, target validation, worst-case liquidity reserve, and payout calculation; none reuses Jackpot settlement semantics.
-- Blackjack V2 is an additive local-source feature that introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. It is not present in the currently published mainnet v5 ABI yet; the browser must use the published one-shot JASON Blackjack path until a later upgrade adds the V2 entrypoints. When deployed, V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
+- Blackjack V2 is an additive feature introduced in the mainnet v7 package. It introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
 - V2 actions include an expected `action_seq`, so a browser must refresh after a conflict instead of retrying against stale state. Anyone may call the timeout entrypoint after the on-chain turn deadline; lobby cancellation refunds are available to the host or permissionless after the lobby deadline.
 
 ## Build and publish
@@ -76,16 +76,16 @@ VITE_JASON_CASINO_JASON_TABLE_V2_ID=<JASON_BLACKJACK_TABLE_V2_ID>
 VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<ORIGINAL_PACKAGE_ID>
 # Optional comma-separated intermediate published package IDs from upgrades:
 VITE_JASON_CASINO_PACKAGE_LINEAGE=<OLDER_PUBLISHED_PACKAGE_ID>,<ANOTHER_OLDER_PUBLISHED_PACKAGE_ID>
-  VITE_JASON_CASINO_NEW_GAMES_ENABLED=false
+VITE_JASON_CASINO_NEW_GAMES_ENABLED=true
 ```
 
-Keep `VITE_JASON_CASINO_NEW_GAMES_ENABLED=false` until the additive package is published, the live `play_with_revenue` and `play_jason_with_revenue` ABI is verified, a funded testnet rehearsal passes, and the exact upgraded package/House configuration is deployed. The browser deliberately blocks codes `5`–`14` while this flag is false.
+Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the additive package is published, the live `play_with_revenue` and `play_jason_with_revenue` ABI is verified, and the exact upgraded package/House configuration is deployed. The current mainnet v7 configuration enables codes `5`–`14`; keep the flag false on any network where those checks have not been completed.
 
 The browser validates all three objects through the same network client before enabling play. It accepts only the current package, the original package, and explicitly configured intermediate published package IDs. A RevenueConfig from another package, an invalid network, or missing configuration disables casino play.
 
 ## Blackjack V2 ABI and release sequence
 
-The current mainnet v5 package does not expose `create_jason_blackjack_table_v2` or the other V2 entrypoints. Do not point a mainnet wallet at the V2 calls below until a later package upgrade is published and its live ABI is verified. Mainnet JASON Blackjack currently uses `play_jason_with_revenue` with game code `3`.
+The mainnet v7 package exposes `create_jason_blackjack_table_v2` and the other V2 entrypoints. Mainnet JASON Blackjack still supports the one-shot `play_jason_with_revenue` path with game code `3`; use the V2 table flow when the shared table object has been created and validated.
 
 V2 is a separate shared object and does not migrate or rewrite a V1 table. Publish the additive package upgrade only after Move build/tests and a funded testnet rehearsal. Then create or configure the V2 table:
 
@@ -121,6 +121,19 @@ pnpm --filter @workspace/scripts run test:casino
 ```
 
 The live cases require `SUI_CASINO_RUN_LIVE_TESTS=1`, a fresh testnet package/House/underfunded House/RevenueConfig, an AdminCap, a deposit coin, a wrong RevenueConfig fixture, two player SUI coins, and dedicated testnet Ed25519 keys in `SUI_CASINO_TEST_PRIVATE_KEY` and `SUI_CASINO_TEST_SECOND_PRIVATE_KEY`. They cover wrong RevenueConfig, preservation of rejected user stake coins, underfunded play, paused play, unpaused withdrawal, invalid limits, invalid dice targets, SUI-only deposit/play, and two funded rounds from independent users. Each successful round asserts both the `RevenueEvent` and the actual balance change crediting exactly 2.5% to the fixed revenue recipient. Never point these variables at mainnet.
+
+## Confirmed mainnet v7 deployment
+
+The v7 upgrade was executed successfully with Sui CLI `1.79.0`:
+
+- Package ID: `0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09`
+- Upgrade transaction: `5w8djDZEMvpk1yjEAfF4ViLETSAS8ofwmFrPXTqeykNC`
+- Published package digest: `5V5xAbsDMP2dsfoDH3dmzFWcDHNQGkpCE3djbMbvwN9u`
+- Previous package ID: `0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4`
+- Original package ID: `0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4`
+- UpgradeCap: `0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b`
+
+The upgrade used gas coin `0xab117c01a84edb17eb6972c10eae4af0773cbfd02e0782263617078e3d0a1d09` and charged `292409620` MIST.
 
 ## Confirmed mainnet v5 deployment
 
