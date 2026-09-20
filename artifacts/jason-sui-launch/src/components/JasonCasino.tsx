@@ -127,7 +127,7 @@ const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
 const suiPlayPaused = true;
-const gameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
+const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jackpot-jason-art.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'roulette-wheel-art.png' },
   { id: 'dice', label: 'High / Low', kicker: '03 / dice run', description: 'Set the line, choose your side, and roll against secure Sui randomness.', icon: Dices, risk: 'Your odds', art: 'dice-run-art.png' },
@@ -226,6 +226,7 @@ function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk, arca
 }
 
 const newGameIds: GameId[] = ['coinflip', 'rps', 'limbo', 'mines', 'keno', 'hilo', 'range', 'tower', 'baccarat', 'crash'];
+const gameOptions = allGameOptions.filter((game) => casinoConfig.newGamesEnabled || !newGameIds.includes(game.id));
 const arcadeChoiceOptions: Record<string, string[]> = {
   coinflip: ['HEADS', 'TAILS'],
   rps: ['ROCK', 'PAPER', 'SCISSORS'],
@@ -3095,14 +3096,28 @@ export default function JasonCasino() {
       />
     </div>;
 
+  const renderPokerTable = () => (
+    <PokerTableOnchain
+      packageId={casinoConfig.packageId}
+      network={casinoConfig.network || 'mainnet'}
+      accountAddress={account?.address || null}
+      currentNetwork={currentNetwork}
+      asset={asset}
+      jasonCoinType={casinoConfig.jasonCoinType}
+      stake={stake}
+      onStakeChange={(value) => { setStake(value); setWagerConfirmed(false); }}
+      assetDecimals={assetDecimals}
+      gasBudget={casinoGasBudgetMist}
+      isSubmitting={isSubmitting}
+      onBusyChange={setIsSubmitting}
+      onNotice={setNotice}
+    />
+  );
+
   const renderActiveGameStage = () => {
     if (activeGame === 'blackjack') return renderBlackjackTable();
     if (activeGame === 'poker') {
-      return (
-        <Suspense fallback={<div className="jason-stage-loading"><strong>POKER ROOM LOADING</strong><span>Preparing the live preview.</span></div>}>
-          <PokerTablePreview />
-        </Suspense>
-      );
+      return renderPokerTable();
     }
     return (
       <div className={`jason-stage-visual jason-stage-${activeGame}`}>
@@ -3142,21 +3157,7 @@ export default function JasonCasino() {
         <div className="modern-poker-room">
           <div className="modern-poker-room-banner"><span className="modern-eyebrow">06 / POKER</span><strong>NO-LIMIT AFTER HOURS</strong><span>LIVE MOVE TABLE / WALLET RAIL ONLINE</span></div>
           <div className="modern-poker-room-stats"><span><small>TABLE</small><b>JASON HIGH STAKES</b></span><span><small>PLAYERS</small><b>06 SEATS</b></span><span><small>STATUS</small><b>ON-CHAIN</b></span></div>
-          <PokerTableOnchain
-            packageId={casinoConfig.packageId}
-            network={casinoConfig.network || 'mainnet'}
-            accountAddress={account?.address || null}
-            currentNetwork={currentNetwork}
-            asset={asset}
-            jasonCoinType={casinoConfig.jasonCoinType}
-            stake={stake}
-            onStakeChange={(value) => { setStake(value); setWagerConfirmed(false); }}
-            assetDecimals={assetDecimals}
-            gasBudget={casinoGasBudgetMist}
-            isSubmitting={isSubmitting}
-            onBusyChange={setIsSubmitting}
-            onNotice={setNotice}
-          />
+          {renderPokerTable()}
         </div>
       );
     }
@@ -3252,7 +3253,7 @@ export default function JasonCasino() {
       const settlement = lastSettlement?.game === activeGame ? lastSettlement : null;
       const outcome = settlement?.outcome ?? null;
       const resultLabel = (options: string[]) => outcome === null ? '—' : options[outcome] || String(outcome);
-      const hiloRank = outcome === null ? '—' : ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'][outcome] || String(outcome);
+       const hiloRank = outcome === null ? '—' : ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][outcome - 1] || String(outcome);
       const rangeWidth = Number(selectedChoice) || 5;
       const rangeResult = outcome === null ? 50 : Math.max(0, Math.min(100, outcome));
       const crashResult = outcome === null ? null : (outcome / 10).toFixed(1);
@@ -3576,11 +3577,7 @@ export default function JasonCasino() {
               {activeGame === 'blackjack'
                 ? renderBlackjackTable()
                 : activeGame === 'poker'
-                  ? (
-                    <Suspense fallback={<div className="casino-game-stage casino-blackjack-console-note"><strong>POKER TABLE IS WAKING UP</strong><p>The table and characters are loading their enhanced 3D view. The lightweight preview stays available while they load.</p></div>}>
-                      <PokerTablePreview />
-                    </Suspense>
-                  )
+                  ? renderPokerTable()
                   : <CasinoLiveRoomPreview
                     activeGame={activeGame}
                     assetLabel={assetLabel}
