@@ -14692,32 +14692,48 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-modern-page .modern-wheel-prize-rail {
   position: absolute;
-  right: 13%;
-  bottom: 0;
+  right: 8%;
+  bottom: -.15rem;
   z-index: 5;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.3fr repeat(5, minmax(4.4rem, 1fr));
   align-items: center;
   gap: .45rem;
-  padding: .65rem .75rem;
+  width: min(76%, 38rem);
+  padding: .8rem .9rem;
   border: 1px solid rgba(255, 255, 255, .12);
-  background: rgba(7, 8, 13, .82);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .24);
+  background: linear-gradient(135deg, rgba(9, 18, 30, .95), rgba(8, 12, 21, .88));
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .08);
   backdrop-filter: blur(12px);
   color: var(--modern-muted);
-  font: .42rem/1 'Space Mono', monospace;
+  font: .52rem/1 'Space Mono', monospace;
   letter-spacing: .08em;
 }
 .casino-modern-page .modern-wheel-prize-title {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
   color: var(--modern-yellow);
-  font-size: .45rem;
+  font-size: .5rem;
+  line-height: 1.05;
 }
 .casino-modern-page .modern-wheel-prize {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr 1fr;
+  column-gap: .4rem;
   align-items: center;
-  gap: .28rem;
+  min-width: 0;
+  padding: .42rem .45rem;
+  border-left: 2px solid var(--prize-color);
+  background: rgba(255, 255, 255, .035);
   color: var(--prize-color);
+  font-size: .5rem;
+  font-weight: 700;
+  line-height: 1;
 }
 .casino-modern-page .modern-wheel-prize i {
+  grid-row: 1 / span 2;
   width: .38rem;
   height: .38rem;
   border-radius: 50%;
@@ -14725,8 +14741,11 @@ mysten-dapp-kit-connect-modal {
   box-shadow: 0 0 8px var(--prize-color);
 }
 .casino-modern-page .modern-wheel-prize b {
+  grid-column: 2;
   color: var(--modern-copy);
-  font-weight: 400;
+  font-size: .86rem;
+  font-weight: 800;
+  letter-spacing: -.04em;
 }
 .casino-modern-page .modern-wheel-prize-house {
   color: rgba(255, 255, 255, .4);
@@ -14837,6 +14856,170 @@ mysten-dapp-kit-connect-modal {
   }
   .casino-modern-page .modern-blackjack-rule-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Roulette finish: a quieter center and a more deliberate, high-end wheel
+   treatment. The center is a brand lockup, not a second oversized headline. */
+.casino-modern-page .modern-stage-wheel {
+  background:
+    radial-gradient(circle at 76% 40%, rgba(117, 195, 255, .13), transparent 20rem),
+    radial-gradient(circle at 54% 80%, rgba(210, 168, 93, .08), transparent 18rem),
+    linear-gradient(145deg, #0c1727, #0b111c 58%, #080c13);
+}
+
+.casino-modern-page .modern-wheel-wrap {
+  filter: drop-shadow(0 30px 46px rgba(0, 0, 0, .58));
+}
+
+.casino-modern-page .modern-wheel {
+  border: .78rem solid #142235;
+  background:
+    conic-gradient(
+      from -15deg,
+      #5da9dd 0 8.33%,
+      #14263b 8.33% 16.66%,
+      #55c9bd 16.66% 25%,
+      #14263b 25% 33.33%,
+      #8b7ce8 33.33% 41.66%,
+      #14263b 41.66% 50%,
+      #e05b69 50% 58.33%,
+      #14263b 58.33% 66.66%,
+      #5da9dd 66.66% 75%,
+      #14263b 75% 83.33%,
+      #d7b766 83.33% 91.66%,
+      #14263b 91.66% 100%
+    );
+  box-shadow:
+    0 0 0 .22rem rgba(215, 183, 102, .72),
+    0 0 0 .48rem rgba(215, 183, 102, .13),
+    0 0 0 .72rem rgba(117, 195, 255, .1),
+    0 0 54px rgba(75, 163, 219, .2),
+    inset 0 0 0 1px rgba(255, 255, 255, .2);
+}
+
+.casino-modern-page .modern-wheel::before {
+  inset: 1.2rem;
+  border-color: rgba(255, 255, 255, .28);
+  box-shadow:
+    inset 0 0 32px rgba(0, 0, 0, .5),
+    0 0 0 .32rem rgba(8, 16, 29, .34);
+}
+
+.casino-modern-page .modern-wheel::after {
+  inset: .38rem;
+  border-color: rgba(255, 255, 255, .46);
+  box-shadow: inset 0 0 22px rgba(4, 10, 20, .52);
+}
+
+.casino-modern-page .modern-wheel-core {
+  inset: 34%;
+  border: 1px solid rgba(215, 183, 102, .68);
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .08), transparent 38%),
+    radial-gradient(circle, #162337 0%, #0c1523 68%, #080d16 100%);
+  box-shadow:
+    0 0 0 .28rem rgba(215, 183, 102, .08),
+    0 0 0 .55rem rgba(117, 195, 255, .06),
+    0 10px 22px rgba(0, 0, 0, .38),
+    inset 0 0 20px rgba(0, 0, 0, .34);
+}
+
+.casino-modern-page .modern-wheel-core::before {
+  position: absolute;
+  inset: 11%;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 50%;
+  content: '';
+}
+
+.casino-modern-page .modern-wheel-brand {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: .32rem;
+  place-items: center;
+  text-align: center;
+}
+
+.casino-modern-page .modern-wheel-brand strong {
+  color: #f3e7c6;
+  font: 700 clamp(1rem, 2vw, 1.45rem)/.9 'Bebas Neue', sans-serif;
+  letter-spacing: .18em;
+  text-indent: .18em;
+}
+
+.casino-modern-page .modern-wheel-brand span {
+  color: #77c4ec;
+  font: 700 .32rem/1 'Space Mono', monospace;
+  letter-spacing: .13em;
+}
+
+.casino-modern-page .modern-wheel-brand small {
+  color: rgba(255, 255, 255, .52);
+  font: .3rem/1 'Space Mono', monospace;
+  letter-spacing: .22em;
+}
+
+.casino-modern-page .modern-wheel-label {
+  top: 5%;
+  display: grid;
+  gap: .16rem;
+  min-width: 3.2rem;
+  padding: .35rem .2rem .3rem;
+  border: 1px solid color-mix(in srgb, var(--wheel-color) 55%, transparent);
+  background: color-mix(in srgb, var(--wheel-color) 12%, #07101d 88%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .22);
+  color: var(--wheel-color);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .9);
+}
+
+.casino-modern-page .modern-wheel-label b {
+  font-size: .66rem;
+}
+
+.casino-modern-page .modern-wheel-label small {
+  color: rgba(255, 255, 255, .72);
+  font-size: .28rem;
+}
+
+.casino-modern-page .modern-wheel-label.is-house {
+  border-color: rgba(255, 255, 255, .08);
+  background: rgba(7, 13, 23, .42);
+  color: rgba(255, 255, 255, .26);
+}
+
+.casino-modern-page .modern-wheel-label.is-hit {
+  border-color: #f0d58b;
+  box-shadow: 0 0 0 1px rgba(240, 213, 139, .22), 0 0 16px rgba(240, 213, 139, .42);
+}
+
+.casino-modern-page .modern-wheel-pointer {
+  top: -.95rem;
+  border-top-color: #f0d58b;
+  filter: drop-shadow(0 0 7px rgba(240, 213, 139, .75));
+}
+
+@media (max-width: 760px) {
+  .casino-modern-page .modern-wheel {
+    border-width: .6rem;
+  }
+
+  .casino-modern-page .modern-wheel-core {
+    inset: 32%;
+  }
+
+  .casino-modern-page .modern-wheel-brand strong {
+    font-size: .9rem;
+  }
+
+  .casino-modern-page .modern-wheel-brand span {
+    font-size: .26rem;
+  }
+
+  .casino-modern-page .modern-wheel-label {
+    min-width: 2.75rem;
+    padding: .28rem .14rem .24rem;
   }
 }
 
@@ -15474,6 +15657,93 @@ mysten-dapp-kit-connect-modal {
   }
   .casino-modern-page .modern-plinko-payout-grid span { min-height: 3rem; }
   .casino-modern-page .modern-plinko-payout-grid b { font-size: .58rem; }
+}
+
+/* Keep the payout map legible at the real room width. */
+.casino-modern-page .modern-wheel-prize-rail {
+  grid-template-columns: minmax(6.7rem, 1.15fr) repeat(5, minmax(4.65rem, 1fr));
+  width: min(39rem, 64vw);
+  gap: .55rem;
+  padding: .75rem .85rem;
+}
+.casino-modern-page .modern-wheel-prize-title {
+  min-width: 0;
+  padding-right: .55rem;
+}
+.casino-modern-page .modern-wheel-prize-title small {
+  font-size: .5rem;
+}
+.casino-modern-page .modern-wheel-prize-title b {
+  font-size: .66rem;
+}
+.casino-modern-page .modern-wheel-prize {
+  min-height: 2.7rem;
+  padding: .46rem .48rem;
+  font-size: .54rem;
+}
+.casino-modern-page .modern-wheel-prize i {
+  width: .52rem;
+  height: .52rem;
+}
+.casino-modern-page .modern-wheel-prize b {
+  font-size: .94rem;
+}
+
+@media (max-width: 1100px) {
+  .casino-modern-page .modern-wheel-prize-rail {
+    width: min(39rem, 72vw);
+  }
+}
+
+@media (max-width: 760px) {
+  .casino-modern-page .modern-wheel-prize-rail {
+    width: auto;
+    gap: .4rem;
+    padding: .65rem .7rem;
+  }
+
+  .casino-modern-page .modern-wheel-prize {
+    min-height: 2.5rem;
+    padding: .38rem .4rem;
+    font-size: .48rem;
+  }
+
+  .casino-modern-page .modern-wheel-prize b {
+    font-size: .8rem;
+  }
+}
+
+/* Plinko reads better as a straight, centered instrument instead of a
+   perspective card pushed into the right edge of the room. */
+.casino-modern-page .modern-plinko-board {
+  top: 2%;
+  right: auto;
+  left: 50%;
+  width: min(29rem, 50vw);
+  transform: translateX(-50%);
+}
+
+.casino-modern-page .modern-plinko-payouts {
+  right: auto;
+  left: 50%;
+  width: min(29rem, 50vw);
+  transform: translateX(-50%);
+}
+
+@media (max-width: 760px) {
+  .casino-modern-page .modern-plinko-board {
+    right: auto;
+    left: 52%;
+    width: min(20rem, 62vw);
+    transform: translateX(-50%);
+  }
+
+  .casino-modern-page .modern-plinko-payouts {
+    right: auto;
+    left: 52%;
+    width: min(20rem, calc(100vw - 2.4rem));
+    transform: translateX(-50%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .casino-modern-page .modern-reel:hover,

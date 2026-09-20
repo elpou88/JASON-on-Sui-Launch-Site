@@ -3108,8 +3108,14 @@ export default function JasonCasino() {
             <div className="modern-wheel-wrap">
               <span className="modern-wheel-pointer" aria-hidden="true" />
               <div className={`modern-wheel ${wheelSpinning ? 'is-spinning' : ''}`} style={{ transform: `rotate(${wheelRotation}deg)` }} aria-label={wheelSpinning ? 'Roulette wheel spinning' : 'Roulette wheel ready'}>
-                <div className="modern-wheel-core"><strong>J</strong><small>ON SUI</small></div>
-                 {wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} className={`modern-wheel-label ${segment.label === 'HOUSE' ? 'is-house' : ''} ${lastSettlement?.game === 'wheel' && lastSettlement.outcome === index ? 'is-hit' : ''}`} style={{ '--wheel-index': index, '--wheel-color': segment.color } as CSSProperties} aria-label={`Slot ${index}: ${segment.label}, ${segment.multiplier}`}><b>{segment.multiplier}</b><small>{segment.label}</small></span>)}
+                <div className="modern-wheel-core">
+                  <div className="modern-wheel-brand">
+                    <strong>JASON</strong>
+                    <span>LIVE ROULETTE</span>
+                    <small>ON SUI</small>
+                  </div>
+                </div>
+                {wheelSegments.map((segment, index) => <span key={`${segment.label}-${index}`} className={`modern-wheel-label ${segment.label === 'HOUSE' ? 'is-house' : ''} ${lastSettlement?.game === 'wheel' && lastSettlement.outcome === index ? 'is-hit' : ''}`} style={{ '--wheel-index': index, '--wheel-color': segment.color } as CSSProperties} aria-label={`Slot ${index}: ${segment.label}, ${segment.multiplier}`}><b>{segment.multiplier}</b><small>{segment.label}</small></span>)}
               </div>
               <div className={`modern-wheel-result ${lastSettlement?.game === 'wheel' ? 'is-verified' : ''}`} aria-live="polite">
                 <span>RESULT</span>
