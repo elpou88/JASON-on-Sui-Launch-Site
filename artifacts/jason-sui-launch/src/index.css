@@ -14631,6 +14631,114 @@ mysten-dapp-kit-connect-modal {
   color: var(--modern-yellow);
 }
 
+.casino-modern-page .modern-stage-arcade {
+  grid-template-columns: .72fr 1.28fr;
+  min-height: 27rem;
+}
+.casino-modern-page .modern-arcade-scene {
+  position: relative;
+  display: grid;
+  min-height: 20rem;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(103, 199, 255, .2);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(128, 227, 195, .14), transparent 30%),
+    linear-gradient(145deg, rgba(255, 255, 255, .04), transparent 44%),
+    #080d16;
+}
+.casino-modern-page .modern-arcade-scene::before {
+  position: absolute;
+  inset: 10%;
+  border: 1px solid rgba(246, 215, 119, .28);
+  border-radius: 50%;
+  box-shadow: 0 0 60px rgba(103, 199, 255, .12), inset 0 0 40px rgba(243, 74, 167, .08);
+  content: '';
+}
+.casino-modern-page .modern-jason-arcade {
+  position: absolute;
+  right: -4%;
+  bottom: -13%;
+  z-index: 1;
+  width: min(19rem, 52%);
+  max-height: 118%;
+  object-fit: contain;
+  object-position: bottom;
+  opacity: .52;
+  filter: drop-shadow(0 20px 26px rgba(0, 0, 0, .55));
+}
+.casino-modern-page .modern-arcade-console {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: .55rem;
+  width: min(21rem, 74%);
+  padding: 1.3rem 1.5rem;
+  border: 1px solid rgba(246, 215, 119, .45);
+  background: rgba(6, 10, 18, .86);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .08);
+  text-align: center;
+  font-family: 'Space Mono', monospace;
+}
+.casino-modern-page .modern-arcade-console span,
+.casino-modern-page .modern-arcade-console small,
+.casino-modern-page .modern-arcade-signal small,
+.casino-modern-page .modern-arcade-signal span {
+  color: var(--modern-muted);
+  font-size: .45rem;
+  letter-spacing: .12em;
+}
+.casino-modern-page .modern-arcade-console strong {
+  color: var(--modern-yellow);
+  font-size: clamp(2.8rem, 6vw, 5rem);
+  line-height: .9;
+}
+.casino-modern-page .modern-arcade-console small {
+  color: var(--modern-mint);
+}
+.casino-modern-page .modern-arcade-signal {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  display: grid;
+  gap: .3rem;
+  min-width: 7rem;
+  padding: .7rem;
+  border-left: 2px solid var(--modern-pink);
+  background: rgba(7, 8, 13, .84);
+  font-family: 'Space Mono', monospace;
+}
+.casino-modern-page .modern-arcade-signal b {
+  color: var(--modern-copy);
+  font-size: .9rem;
+}
+.casino-modern-page .modern-arcade-picker {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  padding: .8rem 0 2rem;
+}
+.casino-modern-page .modern-arcade-picker button {
+  min-width: 5.2rem;
+  padding: .75rem .9rem;
+  border: 1px solid rgba(255, 255, 255, .15);
+  background: rgba(255, 255, 255, .035);
+  color: var(--modern-muted);
+  font: 700 .55rem/1 'Space Mono', monospace;
+  letter-spacing: .08em;
+  transition: border-color .2s ease, color .2s ease, background .2s ease, transform .2s ease;
+}
+.casino-modern-page .modern-arcade-picker button:hover,
+.casino-modern-page .modern-arcade-picker button.is-active {
+  border-color: var(--modern-pink);
+  background: rgba(243, 74, 167, .14);
+  color: var(--modern-copy);
+  transform: translateY(-2px);
+}
+
 /* Roulette: the wheel only carries the slot labels; the payout rail is the
    single place where the player reads the prize map. */
 .casino-modern-page .modern-wheel-wrap {

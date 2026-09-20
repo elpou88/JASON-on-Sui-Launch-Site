@@ -16,6 +16,16 @@ const GAME_WHEEL: u8 = 1;
 const GAME_DICE: u8 = 2;
 const GAME_BLACKJACK: u8 = 3;
 const GAME_PLINKO: u8 = 4;
+const GAME_COINFLIP: u8 = 5;
+const GAME_RPS: u8 = 6;
+const GAME_LIMBO: u8 = 7;
+const GAME_MINES: u8 = 8;
+const GAME_KENO: u8 = 9;
+const GAME_HILO: u8 = 10;
+const GAME_RANGE: u8 = 11;
+const GAME_TOWER: u8 = 12;
+const GAME_BACCARAT: u8 = 13;
+const GAME_CRASH: u8 = 14;
 const BLACKJACK_ACTIVE: u8 = 0;
 const BLACKJACK_SETTLED: u8 = 1;
 const BLACKJACK_FORFEITED: u8 = 2;
@@ -632,11 +642,23 @@ entry fun play_jason_with_revenue(
     );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    assert!(game <= GAME_PLINKO, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_CRASH, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     } else if (game == GAME_PLINKO) {
         assert!(target <= 2, E_INVALID_TARGET);
+    } else if (game == GAME_COINFLIP || game == GAME_HILO || game == GAME_BACCARAT) {
+        assert!(target <= 1, E_INVALID_TARGET);
+    } else if (game == GAME_RPS) {
+        assert!(target <= 2, E_INVALID_TARGET);
+    } else if (game == GAME_LIMBO || game == GAME_RANGE) {
+        assert!(target >= 2 && target <= 50, E_INVALID_TARGET);
+    } else if (game == GAME_MINES || game == GAME_TOWER) {
+        assert!(target <= 2, E_INVALID_TARGET);
+    } else if (game == GAME_KENO) {
+        assert!(target <= 9, E_INVALID_TARGET);
+    } else if (game == GAME_CRASH) {
+        assert!(target >= 2 && target <= 20, E_INVALID_TARGET);
     };
 
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
@@ -1082,11 +1104,23 @@ entry fun play_with_revenue(
     );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    assert!(game <= GAME_PLINKO, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_CRASH, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     } else if (game == GAME_PLINKO) {
         assert!(target <= 2, E_INVALID_TARGET);
+    } else if (game == GAME_COINFLIP || game == GAME_HILO || game == GAME_BACCARAT) {
+        assert!(target <= 1, E_INVALID_TARGET);
+    } else if (game == GAME_RPS) {
+        assert!(target <= 2, E_INVALID_TARGET);
+    } else if (game == GAME_LIMBO || game == GAME_RANGE) {
+        assert!(target >= 2 && target <= 50, E_INVALID_TARGET);
+    } else if (game == GAME_MINES || game == GAME_TOWER) {
+        assert!(target <= 2, E_INVALID_TARGET);
+    } else if (game == GAME_KENO) {
+        assert!(target <= 9, E_INVALID_TARGET);
+    } else if (game == GAME_CRASH) {
+        assert!(target >= 2 && target <= 20, E_INVALID_TARGET);
     };
 
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
@@ -2546,6 +2580,14 @@ fun worst_case_payout_bps(
         250
     } else if (game == GAME_PLINKO) {
         plinko_max_payout_bps(target)
+    } else if (game == GAME_COINFLIP || game == GAME_HILO) {
+        196
+    } else if (game == GAME_RPS || game == GAME_KENO || game == GAME_TOWER || game == GAME_BACCARAT || game == GAME_CRASH) {
+        500
+    } else if (game == GAME_MINES) {
+        mines_max_payout_bps(target)
+    } else if (game == GAME_LIMBO || game == GAME_RANGE) {
+        500
     } else {
         let chance = if (above) { 100 - target } else { target };
         9_800 / (chance as u64)
@@ -2580,8 +2622,28 @@ fun resolve_round(
         (roll as u64, won, payout)
     } else if (game == GAME_BLACKJACK) {
         resolve_blackjack(generator)
-    } else {
+    } else if (game == GAME_PLINKO) {
         resolve_plinko(generator, target)
+    } else if (game == GAME_COINFLIP) {
+        resolve_coinflip(generator, target)
+    } else if (game == GAME_RPS) {
+        resolve_rps(generator, target)
+    } else if (game == GAME_LIMBO) {
+        resolve_limbo(generator, target)
+    } else if (game == GAME_MINES) {
+        resolve_mines(generator, target)
+    } else if (game == GAME_KENO) {
+        resolve_keno(generator, target)
+    } else if (game == GAME_HILO) {
+        resolve_hilo(generator, target)
+    } else if (game == GAME_RANGE) {
+        resolve_range(generator, target)
+    } else if (game == GAME_TOWER) {
+        resolve_tower(generator, target)
+    } else if (game == GAME_BACCARAT) {
+        resolve_baccarat(generator, target)
+    } else {
+        resolve_crash(generator, target)
     }
 }
 
@@ -2642,6 +2704,80 @@ fun resolve_plinko(generator: &mut RandomGenerator, risk: u8): (u64, bool, u64) 
     };
     let payout = plinko_payout(risk, bin);
     ((risk as u64) * 10 + (bin as u64), payout > 0, payout)
+}
+
+fun resolve_coinflip(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 0, 1);
+    let won = outcome == choice;
+    (outcome as u64, won, if (won) { 196 } else { 0 })
+}
+
+fun resolve_rps(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 0, 2);
+    let won = outcome == choice || outcome == (choice + 2) % 3;
+    let payout = if (outcome == choice) { 100 } else if (won) { 294 } else { 0 };
+    (outcome as u64, won, payout)
+}
+
+fun resolve_limbo(generator: &mut RandomGenerator, target: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 1, 100);
+    let won = outcome <= target;
+    let payout = if (won) { 9_800 / (target as u64) } else { 0 };
+    (outcome as u64, won, payout)
+}
+
+fun mines_max_payout_bps(risk: u8): u64 {
+    if (risk == 0) { 150 } else if (risk == 1) { 300 } else { 500 }
+}
+
+fun resolve_mines(generator: &mut RandomGenerator, risk: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 0, 99);
+    let safe = if (risk == 0) { outcome >= 25 } else if (risk == 1) { outcome >= 50 } else { outcome >= 75 };
+    let payout = if (safe) { mines_max_payout_bps(risk) } else { 0 };
+    (outcome as u64, safe, payout)
+}
+
+fun resolve_keno(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 0, 9);
+    let won = outcome == choice;
+    (outcome as u64, won, if (won) { 500 } else { 0 })
+}
+
+fun resolve_hilo(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 1, 13);
+    let won = if (choice == 0) { outcome <= 6 } else { outcome >= 8 };
+    (outcome as u64, won, if (won) { 196 } else { 0 })
+}
+
+fun resolve_range(generator: &mut RandomGenerator, width: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 0, 100);
+    let lower = 50 - (width / 2);
+    let upper = 50 + (width / 2);
+    let won = outcome >= lower && outcome <= upper;
+    let payout = if (won) { 9_800 / (width as u64) } else { 0 };
+    (outcome as u64, won, payout)
+}
+
+fun resolve_tower(generator: &mut RandomGenerator, floor: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 0, 2);
+    let won = outcome == floor;
+    let payout = if (won) { 300 + (floor as u64) * 100 } else { 0 };
+    (outcome as u64, won, payout)
+}
+
+fun resolve_baccarat(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
+    let player = random::generate_u8_in_range(generator, 0, 9);
+    let banker = random::generate_u8_in_range(generator, 0, 9);
+    let outcome = if (player > banker) { 0 } else if (banker > player) { 1 } else { 2 };
+    let won = outcome == choice || outcome == 2;
+    let payout = if (outcome == 2) { 100 } else if (won) { if (choice == 1) { 195 } else { 200 } } else { 0 };
+    (outcome as u64, won, payout)
+}
+
+fun resolve_crash(generator: &mut RandomGenerator, cashout: u8): (u64, bool, u64) {
+    let outcome = random::generate_u8_in_range(generator, 1, 100);
+    let won = outcome >= cashout;
+    (outcome as u64, won, if (won) { (cashout as u64) * 100 } else { 0 })
 }
 
 fun plinko_max_payout_bps(risk: u8): u64 {

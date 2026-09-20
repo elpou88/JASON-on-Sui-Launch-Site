@@ -31,7 +31,9 @@ import {
   worstCasePayoutPercent,
 } from '@/lib/casino-config';
 
-type GameId = 'jackpot' | 'wheel' | 'dice' | 'blackjack' | 'plinko' | 'poker';
+type GameId =
+  | 'jackpot' | 'wheel' | 'dice' | 'blackjack' | 'plinko' | 'poker'
+  | 'coinflip' | 'rps' | 'limbo' | 'mines' | 'keno' | 'hilo' | 'range' | 'tower' | 'baccarat' | 'crash';
 type PlinkoRisk = 'low' | 'medium' | 'high';
 type PlinkoDropState = 'ready' | 'dropping' | 'settled';
 type WagerAsset = 'sui' | 'jason';
@@ -132,6 +134,16 @@ const gameOptions: Array<{ id: GameId; label: string; kicker: string; descriptio
   { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Deal one complete hand with secure randomness and verify the player and dealer totals on-chain.', icon: Spade, risk: 'Skill play', art: 'jason-blackjack-table.png' },
   { id: 'plinko', label: 'Plinko', kicker: '05 / risk board', description: 'Choose a volatility lane, release the ball, and verify the landing bin on-chain.', icon: CircleDot, risk: 'Volatility', art: 'plinko-board-art.png' },
   { id: 'poker', label: 'Poker', kicker: '06 / no-limit arena', description: 'Read the bluff, verify the hand, and watch the room come alive before the wallet rail is connected.', icon: Spade, risk: 'Preview room', art: 'jason-poker-arena.png' },
+  { id: 'coinflip', label: 'Coinflip', kicker: '07 / binary signal', description: 'Call heads or tails, then verify the coin result from the upgraded JASON package.', icon: CircleDot, risk: '1.96x max', art: 'dice-run-art.png' },
+  { id: 'rps', label: 'RPS', kicker: '08 / three-way duel', description: 'Choose rock, paper, or scissors. The Move event resolves the opponent and payout.', icon: Sparkles, risk: '2.94x win', art: 'jason-style-hero.png' },
+  { id: 'limbo', label: 'Limbo', kicker: '09 / target run', description: 'Set a low target for a sharper multiplier and let protocol randomness pick the result.', icon: Zap, risk: 'Variable odds', art: 'roulette-wheel-art.png' },
+  { id: 'mines', label: 'Mines', kicker: '10 / safe tiles', description: 'Choose the volatility board and let the chain decide whether your tile is safe.', icon: ShieldAlert, risk: 'Risk ladder', art: 'plinko-board-art.png' },
+  { id: 'keno', label: 'Keno', kicker: '11 / number draw', description: 'Pick one number from ten lanes and wait for the confirmed draw.', icon: Dices, risk: '10% hit rate', art: 'dice-run-art.png' },
+  { id: 'hilo', label: 'Hi / Lo', kicker: '12 / card call', description: 'Call low or high against a protocol-random card from the live House.', icon: Spade, risk: '1.96x max', art: 'jason-blackjack-table.png' },
+  { id: 'range', label: 'Range', kicker: '13 / target band', description: 'Choose the width of your winning band around the center and verify the roll.', icon: RefreshCw, risk: 'Your odds', art: 'roulette-wheel-art.png' },
+  { id: 'tower', label: 'Tower', kicker: '14 / floor pick', description: 'Choose a floor and see whether the on-chain signal reaches your level.', icon: Gamepad2, risk: 'Up to 4x', art: 'jason-style-hero.png' },
+  { id: 'baccarat', label: 'Baccarat', kicker: '15 / player vs banker', description: 'Call Player or Banker and settle the hand from two protocol-random draws.', icon: Spade, risk: 'Classic odds', art: 'jason-blackjack-table.png' },
+  { id: 'crash', label: 'Crash', kicker: '16 / cashout point', description: 'Set your cashout point and verify whether the chain reaches it before the crash.', icon: Zap, risk: 'Up to 20x', art: 'roulette-wheel-art.png' },
 ];
 const wheelSegments = [
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
@@ -167,7 +179,12 @@ function sameSuiAddress(left: string | undefined, right: string | undefined) {
 
 function gameCode(game: GameId) {
   if (game === 'poker') throw new Error('Poker preview is not connected to a settlement contract.');
-  return game === 'jackpot' ? 0 : game === 'wheel' ? 1 : game === 'dice' ? 2 : game === 'blackjack' ? 3 : 4;
+  const codes: Record<Exclude<GameId, 'poker'>, number> = {
+    jackpot: 0, wheel: 1, dice: 2, blackjack: 3, plinko: 4,
+    coinflip: 5, rps: 6, limbo: 7, mines: 8, keno: 9,
+    hilo: 10, range: 11, tower: 12, baccarat: 13, crash: 14,
+  };
+  return codes[game];
 }
 
 const plinkoRiskTargets: Record<PlinkoRisk, number> = { low: 0, medium: 1, high: 2 };
@@ -188,9 +205,42 @@ function plinkoMultiplierLabel(risk: PlinkoRisk, bin: number) {
   return `${(plinkoPayoutBps(risk, bin) / 100).toFixed(2)}x`;
 }
 
-function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk) {
+function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk, arcadeChoice = 0) {
   if (game === 'poker') throw new Error('Poker preview is not connected to a settlement contract.');
-  return game === 'dice' ? diceLine : game === 'plinko' ? plinkoRiskTargets[plinkoRisk] : 0;
+  if (game === 'dice') return diceLine;
+  if (game === 'plinko') return plinkoRiskTargets[plinkoRisk];
+  if (game === 'limbo' || game === 'range' || game === 'crash') return arcadeChoice;
+  return arcadeChoice;
+}
+
+const newGameIds: GameId[] = ['coinflip', 'rps', 'limbo', 'mines', 'keno', 'hilo', 'range', 'tower', 'baccarat', 'crash'];
+const arcadeChoiceOptions: Record<string, string[]> = {
+  coinflip: ['HEADS', 'TAILS'],
+  rps: ['ROCK', 'PAPER', 'SCISSORS'],
+  limbo: ['2X', '5X', '10X', '20X', '50X'],
+  mines: ['LOW RISK', 'MEDIUM RISK', 'HIGH RISK'],
+  keno: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  hilo: ['LOW', 'HIGH'],
+  range: ['5%', '10%', '20%', '30%', '40%', '50%'],
+  tower: ['FLOOR 1', 'FLOOR 2', 'FLOOR 3'],
+  baccarat: ['PLAYER', 'BANKER'],
+  crash: ['2X', '5X', '10X', '15X', '20X'],
+};
+
+function arcadeChoiceValue(game: GameId, choice: number) {
+  if (game === 'limbo') return [2, 5, 10, 20, 50][choice] ?? 2;
+  if (game === 'range') return [5, 10, 20, 30, 40, 50][choice] ?? 5;
+  if (game === 'crash') return [2, 5, 10, 15, 20][choice] ?? 2;
+  return choice;
+}
+
+function arcadeOutcomeRange(game: GameId) {
+  if (game === 'coinflip' || game === 'rps' || game === 'tower') return game === 'rps' || game === 'tower' ? 2 : 1;
+  if (game === 'limbo' || game === 'hilo') return game === 'limbo' ? 100 : 13;
+  if (game === 'mines' || game === 'keno') return game === 'mines' ? 99 : 9;
+  if (game === 'range' || game === 'crash') return 100;
+  if (game === 'baccarat') return 2;
+  return 0;
 }
 
 function formatBlackjackEncoding(outcome: number) {
@@ -297,7 +347,7 @@ function BlackjackPlayingCard({
         </div>
       </header>
       <div id="tables" className="jason-casino-shell">
-        <section className="jason-casino-gamebar" aria-label="Casino games"><div className="jason-gamebar-label"><span className="mono">CHOOSE GAME</span><strong>{activeOption.label}</strong></div><div className="jason-game-switcher">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`jason-game-tab jason-game-tab-${game.id} ${active ? 'is-active' : ''}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties} aria-pressed={active} data-testid={`button-casino-game-${game.id}`}><span className="jason-game-tab-number mono">{String(index + 1).padStart(2, '0')}</span><Icon size={15} /><b>{game.label}</b><small>{game.risk}</small></button>; })}</div></section>
+        <section className="jason-casino-gamebar" aria-label="Casino games"><div className="jason-gamebar-label"><span className="mono">CHOOSE GAME</span><strong>{activeOption.label}</strong></div><div className="jason-game-switcher">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`jason-game-tab jason-game-tab-${game.id} ${active ? 'is-active' : ''}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties} aria-pressed={active} data-testid={`button-casino-game-${game.id}`}><span className="jason-game-tab-number mono">{String(index + 1).padStart(2, '0')}</span><Icon size={15} /><b>{game.label}</b><small>{game.risk}</small></button>; })}</div></section>
         <div className="jason-casino-main">
           <section className={`jason-stage-card jason-stage-card-${activeGame}`} aria-label={`${activeOption.label} game stage`}>
             <div className="jason-stage-head"><div><span className="mono">{activeOption.kicker}</span><h1>{activeOption.label}</h1></div><span className={`jason-stage-state ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
@@ -1694,6 +1744,7 @@ export default function JasonCasino() {
   const [diceLine, setDiceLine] = useState(50);
   const [diceAbove, setDiceAbove] = useState(false);
   const [diceOutcome, setDiceOutcome] = useState<number | null>(null);
+  const [arcadeChoice, setArcadeChoice] = useState(0);
   const [blackjackSession, setBlackjackSession] = useState<BlackjackSessionView | null>(null);
   const [blackjackOutcome, setBlackjackOutcome] = useState<number | null>(null);
   const [blackjackPhase, setBlackjackPhase] = useState<'ready' | 'opening' | 'active' | 'settled'>('ready');
@@ -1747,7 +1798,12 @@ export default function JasonCasino() {
         tokenStake,
         activeGame === 'blackjack' || activeGame === 'plinko'
           ? houseStatus.maxPayoutBps
-          : worstCasePayoutPercent(activeGame, diceLine, diceAbove, houseStatus.maxPayoutBps),
+          : worstCasePayoutPercent(
+            activeGame,
+            gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice)),
+            diceAbove,
+            houseStatus.maxPayoutBps,
+          ),
       )
     : null;
   const wagerOutsideLimits = Boolean(
@@ -1756,7 +1812,8 @@ export default function JasonCasino() {
   );
   const bettingBlocked = !activeHouseEnabled || !houseStatus || Boolean(houseError)
     || activeHousePaused || houseUnderfunded || currentNetwork !== casinoConfig.network
-    || activeGame === 'poker';
+    || activeGame === 'poker'
+    || (newGameIds.includes(activeGame) && !casinoConfig.newGamesEnabled);
   const stakePresets = useMemo(() => {
     if (!houseStatus) {
       return (assetIsJason ? ['1', '10', '100', '1000'] : ['0.001', '0.01', '0.1', '1'])
@@ -2597,6 +2654,10 @@ export default function JasonCasino() {
       setNotice('Poker is a presentation room for now. Wallet actions stay locked until its published settlement contract is verified.');
       return;
     }
+    if (newGameIds.includes(activeGame) && !casinoConfig.newGamesEnabled) {
+      setNotice('These rooms are coded for the additive Move upgrade, but the upgraded package is not enabled in this browser yet. Publish and verify the new package, then set VITE_JASON_CASINO_NEW_GAMES_ENABLED=true.');
+      return;
+    }
     if (activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) {
       setNotice('Use the shared Blackjack table above to create or join a hand.');
       return;
@@ -2743,7 +2804,7 @@ export default function JasonCasino() {
           tx.object(casinoConfig.revenueConfigId),
           tx.object('0x8'),
           tx.pure.u8(gameCode(activeGame)),
-          tx.pure.u8(gameTarget(activeGame, diceLine, plinkoRisk)),
+          tx.pure.u8(gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice))),
           tx.pure.bool(activeGame === 'dice' ? diceAbove : false),
           wager,
         ],
@@ -2793,9 +2854,13 @@ export default function JasonCasino() {
                ? blackjackResult !== null
                  && blackjackResult.playerTotal >= 2 && blackjackResult.playerTotal <= 21
                   && blackjackResult.dealerTotal >= 2 && blackjackResult.dealerTotal <= 31
-               : plinkoResult !== null
-               && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
-               && plinkoResult.bin >= 0 && plinkoResult.bin <= 8;
+                : activeGame === 'plinko'
+                  ? plinkoResult !== null
+                    && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
+                    && plinkoResult.bin >= 0 && plinkoResult.bin <= 8
+                  : newGameIds.includes(activeGame)
+                    && parsedOutcome >= 0
+                    && parsedOutcome <= arcadeOutcomeRange(activeGame);
       // The confirmed payout is the source of truth. The wheel artwork is
       // presentation only and must not be allowed to override a settled
       // PlayEvent when the live package's slot table changes.
@@ -3157,6 +3222,38 @@ export default function JasonCasino() {
       );
     }
 
+    if (newGameIds.includes(activeGame)) {
+      const choices = arcadeChoiceOptions[activeGame] || [];
+      const selectedChoice = arcadeChoiceValue(activeGame, arcadeChoice);
+      const settlement = lastSettlement?.game === activeGame ? lastSettlement : null;
+      return (
+        <div className="modern-game-stage modern-stage-arcade">
+          <div className="modern-stage-copy">
+            <span className="modern-eyebrow">{activeOption.kicker}</span>
+            <h2>{activeOption.label}<br /><em>on chain.</em></h2>
+            <p>{activeOption.description} The upgraded Move branch owns the outcome, payout, and audit event.</p>
+          </div>
+          <div className="modern-arcade-scene">
+            <img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt={`Jason artwork for ${activeOption.label}`} className="modern-jason modern-jason-arcade" draggable="false" />
+            <div className="modern-arcade-console" aria-live="polite">
+              <span>GAME CODE {String(gameCode(activeGame)).padStart(2, '0')} / MOVE RANDOMNESS</span>
+              <strong>{settlement ? settlement.outcome : isSubmitting ? '...' : 'READY'}</strong>
+              <small>{settlement ? `CONFIRMED OUTCOME / ${settlement.payout > 0n ? 'PAYOUT SENT' : 'HOUSE HELD'}` : 'THE WALLET EVENT IS THE RESULT'}</small>
+            </div>
+            <div className="modern-arcade-signal">
+              <small>ACTIVE CALL</small>
+              <b>{choices[arcadeChoice] || choices[0] || 'READY'}</b>
+              <span>{activeGame === 'range' || activeGame === 'limbo' || activeGame === 'crash' ? `TARGET ${selectedChoice}` : 'SELECT BEFORE SIGNING'}</span>
+            </div>
+          </div>
+          <div className="modern-arcade-picker" aria-label={`${activeOption.label} controls`}>
+            {choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
+          </div>
+          <div className="modern-stage-footer"><span>{settlement ? `OUTCOME ${settlement.outcome} / VERIFIED` : isSubmitting ? 'WAITING FOR MOVE' : 'READY TO PLAY'}</span><b>ON-CHAIN OUTCOME · FIXED 2.5% FEE</b></div>
+        </div>
+      );
+    }
+
     return (
       <div className="modern-game-stage modern-stage-plinko">
         <div className="modern-stage-copy">
@@ -3220,7 +3317,7 @@ export default function JasonCasino() {
       </section>
       <section id="games" className="casino-modern-games">
         <div className="casino-modern-section-heading"><span className="modern-eyebrow">CHOOSE YOUR ROOM</span><h2>The floor is open.</h2><p>Choose a game to load its live controls.</p></div>
-        <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+        <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
@@ -3383,7 +3480,7 @@ export default function JasonCasino() {
                     table={jasonTable}
                     accountAddress={account?.address}
                   />}
-               <div className="casino-game-grid mt-5">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button casino-game-button-${game.id} text-left ${active ? 'casino-game-button-active' : ''}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties} data-testid={`button-casino-game-${game.id}`}><div className="casino-game-card-body"><div className="casino-game-card-top"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={18} /></div><div className="casino-game-card-heading"><span className="casino-game-kicker mono">{game.kicker}</span><span className="casino-status-pill casino-status-pill-small">{activeHousePaused ? 'PAUSED' : 'LIVE'}</span></div><h3 className="display">{game.label}</h3><p>{game.description}</p><div className="casino-game-card-footer"><span className="casino-game-card-risk">{game.risk}</span><span className="casino-game-card-status mono">{active ? 'Selected' : 'Open room'} {active && <Check size={12} className="ml-1 inline" />}</span></div><div className="casino-game-card-cta"><span><i /> {activeHousePaused ? 'House paused' : 'Table open'}</span><span>{active ? 'In focus' : 'View table'} <ArrowLeft size={13} className="rotate-180" /></span></div></div></button>; })}</div>
+               <div className="casino-game-grid mt-5">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button casino-game-button-${game.id} text-left ${active ? 'casino-game-button-active' : ''}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties} data-testid={`button-casino-game-${game.id}`}><div className="casino-game-card-body"><div className="casino-game-card-top"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={18} /></div><div className="casino-game-card-heading"><span className="casino-game-kicker mono">{game.kicker}</span><span className="casino-status-pill casino-status-pill-small">{activeHousePaused ? 'PAUSED' : 'LIVE'}</span></div><h3 className="display">{game.label}</h3><p>{game.description}</p><div className="casino-game-card-footer"><span className="casino-game-card-risk">{game.risk}</span><span className="casino-game-card-status mono">{active ? 'Selected' : 'Open room'} {active && <Check size={12} className="ml-1 inline" />}</span></div><div className="casino-game-card-cta"><span><i /> {activeHousePaused ? 'House paused' : 'Table open'}</span><span>{active ? 'In focus' : 'View table'} <ArrowLeft size={13} className="rotate-180" /></span></div></div></button>; })}</div>
               <div className="casino-proof-strip mt-4">
                 <div className="casino-proof-strip-main">
                   <span className="mono">FAIRNESS</span>
