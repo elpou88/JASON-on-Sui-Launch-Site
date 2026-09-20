@@ -16574,3 +16574,359 @@ mysten-dapp-kit-connect-modal {
 @media (prefers-reduced-motion: reduce) {
   .modern-coin.is-flipping, .modern-rps-scene::after { animation: none; }
 }
+
+/* Additive room finishing pass. The stage is a centered instrument first:
+   room copy sits above the action, every control rail stays inside the frame,
+   and each room gets a quiet, deliberate focal point. */
+.casino-modern-page .modern-stage-arcade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(21rem, 1fr) auto;
+  min-height: 40rem;
+  padding: 1.75rem 2.25rem 1.15rem;
+  overflow: hidden;
+  animation: modern-room-arrive .38s ease both;
+}
+.casino-modern-page .modern-stage-arcade .modern-stage-copy {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 1.25rem;
+  width: min(100%, 62rem);
+  margin-inline: auto;
+  padding-inline: .35rem;
+}
+.casino-modern-page .modern-stage-arcade .modern-stage-copy h2 {
+  font-size: clamp(2.7rem, 5vw, 4.25rem);
+  letter-spacing: .025em;
+}
+.casino-modern-page .modern-stage-arcade .modern-stage-copy .modern-eyebrow {
+  white-space: nowrap;
+}
+.casino-modern-page .modern-stage-arcade .modern-stage-copy p {
+  display: block;
+  align-self: center;
+  justify-self: end;
+  max-width: 19rem;
+  margin: 0;
+  font-size: .58rem;
+  line-height: 1.45;
+  text-align: right;
+}
+.casino-modern-page .modern-stage-arcade > [class$="-scene"] {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: stretch;
+  width: min(100%, 62rem);
+  min-height: 21rem;
+  margin-inline: auto;
+}
+.casino-modern-page .modern-stage-arcade .modern-arcade-picker {
+  position: relative;
+  grid-column: 1;
+  grid-row: 3;
+  align-self: end;
+  justify-content: center;
+  width: min(100%, 62rem);
+  margin: .85rem auto 2.9rem;
+  padding: .55rem;
+  border: 1px solid rgba(255, 255, 255, .11);
+  background: rgba(7, 8, 13, .38);
+}
+.casino-modern-page .modern-stage-arcade .modern-arcade-picker button {
+  min-width: 5.4rem;
+  padding: .65rem .8rem;
+  border-color: rgba(255, 255, 255, .16);
+  background: rgba(255, 255, 255, .025);
+  color: rgba(255, 255, 255, .66);
+  transition: transform .2s ease, border-color .2s ease, color .2s ease, background-color .2s ease;
+}
+.casino-modern-page .modern-stage-arcade .modern-arcade-picker button:hover,
+.casino-modern-page .modern-stage-arcade .modern-arcade-picker button.is-active {
+  border-color: var(--room-accent);
+  background: color-mix(in srgb, var(--room-accent) 13%, transparent);
+  color: var(--room-accent);
+  transform: translateY(-2px);
+}
+.casino-modern-page .modern-stage-arcade .modern-stage-footer {
+  right: 2.25rem;
+  bottom: .9rem;
+  left: 2.25rem;
+  min-width: 0;
+  gap: 1rem;
+  overflow: hidden;
+}
+.casino-modern-page .modern-stage-arcade .modern-stage-footer span,
+.casino-modern-page .modern-stage-arcade .modern-stage-footer b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.casino-modern-page .modern-stage-arcade .modern-stage-footer b {
+  flex: 0 1 auto;
+  text-align: right;
+}
+
+/* Room accents are also carried by the selector cards, so the floor reads as
+   a coherent map instead of sixteen identical buttons. */
+.casino-modern-page .modern-game-card-coinflip { --modern-accent: #f6d777; }
+.casino-modern-page .modern-game-card-rps { --modern-accent: #80e3c3; }
+.casino-modern-page .modern-game-card-limbo { --modern-accent: #b08cff; }
+.casino-modern-page .modern-game-card-mines { --modern-accent: #ff806b; }
+.casino-modern-page .modern-game-card-keno { --modern-accent: #67c7ff; }
+.casino-modern-page .modern-game-card-hilo { --modern-accent: #ff2dbd; }
+.casino-modern-page .modern-game-card-range { --modern-accent: #ddff3f; }
+.casino-modern-page .modern-game-card-tower { --modern-accent: #67c7ff; }
+.casino-modern-page .modern-game-card-baccarat { --modern-accent: #80e3c3; }
+.casino-modern-page .modern-game-card-crash { --modern-accent: #ff806b; }
+.casino-modern-page .modern-game-card-coinflip > img,
+.casino-modern-page .modern-game-card-rps > img,
+.casino-modern-page .modern-game-card-limbo > img,
+.casino-modern-page .modern-game-card-mines > img,
+.casino-modern-page .modern-game-card-keno > img,
+.casino-modern-page .modern-game-card-hilo > img,
+.casino-modern-page .modern-game-card-range > img,
+.casino-modern-page .modern-game-card-tower > img,
+.casino-modern-page .modern-game-card-baccarat > img,
+.casino-modern-page .modern-game-card-crash > img {
+  opacity: .22;
+}
+
+/* Shared stage dressing. */
+.casino-modern-page .modern-coinflip-scene::before,
+.casino-modern-page .modern-rps-scene::before,
+.casino-modern-page .modern-limbo-scene::before,
+.casino-modern-page .modern-mines-scene::before,
+.casino-modern-page .modern-keno-scene::before,
+.casino-modern-page .modern-hilo-scene::before,
+.casino-modern-page .modern-range-scene::before,
+.casino-modern-page .modern-tower-scene::before,
+.casino-modern-page .modern-baccarat-scene::before,
+.casino-modern-page .modern-crash-scene::before {
+  inset: 3% 4%;
+  background: linear-gradient(135deg, rgba(255,255,255,.025), transparent 42%);
+}
+.casino-modern-page .modern-rps-scene,
+.casino-modern-page .modern-mines-scene,
+.casino-modern-page .modern-hilo-scene,
+.casino-modern-page .modern-tower-scene,
+.casino-modern-page .modern-baccarat-scene,
+.casino-modern-page .modern-crash-scene {
+  width: min(100%, 56rem);
+}
+.casino-modern-page .modern-coinflip-readout,
+.casino-modern-page .modern-limbo-readout,
+.casino-modern-page .modern-mines-readout,
+.casino-modern-page .modern-hilo-call,
+.casino-modern-page .modern-tower-readout,
+.casino-modern-page .modern-crash-readout {
+  box-shadow: 0 16px 28px rgba(0, 0, 0, .23);
+}
+.casino-modern-page .modern-coinflip-readout strong,
+.casino-modern-page .modern-limbo-readout b,
+.casino-modern-page .modern-mines-readout strong,
+.casino-modern-page .modern-hilo-call b,
+.casino-modern-page .modern-tower-readout strong,
+.casino-modern-page .modern-crash-readout strong {
+  text-shadow: 0 0 16px color-mix(in srgb, var(--room-accent) 38%, transparent);
+}
+
+/* Keep long labels elegant rather than letting the card language clip. */
+.casino-modern-page .modern-rps-player b,
+.casino-modern-page .modern-rps-house b {
+  max-width: 9rem;
+  color: var(--room-accent);
+  font-size: clamp(1.55rem, 3vw, 2.7rem);
+  line-height: .9;
+  letter-spacing: .04em;
+}
+.casino-modern-page .modern-mines-board span {
+  overflow: hidden;
+  font-size: clamp(.38rem, .7vw, .62rem);
+  letter-spacing: .04em;
+}
+.casino-modern-page .modern-playing-card strong {
+  max-width: 90%;
+  font: 700 clamp(.7rem, 1vw, 1rem)/1 'Space Mono', monospace;
+  letter-spacing: .06em;
+  text-align: center;
+}
+.casino-modern-page .modern-baccarat-scene {
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, .72fr) minmax(0, 1fr);
+  gap: clamp(.7rem, 2vw, 1.25rem);
+  padding-inline: 4%;
+}
+.casino-modern-page .modern-baccarat-side {
+  min-height: 12rem;
+}
+.casino-modern-page .modern-baccarat-side div {
+  align-items: center;
+}
+.casino-modern-page .modern-baccarat-side i {
+  height: 3.35rem;
+  width: 2.45rem;
+  overflow: hidden;
+  font-family: 'Space Mono', monospace;
+  font-size: .48rem;
+  letter-spacing: .04em;
+  text-align: center;
+}
+.casino-modern-page .modern-baccarat-side i:first-child {
+  font: 1.55rem/.8 'Bebas Neue', sans-serif;
+}
+.casino-modern-page .modern-baccarat-center {
+  position: relative;
+  min-height: 8rem;
+  padding: 1rem .5rem;
+  border-top: 1px solid color-mix(in srgb, var(--room-accent) 34%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--room-accent) 34%, transparent);
+  background: rgba(7, 8, 13, .32);
+}
+.casino-modern-page .modern-baccarat-center::before,
+.casino-modern-page .modern-baccarat-center::after {
+  width: .3rem;
+  height: .3rem;
+  border: 1px solid var(--room-accent);
+  content: '';
+}
+.casino-modern-page .modern-baccarat-center strong {
+  font-size: 1.6rem;
+}
+.casino-modern-page .modern-range-track {
+  height: 4.8rem;
+}
+.casino-modern-page .modern-range-track i {
+  min-width: 1px;
+}
+.casino-modern-page .modern-crash-chart {
+  box-shadow: inset 0 0 30px rgba(255, 128, 107, .06);
+}
+
+@keyframes modern-room-arrive {
+  from { opacity: .4; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 760px) {
+  .casino-modern-page .modern-stage-arcade {
+    grid-template-rows: auto minmax(20rem, 1fr) auto;
+    min-height: 38rem;
+    padding: 1.35rem 1rem .85rem;
+  }
+  .casino-modern-page .modern-stage-arcade .modern-stage-copy {
+    display: block;
+    padding-inline: .15rem;
+  }
+  .casino-modern-page .modern-stage-arcade .modern-stage-copy h2 {
+    margin-top: .55rem;
+    font-size: clamp(2.45rem, 12vw, 3.4rem);
+  }
+  .casino-modern-page .modern-stage-arcade .modern-stage-copy p {
+    display: none;
+  }
+  .casino-modern-page .modern-stage-arcade > [class$="-scene"] {
+    min-height: 20rem;
+  }
+  .casino-modern-page .modern-stage-arcade .modern-arcade-picker {
+    margin-bottom: 2.65rem;
+    gap: .35rem;
+    padding: .4rem;
+  }
+  .casino-modern-page .modern-stage-arcade .modern-arcade-picker button {
+    min-width: 0;
+    flex: 1 1 30%;
+    padding: .58rem .35rem;
+    font-size: .44rem;
+  }
+  .casino-modern-page .modern-stage-arcade .modern-stage-footer {
+    right: 1rem;
+    left: 1rem;
+    gap: .65rem;
+    font-size: .43rem;
+  }
+  .casino-modern-page .modern-coin {
+    width: 8.5rem;
+    height: 8.5rem;
+  }
+  .casino-modern-page .modern-coin-face {
+    width: 5.2rem;
+    height: 5.2rem;
+    font-size: 3.4rem;
+  }
+  .casino-modern-page .modern-coinflip-readout {
+    right: 3%;
+    bottom: 10%;
+    min-width: 7rem;
+    padding: .6rem;
+  }
+  .casino-modern-page .modern-coinflip-rail {
+    bottom: 6%;
+    left: 4%;
+    gap: .3rem;
+  }
+  .casino-modern-page .modern-coinflip-rail i {
+    width: 1.2rem;
+  }
+  .casino-modern-page .modern-rps-scene {
+    grid-template-columns: 1fr auto 1fr;
+    gap: .35rem;
+    padding-inline: 2%;
+  }
+  .casino-modern-page .modern-rps-player,
+  .casino-modern-page .modern-rps-house {
+    min-height: 10rem;
+    padding: .55rem .35rem;
+  }
+  .casino-modern-page .modern-rps-player b,
+  .casino-modern-page .modern-rps-house b {
+    font-size: 1.25rem;
+  }
+  .casino-modern-page .modern-rps-versus {
+    font-size: 1.55rem;
+  }
+  .casino-modern-page .modern-hilo-scene {
+    grid-template-columns: minmax(7rem, .8fr) minmax(7rem, 1fr);
+    gap: .75rem;
+    padding-inline: 8%;
+  }
+  .casino-modern-page .modern-playing-card {
+    min-height: 10rem;
+  }
+  .casino-modern-page .modern-baccarat-scene {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    gap: .55rem;
+    padding-inline: 5%;
+  }
+  .casino-modern-page .modern-baccarat-center {
+    grid-row: 2;
+    min-height: 5rem;
+    padding: .55rem;
+  }
+  .casino-modern-page .modern-baccarat-side {
+    min-height: 6.8rem;
+  }
+  .casino-modern-page .modern-baccarat-side:first-child { grid-row: 1; }
+  .casino-modern-page .modern-baccarat-side:last-child { grid-row: 3; }
+  .casino-modern-page .modern-baccarat-side div { gap: .3rem; }
+  .casino-modern-page .modern-baccarat-side i {
+    height: 2.25rem;
+    width: 2rem;
+  }
+  .casino-modern-page .modern-crash-scene {
+    grid-template-columns: 1fr;
+    gap: .75rem;
+    padding-inline: 4%;
+  }
+  .casino-modern-page .modern-crash-chart svg { height: 10.5rem; }
+  .casino-modern-page .modern-crash-readout { grid-row: 2; }
+  .casino-modern-page .modern-crash-presets {
+    grid-row: 3;
+    flex-wrap: wrap;
+  }
+  .casino-modern-page .modern-crash-presets button {
+    flex: 1 1 3.5rem;
+  }
+}

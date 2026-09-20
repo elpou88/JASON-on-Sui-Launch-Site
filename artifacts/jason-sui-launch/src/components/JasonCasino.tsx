@@ -1188,7 +1188,7 @@ function JasonBlackjackTableStage({
               const lobbyStatus = lobbyIsLive ? `ROUND ${lobby.round.toString()} IN PLAY` : 'OPEN FOR PLAYERS';
                return <div key={lobby.id} className={`casino-blackjack-lobby-card ${selected ? 'is-selected' : ''} ${lobbyIsLive ? 'is-live' : ''}`}>
                 <div className="casino-blackjack-lobby-card-top">
-                  <div className="casino-blackjack-lobby-host"><span className="casino-blackjack-lobby-avatar">{isLobbyHost ? 'YOU' : '♠'}</span><div><span className="mono">HOST</span><strong>{isLobbyHost ? 'Your lobby' : shortenAddress(lobby.host)}</strong></div></div>
+                  <div className="casino-blackjack-lobby-host"><span className="casino-blackjack-lobby-avatar">{isLobbyHost ? 'YOU' : 'HOST'}</span><div><span className="mono">HOST</span><strong>{isLobbyHost ? 'Your lobby' : shortenAddress(lobby.host)}</strong></div></div>
                   <span className="casino-blackjack-lobby-clock mono">{lobbyIsLive ? 'LIVE' : `${lobbySeconds}s LEFT`}</span>
                 </div>
                  <div className="casino-blackjack-lobby-availability mono"><i /> {lobbyStatus}</div>
@@ -3259,9 +3259,9 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'rps' && <div className="modern-rps-scene">
-            <div className="modern-rps-player"><span>YOUR THROW</span><strong>{choices[arcadeChoice]}</strong><b>{['◼', '▤', '✂'][arcadeChoice]}</b></div>
+            <div className="modern-rps-player"><span>YOUR THROW</span><strong>{choices[arcadeChoice]}</strong><b>{['ROCK', 'PAPER', 'SCISSORS'][arcadeChoice]}</b></div>
             <div className="modern-rps-versus">VS<span>HOUSE</span></div>
-            <div className="modern-rps-house"><span>HOUSE THROW</span><strong>{outcome === null ? '?' : resultLabel(['ROCK', 'PAPER', 'SCISSORS'])}</strong><b>{outcome === null ? '◌' : ['◼', '▤', '✂'][outcome]}</b></div>
+            <div className="modern-rps-house"><span>HOUSE THROW</span><strong>{outcome === null ? '?' : resultLabel(['ROCK', 'PAPER', 'SCISSORS'])}</strong><b>{outcome === null ? 'WAITING' : ['ROCK', 'PAPER', 'SCISSORS'][outcome]}</b></div>
             <div className="modern-rps-ring" aria-hidden="true" />
           </div>}
 
@@ -3275,7 +3275,7 @@ export default function JasonCasino() {
             <div className="modern-mines-board" aria-label="Mines board">
               {Array.from({ length: 25 }, (_, index) => {
                 const revealed = outcome !== null && index === outcome % 25;
-                return <span key={index} className={revealed ? (settlement?.won ? 'is-safe' : 'is-mine') : ''}>{revealed ? (settlement?.won ? '◆' : '×') : '·'}</span>;
+                 return <span key={index} className={revealed ? (settlement?.won ? 'is-safe' : 'is-mine') : ''}>{revealed ? (settlement?.won ? 'SAFE' : 'MINE') : 'OPEN'}</span>;
               })}
             </div>
             <div className="modern-mines-readout"><small>VOLATILITY LANE</small><strong>{choices[arcadeChoice]}</strong><b>{outcome === null ? '25 TILES / 1 SIGNAL' : settlement?.won ? 'SAFE TILE' : 'MINE HIT'}</b></div>
@@ -3287,7 +3287,7 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'hilo' && <div className="modern-hilo-scene">
-            <div className={`modern-playing-card ${outcome !== null ? 'is-revealed' : ''}`} aria-live="polite"><span>{hiloRank}</span><strong>{outcome === null ? '♠' : outcome % 2 === 0 ? '♠' : '♥'}</strong><small>{outcome === null ? 'FACE DOWN' : 'HOUSE CARD'}</small></div>
+            <div className={`modern-playing-card ${outcome !== null ? 'is-revealed' : ''}`} aria-live="polite"><span>{hiloRank}</span><strong>{outcome === null ? 'FACE DOWN' : outcome % 2 === 0 ? 'SPADE' : 'HEART'}</strong><small>{outcome === null ? 'HOUSE DECK' : 'HOUSE CARD'}</small></div>
             <div className="modern-hilo-call"><small>YOUR CALL</small><b>{choices[arcadeChoice]}</b><span>{outcome === null ? 'HIGH OR LOW / 1.96X' : `CARD ${hiloRank} / ${settlement?.won ? 'WIN' : 'LOSS'}`}</span></div>
             <div className="modern-hilo-lines"><i /><i /><i /></div>
           </div>}
@@ -3304,12 +3304,17 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'baccarat' && <div className="modern-baccarat-scene">
-            {choices.slice(0, 2).map((choice, index) => <button key={choice} type="button" className={`modern-baccarat-side ${arcadeChoice === index ? 'is-picked' : ''}`} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
-              <span>{choice}</span>
-              <strong>{outcome === null ? '—' : outcome === index ? 'WIN' : outcome === 2 ? 'DRAW' : 'LOSS'}</strong>
-              <div><i>{index === 0 ? '7' : '9'}</i><i>{index === 0 ? '♣' : '♦'}</i></div>
-            </button>)}
+            <button type="button" className={`modern-baccarat-side ${arcadeChoice === 0 ? 'is-picked' : ''}`} onClick={() => { setArcadeChoice(0); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
+              <span>{choices[0]}</span>
+              <strong>{outcome === null ? '—' : outcome === 0 ? 'WIN' : outcome === 2 ? 'DRAW' : 'LOSS'}</strong>
+              <div><i>7</i><i>CLUB</i></div>
+            </button>
             <div className="modern-baccarat-center"><span>BACCARAT</span><strong>{outcome === null ? 'DEAL' : resultLabel(['PLAYER', 'BANKER', 'TIE'])}</strong><small>PLAYER VS BANKER</small></div>
+            <button type="button" className={`modern-baccarat-side ${arcadeChoice === 1 ? 'is-picked' : ''}`} onClick={() => { setArcadeChoice(1); setLastSettlement(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
+              <span>{choices[1]}</span>
+              <strong>{outcome === null ? '—' : outcome === 1 ? 'WIN' : outcome === 2 ? 'DRAW' : 'LOSS'}</strong>
+              <div><i>9</i><i>DIAMOND</i></div>
+            </button>
           </div>}
 
           {activeGame === 'crash' && <div className="modern-crash-scene">
@@ -3389,7 +3394,7 @@ export default function JasonCasino() {
       </section>
       <section id="games" className="casino-modern-games">
         <div className="casino-modern-section-heading"><span className="modern-eyebrow">CHOOSE YOUR ROOM</span><h2>The floor is open.</h2><p>Choose a game to load its live controls.</p></div>
-        <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+        <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
