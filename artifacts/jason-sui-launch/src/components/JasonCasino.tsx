@@ -1802,6 +1802,16 @@ export default function JasonCasino() {
   const submittingRef = useRef(false);
   const autoStartTableRef = useRef<string | null>(null);
 
+  const resetBlackjackHand = () => {
+    setBlackjackSession(null);
+    setBlackjackOutcome(null);
+    setBlackjackPhase('ready');
+    setLastSettlement(null);
+    setArcadeReveal(null);
+    setWinCelebrationOpen(false);
+    setWagerConfirmed(false);
+  };
+
   const assetIsJason = asset === 'jason';
   const jasonTableV2Enabled = assetIsJason && casinoConfig.jasonTableV2Enabled;
   const assetLabel = assetIsJason ? 'JASON' : 'SUI';
@@ -3130,6 +3140,7 @@ export default function JasonCasino() {
         onHit={() => void (blackjackSession ? submitBlackjackAction('hit') : submitRound())}
         onStand={() => void submitBlackjackAction('stand')}
         onForfeit={() => void submitBlackjackAction('forfeit')}
+        onNewHand={resetBlackjackHand}
       />
     </div>;
 
@@ -3290,12 +3301,21 @@ export default function JasonCasino() {
       const settlement = lastSettlement?.game === activeGame ? lastSettlement : null;
       const reveal = arcadeReveal?.game === activeGame ? arcadeReveal : null;
       const outcome = settlement?.outcome ?? reveal?.outcome ?? null;
-      const resultWon = settlement?.won ?? reveal?.won ?? false;
+      const contractWon = settlement?.won ?? reveal?.won ?? false;
       const resultPayout = settlement?.payout ?? reveal?.payout ?? null;
       const resultStake = settlement?.stake ?? reveal?.stake ?? null;
+      // The Move event's `won` flag describes the contract branch, while the
+      // room status should describe the wallet result. This matters for
+      // pushes and for valid low-multiplier results that return less than the
+      // stake after the house payout cap is applied.
+      const resultPush = resultPayout !== null && resultStake !== null && resultPayout === resultStake;
+      const resultWon = resultPayout !== null && resultStake !== null
+        ? resultPayout > resultStake
+        : contractWon;
       const resultLabel = (options: string[]) => outcome === null ? '—' : options[outcome] || String(outcome);
-       const hiloRank = outcome === null ? '—' : ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][outcome - 1] || String(outcome);
+      const hiloRank = outcome === null ? '—' : ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][outcome - 1] || String(outcome);
       const rangeWidth = Number(selectedChoice) || 5;
+      const rangeHalfWidth = Math.floor(rangeWidth / 2);
       const rangeResult = outcome === null ? 50 : Math.max(0, Math.min(100, outcome));
       const crashResult = outcome === null ? null : (outcome / 10).toFixed(1);
       return (
@@ -3326,7 +3346,7 @@ export default function JasonCasino() {
           </div>
           {reveal && !settlement && <div className={`modern-arcade-reveal modern-arcade-reveal-${resultWon ? 'win' : 'loss'} ${reveal.phase === 'revealed' ? 'is-revealed' : 'is-calculating'}`} aria-live="assertive">
             <span>{reveal.phase === 'revealed' ? 'RESULT REVEALED' : 'CHAIN RESULT CONFIRMED'}</span>
-            <strong>{resultWon ? (resultPayout === resultStake ? 'PUSH' : 'WIN SIGNAL') : 'LOSS SIGNAL'}</strong>
+            <strong>{resultPush ? 'PUSH' : resultWon ? 'WIN SIGNAL' : 'LOSS SIGNAL'}</strong>
             <small>OUTCOME {outcome} · REVIEWING THE SETTLED ROUND</small>
           </div>}
 
@@ -3335,14 +3355,14 @@ export default function JasonCasino() {
               <span className="modern-coin-face modern-coin-heads">H</span>
               <span className="modern-coin-face modern-coin-tails">T</span>
             </div>
-            <div className="modern-coinflip-readout"><small>THE CALL</small><strong>{choices[arcadeChoice]}</strong><span>{outcome === null ? 'WAITING FOR THE FLIP' : `RESULT / ${resultLabel(['HEADS', 'TAILS'])}`}</span></div>
+             <div className="modern-coinflip-readout"><small>THE CALL</small><strong>{choices[arcadeChoice]}</strong><span>{outcome === null ? 'WAITING FOR THE FLIP' : `RESULT / ${resultLabel(['HEADS', 'TAILS'])} · ${resultWon ? 'WIN' : 'LOSS'}`}</span></div>
             <div className="modern-coinflip-rail"><i /><i /><i /><i /><i /></div>
           </div>}
 
           {activeGame === 'rps' && <div className="modern-rps-scene">
             <div className="modern-rps-player"><span>YOUR THROW</span><strong>{choices[arcadeChoice]}</strong><b>{['ROCK', 'PAPER', 'SCISSORS'][arcadeChoice]}</b></div>
             <div className="modern-rps-versus">VS<span>HOUSE</span></div>
-            <div className="modern-rps-house"><span>HOUSE THROW</span><strong>{outcome === null ? '?' : resultLabel(['ROCK', 'PAPER', 'SCISSORS'])}</strong><b>{outcome === null ? 'WAITING' : ['ROCK', 'PAPER', 'SCISSORS'][outcome]}</b></div>
+             <div className="modern-rps-house"><span>HOUSE THROW</span><strong>{outcome === null ? '?' : resultLabel(['ROCK', 'PAPER', 'SCISSORS'])}</strong><b>{outcome === null ? 'WAITING' : resultPush ? 'PUSH' : resultWon ? 'YOU WIN' : 'YOU LOSE'}</b></div>
             <div className="modern-rps-ring" aria-hidden="true" />
           </div>}
 
@@ -3359,7 +3379,7 @@ export default function JasonCasino() {
                   return <span key={index} className={revealed ? (resultWon ? 'is-safe' : 'is-mine') : ''}>{revealed ? (resultWon ? 'SAFE' : 'MINE') : 'OPEN'}</span>;
               })}
             </div>
-            <div className="modern-mines-readout"><small>VOLATILITY LANE</small><strong>{choices[arcadeChoice]}</strong><b>{outcome === null ? '25 TILES / 1 SIGNAL' : resultWon ? 'SAFE TILE' : 'MINE HIT'}</b></div>
+             <div className="modern-mines-readout"><small>VOLATILITY LANE</small><strong>{choices[arcadeChoice]}</strong><b>{outcome === null ? '25 TILES / 1 SIGNAL' : contractWon ? 'SAFE TILE' : 'MINE HIT'}</b></div>
           </div>}
 
           {activeGame === 'keno' && <div className="modern-keno-scene">
@@ -3374,9 +3394,9 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'range' && <div className="modern-range-scene">
-            <div className="modern-range-target"><span>WINNING BAND</span><strong>±{rangeWidth}%</strong><small>AROUND CENTER / 50</small></div>
-            <div className="modern-range-track"><i style={{ left: `${50 - rangeWidth / 2}%`, width: `${rangeWidth}%` }} /><b style={{ left: `${rangeResult}%` }}>{outcome === null ? '?' : outcome}</b><span>0</span><span>50</span><span>100</span></div>
-            <div className="modern-range-readout"><small>ROLL SIGNAL</small><strong>{outcome === null ? 'READY' : outcome >= 50 - rangeWidth / 2 && outcome <= 50 + rangeWidth / 2 ? 'IN RANGE' : 'OUTSIDE'}</strong></div>
+             <div className="modern-range-target"><span>WINNING BAND</span><strong>±{rangeHalfWidth}%</strong><small>AROUND CENTER / 50</small></div>
+             <div className="modern-range-track"><i style={{ left: `${50 - rangeHalfWidth}%`, width: `${rangeWidth}%` }} /><b style={{ left: `${rangeResult}%` }}>{outcome === null ? '?' : outcome}</b><span>0</span><span>50</span><span>100</span></div>
+             <div className="modern-range-readout"><small>ROLL SIGNAL</small><strong>{outcome === null ? 'READY' : contractWon ? 'IN RANGE' : 'OUTSIDE'}</strong></div>
           </div>}
 
           {activeGame === 'tower' && <div className="modern-tower-scene">
@@ -3400,7 +3420,7 @@ export default function JasonCasino() {
 
           {activeGame === 'crash' && <div className="modern-crash-scene">
             <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash multiplier chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className="modern-crash-line" d={outcome === null ? 'M0 190 C90 184 112 162 166 170 S250 108 310 125 S390 52 520 42' : `M0 190 C80 184 130 155 178 164 S250 101 300 118 S${Math.min(430, 330 + outcome)} ${Math.max(30, 100 - outcome / 2)} L${Math.min(430, 330 + outcome)} ${Math.max(30, 100 - outcome / 2)}`} /><circle className="modern-crash-dot" cx={outcome === null ? 470 : Math.min(430, 330 + outcome)} cy={outcome === null ? 48 : Math.max(30, 100 - outcome / 2)} r="6" /></svg><span className="modern-crash-axis">LIVE MULTIPLIER</span></div>
-            <div className="modern-crash-readout"><small>CASHOUT POINT</small><strong>{selectedChoice}X</strong><b>{crashResult ? `SIGNAL STOPPED AT ${crashResult}X` : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b></div>
+             <div className="modern-crash-readout"><small>CASHOUT POINT</small><strong>{selectedChoice}X</strong><b>{crashResult ? `${contractWon ? 'CASHED OUT' : 'CRASHED BEFORE EXIT'} / SIGNAL ${crashResult}X` : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b></div>
              <div className="modern-crash-presets">{choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}</div>
           </div>}
 
@@ -3475,7 +3495,7 @@ export default function JasonCasino() {
       </section>
       <section id="games" className="casino-modern-games">
         <div className="casino-modern-section-heading"><span className="modern-eyebrow">CHOOSE YOUR ROOM</span><h2>The floor is open.</h2><p>Choose a game to load its live controls.</p></div>
-       <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+       <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
@@ -3613,7 +3633,7 @@ export default function JasonCasino() {
         <div className="section-wrap">
           <div className="casino-floor-heading flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="mono text-[10px] text-[#ff2dbd]">Live floor / select a room</p><h2 className="display mt-3 text-6xl leading-[.8] text-[#f7f8ff] sm:text-8xl">PLAY<br /><span className="text-[#67c7ff]">THE FLOOR.</span></h2></div><p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Sixteen rooms, one signed wager at a time. Pick a live game, set your exact stake, and watch the settlement resolve from Move events. Poker is the new physical-room preview.</p></div>
               <div className="casino-floor-toolbar mt-8">
-                <div className="casino-asset-toggle flex flex-wrap items-center gap-2 border border-white/10 bg-[#050817] p-2"><span className="mono px-3 text-[9px] text-[#73878b]">WAGER ASSET</span>{(['sui', ...(casinoConfig.jasonEnabled ? ['jason'] : [])] as WagerAsset[]).map((option) => <button key={option} type="button" disabled={isSubmitting} onClick={() => { setAsset(option); setStake(option === 'jason' ? '1' : '0.01'); setWagerConfirmed(false); setNotice(`${option === 'jason' ? 'JASON' : 'SUI'} House selected. Review the live limits before signing.`); }} className={`border px-4 py-2 text-[10px] font-bold uppercase tracking-[.12em] ${asset === option ? 'border-[#ff2dbd] bg-[#ff2dbd]/10 text-[#f7f8ff]' : 'border-white/10 text-[#9eadaf]'}`}>{option === 'jason' ? 'JASON / 6 decimals' : 'SUI / PAUSED'}</button>)}</div>
+                <div className="casino-asset-toggle flex flex-wrap items-center gap-2 border border-white/10 bg-[#050817] p-2"><span className="mono px-3 text-[9px] text-[#73878b]">WAGER ASSET</span>{(['sui', ...(casinoConfig.jasonEnabled ? ['jason'] : [])] as WagerAsset[]).map((option) => <button key={option} type="button" disabled={isSubmitting || Boolean(blackjackSession && blackjackPhase !== 'settled')} onClick={() => { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setAsset(option); setStake(option === 'jason' ? '1' : '0.01'); setWagerConfirmed(false); setNotice(`${option === 'jason' ? 'JASON' : 'SUI'} House selected. Review the live limits before signing.`); }} className={`border px-4 py-2 text-[10px] font-bold uppercase tracking-[.12em] ${asset === option ? 'border-[#ff2dbd] bg-[#ff2dbd]/10 text-[#f7f8ff]' : 'border-white/10 text-[#9eadaf]'}`}>{option === 'jason' ? 'JASON / 6 decimals' : 'SUI / PAUSED'}</button>)}</div>
                 <div className="casino-pro-mode" aria-label="Jason Pro Mode">
                   <span className="casino-pro-mode-mark"><Sparkles size={14} /></span>
                   <span><b className="mono">JASON PRO MODE</b><strong>HOUSE EDITION</strong></span>

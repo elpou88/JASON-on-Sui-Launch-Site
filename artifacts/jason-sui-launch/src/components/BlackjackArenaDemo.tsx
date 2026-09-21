@@ -12,6 +12,7 @@ export type BlackjackArenaProps = {
   onHit?: () => void;
   onStand?: () => void;
   onForfeit?: () => void;
+  onNewHand?: () => void;
   demoMode?: boolean;
 };
 
@@ -118,6 +119,7 @@ export function BlackjackArenaDemo({
   onHit,
   onStand,
   onForfeit,
+  onNewHand,
   demoMode = false,
 }: BlackjackArenaProps) {
   const [demoPhase, setDemoPhase] = useState<BlackjackArenaPhase>('ready');
@@ -195,6 +197,10 @@ export function BlackjackArenaDemo({
   const handleStartOrNew = () => {
     if (demoMode) {
       startDemoHand();
+      return;
+    }
+    if (isSettled) {
+      onNewHand?.();
       return;
     }
     onHit?.();
