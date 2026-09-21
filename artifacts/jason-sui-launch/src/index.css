@@ -14069,13 +14069,13 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-modern-brand { display: inline-flex; align-items: center; gap: .8rem; width: fit-content; }
 .casino-modern-logo {
-  display: grid;
+  display: block;
   width: 2.5rem;
   height: 2.5rem;
-  place-items: center;
   border: 1px solid var(--modern-pink);
-  color: var(--modern-pink);
-  font: 700 1.6rem/1 'Bebas Neue', sans-serif;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 1rem rgba(83, 167, 255, .24);
 }
 .casino-modern-brand b { display: block; font: 1.45rem/1 'Bebas Neue', sans-serif; letter-spacing: .08em; }
 .casino-modern-brand small { display: block; margin-top: .3rem; color: var(--modern-muted); font: .48rem/1 'Space Mono', monospace; letter-spacing: .16em; }
@@ -17167,12 +17167,15 @@ mysten-dapp-kit-connect-modal {
   inset: 28%;
   border-color: rgba(128, 227, 195, .42);
 }
-.casino-modern-page .modern-hero-emblem span {
+.casino-modern-page .modern-hero-emblem > img {
   position: relative;
   z-index: 2;
-  color: var(--modern-copy);
-  font: 9rem/.8 'Bebas Neue', sans-serif;
-  text-shadow: 0 0 24px rgba(243, 74, 167, .7);
+  width: 68%;
+  height: 68%;
+  border: 1px solid rgba(83, 167, 255, .65);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 2rem rgba(83, 167, 255, .28), 0 0 2rem rgba(243, 74, 167, .18);
 }
 .casino-modern-page .modern-hero-emblem i {
   position: absolute;
@@ -17185,15 +17188,11 @@ mysten-dapp-kit-connect-modal {
   box-shadow: 0 0 16px var(--modern-yellow);
 }
 .casino-modern-page .casino-payout-mark {
-  display: grid;
-  place-items: center;
   width: 8rem;
   height: 8rem;
   border: 1px solid var(--modern-pink);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(243, 74, 167, .28), transparent 68%), #141722;
-  color: var(--modern-copy);
-  font: 5rem/.8 'Bebas Neue', sans-serif;
+  object-fit: cover;
   box-shadow: 0 0 0 1rem rgba(243, 74, 167, .06), 0 0 2rem rgba(243, 74, 167, .22);
 }
 .casino-modern-page .modern-scene-sigil {
@@ -17655,15 +17654,44 @@ mysten-dapp-kit-connect-modal {
     repeating-linear-gradient(0deg, transparent 0 2.5rem, rgba(246, 215, 119, .045) 2.55rem 2.6rem);
 }
 .casino-modern-page .modern-coin {
+  isolation: isolate;
   width: clamp(10rem, 22vw, 14rem);
   height: clamp(10rem, 22vw, 14rem);
   border-width: .45rem;
-  background: #9f6e22;
-  box-shadow: 0 0 0 .45rem rgba(246, 215, 119, .08), 0 0 48px rgba(246, 215, 119, .32), inset 0 0 0 2px rgba(255, 255, 255, .4);
+  border-color: #edc864;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 245, 184, .18) 0 .08rem, transparent .08rem .19rem),
+    linear-gradient(90deg, #7b4b12, #e8be54 18%, #fff0a2 48%, #c88e27 78%, #6a4110);
+  box-shadow:
+    0 0 0 .25rem rgba(246, 215, 119, .13),
+    0 0 0 .55rem rgba(246, 215, 119, .045),
+    0 0 4rem rgba(246, 215, 119, .34),
+    inset 0 0 0 2px rgba(255, 255, 255, .65),
+    inset 0 0 1.1rem rgba(74, 39, 5, .8);
   transform: perspective(900px) rotateX(3deg);
+  transition: transform .65s cubic-bezier(.22, .8, .24, 1), box-shadow .3s ease;
+}
+.casino-modern-page .modern-coin::before,
+.casino-modern-page .modern-coin::after {
+  position: absolute;
+  inset: .45rem;
+  z-index: 3;
+  border: 1px solid rgba(255, 244, 170, .52);
+  border-radius: 50%;
+  pointer-events: none;
+  content: '';
+}
+.casino-modern-page .modern-coin::after {
+  inset: .8rem;
+  border-color: rgba(74, 39, 5, .45);
+  box-shadow: inset 0 0 .8rem rgba(77, 41, 5, .42);
 }
 .casino-modern-page .modern-coin.is-flipping {
   animation: modern-coin-flip .72s ease-in-out infinite;
+  box-shadow:
+    0 0 0 .3rem rgba(246, 215, 119, .16),
+    0 0 5rem rgba(246, 215, 119, .5),
+    inset 0 0 1.1rem rgba(74, 39, 5, .8);
 }
 .casino-modern-page .modern-coin.is-heads-result {
   transform: perspective(900px) rotateX(3deg) rotateY(0deg);
@@ -17672,18 +17700,21 @@ mysten-dapp-kit-connect-modal {
   transform: perspective(900px) rotateX(3deg) rotateY(180deg);
 }
 .casino-modern-page .modern-coin-face {
+  position: absolute;
   display: grid;
   align-content: center;
   justify-items: center;
   gap: .3rem;
   width: calc(100% - 1.4rem);
   height: calc(100% - 1.4rem);
-  border: 1px solid rgba(64, 35, 6, .62);
-  outline: 1px dashed rgba(255, 243, 173, .38);
+  border: 1px solid rgba(74, 39, 5, .72);
+  outline: 1px dashed rgba(255, 243, 173, .55);
   outline-offset: -.65rem;
   color: #3d250b;
   backface-visibility: hidden;
   font-family: 'Space Mono', monospace;
+  overflow: hidden;
+  box-shadow: inset 0 0 1.1rem rgba(101, 55, 7, .38), 0 0 0 .12rem rgba(255, 241, 168, .2);
 }
 .casino-modern-page .modern-coin-face strong {
   font: clamp(1.7rem, 4vw, 3rem)/.85 'Bebas Neue', sans-serif;
@@ -17699,6 +17730,14 @@ mysten-dapp-kit-connect-modal {
   height: 2.1rem;
   border: 1px solid rgba(61, 37, 11, .66);
   border-radius: 50%;
+  box-shadow: 0 0 .8rem rgba(88, 46, 4, .22), inset 0 0 .35rem rgba(255, 238, 150, .32);
+}
+.casino-modern-page .modern-coin-face::after {
+  position: absolute;
+  inset: 9%;
+  border: 1px solid rgba(255, 246, 191, .28);
+  border-radius: 50%;
+  content: '';
 }
 .casino-modern-page .modern-coin-heads {
   background: radial-gradient(circle at 35% 25%, #fff1ae, #d5a94c 55%, #795019);
@@ -17739,6 +17778,9 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-modern-page .modern-coinflip-controls {
   bottom: 8%;
+}
+.casino-modern-page .modern-coin-choice.is-active {
+  box-shadow: 0 0 .9rem color-mix(in srgb, var(--room-accent) 28%, transparent);
 }
 .casino-modern-page .modern-coin-choice {
   display: grid !important;
@@ -18145,4 +18187,268 @@ mysten-dapp-kit-connect-modal {
   .casino-modern-page .modern-crash-chart svg { height: 13rem; }
   .casino-modern-page .modern-crash-readout { grid-row: 2; }
   .casino-modern-page .modern-crash-presets { grid-row: 3; }
+}
+
+/* Final room pass: Limbo, Range, and Crash each get a different instrument
+   language instead of inheriting the same generic arcade surface. */
+.casino-modern-page .modern-stage-limbo {
+  --room-accent: #b08cff;
+  background:
+    radial-gradient(circle at 68% 42%, rgba(176, 140, 255, .24), transparent 18rem),
+    radial-gradient(circle at 36% 82%, rgba(255, 45, 189, .1), transparent 14rem),
+    linear-gradient(145deg, #161126, #0c0c18 62%, #090a11);
+}
+.casino-modern-page .modern-stage-limbo .modern-stage-copy h2 em {
+  color: #b08cff;
+}
+.casino-modern-page .modern-limbo-scene {
+  min-height: 23rem;
+  padding: 1.5rem 4% 2.2rem;
+  border: 1px solid rgba(176, 140, 255, .2);
+  background:
+    linear-gradient(90deg, transparent 0 9%, rgba(176, 140, 255, .05) 9.1% 9.25%, transparent 9.35% 90.5%, rgba(176, 140, 255, .05) 90.6% 90.75%, transparent 90.85%),
+    repeating-linear-gradient(0deg, rgba(176, 140, 255, .04) 0 1px, transparent 1px 2.4rem),
+    rgba(7, 6, 17, .55);
+  box-shadow: inset 0 0 3rem rgba(176, 140, 255, .08), 0 18px 40px rgba(0, 0, 0, .2);
+}
+.casino-modern-page .modern-limbo-meter {
+  width: min(92%, 44rem);
+  min-height: 11rem;
+  border: 1px solid rgba(176, 140, 255, .4);
+  box-shadow: 0 0 0 .25rem rgba(176, 140, 255, .04), 0 0 2rem rgba(176, 140, 255, .12);
+}
+.casino-modern-page .modern-limbo-meter::before {
+  height: 1.8rem;
+  border: 1px solid rgba(255, 255, 255, .3);
+  background: linear-gradient(90deg, #ff806b 0%, #ffdf5d 31%, #80e3c3 63%, #67c7ff 100%);
+  box-shadow: 0 0 1.4rem rgba(176, 140, 255, .22);
+}
+.casino-modern-page .modern-limbo-meter::after {
+  height: 1.8rem;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(7, 8, 13, .58) calc(10% - 1px) 10%);
+}
+.casino-modern-page .modern-limbo-meter > strong {
+  top: 1rem;
+  color: #f7f3ff;
+  text-shadow: 0 0 1.6rem rgba(176, 140, 255, .72);
+}
+.casino-modern-page .modern-limbo-target {
+  filter: drop-shadow(0 0 .6rem rgba(255, 255, 255, .45));
+}
+.casino-modern-page .modern-limbo-target b {
+  padding: .35rem .55rem;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: #b08cff;
+  color: #100b1d;
+  box-shadow: 0 0 .9rem rgba(176, 140, 255, .55);
+}
+.casino-modern-page .modern-limbo-target i {
+  width: .7rem;
+  height: .7rem;
+  border: 2px solid #f7f3ff;
+  background: #b08cff;
+  box-shadow: 0 0 1rem #b08cff;
+}
+.casino-modern-page .modern-limbo-readout {
+  width: min(92%, 44rem);
+  margin: 0;
+  padding: 1rem 1.2rem;
+  border: 1px solid rgba(176, 140, 255, .3);
+  border-left: 3px solid #b08cff;
+  background: linear-gradient(90deg, rgba(176, 140, 255, .12), rgba(7, 8, 13, .72));
+}
+.casino-modern-page .modern-limbo-readout b {
+  font-size: 1.5rem;
+  text-shadow: 0 0 .9rem rgba(176, 140, 255, .7);
+}
+.casino-modern-page .modern-limbo-grid {
+  width: min(92%, 44rem);
+  gap: .5rem;
+  margin: 0;
+}
+.casino-modern-page .modern-limbo-grid i {
+  height: .38rem;
+  border: 1px solid rgba(176, 140, 255, .42);
+  background: linear-gradient(90deg, rgba(176, 140, 255, .18), #b08cff);
+  box-shadow: 0 0 .55rem rgba(176, 140, 255, .28);
+}
+.casino-modern-page .modern-stage-arcade.is-in-flight .modern-limbo-target i {
+  animation: limbo-target-pulse .7s ease-in-out infinite;
+}
+@keyframes limbo-target-pulse {
+  50% { transform: scale(1.7); box-shadow: 0 0 1.5rem #b08cff; }
+}
+
+.casino-modern-page .modern-stage-range {
+  --room-accent: #ddff3f;
+  background:
+    radial-gradient(circle at 72% 42%, rgba(221, 255, 63, .19), transparent 18rem),
+    radial-gradient(circle at 30% 84%, rgba(103, 199, 255, .08), transparent 16rem),
+    linear-gradient(145deg, #101a12, #0a1110 60%, #080d12);
+}
+.casino-modern-page .modern-stage-range .modern-stage-copy h2 em {
+  color: #ddff3f;
+}
+.casino-modern-page .modern-range-scene {
+  min-height: 23rem;
+  padding: 2rem 5% 2.4rem;
+  border: 1px solid rgba(221, 255, 63, .2);
+  background:
+    repeating-linear-gradient(90deg, rgba(221, 255, 63, .035) 0 1px, transparent 1px 4.5rem),
+    linear-gradient(180deg, rgba(221, 255, 63, .06), rgba(7, 8, 13, .64));
+  box-shadow: inset 0 0 3rem rgba(221, 255, 63, .06), 0 18px 40px rgba(0, 0, 0, .2);
+}
+.casino-modern-page .modern-range-target {
+  padding: .7rem 0 1rem;
+  border-bottom-color: rgba(221, 255, 63, .46);
+}
+.casino-modern-page .modern-range-target strong {
+  font-size: 3.6rem;
+  text-shadow: 0 0 1.2rem rgba(221, 255, 63, .58);
+}
+.casino-modern-page .modern-range-track {
+  height: 6.4rem;
+  border: 1px solid rgba(221, 255, 63, .38);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(7, 8, 13, .38) calc(10% - 1px) 10%),
+    linear-gradient(90deg, rgba(255, 128, 107, .7), rgba(255, 223, 93, .78) 50%, rgba(103, 199, 255, .7));
+  box-shadow: 0 0 0 .3rem rgba(221, 255, 63, .04), 0 0 1.8rem rgba(221, 255, 63, .12);
+}
+.casino-modern-page .modern-range-track i {
+  top: .85rem;
+  bottom: .85rem;
+  border: 2px solid #f7ffb0;
+  background: rgba(221, 255, 63, .2);
+  box-shadow: 0 0 1.2rem rgba(221, 255, 63, .56), inset 0 0 .8rem rgba(221, 255, 63, .16);
+}
+.casino-modern-page .modern-range-track b {
+  top: -1.9rem;
+  padding: .4rem .55rem;
+  border: 1px solid rgba(221, 255, 63, .65);
+  background: #ddff3f;
+  color: #0a120a;
+  box-shadow: 0 0 .9rem rgba(221, 255, 63, .42);
+}
+.casino-modern-page .modern-range-readout {
+  padding: 1rem 1.2rem;
+  border: 1px solid rgba(221, 255, 63, .25);
+  border-left: 3px solid #ddff3f;
+  background: rgba(7, 8, 13, .78);
+}
+.casino-modern-page .modern-range-readout strong {
+  font-size: .9rem;
+  text-shadow: 0 0 1rem rgba(221, 255, 63, .65);
+}
+.casino-modern-page .modern-stage-arcade.is-in-flight .modern-range-track b {
+  animation: range-marker-pulse .65s ease-in-out infinite;
+}
+@keyframes range-marker-pulse {
+  50% { box-shadow: 0 0 1.4rem rgba(221, 255, 63, .9); transform: translateX(-50%) scale(1.08); }
+}
+
+.casino-modern-page .modern-stage-crash {
+  --room-accent: #ff806b;
+  background:
+    radial-gradient(circle at 70% 34%, rgba(255, 128, 107, .2), transparent 18rem),
+    radial-gradient(circle at 30% 80%, rgba(255, 45, 189, .08), transparent 15rem),
+    linear-gradient(145deg, #1a1017, #100d15 58%, #090b12);
+}
+.casino-modern-page .modern-stage-crash .modern-stage-copy h2 em {
+  color: #ff806b;
+}
+.casino-modern-page .modern-crash-scene {
+  min-height: 23rem;
+  gap: 1rem;
+  padding: 1.2rem;
+  border: 1px solid rgba(255, 128, 107, .22);
+  background: linear-gradient(135deg, rgba(255, 128, 107, .07), rgba(7, 8, 13, .4));
+}
+.casino-modern-page .modern-crash-chart {
+  border: 1px solid rgba(255, 128, 107, .5);
+  background:
+    linear-gradient(180deg, rgba(255, 128, 107, .1), transparent 45%),
+    rgba(5, 7, 12, .88);
+  box-shadow: 0 0 0 .25rem rgba(255, 128, 107, .04), 0 0 2rem rgba(255, 128, 107, .14), inset 0 0 2rem rgba(255, 128, 107, .08);
+}
+.casino-modern-page .modern-crash-chart::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 128, 107, .12), transparent);
+  content: '';
+  pointer-events: none;
+  transform: translateX(-100%);
+}
+.casino-modern-page .modern-stage-arcade.is-in-flight .modern-crash-chart::before {
+  animation: crash-scan 1.2s linear infinite;
+}
+@keyframes crash-scan {
+  to { transform: translateX(100%); }
+}
+.casino-modern-page .modern-crash-chart svg {
+  height: 18rem;
+}
+.casino-modern-page .modern-crash-line {
+  stroke: #ff806b;
+  stroke-width: 5.5;
+  filter: drop-shadow(0 0 9px rgba(255, 128, 107, .85));
+}
+.casino-modern-page .modern-crash-dot {
+  r: 7;
+  fill: #fff0d8;
+  stroke: #ff806b;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 12px #ff806b);
+}
+.casino-modern-page .modern-crash-readout {
+  align-content: center;
+  min-height: 11rem;
+  padding: 1.2rem;
+  border: 1px solid rgba(255, 128, 107, .32);
+  border-left: 3px solid #ff806b;
+  background: linear-gradient(145deg, rgba(255, 128, 107, .13), rgba(7, 8, 13, .82));
+}
+.casino-modern-page .modern-crash-readout strong {
+  color: #ff806b;
+  text-shadow: 0 0 1.3rem rgba(255, 128, 107, .7);
+}
+.casino-modern-page .modern-crash-readout b {
+  color: #f7f8ff;
+}
+.casino-modern-page .modern-crash-presets {
+  gap: .55rem;
+  padding: .55rem;
+  border: 1px solid rgba(255, 128, 107, .24);
+  background: rgba(7, 8, 13, .58);
+}
+.casino-modern-page .modern-crash-presets button {
+  border-color: rgba(255, 128, 107, .28);
+  background: rgba(255, 128, 107, .04);
+}
+.casino-modern-page .modern-crash-presets button.is-active {
+  border-color: #ff806b;
+  background: rgba(255, 128, 107, .2);
+  color: #fff0d8;
+  box-shadow: 0 0 .9rem rgba(255, 128, 107, .28);
+}
+
+@media (max-width: 760px) {
+  .casino-modern-page .modern-limbo-scene,
+  .casino-modern-page .modern-range-scene,
+  .casino-modern-page .modern-crash-scene {
+    padding: 1rem;
+  }
+  .casino-modern-page .modern-limbo-meter,
+  .casino-modern-page .modern-limbo-readout,
+  .casino-modern-page .modern-limbo-grid {
+    width: 100%;
+  }
+  .casino-modern-page .modern-range-track {
+    height: 5.4rem;
+  }
+  .casino-modern-page .modern-crash-scene {
+    grid-template-columns: 1fr;
+  }
+  .casino-modern-page .modern-crash-chart svg {
+    height: 14rem;
+  }
 }
