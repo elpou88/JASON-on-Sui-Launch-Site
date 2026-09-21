@@ -1774,18 +1774,24 @@ async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinTyp
   const ownedCoins: JasonCoin[] = [];
   cursor = null;
   do {
-    const page: SuiClientTypes.ListOwnedObjectsResponse<{ json: true }> = await client.listOwnedObjects<{ json: true }>({
+    const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true }> = await client.listOwnedObjects<{ content: true }>({
       owner,
       limit: 50,
       cursor,
-      include: { json: true },
+      include: { content: true },
     });
     for (const object of page.objects) {
       const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
       if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
-      const balance = object.json?.balance;
-      if (typeof balance === 'string' && /^\d+$/.test(balance)) {
+      // Coin<T> content is the standard Move BCS layout: UID (32-byte
+      // address) followed by the little-endian u64 balance.
+      const content = object.content;
+      if (!content || content.byteLength < 40) continue;
+      try {
+        const balance = new DataView(content.buffer, content.byteOffset, content.byteLength).getBigUint64(32, true).toString();
         ownedCoins.push({ objectId: object.objectId, balance });
+      } catch {
+        // Ignore malformed/non-coin content and remain fail-closed.
       }
     }
     cursor = page.hasNextPage ? page.cursor : null;
