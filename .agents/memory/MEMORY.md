@@ -18,3 +18,4 @@
 - [Reference-led poker visuals](reference-led-poker-visuals.md) — Use supplied room references as the primary visual and keep only requested character layers above them.
 - [Bundled preview artwork](bundled-preview-artwork.md) — Newly added image files can race Replit preview capture; bundle generated artwork through Vite imports for reliable rendering.
 - [Sui gas coin readiness](sui-gas-coin-readiness.md) — An address balance is not enough for CLI transactions; gas selection needs a spendable owned Coin<SUI>.
+- [Casino result reveal](casino-result-reveal.md) — Atomic Move payouts still need a staged UI reveal: validate PlayEvent, show outcome, then open payout presentation.

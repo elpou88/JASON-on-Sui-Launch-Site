@@ -16706,6 +16706,56 @@ mysten-dapp-kit-connect-modal {
   flex: 0 1 auto;
   text-align: right;
 }
+.casino-modern-page .modern-arcade-reveal {
+  position: relative;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .8rem;
+  width: min(100%, 62rem);
+  margin: .8rem auto 0;
+  padding: .8rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--room-accent) 55%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--room-accent) 15%, rgba(7, 8, 13, .94)), rgba(7, 8, 13, .88));
+  box-shadow: 0 0 26px color-mix(in srgb, var(--room-accent) 12%, transparent);
+  font-family: 'Space Mono', monospace;
+  transition: opacity .25s ease, transform .25s ease, border-color .25s ease;
+}
+.casino-modern-page .modern-arcade-reveal.is-calculating {
+  opacity: .78;
+  animation: modern-reveal-pulse 1.1s ease-in-out infinite;
+}
+.casino-modern-page .modern-arcade-reveal.is-revealed {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+.casino-modern-page .modern-arcade-reveal > span {
+  color: var(--room-accent);
+  font-size: .48rem;
+  letter-spacing: .13em;
+  white-space: nowrap;
+}
+.casino-modern-page .modern-arcade-reveal > strong {
+  color: var(--modern-copy);
+  font: 1.15rem/1 'Bebas Neue', sans-serif;
+  letter-spacing: .08em;
+}
+.casino-modern-page .modern-arcade-reveal > small {
+  color: var(--modern-muted);
+  font-size: .44rem;
+  letter-spacing: .09em;
+  text-align: right;
+}
+.casino-modern-page .modern-arcade-reveal-win {
+  --room-accent: var(--modern-mint);
+}
+.casino-modern-page .modern-arcade-reveal-loss {
+  --room-accent: #ff806b;
+}
+@keyframes modern-reveal-pulse {
+  50% { box-shadow: 0 0 34px color-mix(in srgb, var(--room-accent) 24%, transparent); }
+}
 
 /* Room accents are also carried by the selector cards, so the floor reads as
    a coherent map instead of sixteen identical buttons. */
