@@ -16465,6 +16465,15 @@ mysten-dapp-kit-connect-modal {
 .modern-coinflip-readout { position: absolute; right: 4%; bottom: 18%; display: grid; gap: .35rem; min-width: 9rem; padding: .85rem; border-left: 2px solid var(--room-accent); background: rgba(7,8,13,.83); font-family: 'Space Mono', monospace; }
 .modern-coinflip-readout small, .modern-coinflip-readout span { color: var(--modern-muted); font-size: .43rem; letter-spacing: .1em; }
 .modern-coinflip-readout strong { color: var(--room-accent); font-size: 1rem; }
+.modern-coinflip-controls { position: absolute; bottom: 10%; left: 50%; z-index: 5; display: flex; gap: .45rem; transform: translateX(-50%); }
+.modern-coinflip-controls button,
+.modern-rps-controls button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border: 1px solid rgba(255,255,255,.18); background: rgba(7,8,13,.82); color: var(--modern-muted); font: .5rem/1 'Space Mono', monospace; letter-spacing: .08em; transition: border-color .2s ease, background-color .2s ease, color .2s ease, transform .2s ease; }
+.modern-coinflip-controls button { min-width: 5.4rem; padding: .6rem .7rem; }
+.modern-coinflip-controls button span { display: grid; width: 1.1rem; height: 1.1rem; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: .62rem; }
+.modern-coinflip-controls button:hover,
+.modern-coinflip-controls button.is-active,
+.modern-rps-controls button:hover,
+.modern-rps-controls button.is-active { border-color: var(--room-accent); background: color-mix(in srgb, var(--room-accent) 15%, rgba(7,8,13,.9)); color: var(--room-accent); transform: translateY(-2px); }
 .modern-coinflip-rail { position: absolute; bottom: 12%; left: 8%; display: flex; gap: .55rem; }
 .modern-coinflip-rail i { display: block; height: .45rem; width: 2.2rem; background: var(--room-accent); opacity: .35; }
 .modern-coinflip-rail i:nth-child(2), .modern-coinflip-rail i:nth-child(4) { opacity: .7; }
@@ -16476,8 +16485,14 @@ mysten-dapp-kit-connect-modal {
 .modern-rps-player span, .modern-rps-house span { color: var(--modern-muted); font-size: .42rem; letter-spacing: .12em; }
 .modern-rps-player strong, .modern-rps-house strong { color: var(--modern-copy); font-size: .75rem; }
 .modern-rps-player b, .modern-rps-house b { color: var(--room-accent); font: 4rem/.8 'Bebas Neue', sans-serif; text-shadow: 0 0 20px color-mix(in srgb, var(--room-accent) 55%, transparent); }
+.modern-rps-player small { color: var(--modern-muted); font: .4rem/1 'Space Mono', monospace; letter-spacing: .08em; }
 .modern-rps-versus { display: grid; place-items: center; color: var(--room-accent); font: 2.2rem/.8 'Bebas Neue', sans-serif; }
 .modern-rps-versus span { margin-top: .45rem; color: var(--modern-muted); font: .4rem/1 'Space Mono', monospace; letter-spacing: .1em; }
+.modern-rps-controls { position: absolute; right: 8%; bottom: 1.05rem; left: 8%; z-index: 5; display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.modern-rps-controls button { min-height: 2.25rem; padding: .55rem .4rem; }
+.modern-rps-match-note { position: absolute; top: 1.3rem; right: 8%; display: flex; align-items: center; gap: .4rem; color: var(--modern-muted); font: .42rem/1 'Space Mono', monospace; letter-spacing: .08em; }
+.modern-rps-match-note i { display: block; width: .4rem; height: .4rem; border-radius: 50%; background: var(--room-accent); box-shadow: 0 0 10px var(--room-accent); }
+.modern-rps-match-note span { color: rgba(255,255,255,.38); }
 @keyframes modern-rps-pulse { 50% { transform: scale(1.15); opacity: .5; } }
 
 .modern-limbo-scene { align-content: center; gap: 1.2rem; padding: 1.5rem 7%; }
@@ -16495,13 +16510,18 @@ mysten-dapp-kit-connect-modal {
 
 .modern-mines-scene { grid-template-columns: minmax(12rem, 1fr) minmax(8rem, .6fr); align-items: center; gap: 1.5rem; padding: 1.5rem 6%; }
 .modern-mines-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: .42rem; padding: .8rem; border: 1px solid rgba(255,128,107,.4); background: rgba(7,8,13,.74); box-shadow: 0 0 26px rgba(255,128,107,.12); }
-.modern-mines-board span { display: grid; aspect-ratio: 1; place-items: center; border: 1px solid rgba(255,255,255,.1); background: linear-gradient(145deg, rgba(255,128,107,.12), rgba(255,255,255,.015)); color: rgba(255,255,255,.25); font: 1.2rem/1 'Space Mono', monospace; }
-.modern-mines-board span.is-safe { border-color: var(--modern-mint); background: rgba(128,227,195,.2); color: var(--modern-mint); box-shadow: 0 0 14px rgba(128,227,195,.24); }
-.modern-mines-board span.is-mine { border-color: var(--modern-red, #ff806b); background: rgba(255,128,107,.2); color: #ff806b; }
+.modern-mines-board button { display: grid; aspect-ratio: 1; place-items: center; align-content: center; gap: .2rem; border: 1px solid rgba(255,255,255,.1); background: linear-gradient(145deg, rgba(255,128,107,.12), rgba(255,255,255,.015)); color: rgba(255,255,255,.38); font: .7rem/1 'Space Mono', monospace; transition: border-color .2s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.modern-mines-board button small { color: rgba(255,255,255,.24); font: .4rem/1 'Space Mono', monospace; }
+.modern-mines-board button:hover:not(:disabled),
+.modern-mines-board button.is-selected { border-color: var(--room-accent); background: rgba(255,128,107,.24); color: var(--modern-copy); box-shadow: 0 0 15px rgba(255,128,107,.2); transform: translateY(-2px); }
+.modern-mines-board button.is-selected small { color: var(--room-accent); }
+.modern-mines-board button.is-safe { border-color: var(--modern-mint); background: rgba(128,227,195,.2); color: var(--modern-mint); box-shadow: 0 0 14px rgba(128,227,195,.24); }
+.modern-mines-board button.is-mine { border-color: var(--modern-red, #ff806b); background: rgba(255,128,107,.2); color: #ff806b; }
 .modern-mines-readout { display: grid; gap: .55rem; padding: 1rem; border-left: 2px solid var(--room-accent); background: rgba(7,8,13,.76); font-family: 'Space Mono', monospace; }
 .modern-mines-readout small { color: var(--modern-muted); font-size: .4rem; }
 .modern-mines-readout strong { color: var(--room-accent); font-size: .78rem; }
 .modern-mines-readout b { color: var(--modern-copy); font-size: .57rem; }
+.modern-mines-readout span { color: var(--modern-muted); font-size: .42rem; line-height: 1.5; }
 
 .modern-keno-scene { align-content: center; gap: 1.3rem; padding: 1.3rem 6%; }
 .modern-keno-draw { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: .85rem 1.1rem; border: 1px solid rgba(103,199,255,.35); background: rgba(7,8,13,.78); font-family: 'Space Mono', monospace; }
@@ -16968,6 +16988,8 @@ mysten-dapp-kit-connect-modal {
     min-width: 7rem;
     padding: .6rem;
   }
+  .casino-modern-page .modern-coinflip-controls { right: 3%; bottom: 1rem; left: auto; transform: none; }
+  .casino-modern-page .modern-coinflip-controls button { min-width: 4.5rem; padding: .55rem .45rem; font-size: .44rem; }
   .casino-modern-page .modern-coinflip-rail {
     bottom: 6%;
     left: 4%;
@@ -16993,6 +17015,10 @@ mysten-dapp-kit-connect-modal {
   .casino-modern-page .modern-rps-versus {
     font-size: 1.55rem;
   }
+  .casino-modern-page .modern-rps-controls { right: 2%; bottom: .6rem; left: 2%; }
+  .casino-modern-page .modern-rps-controls button { min-height: 2rem; font-size: .42rem; }
+  .casino-modern-page .modern-rps-match-note { top: .45rem; right: 3%; font-size: .36rem; }
+  .casino-modern-page .modern-rps-match-note span { display: none; }
   .casino-modern-page .modern-hilo-scene {
     grid-template-columns: minmax(7rem, .8fr) minmax(7rem, 1fr);
     gap: .75rem;
