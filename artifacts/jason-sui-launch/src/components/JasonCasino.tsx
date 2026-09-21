@@ -43,6 +43,7 @@ type PlaySettlement = {
   digest: string;
   game: GameId;
   asset: WagerAsset;
+  target: number;
   stake: bigint;
   fee: bigint;
   outcome: number;
@@ -51,6 +52,7 @@ type PlaySettlement = {
 };
 type ArcadeReveal = {
   game: GameId;
+  target: number;
   outcome: number;
   stake: bigint;
   payout: bigint;
@@ -268,6 +270,30 @@ function arcadeOutcomeBounds(game: GameId): [number, number] {
   return [0, 0];
 }
 
+function minesSafeThreshold(risk: number) {
+  return risk === 0 ? 25 : risk === 1 ? 50 : 75;
+}
+
+function arcadeOutcomeLabel(game: GameId, outcome: number, target: number) {
+  if (game === 'coinflip') return outcome === 0 ? 'HEADS' : 'TAILS';
+  if (game === 'rps') return ['ROCK', 'PAPER', 'SCISSORS'][outcome] || `THROW ${outcome}`;
+  if (game === 'limbo') return `SIGNAL ${outcome}/100 · ${outcome <= target ? 'CLEARED' : 'MISSED'}`;
+  if (game === 'mines') return `DRAW ${outcome}/100 · ${outcome >= minesSafeThreshold(target) ? 'SAFE' : 'MINE'}`;
+  if (game === 'keno') return `NUMBER ${outcome}`;
+  if (game === 'hilo') return `CARD ${['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][outcome - 1] || outcome}`;
+  if (game === 'range') {
+    const lower = 50 - Math.floor(target / 2);
+    const upper = 50 + Math.floor(target / 2);
+    return `ROLL ${outcome}/100 · ${outcome >= lower && outcome <= upper ? 'IN RANGE' : 'OUTSIDE'}`;
+  }
+  if (game === 'tower') return `FLOOR ${outcome + 1}`;
+  if (game === 'baccarat') return ['PLAYER', 'BANKER', 'TIE'][outcome] || `RESULT ${outcome}`;
+  if (game === 'crash') return `SIGNAL ${outcome}/100 · ${outcome >= target ? 'REACHED' : 'CRASHED'}`;
+  if (game === 'jackpot') return `REELS ${String(outcome).padStart(3, '0')}`;
+  if (game === 'wheel') return wheelSegments[outcome] ? `SLOT ${outcome} / ${wheelSegments[outcome].label}` : `SLOT ${outcome}`;
+  return String(outcome);
+}
+
 function formatBlackjackEncoding(outcome: number) {
   return `0x${outcome.toString(16).padStart(2, '0').toUpperCase()}`;
 }
@@ -294,6 +320,18 @@ function blackjackSettlementLabel(settlement: PlaySettlement) {
   const { playerTotal, dealerTotal } = decodeBlackjackOutcome(settlement.outcome);
   const comparison = compareBlackjackTotals(playerTotal, dealerTotal);
   return comparison === 'push' ? 'PUSH SETTLED' : settlement.won ? 'WIN SETTLED' : 'LOSS SETTLED';
+}
+
+function settlementOutcomeLabel(settlement: PlaySettlement) {
+  if (settlement.game === 'blackjack') {
+    const { playerTotal, dealerTotal } = decodeBlackjackOutcome(settlement.outcome);
+    return `PLAYER ${playerTotal} / DEALER ${dealerTotal}`;
+  }
+  if (settlement.game === 'plinko') {
+    const { risk, bin } = decodePlinkoOutcome(settlement.outcome);
+    return `RISK ${risk + 1} / BIN ${bin + 1}`;
+  }
+  return arcadeOutcomeLabel(settlement.game, settlement.outcome, settlement.target);
 }
 
 function decodePlinkoOutcome(outcome: number) {
@@ -1771,7 +1809,6 @@ export default function JasonCasino() {
   const [diceAbove, setDiceAbove] = useState(false);
   const [diceOutcome, setDiceOutcome] = useState<number | null>(null);
   const [arcadeChoice, setArcadeChoice] = useState(0);
-  const [minesTile, setMinesTile] = useState(12);
   const [blackjackSession, setBlackjackSession] = useState<BlackjackSessionView | null>(null);
   const [blackjackOutcome, setBlackjackOutcome] = useState<number | null>(null);
   const [blackjackPhase, setBlackjackPhase] = useState<'ready' | 'opening' | 'active' | 'settled'>('ready');
@@ -2287,6 +2324,7 @@ export default function JasonCasino() {
           digest,
           game: 'blackjack',
           asset,
+          target: 0,
           stake: parsedStake,
           fee: parsedFee,
           outcome: playerTotal * 100 + dealerTotal,
@@ -2592,6 +2630,7 @@ export default function JasonCasino() {
              digest,
              game: 'blackjack',
              asset: 'jason',
+            target: 0,
              stake: parsedStake,
              fee: parsedFee,
              outcome: playerTotal * 100 + dealerTotal,
@@ -2995,6 +3034,7 @@ export default function JasonCasino() {
        if (newGameIds.includes(activeGame)) {
          setArcadeReveal({
            game: activeGame,
+           target: gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice)),
            outcome: parsedOutcome,
            stake: parsedStake,
            payout: parsedPayout,
@@ -3012,7 +3052,17 @@ export default function JasonCasino() {
          await new Promise((resolve) => window.setTimeout(resolve, arcadeResultHoldDurationMs));
        }
        setArcadeReveal(null);
-      setLastSettlement({ digest, game: activeGame, asset, stake: parsedStake, fee: revenueFee, outcome: parsedOutcome, payout: parsedPayout, won: displayWon });
+      setLastSettlement({
+        digest,
+        game: activeGame,
+        asset,
+        target: gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice)),
+        stake: parsedStake,
+        fee: revenueFee,
+        outcome: parsedOutcome,
+        payout: parsedPayout,
+        won: displayWon,
+      });
       setWinCelebrationOpen(true);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
       let databaseNotice = '';
@@ -3317,10 +3367,19 @@ export default function JasonCasino() {
       const hiloRank = outcome === null ? '—' : ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][outcome - 1] || String(outcome);
       const rangeWidth = Number(selectedChoice) || 5;
       const rangeHalfWidth = Math.floor(rangeWidth / 2);
+      const rangeLower = 50 - rangeHalfWidth;
+      const rangeUpper = 50 + rangeHalfWidth;
+      const rangeBandWidth = rangeUpper - rangeLower + 1;
       const rangeResult = outcome === null ? 50 : Math.max(0, Math.min(100, outcome));
-      const crashResult = outcome === null ? null : (outcome / 10).toFixed(1);
+      const crashResult = outcome === null ? null : `${outcome}/100`;
+      const outcomeLabel = outcome === null ? null : arcadeOutcomeLabel(activeGame, outcome, selectedChoice);
       return (
-        <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame}`}>
+        <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame} ${isSubmitting ? 'is-in-flight' : ''}`}>
+          {isSubmitting && !reveal && !settlement && <div className="modern-arcade-pending" role="status" aria-live="polite">
+            <span>MOVE IN FLIGHT</span>
+            <strong>WAITING FOR HOUSE RANDOMNESS</strong>
+            <small>KEEP THIS ROUND OPEN · CONFIRMING ON SUI</small>
+          </div>}
           <div className="modern-stage-copy">
             <span className="modern-eyebrow">{activeOption.kicker}</span>
             <h2>{activeGame === 'coinflip' ? <>Call the<br /><em>flip.</em></> :
@@ -3345,7 +3404,7 @@ export default function JasonCasino() {
               </div>
             </div>
           </div>
-          {reveal && !settlement && <div className={`modern-arcade-reveal modern-arcade-reveal-${resultWon ? 'win' : 'loss'} ${reveal.phase === 'revealed' ? 'is-revealed' : 'is-calculating'}`} aria-live="assertive">
+          {reveal && !settlement && <div className={`modern-arcade-reveal modern-arcade-reveal-${resultPush ? 'push' : resultWon ? 'win' : 'loss'} ${reveal.phase === 'revealed' ? 'is-revealed' : 'is-calculating'}`} aria-live="assertive">
             <span>{reveal.phase === 'revealed' ? 'RESULT REVEALED' : 'CHAIN RESULT CONFIRMED'}</span>
             <strong>{resultPush ? 'PUSH' : resultWon ? 'WIN SIGNAL' : 'LOSS SIGNAL'}</strong>
             <small>OUTCOME {outcome} · REVIEWING THE SETTLED ROUND</small>
@@ -3381,14 +3440,14 @@ export default function JasonCasino() {
           </div>}
 
            {activeGame === 'mines' && <div className="modern-mines-scene">
-            <div className="modern-mines-board" aria-label="Mines board">
+            <div className="modern-mines-board" aria-label="Mines volatility board">
               {Array.from({ length: 25 }, (_, index) => {
                 const revealed = outcome !== null && index === outcome % 25;
-                   const selected = index === minesTile;
-                   return <button key={index} type="button" className={`${selected ? 'is-selected' : ''} ${revealed ? (resultWon ? 'is-safe' : 'is-mine') : ''}`} aria-label={`Mines tile ${index + 1}${selected ? ', selected' : ''}${revealed ? resultWon ? ', safe' : ', mine' : ''}`} aria-pressed={selected} onClick={() => { setMinesTile(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting || outcome !== null}><span>{revealed ? (resultWon ? 'SAFE' : 'MINE') : selected ? 'PICK' : 'OPEN'}</span><small>{String(index + 1).padStart(2, '0')}</small></button>;
+                const safe = outcome !== null && outcome >= minesSafeThreshold(selectedChoice);
+                return <span key={index} className={revealed ? safe ? 'is-safe' : 'is-mine' : ''} aria-hidden="true"><span>{revealed ? safe ? 'SAFE' : 'MINE' : '·'}</span><small>{String(index + 1).padStart(2, '0')}</small></span>;
               })}
             </div>
-              <div className="modern-mines-readout"><small>VOLATILITY LANE</small><strong>{choices[arcadeChoice]}</strong><b>{outcome === null ? `FOCUS TILE ${minesTile + 1} / SELECTED` : contractWon ? `SAFE SIGNAL / TILE ${outcome % 25 + 1}` : `MINE SIGNAL / TILE ${outcome % 25 + 1}`}</b><span>House randomness resolves the signed tile.</span></div>
+              <div className="modern-mines-readout"><small>VOLATILITY LANE / CONTRACT TARGET {selectedChoice}</small><strong>{choices[arcadeChoice]}</strong><b>{outcome === null ? 'HOUSE DRAW / TILE HIDDEN' : `${outcome >= minesSafeThreshold(selectedChoice) ? 'SAFE' : 'MINE'} SIGNAL / DRAW ${outcome}/100`}</b><span>The contract encodes risk, then resolves a 0–99 draw. No tile choice is sent on-chain.</span></div>
           </div>}
 
           {activeGame === 'keno' && <div className="modern-keno-scene">
@@ -3397,14 +3456,14 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'hilo' && <div className="modern-hilo-scene">
-            <div className={`modern-playing-card ${outcome !== null ? 'is-revealed' : ''}`} aria-live="polite"><span>{hiloRank}</span><strong>{outcome === null ? 'FACE DOWN' : outcome % 2 === 0 ? 'SPADE' : 'HEART'}</strong><small>{outcome === null ? 'HOUSE DECK' : 'HOUSE CARD'}</small></div>
+            <div className={`modern-playing-card ${outcome !== null ? 'is-revealed' : ''}`} aria-live="polite"><span>{hiloRank}</span><strong>{outcome === null ? 'FACE DOWN' : 'HOUSE DRAW'}</strong><small>{outcome === null ? 'HOUSE DECK' : 'RANK ONLY / NO SUIT EVENT'}</small></div>
              <div className="modern-hilo-call"><small>YOUR CALL</small><b>{choices[arcadeChoice]}</b><span>{outcome === null ? 'HIGH OR LOW / 1.96X' : `CARD ${hiloRank} / ${resultWon ? 'WIN' : 'LOSS'}`}</span></div>
             <div className="modern-hilo-lines"><i /><i /><i /></div>
           </div>}
 
           {activeGame === 'range' && <div className="modern-range-scene">
              <div className="modern-range-target"><span>WINNING BAND</span><strong>±{rangeHalfWidth}%</strong><small>AROUND CENTER / 50</small></div>
-             <div className="modern-range-track"><i style={{ left: `${50 - rangeHalfWidth}%`, width: `${rangeWidth}%` }} /><b style={{ left: `${rangeResult}%` }}>{outcome === null ? '?' : outcome}</b><span>0</span><span>50</span><span>100</span></div>
+             <div className="modern-range-track"><i style={{ left: `${rangeLower}%`, width: `${rangeBandWidth}%` }} /><b style={{ left: `${rangeResult}%` }}>{outcome === null ? '?' : outcome}</b><span>0</span><span>50</span><span>100</span></div>
              <div className="modern-range-readout"><small>ROLL SIGNAL</small><strong>{outcome === null ? 'READY' : contractWon ? 'IN RANGE' : 'OUTSIDE'}</strong></div>
           </div>}
 
@@ -3417,26 +3476,26 @@ export default function JasonCasino() {
              <button type="button" className={`modern-baccarat-side ${arcadeChoice === 0 ? 'is-picked' : ''}`} onClick={() => { setArcadeChoice(0); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
               <span>{choices[0]}</span>
               <strong>{outcome === null ? '—' : outcome === 0 ? 'WIN' : outcome === 2 ? 'DRAW' : 'LOSS'}</strong>
-              <div><i>7</i><i>CLUB</i></div>
+              <div><i>CALL</i><i>PLAYER</i></div>
             </button>
             <div className="modern-baccarat-center"><span>BACCARAT</span><strong>{outcome === null ? 'DEAL' : resultLabel(['PLAYER', 'BANKER', 'TIE'])}</strong><small>PLAYER VS BANKER</small></div>
              <button type="button" className={`modern-baccarat-side ${arcadeChoice === 1 ? 'is-picked' : ''}`} onClick={() => { setArcadeChoice(1); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
               <span>{choices[1]}</span>
               <strong>{outcome === null ? '—' : outcome === 1 ? 'WIN' : outcome === 2 ? 'DRAW' : 'LOSS'}</strong>
-              <div><i>9</i><i>DIAMOND</i></div>
+              <div><i>CALL</i><i>BANKER</i></div>
             </button>
           </div>}
 
           {activeGame === 'crash' && <div className="modern-crash-scene">
             <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash multiplier chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className="modern-crash-line" d={outcome === null ? 'M0 190 C90 184 112 162 166 170 S250 108 310 125 S390 52 520 42' : `M0 190 C80 184 130 155 178 164 S250 101 300 118 S${Math.min(430, 330 + outcome)} ${Math.max(30, 100 - outcome / 2)} L${Math.min(430, 330 + outcome)} ${Math.max(30, 100 - outcome / 2)}`} /><circle className="modern-crash-dot" cx={outcome === null ? 470 : Math.min(430, 330 + outcome)} cy={outcome === null ? 48 : Math.max(30, 100 - outcome / 2)} r="6" /></svg><span className="modern-crash-axis">LIVE MULTIPLIER</span></div>
-             <div className="modern-crash-readout"><small>CASHOUT POINT</small><strong>{selectedChoice}X</strong><b>{crashResult ? `${contractWon ? 'CASHED OUT' : 'CRASHED BEFORE EXIT'} / SIGNAL ${crashResult}X` : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b></div>
+             <div className="modern-crash-readout"><small>CASHOUT TARGET</small><strong>{selectedChoice}X</strong><b>{crashResult ? `${contractWon ? 'TARGET REACHED' : 'CRASHED BEFORE EXIT'} / RAW SIGNAL ${crashResult}` : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b></div>
              <div className="modern-crash-presets">{choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}</div>
           </div>}
 
            <div className="modern-arcade-picker" aria-label={`${activeOption.label} controls`}>
              {activeGame !== 'coinflip' && activeGame !== 'rps' && activeGame !== 'keno' && activeGame !== 'tower' && activeGame !== 'baccarat' && activeGame !== 'crash' && choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
           </div>
-           <div className="modern-stage-footer"><span>{settlement ? `OUTCOME ${settlement.outcome} / VERIFIED` : reveal ? (reveal.phase === 'revealed' ? `OUTCOME ${reveal.outcome} / REVEALED` : 'WAITING FOR RESULT REVEAL') : isSubmitting ? 'WAITING FOR MOVE' : 'READY TO PLAY'}</span><b>ON-CHAIN OUTCOME · FIXED 2.5% FEE</b></div>
+           <div className="modern-stage-footer"><span>{settlement ? `${outcomeLabel} / VERIFIED` : reveal ? (reveal.phase === 'revealed' ? `${outcomeLabel} / REVEALED` : 'WAITING FOR RESULT REVEAL') : isSubmitting ? 'WAITING FOR MOVE' : 'READY TO PLAY'}</span><b>ON-CHAIN OUTCOME · FIXED 2.5% FEE</b></div>
         </div>
       );
     }
@@ -3487,7 +3546,7 @@ export default function JasonCasino() {
           <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
           <div className="casino-payout-layout">
             <div className="casino-payout-art-wrap"><span className="casino-payout-mark" aria-hidden="true">J</span><strong className="casino-payout-art-amount">{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong></div>
-            <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED</span><strong id="casino-payout-title">{lastSettlement.payout > 0n ? 'CASH OUT VERIFIED' : 'ROUND SETTLED'}</strong><p>{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'} completed on-chain.</p><button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
+            <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED / {gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'CASINO'}</span><strong id="casino-payout-title">{lastSettlement.payout > lastSettlement.stake ? 'WIN VERIFIED' : lastSettlement.payout === lastSettlement.stake ? 'PUSH / STAKE RETURNED' : 'LOSS SETTLED'}</strong><p>{settlementOutcomeLabel(lastSettlement)}. Gross return {formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'} against a {formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} stake.</p><button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
           </div>
         </div>
       </div>}
@@ -3533,7 +3592,7 @@ export default function JasonCasino() {
            <span className="casino-modern-toolbar-live"><i /> HOUSE STATUS / {activeHousePaused ? 'PAUSED' : 'LIVE'}</span>
            <span>SWIPE TO EXPLORE</span>
          </div>
-        <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setMinesTile(12); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+        <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>

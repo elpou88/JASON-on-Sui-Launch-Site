@@ -16510,6 +16510,10 @@ mysten-dapp-kit-connect-modal {
 
 .modern-mines-scene { grid-template-columns: minmax(12rem, 1fr) minmax(8rem, .6fr); align-items: center; gap: 1.5rem; padding: 1.5rem 6%; }
 .modern-mines-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: .42rem; padding: .8rem; border: 1px solid rgba(255,128,107,.4); background: rgba(7,8,13,.74); box-shadow: 0 0 26px rgba(255,128,107,.12); }
+.modern-mines-board > span { display: grid; aspect-ratio: 1; place-items: center; align-content: center; gap: .2rem; border: 1px solid rgba(255,255,255,.1); background: linear-gradient(145deg, rgba(255,128,107,.12), rgba(255,255,255,.015)); color: rgba(255,255,255,.38); font: .7rem/1 'Space Mono', monospace; transition: border-color .2s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.modern-mines-board > span > small { color: rgba(255,255,255,.24); font: .4rem/1 'Space Mono', monospace; }
+.modern-mines-board > span.is-safe { border-color: var(--modern-mint); background: rgba(128,227,195,.2); color: var(--modern-mint); box-shadow: 0 0 14px rgba(128,227,195,.24); }
+.modern-mines-board > span.is-mine { border-color: var(--modern-red, #ff806b); background: rgba(255,128,107,.2); color: #ff806b; box-shadow: 0 0 14px rgba(255,128,107,.22); }
 .modern-mines-board button { display: grid; aspect-ratio: 1; place-items: center; align-content: center; gap: .2rem; border: 1px solid rgba(255,255,255,.1); background: linear-gradient(145deg, rgba(255,128,107,.12), rgba(255,255,255,.015)); color: rgba(255,255,255,.38); font: .7rem/1 'Space Mono', monospace; transition: border-color .2s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease; }
 .modern-mines-board button small { color: rgba(255,255,255,.24); font: .4rem/1 'Space Mono', monospace; }
 .modern-mines-board button:hover:not(:disabled),
@@ -16776,8 +16780,46 @@ mysten-dapp-kit-connect-modal {
 .casino-modern-page .modern-arcade-reveal-loss {
   --room-accent: #ff806b;
 }
+.casino-modern-page .modern-arcade-reveal-push {
+  --room-accent: var(--modern-yellow);
+}
+.casino-modern-page .modern-arcade-pending {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 12;
+  display: grid;
+  gap: .35rem;
+  min-width: min(22rem, calc(100% - 2rem));
+  padding: 1rem 1.2rem;
+  border: 1px solid color-mix(in srgb, var(--room-accent) 65%, transparent);
+  background: rgba(7, 8, 13, .92);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--room-accent) 18%, transparent);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  animation: modern-pending-pulse 1.15s ease-in-out infinite;
+  pointer-events: none;
+}
+.casino-modern-page .modern-arcade-pending span {
+  color: var(--room-accent);
+  font: .48rem/1 'Space Mono', monospace;
+  letter-spacing: .16em;
+}
+.casino-modern-page .modern-arcade-pending strong {
+  color: var(--modern-copy);
+  font: 1.2rem/1 'Bebas Neue', sans-serif;
+  letter-spacing: .08em;
+}
+.casino-modern-page .modern-arcade-pending small {
+  color: var(--modern-muted);
+  font: .42rem/1.35 'Space Mono', monospace;
+  letter-spacing: .08em;
+}
 @keyframes modern-reveal-pulse {
   50% { box-shadow: 0 0 34px color-mix(in srgb, var(--room-accent) 24%, transparent); }
+}
+@keyframes modern-pending-pulse {
+  50% { opacity: .68; box-shadow: 0 0 42px color-mix(in srgb, var(--room-accent) 28%, transparent); }
 }
 
 /* Room accents are also carried by the selector cards, so the floor reads as
