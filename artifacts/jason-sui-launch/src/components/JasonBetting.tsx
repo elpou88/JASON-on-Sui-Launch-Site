@@ -123,15 +123,41 @@ type SportsCoin = {
   balance: string;
 };
 
+function canonicalMoveType(value: string) {
+  const parts = value.trim().split('::');
+  if (parts.length !== 3) return value.trim();
+  const address = parts[0].replace(/^0x/i, '').toLowerCase();
+  return `0x${address.padStart(64, '0')}::${parts[1]}::${parts[2]}`;
+}
+
+async function resolveSportsCoinType(
+  client: Pick<SuiClientTypes.TransportMethods, 'listBalances'>,
+  owner: string,
+  configuredCoinType: string,
+) {
+  let cursor: string | null = null;
+  do {
+    const page = await client.listBalances({ owner, limit: 50, cursor });
+    const matchingBalance = page.balances.find((balance) => canonicalMoveType(balance.coinType) === canonicalMoveType(configuredCoinType));
+    if (matchingBalance) return matchingBalance.coinType;
+    cursor = page.hasNextPage ? page.cursor : null;
+    if (page.hasNextPage && !cursor) {
+      throw new Error('The wallet returned an incomplete balance page. No offer was built.');
+    }
+  } while (cursor);
+  return configuredCoinType;
+}
+
 async function listAllSportsCoins(
-  client: { listCoins: (options: SuiClientTypes.ListCoinsOptions) => Promise<SuiClientTypes.ListCoinsResponse> },
+  client: Pick<SuiClientTypes.TransportMethods, 'listCoins' | 'listBalances'>,
   owner: string,
   coinType: string,
 ) {
   const coins: SportsCoin[] = [];
+  const resolvedCoinType = await resolveSportsCoinType(client, owner, coinType);
   let cursor: string | null = null;
   do {
-    const page = await client.listCoins({ owner, coinType, limit: 50, cursor });
+    const page = await client.listCoins({ owner, coinType: resolvedCoinType, limit: 50, cursor });
     coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
     cursor = page.hasNextPage ? page.cursor : null;
     if (page.hasNextPage && !cursor) throw new Error('The wallet returned an incomplete coin page. No offer was built.');

@@ -118,6 +118,7 @@ type JasonCoin = {
 };
 type JasonCoinClient = {
   listCoins: (options: SuiClientTypes.ListCoinsOptions) => Promise<SuiClientTypes.ListCoinsResponse>;
+  listBalances: (options: SuiClientTypes.ListBalancesOptions) => Promise<SuiClientTypes.ListBalancesResponse>;
 };
 type WalletBalances = {
   asset: bigint;
@@ -1716,13 +1717,35 @@ function statusLabel(status: HouseStatus | null, loading: boolean) {
   return 'LIVE READ';
 }
 
+function canonicalMoveType(value: string) {
+  const parts = value.trim().split('::');
+  if (parts.length !== 3) return value.trim();
+  const address = parts[0].replace(/^0x/i, '').toLowerCase();
+  return `0x${address.padStart(64, '0')}::${parts[1]}::${parts[2]}`;
+}
+
+async function resolveJasonCoinType(client: Pick<JasonCoinClient, 'listBalances'>, owner: string, configuredCoinType: string) {
+  let cursor: string | null = null;
+  do {
+    const page = await client.listBalances({ owner, limit: 50, cursor });
+    const matchingBalance = page.balances.find((balance) => canonicalMoveType(balance.coinType) === canonicalMoveType(configuredCoinType));
+    if (matchingBalance) return matchingBalance.coinType;
+    cursor = page.hasNextPage ? page.cursor : null;
+    if (page.hasNextPage && !cursor) {
+      throw new Error('The wallet returned an incomplete balance page. No wager was built.');
+    }
+  } while (cursor);
+  return configuredCoinType;
+}
+
 async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinType: string) {
   const coins: JasonCoin[] = [];
+  const resolvedCoinType = await resolveJasonCoinType(client, owner, coinType);
   let cursor: string | null = null;
   do {
     const page = await client.listCoins({
       owner,
-      coinType,
+      coinType: resolvedCoinType,
       limit: 50,
       cursor,
     });
@@ -1736,12 +1759,13 @@ async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinTyp
 }
 
 async function readWalletBalances(
-  client: Pick<JasonCoinClient, 'listCoins'> & { getBalance: (options: SuiClientTypes.GetBalanceOptions) => Promise<SuiClientTypes.GetBalanceResponse> },
+  client: Pick<JasonCoinClient, 'listBalances'> & { getBalance: (options: SuiClientTypes.GetBalanceOptions) => Promise<SuiClientTypes.GetBalanceResponse> },
   owner: string,
   coinType: string | undefined,
 ): Promise<WalletBalances> {
+  const resolvedCoinType = coinType ? await resolveJasonCoinType(client, owner, coinType) : undefined;
   const [assetResponse, gasResponse] = await Promise.all([
-    client.getBalance({ owner, coinType }),
+    client.getBalance({ owner, coinType: resolvedCoinType }),
     coinType
       ? client.getBalance({ owner, coinType: '0x2::sui::SUI' })
       : Promise.resolve(null),
