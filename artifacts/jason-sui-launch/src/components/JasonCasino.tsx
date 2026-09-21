@@ -118,6 +118,9 @@ type JasonCoin = {
 };
 type JasonCoinClient = {
   listCoins: (options: SuiClientTypes.ListCoinsOptions) => Promise<SuiClientTypes.ListCoinsResponse>;
+  listOwnedObjects: <Include extends SuiClientTypes.ObjectInclude = {}>(
+    options: SuiClientTypes.ListOwnedObjectsOptions<Include>,
+  ) => Promise<SuiClientTypes.ListOwnedObjectsResponse<Include>>;
   listBalances: (options: SuiClientTypes.ListBalancesOptions) => Promise<SuiClientTypes.ListBalancesResponse>;
 };
 type WalletBalances = {
@@ -1741,20 +1744,58 @@ async function resolveJasonCoinType(client: Pick<JasonCoinClient, 'listBalances'
 async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinType: string) {
   const coins: JasonCoin[] = [];
   const resolvedCoinType = await resolveJasonCoinType(client, owner, coinType);
+  let listCoinsError: unknown = null;
   let cursor: string | null = null;
   do {
-    const page = await client.listCoins({
-      owner,
-      coinType: resolvedCoinType,
-      limit: 50,
-      cursor,
-    });
-    coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
-    cursor = page.hasNextPage ? page.cursor : null;
-    if (page.hasNextPage && !cursor) {
-      throw new Error('The wallet returned an incomplete JASON coin page. No transaction was built.');
+    try {
+      const page = await client.listCoins({
+        owner,
+        coinType: resolvedCoinType,
+        limit: 50,
+        cursor,
+      });
+      coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
+      cursor = page.hasNextPage ? page.cursor : null;
+      if (page.hasNextPage && !cursor) {
+        throw new Error('The wallet returned an incomplete JASON coin page. No transaction was built.');
+      }
+    } catch (error) {
+      listCoinsError = error;
+      break;
     }
   } while (cursor);
+
+  if (coins.length) return coins;
+
+  // Some mobile wallet transports return balances correctly but apply an
+  // over-specific filter inside listCoins. Scan owned objects without a type
+  // filter, then keep only exact Coin<JASON> objects and read their balances.
+  // This remains fail-closed: a same-symbol token is never accepted.
+  const ownedCoins: JasonCoin[] = [];
+  cursor = null;
+  do {
+    const page: SuiClientTypes.ListOwnedObjectsResponse<{ json: true }> = await client.listOwnedObjects<{ json: true }>({
+      owner,
+      limit: 50,
+      cursor,
+      include: { json: true },
+    });
+    for (const object of page.objects) {
+      const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
+      if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
+      const balance = object.json?.balance;
+      if (typeof balance === 'string' && /^\d+$/.test(balance)) {
+        ownedCoins.push({ objectId: object.objectId, balance });
+      }
+    }
+    cursor = page.hasNextPage ? page.cursor : null;
+    if (page.hasNextPage && !cursor) {
+      throw new Error('The wallet returned an incomplete owned-object page. No transaction was built.');
+    }
+  } while (cursor);
+
+  if (ownedCoins.length) return ownedCoins;
+  if (listCoinsError) throw listCoinsError;
   return coins;
 }
 

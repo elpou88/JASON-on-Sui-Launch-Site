@@ -149,19 +149,51 @@ async function resolveSportsCoinType(
 }
 
 async function listAllSportsCoins(
-  client: Pick<SuiClientTypes.TransportMethods, 'listCoins' | 'listBalances'>,
+  client: Pick<SuiClientTypes.TransportMethods, 'listCoins' | 'listOwnedObjects' | 'listBalances'>,
   owner: string,
   coinType: string,
 ) {
   const coins: SportsCoin[] = [];
   const resolvedCoinType = await resolveSportsCoinType(client, owner, coinType);
+  let listCoinsError: unknown = null;
   let cursor: string | null = null;
   do {
-    const page = await client.listCoins({ owner, coinType: resolvedCoinType, limit: 50, cursor });
-    coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
-    cursor = page.hasNextPage ? page.cursor : null;
-    if (page.hasNextPage && !cursor) throw new Error('The wallet returned an incomplete coin page. No offer was built.');
+    try {
+      const page = await client.listCoins({ owner, coinType: resolvedCoinType, limit: 50, cursor });
+      coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
+      cursor = page.hasNextPage ? page.cursor : null;
+      if (page.hasNextPage && !cursor) throw new Error('The wallet returned an incomplete coin page. No offer was built.');
+    } catch (error) {
+      listCoinsError = error;
+      break;
+    }
   } while (cursor);
+
+  if (coins.length) return coins;
+
+  const ownedCoins: SportsCoin[] = [];
+  cursor = null;
+  do {
+    const page: SuiClientTypes.ListOwnedObjectsResponse<{ json: true }> = await client.listOwnedObjects<{ json: true }>({
+      owner,
+      limit: 50,
+      cursor,
+      include: { json: true },
+    });
+    for (const object of page.objects) {
+      const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
+      if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
+      const balance = object.json?.balance;
+      if (typeof balance === 'string' && /^\d+$/.test(balance)) {
+        ownedCoins.push({ objectId: object.objectId, balance });
+      }
+    }
+    cursor = page.hasNextPage ? page.cursor : null;
+    if (page.hasNextPage && !cursor) throw new Error('The wallet returned an incomplete owned-object page. No offer was built.');
+  } while (cursor);
+
+  if (ownedCoins.length) return ownedCoins;
+  if (listCoinsError) throw listCoinsError;
   return coins;
 }
 
