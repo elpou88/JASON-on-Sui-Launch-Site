@@ -1774,15 +1774,23 @@ async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinTyp
   const ownedCoins: JasonCoin[] = [];
   cursor = null;
   do {
-    const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true }> = await client.listOwnedObjects<{ content: true }>({
+    const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true; json: true }> = await client.listOwnedObjects<{ content: true; json: true }>({
       owner,
       limit: 50,
       cursor,
-      include: { content: true },
+      include: { content: true, json: true },
     });
     for (const object of page.objects) {
       const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
       if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
+      const json = object.json;
+      const jsonBalance = json && typeof json === 'object'
+        ? (json.balance ?? (json.fields && typeof json.fields === 'object' ? (json.fields as Record<string, unknown>).balance : undefined))
+        : undefined;
+      if (typeof jsonBalance === 'string' && /^\d+$/.test(jsonBalance)) {
+        ownedCoins.push({ objectId: object.objectId, balance: jsonBalance });
+        continue;
+      }
       // Coin<T> content is the standard Move BCS layout: UID (32-byte
       // address) followed by the little-endian u64 balance.
       const content = object.content;

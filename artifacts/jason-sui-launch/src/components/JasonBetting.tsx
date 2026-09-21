@@ -174,15 +174,23 @@ async function listAllSportsCoins(
   const ownedCoins: SportsCoin[] = [];
   cursor = null;
   do {
-    const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true }> = await client.listOwnedObjects<{ content: true }>({
+    const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true; json: true }> = await client.listOwnedObjects<{ content: true; json: true }>({
       owner,
       limit: 50,
       cursor,
-      include: { content: true },
+      include: { content: true, json: true },
     });
     for (const object of page.objects) {
       const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
       if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
+      const json = object.json;
+      const jsonBalance = json && typeof json === 'object'
+        ? (json.balance ?? (json.fields && typeof json.fields === 'object' ? (json.fields as Record<string, unknown>).balance : undefined))
+        : undefined;
+      if (typeof jsonBalance === 'string' && /^\d+$/.test(jsonBalance)) {
+        ownedCoins.push({ objectId: object.objectId, balance: jsonBalance });
+        continue;
+      }
       const content = object.content;
       if (!content || content.byteLength < 40) continue;
       try {
