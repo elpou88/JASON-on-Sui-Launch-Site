@@ -3493,9 +3493,38 @@ export default function JasonCasino() {
         <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="The new Jason character watching over the casino floor" draggable="false" /><span className="modern-hero-tag">NEW JASON<br /><b>THE HOUSE DRIVER</b></span></div>
         <div className="casino-modern-hero-stats"><span><small>NETWORK</small><b>{casinoConfig.network || 'OFFLINE'}</b></span><span><small>ROUND</small><b>{houseStatus?.round.toString() || '—'}</b></span><span><small>VAULT</small><b>{houseStatus ? `${formatTokenAmount(houseStatus.vaultMist, assetDecimals, 2)} ${assetLabel}` : '—'}</b></span></div>
       </section>
-      <section id="games" className="casino-modern-games">
-        <div className="casino-modern-section-heading"><span className="modern-eyebrow">CHOOSE YOUR ROOM</span><h2>The floor is open.</h2><p>Choose a game to load its live controls.</p></div>
-       <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+       <section id="games" className="casino-modern-games">
+         <div className="casino-modern-section-heading">
+           <div>
+             <span className="modern-eyebrow">DISCOVER THE FLOOR</span>
+             <h2>Find your<br /><em>game.</em></h2>
+           </div>
+           <div className="casino-modern-section-copy">
+             <p>Pick a room, set your stake, and let the House deal the next verified move.</p>
+             <div className="casino-modern-category-rail" aria-label="Game categories">
+               <span className="is-active">ALL GAMES</span>
+               <span>JASON ORIGINALS</span>
+               <span>TABLE GAMES</span>
+               <span>HIGH VOLATILITY</span>
+             </div>
+           </div>
+         </div>
+         <div className="casino-modern-feature-strip">
+           <a href="#floor" className="casino-modern-feature casino-modern-feature-neon">
+             <span className="casino-modern-feature-copy"><small>FEATURED ROOM / 01</small><strong>Hit the<br /><em>Jackpot.</em></strong><b>TRIPLE 7 PAYS 5X <ArrowLeft size={13} className="rotate-180" /></b></span>
+             <img src={`${import.meta.env.BASE_URL}jackpot-jason-art.png`} alt="" aria-hidden="true" draggable="false" />
+           </a>
+           <a href="#floor" className="casino-modern-feature casino-modern-feature-table">
+             <span className="casino-modern-feature-copy"><small>LIVE TABLE / 06</small><strong>Read the<br /><em>room.</em></strong><b>NO-LIMIT POKER <ArrowLeft size={13} className="rotate-180" /></b></span>
+             <img src={`${import.meta.env.BASE_URL}jason-poker-arena.png`} alt="" aria-hidden="true" draggable="false" />
+           </a>
+         </div>
+         <div className="casino-modern-game-toolbar">
+           <span><b>{gameOptions.length}</b> ROOMS AVAILABLE</span>
+           <span className="casino-modern-toolbar-live"><i /> HOUSE STATUS / {activeHousePaused ? 'PAUSED' : 'LIVE'}</span>
+           <span>SWIPE TO EXPLORE</span>
+         </div>
+        <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties}><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><img src={`${import.meta.env.BASE_URL}${game.art}`} alt="" aria-hidden="true" draggable="false" /><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>

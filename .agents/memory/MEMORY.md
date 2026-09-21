@@ -19,3 +19,4 @@
 - [Bundled preview artwork](bundled-preview-artwork.md) — Newly added image files can race Replit preview capture; bundle generated artwork through Vite imports for reliable rendering.
 - [Sui gas coin readiness](sui-gas-coin-readiness.md) — An address balance is not enough for CLI transactions; gas selection needs a spendable owned Coin<SUI>.
 - [Casino result reveal](casino-result-reveal.md) — Atomic Move payouts still need a staged UI reveal: validate PlayEvent, show outcome, then open payout presentation.
+- [Artifact build environment](artifact-build-environment.md) — Direct Vite builds for artifact services need the service-injected PORT and BASE_PATH values.
