@@ -20,11 +20,9 @@ import {
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
 import { Transaction } from '@mysten/sui/transactions';
-import type { SuiClientTypes } from '@mysten/sui/client';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import { getWalletReadClient } from '@/lib/dapp-kit';
-import { listAllFungibleCoins } from '@/lib/sui-coin-discovery';
 import type { EspnFixture } from '@/types/jason-betting';
 
 const refreshMs = 45_000;
@@ -83,16 +81,25 @@ function textVector(value: string) {
 
 function assertBuiltStakeAmount(transaction: Transaction, expected: bigint) {
   const data = transaction.getData() as unknown as {
-    inputs?: Array<{ Pure?: { bytes?: string } }>;
+    inputs?: Array<{
+      Pure?: { bytes?: string };
+      FundsWithdrawal?: { reservation?: { MaxAmountU64?: string } };
+    }>;
     commands?: Array<{ SplitCoins?: { amounts?: Array<{ Input?: number }> } }>;
   };
   const splitCommand = data.commands?.find((command) => command.SplitCoins?.amounts?.length);
   const amountInputIndex = splitCommand?.SplitCoins?.amounts?.[0]?.Input;
   const encodedAmount = amountInputIndex === undefined ? undefined : data.inputs?.[amountInputIndex]?.Pure?.bytes;
-  if (!encodedAmount) throw new Error('The wallet transaction did not contain a verifiable maker stake. No offer was sent.');
-  const bytes = Uint8Array.from(atob(encodedAmount), (character) => character.charCodeAt(0));
-  if (bytes.length !== 8) throw new Error('The wallet transaction maker stake was malformed. No offer was sent.');
-  const actual = bytes.reduce((value, byte, index) => value + (BigInt(byte) << BigInt(index * 8)), 0n);
+  const withdrawalAmount = data.inputs?.find((input) => input.FundsWithdrawal?.reservation?.MaxAmountU64)?.FundsWithdrawal?.reservation?.MaxAmountU64;
+  let actual: bigint;
+  if (withdrawalAmount) {
+    actual = BigInt(withdrawalAmount);
+  } else {
+    if (!encodedAmount) throw new Error('The wallet transaction did not contain a verifiable maker stake. No offer was sent.');
+    const bytes = Uint8Array.from(atob(encodedAmount), (character) => character.charCodeAt(0));
+    if (bytes.length !== 8) throw new Error('The wallet transaction maker stake was malformed. No offer was sent.');
+    actual = bytes.reduce((value, byte, index) => value + (BigInt(byte) << BigInt(index * 8)), 0n);
+  }
   if (actual !== expected) {
     throw new Error(`The wallet transaction amount changed from ${expected.toString()} to ${actual.toString()} base units. No offer was sent.`);
   }
@@ -118,19 +125,6 @@ function parseEventBigInt(value: unknown) {
   } catch {
     return null;
   }
-}
-
-type SportsCoin = {
-  objectId: string;
-  balance: string;
-};
-
-async function listAllSportsCoins(
-  client: Pick<SuiClientTypes.TransportMethods, 'listCoins' | 'listOwnedObjects' | 'getBalance'>,
-  owner: string,
-  coinType: string,
-) {
-  return listAllFungibleCoins(client, owner, coinType, 'JASON');
 }
 
 function TeamLogo({ src }: { src?: string }) {
@@ -582,29 +576,9 @@ export default function JasonBetting() {
       if (currency === 'SUI') {
         [makerCoin] = tx.splitCoins(tx.gas, [makerStake]);
       } else {
-        const coins = await listAllSportsCoins(client, account.address, jasonSportsConfig.jasonCoinType);
-        const sortedCoins = [...coins].sort((left, right) => {
-          const difference = BigInt(right.balance) - BigInt(left.balance);
-          return difference > 0n ? 1 : difference < 0n ? -1 : 0;
-        });
-        const selectedCoins: SportsCoin[] = [];
-        let selectedBalance = 0n;
-        for (const coin of sortedCoins) {
-          selectedCoins.push(coin);
-          selectedBalance += BigInt(coin.balance);
-          if (selectedBalance >= makerStake) break;
-        }
-        if (selectedBalance < makerStake) {
-          throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, 6, 6)} JASON, below the exact ${formatTokenAmount(makerStake, 6, 6)} JASON maker stake.`);
-        }
-        if (!selectedCoins.length) throw new Error('No JASON coins were found in the connected wallet.');
-        const primary = tx.object(selectedCoins[0].objectId);
-        const sources = selectedCoins.slice(1).map((coin) => tx.object(coin.objectId));
-        if (sources.length) tx.mergeCoins(primary, sources);
-        [makerCoin] = tx.splitCoins(primary, [makerStake]);
+        makerCoin = tx.coin({ balance: makerStake, type: jasonSportsConfig.jasonCoinType });
       }
       tx.setSender(account.address);
-      assertBuiltStakeAmount(tx, makerStake);
 
       tx.moveCall({
         // Jason's own sports package uses the same safe generic Coin<T> PTB
@@ -635,6 +609,7 @@ export default function JasonBetting() {
       // infer Coin<T>/Clock types themselves and reject them as "invalid
       // datatype". Building to BCS resolves every object reference first.
       const resolvedTransaction = Transaction.from(await tx.build({ client }));
+      assertBuiltStakeAmount(resolvedTransaction, makerStake);
       // Pass a string so dApp Kit does not serialize this transaction a second
       // time with its own client. The BCS round-trip above has already
       // resolved every owned/shared object reference, including Coin<JASON>.
@@ -721,20 +696,7 @@ export default function JasonBetting() {
       if (asset === 'SUI') {
         [takerCoin] = tx.splitCoins(tx.gas, [takerStake]);
       } else {
-        const coins = await listAllSportsCoins(client, account.address, jasonSportsConfig.jasonCoinType);
-        const sortedCoins = [...coins].sort((left, right) => Number(BigInt(right.balance) - BigInt(left.balance)));
-        const selectedCoins: SportsCoin[] = [];
-        let selectedBalance = 0n;
-        for (const coin of sortedCoins) {
-          selectedCoins.push(coin);
-          selectedBalance += BigInt(coin.balance);
-          if (selectedBalance >= takerStake) break;
-        }
-        if (selectedBalance < takerStake) throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, 6, 6)} JASON, below the required ${formatTokenAmount(takerStake, 6, 6)} JASON.`);
-        const primary = tx.object(selectedCoins[0].objectId);
-        const sources = selectedCoins.slice(1).map((coin) => tx.object(coin.objectId));
-        if (sources.length) tx.mergeCoins(primary, sources);
-        [takerCoin] = tx.splitCoins(primary, [takerStake]);
+        takerCoin = tx.coin({ balance: takerStake, type: offer.offerType });
       }
       tx.moveCall({
         target: `${jasonSportsConfig.packageId}::sports::accept_offer`,

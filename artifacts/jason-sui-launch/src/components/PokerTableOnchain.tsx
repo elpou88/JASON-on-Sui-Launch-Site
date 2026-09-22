@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 import { useDAppKit } from '@mysten/dapp-kit-react';
 import { Transaction } from '@mysten/sui/transactions';
-import { getWalletReadClient } from '@/lib/dapp-kit';
-import { listAllFungibleCoins } from '@/lib/sui-coin-discovery';
 
 type PokerAsset = 'sui' | 'jason';
 
@@ -58,8 +56,6 @@ type PokerTableOnchainProps = {
   onBusyChange: (busy: boolean) => void;
   onNotice: (notice: string) => void;
 };
-
-type ListedCoin = { objectId: string; balance: string };
 
 const SUI_COIN_TYPE = '0x2::sui::SUI';
 const CLOCK_ID = '0x6';
@@ -251,30 +247,12 @@ export function PokerTableOnchain({
     return () => window.clearInterval(interval);
   }, [network, packageId, tableId, table?.phase, isSubmitting, asset, jasonCoinType]);
 
-  const listCoins = async () => {
-    const client = getWalletReadClient(network);
-    return listAllFungibleCoins(client, accountAddress || '', coinType, assetLabel);
-  };
-
   const buildStake = async (tx: Transaction, requested: bigint) => {
     if (asset === 'sui') {
       const [coin] = tx.splitCoins(tx.gas, [requested]);
       return coin;
     }
-    const coins = (await listCoins()).sort((left, right) => BigInt(right.balance) > BigInt(left.balance) ? 1 : -1);
-    const selected: ListedCoin[] = [];
-    let total = 0n;
-    for (const coin of coins) {
-      selected.push(coin);
-      total += BigInt(coin.balance);
-      if (total >= requested) break;
-    }
-    if (total < requested) throw new Error(`The connected wallet has less than the requested ${assetLabel} buy-in.`);
-    const primary = tx.object(selected[0].objectId);
-    const sources = selected.slice(1).map((coin) => tx.object(coin.objectId));
-    if (sources.length) tx.mergeCoins(primary, sources);
-    const [stakeCoin] = tx.splitCoins(primary, [requested]);
-    return stakeCoin;
+    return tx.coin({ balance: requested, type: coinType });
   };
 
   const execute = async (

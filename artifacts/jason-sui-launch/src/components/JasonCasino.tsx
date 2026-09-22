@@ -33,8 +33,6 @@ import {
   worstCasePayoutPercent,
 } from '@/lib/casino-config';
 import {
-  canonicalMoveType,
-  listAllFungibleCoins,
   normalizeSuiAddress,
   readFungibleBalance,
 } from '@/lib/sui-coin-discovery';
@@ -119,18 +117,7 @@ type HouseStatus = ValidatedHouse & {
   checkedNetwork: string;
   checkedAt: Date;
 };
-type JasonCoin = {
-  objectId: string;
-  balance: string;
-};
-type JasonCoinClient = {
-  getBalance: (options: SuiClientTypes.GetBalanceOptions) => Promise<SuiClientTypes.GetBalanceResponse>;
-  listCoins: (options: SuiClientTypes.ListCoinsOptions) => Promise<SuiClientTypes.ListCoinsResponse>;
-  listOwnedObjects: <Include extends SuiClientTypes.ObjectInclude = {}>(
-    options: SuiClientTypes.ListOwnedObjectsOptions<Include>,
-  ) => Promise<SuiClientTypes.ListOwnedObjectsResponse<Include>>;
-  listBalances: (options: SuiClientTypes.ListBalancesOptions) => Promise<SuiClientTypes.ListBalancesResponse>;
-};
+type JasonCoinClient = Pick<SuiClientTypes.TransportMethods, 'getBalance'>;
 type WalletBalances = {
   asset: bigint;
   sui: bigint;
@@ -1729,12 +1716,8 @@ function statusLabel(status: HouseStatus | null, loading: boolean) {
   return 'LIVE READ';
 }
 
-async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinType: string) {
-  return listAllFungibleCoins(client, normalizeSuiAddress(owner), coinType, 'JASON');
-}
-
 async function readWalletBalances(
-  client: JasonCoinClient & { getBalance: (options: SuiClientTypes.GetBalanceOptions) => Promise<SuiClientTypes.GetBalanceResponse> },
+  client: JasonCoinClient,
   owner: string,
   coinType: string | undefined,
 ): Promise<WalletBalances> {
@@ -1748,27 +1731,6 @@ async function readWalletBalances(
     asset,
     sui: gasResponse ? BigInt(gasResponse.balance.balance) : asset,
   };
-}
-
-function assertBuiltStakeAmount(transaction: Transaction, expected: bigint) {
-  const data = transaction.getData() as unknown as {
-    inputs?: Array<{ Pure?: { bytes?: string } }>;
-    commands?: Array<{ SplitCoins?: { amounts?: Array<{ Input?: number }> } }>;
-  };
-  const splitCommand = data.commands?.find((command) => command.SplitCoins?.amounts?.length);
-  const amountInputIndex = splitCommand?.SplitCoins?.amounts?.[0]?.Input;
-  const encodedAmount = amountInputIndex === undefined ? undefined : data.inputs?.[amountInputIndex]?.Pure?.bytes;
-  if (!encodedAmount) {
-    throw new Error('The wallet transaction did not contain a verifiable stake amount. No wager was sent.');
-  }
-  const bytes = Uint8Array.from(atob(encodedAmount), (character) => character.charCodeAt(0));
-  if (bytes.length !== 8) {
-    throw new Error('The wallet transaction stake amount was malformed. No wager was sent.');
-  }
-  const actual = bytes.reduce((value, byte, index) => value + (BigInt(byte) << BigInt(index * 8)), 0n);
-  if (actual !== expected) {
-    throw new Error(`The wallet transaction amount changed from ${expected.toString()} to ${actual.toString()} base units. No wager was sent.`);
-  }
 }
 
 export default function JasonCasino() {
@@ -2487,26 +2449,10 @@ export default function JasonCasino() {
         if (houseStatus && (requestedStake < houseStatus.minBet || requestedStake > houseStatus.maxBet)) {
           throw new Error(`Choose a JASON stake between ${formatTokenAmount(houseStatus.minBet, 6)} and ${formatTokenAmount(houseStatus.maxBet, 6)}.`);
         }
-        const coins = await listAllJasonCoins(client, account.address, casinoConfig.jasonCoinType);
-        const sortedCoins = [...coins].sort((left, right) => {
-          const difference = BigInt(right.balance) - BigInt(left.balance);
-          return difference > 0n ? 1 : difference < 0n ? -1 : 0;
-        });
-        const selectedCoins: JasonCoin[] = [];
-        let selectedBalance = 0n;
-        for (const coin of sortedCoins) {
-          selectedCoins.push(coin);
-          selectedBalance += BigInt(coin.balance);
-          if (selectedBalance >= requestedStake) break;
-        }
-        if (selectedBalance < requestedStake) {
-          throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, 6, 6)} JASON, below the exact ${formatTokenAmount(requestedStake, 6, 6)} JASON stake.`);
-        }
-        const primary = tx.object(selectedCoins[0].objectId);
-        const sources = selectedCoins.slice(1).map((coin) => tx.object(coin.objectId));
-        if (sources.length) tx.mergeCoins(primary, sources);
-        [wager] = tx.splitCoins(primary, [requestedStake]);
-        assertBuiltStakeAmount(tx, requestedStake);
+        // JASON can be held in Sui's address-balance accumulator with no
+        // Coin<JASON> object. tx.coin resolves either storage form and returns
+        // the Coin<T> required by the published Blackjack entrypoint.
+        wager = tx.coin({ balance: requestedStake, type: casinoConfig.jasonCoinType });
       }
 
       let tableArgs: TransactionArgument[];
@@ -2578,7 +2524,14 @@ export default function JasonCasino() {
         target: `${casinoConfig.packageId}::casino::${functionName}`,
         arguments: tableArgs,
       });
-      const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
+      // Resolve address-balance withdrawals and shared-object versions with
+      // the same gRPC client before handing the PTB to the wallet. This keeps
+      // wallet extensions from trying to infer Coin<T> or FundsWithdrawal
+      // inputs themselves.
+      const resolvedTransaction = Transaction.from(await tx.build({ client }));
+      const result = await dAppKit.signAndExecuteTransaction({
+        transaction: await resolvedTransaction.toJSON(),
+      });
       if ('FailedTransaction' in result) {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the shared Blackjack transaction.');
       }
@@ -2864,29 +2817,8 @@ export default function JasonCasino() {
       if (!assetIsJason) {
         [wager] = tx.splitCoins(tx.gas, [requestedStake]);
       } else {
-         const coins = await listAllJasonCoins(client, account.address, casinoConfig.jasonCoinType);
-        if (!coins.length) throw new Error('No JASON coins were found in the connected wallet.');
-        const listedBalance = coins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
-        const sortedCoins = [...coins].sort((left, right) => {
-          const difference = BigInt(right.balance) - BigInt(left.balance);
-          return difference > 0n ? 1 : difference < 0n ? -1 : 0;
-        });
-        const selectedCoins: JasonCoin[] = [];
-        let selectedBalance = 0n;
-        for (const coin of sortedCoins) {
-          selectedCoins.push(coin);
-          selectedBalance += BigInt(coin.balance);
-          if (selectedBalance >= requestedStake) break;
-        }
-        if (selectedBalance < requestedStake) {
-          throw new Error(`The connected wallet has ${formatTokenAmount(selectedBalance, assetDecimals, 6)} JASON, below the exact ${formatTokenAmount(requestedStake, assetDecimals, 6)} JASON stake.`);
-        }
-        const primary = tx.object(selectedCoins[0].objectId);
-        const sources = selectedCoins.slice(1).map((coin) => tx.object(coin.objectId));
-        if (sources.length) tx.mergeCoins(primary, sources);
-        [wager] = tx.splitCoins(primary, [requestedStake]);
+         wager = tx.coin({ balance: requestedStake, type: casinoConfig.jasonCoinType });
       }
-      assertBuiltStakeAmount(tx, requestedStake);
       tx.moveCall({
         target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'play_jason_with_revenue' : 'play_with_revenue'}`,
         arguments: [

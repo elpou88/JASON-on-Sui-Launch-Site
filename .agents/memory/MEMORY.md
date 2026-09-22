@@ -18,6 +18,7 @@
 - [Reference-led poker visuals](reference-led-poker-visuals.md) — Use supplied room references as the primary visual and keep only requested character layers above them.
 - [Bundled preview artwork](bundled-preview-artwork.md) — Newly added image files can race Replit preview capture; bundle generated artwork through Vite imports for reliable rendering.
 - [Sui gas coin readiness](sui-gas-coin-readiness.md) — An address balance is not enough for CLI transactions; gas selection needs a spendable owned Coin<SUI>.
+- [Sui address-balance wagers](sui-address-balance-wagers.md) — Use the SDK’s tx.coin resolver for exact fungible wagers; aggregate balance can be spendable without Coin<T> objects.
 - [Sui wallet token discovery](sui-wallet-token-discovery.md) — Separate aggregate token balances from spendable coin-object discovery across wallet/browser transports.
 - [Casino result reveal](casino-result-reveal.md) — Atomic Move payouts still need a staged UI reveal: validate PlayEvent, show outcome, then open payout presentation.
 - [Artifact build environment](artifact-build-environment.md) — Direct Vite builds for artifact services need the service-injected PORT and BASE_PATH values.
