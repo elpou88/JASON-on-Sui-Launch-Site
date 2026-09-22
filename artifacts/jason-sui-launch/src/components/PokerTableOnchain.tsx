@@ -252,7 +252,7 @@ export function PokerTableOnchain({
 
   const listCoins = async () => {
     const client = dAppKit.getClient(network);
-    return listAllFungibleCoins(client, accountAddress || '', coinType);
+    return listAllFungibleCoins(client, accountAddress || '', coinType, assetLabel);
   };
 
   const buildStake = async (tx: Transaction, requested: bigint) => {

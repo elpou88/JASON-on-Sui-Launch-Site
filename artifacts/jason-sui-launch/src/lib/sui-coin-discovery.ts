@@ -73,6 +73,7 @@ export async function listAllFungibleCoins(
   client: CoinDiscoveryClient,
   owner: string,
   coinType: string,
+  assetLabel = 'token',
 ): Promise<ListedFungibleCoin[]> {
   const normalizedOwner = normalizeSuiAddress(owner);
   const resolvedCoinType = canonicalMoveType(coinType);
@@ -141,6 +142,12 @@ export async function listAllFungibleCoins(
   }
 
   if (ownedCoins.length) return ownedCoins;
+  const aggregateBalance = await readFungibleBalance(client, normalizedOwner, resolvedCoinType);
+  if (aggregateBalance > 0n) {
+    throw new Error(
+      `This wallet has a non-zero ${assetLabel} balance, but no spendable ${assetLabel} coin object is available yet. Refresh the page or reconnect the wallet, then try again.`,
+    );
+  }
   if (ownedObjectsError && listCoinsError) throw ownedObjectsError;
   if (ownedObjectsError) throw ownedObjectsError;
   return [];

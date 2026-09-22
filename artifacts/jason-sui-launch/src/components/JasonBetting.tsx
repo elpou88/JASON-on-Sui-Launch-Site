@@ -129,7 +129,7 @@ async function listAllSportsCoins(
   owner: string,
   coinType: string,
 ) {
-  return listAllFungibleCoins(client, owner, coinType);
+  return listAllFungibleCoins(client, owner, coinType, 'JASON');
 }
 
 function TeamLogo({ src }: { src?: string }) {

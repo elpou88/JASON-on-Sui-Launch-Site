@@ -1729,7 +1729,7 @@ function statusLabel(status: HouseStatus | null, loading: boolean) {
 }
 
 async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinType: string) {
-  return listAllFungibleCoins(client, normalizeSuiAddress(owner), coinType);
+  return listAllFungibleCoins(client, normalizeSuiAddress(owner), coinType, 'JASON');
 }
 
 async function readWalletBalances(
