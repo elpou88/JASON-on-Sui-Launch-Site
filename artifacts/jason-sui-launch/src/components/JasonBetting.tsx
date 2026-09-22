@@ -466,6 +466,7 @@ export default function JasonBetting() {
   const [odds, setOdds] = useState('1.80');
   const [currency, setCurrency] = useState<'SUI' | 'JASON'>('SUI');
   const [walletPickerOpen, setWalletPickerOpen] = useState(false);
+  const [walletModalNonce, setWalletModalNonce] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -541,6 +542,11 @@ export default function JasonBetting() {
     return () => modal.removeEventListener('closed', handleClosed);
   }, []);
 
+  const openWalletPicker = () => {
+    setWalletModalNonce((current) => current + 1);
+    setWalletPickerOpen(true);
+  };
+
   const sports = useMemo(() => ['All sports', ...supportedSports], []);
   const visibleFixtures = useMemo(() => activeSport === 'All sports' ? fixtures : fixtures.filter((fixture) => fixture.sportLabel === activeSport), [activeSport, fixtures]);
   const isMainnet = network === mainnet;
@@ -572,7 +578,7 @@ export default function JasonBetting() {
       return;
     }
     if (!account) {
-      setWalletPickerOpen(true);
+      openWalletPicker();
       setNotice('Connect a Sui wallet before staging a JASON P2P offer.');
       return;
     }
@@ -847,11 +853,11 @@ export default function JasonBetting() {
     <main className="betting-page min-h-screen bg-[#050817] text-[#f7f8ff]">
       <section className="betting-art-frame" aria-label="JASON sports betting desk">
         <img className="betting-artwork" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" />
-        <button type="button" onClick={() => account ? void changeWallet() : setWalletPickerOpen(true)} className="betting-art-wallet-hotspot inline-flex items-center justify-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em]" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'}>
+          <button type="button" onClick={() => account ? void changeWallet() : openWalletPicker()} className="betting-art-wallet-hotspot inline-flex items-center justify-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em]" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'}>
           <WalletCards size={14} />
           <span>{account ? shortenAddress(account.address) : 'Connect wallet'}</span>
         </button>
-        <ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
+        <ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
         <div className="betting-art-panel">
           <div className="betting-panel-intro">
             <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">JASON / P2P SPORTS BOARD</span></div>

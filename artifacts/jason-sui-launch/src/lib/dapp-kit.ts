@@ -12,6 +12,11 @@ export const dAppKit = createDAppKit({
   defaultNetwork: 'mainnet',
   autoConnect: false,
   storage: null,
+  // Register the web wallet explicitly so browsers that do not expose an
+  // extension immediately still get a usable Sui connection option.
+  slushWalletConfig: {
+    appName: '$JASON Casino',
+  },
   createClient: (network) => new SuiGrpcClient({
     network,
     baseUrl: grpcUrls[network],

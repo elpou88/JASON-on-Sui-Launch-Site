@@ -410,7 +410,7 @@ function BlackjackPlayingCard({
         <div className="jason-casino-header-inner">
           <a href={import.meta.env.BASE_URL} className="jason-casino-brand" data-testid="link-casino-home"><span className="jason-casino-mark">J</span><span><b className="display">$JASON</b><small className="mono">CASINO / SUI</small></span></a>
           <div className="jason-casino-status"><span className="jason-status-dot" /><span className="mono">{casinoConfig.network || 'OFFLINE'}</span><b>{activeHousePaused ? 'HOUSE PAUSED' : houseLoading ? 'SYNCING' : 'HOUSE LIVE'}</b><span className="jason-header-round mono">ROUND {houseStatus?.round.toString() || '—'}</span></div>
-          <div className="jason-casino-wallet"><div className="jason-balance"><span className="mono">{assetLabel} BALANCE</span><strong>{walletBalanceLabel}</strong></div>{account ? <button type="button" onClick={() => void changeWallet()} className="jason-wallet-button" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} className="jason-wallet-button" data-testid="button-casino-connect"><WalletCards size={14} /> Connect</button>}<ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
+          <div className="jason-casino-wallet"><div className="jason-balance"><span className="mono">{assetLabel} BALANCE</span><strong>{walletBalanceLabel}</strong></div>{account ? <button type="button" onClick={() => void changeWallet()} className="jason-wallet-button" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change</button> : <button type="button" onClick={openWalletPicker} className="jason-wallet-button" data-testid="button-casino-connect"><WalletCards size={14} /> Connect</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
         </div>
       </header>
       <div id="tables" className="jason-casino-shell">
@@ -984,9 +984,10 @@ function JasonBlackjackTableStage({
   const nowMs = BigInt(nowValue);
   const occupiedSeats = table?.seats.filter((seat) => seat.occupied) || [];
   const allOccupiedSeatsReady = occupiedSeats.length > 0 && occupiedSeats.every((seat) => seat.ready);
-  // Once every funded seat is ready, the table is waiting for the deal, not
-  // an abandoned lobby. Do not let the join deadline hide the deal action.
-  const lobbyExpired = Boolean(table?.phase === 0 && !allOccupiedSeatsReady && nowMs >= (table.lobbyDeadlineMs || 0n));
+  // The on-chain expiry is authoritative even when every funded seat is ready.
+  // This lets any wallet refund abandoned ready lobbies instead of keeping
+  // them visible and actionable forever.
+  const lobbyExpired = Boolean(table?.phase === 0 && nowMs >= (table.lobbyDeadlineMs || 0n));
   const turnExpired = Boolean(table?.phase === 1 && table.turnSeat !== 255 && nowMs >= (table.turnDeadlineMs || 0n));
   useEffect(() => {
     if (
@@ -1216,7 +1217,7 @@ function JasonBlackjackTableStage({
               const occupiedSeats = lobby.seats.filter((seat) => seat.occupied);
               const allOccupiedSeatsReady = occupiedSeats.length > 0 && occupiedSeats.every((seat) => seat.ready);
               const openSeats = lobby.seats.some((seat) => !seat.occupied);
-              return allOccupiedSeatsReady || (openSeats && lobby.lobbyDeadlineMs > BigInt(nowValue));
+              return openSeats && lobby.lobbyDeadlineMs > BigInt(nowValue);
             });
             if (!lobbiesLoading && !lobbiesError && !visibleLobbies.length) {
               return <div className="casino-blackjack-lobby-empty"><span className="mono">NO OPEN OR LIVE TABLES FOUND</span><p>Expired and settled tables are removed automatically. Create the first lobby above, or refresh after another wallet opens one.</p></div>;
@@ -1901,6 +1902,7 @@ export default function JasonCasino() {
   const jasonLobbiesRequestRef = useRef(0);
   const [jasonLobbiesError, setJasonLobbiesError] = useState<string | null>(null);
   const [jasonLobbiesLoading, setJasonLobbiesLoading] = useState(false);
+  const [walletModalNonce, setWalletModalNonce] = useState(0);
   const [plinkoRisk, setPlinkoRisk] = useState<PlinkoRisk>('medium');
   const [plinkoOutcome, setPlinkoOutcome] = useState<number | null>(null);
   const [plinkoFlightTarget, setPlinkoFlightTarget] = useState<number | null>(null);
@@ -2039,6 +2041,10 @@ export default function JasonCasino() {
     return () => modal.removeEventListener('closed', handleClosed);
   }, []);
 
+  useEffect(() => {
+    if (account) setWalletPickerOpen(false);
+  }, [account?.address]);
+
   const refreshBalance = async (address = account?.address) => {
     if (!address || !casinoConfig.network || !activeHouseEnabled) {
       setBalance(null);
@@ -2160,9 +2166,9 @@ export default function JasonCasino() {
           const table = parseJasonBlackjackTable(tableId, object.version === undefined ? 0n : parseTableUint(object.version, 'object_version'), object.json);
             const occupiedSeats = table.seats.filter((seat) => seat.occupied);
            const allOccupiedSeatsReady = occupiedSeats.length > 0 && occupiedSeats.every((seat) => seat.ready);
-           const lobbyStillOpen = table.phase === 0
-             && (table.lobbyDeadlineMs > BigInt(Date.now()) || allOccupiedSeatsReady)
-             && (table.seats.some((seat) => !seat.occupied) || allOccupiedSeatsReady);
+            const lobbyStillOpen = table.phase === 0
+              && table.lobbyDeadlineMs > BigInt(Date.now())
+              && table.seats.some((seat) => !seat.occupied);
            const roundStillPlaying = table.phase === 1;
            return lobbyStillOpen || roundStillPlaying ? table : null;
         } catch {
@@ -2230,9 +2236,18 @@ export default function JasonCasino() {
     } catch (error) {
       console.warn('Wallet disconnect was not acknowledged by the wallet extension.', error);
     } finally {
+      setWalletModalNonce((current) => current + 1);
       setWalletPickerOpen(true);
       setNotice('Select the wallet and account you want this casino to use.');
     }
+  };
+
+  const openWalletPicker = () => {
+    // Remount the picker on every explicit attempt. This re-reads wallets
+    // injected after page load and recovers browsers that registered a wallet
+    // after the first modal render.
+    setWalletModalNonce((current) => current + 1);
+    setWalletPickerOpen(true);
   };
 
   const readBlackjackSession = async (client: ReturnType<typeof dAppKit.getClient>, sessionId: string) => {
@@ -3636,7 +3651,7 @@ export default function JasonCasino() {
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><span><b>$JASON</b><small>CASINO / SUI</small></span></a>
         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#leaderboard">Leaderboard</a></nav>
-        <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
+        <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
       <section className="casino-modern-hero">
@@ -3764,8 +3779,8 @@ export default function JasonCasino() {
                <strong>{walletBalanceLabel}</strong>
                <span className="casino-wallet-summary-meta">{account ? walletLabel : `Wallet / ${casinoConfig.network || 'disabled'}`}</span>
              </div>
-             {account ? <button type="button" onClick={() => void changeWallet()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change wallet</button> : <button type="button" onClick={() => setWalletPickerOpen((current) => !current)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-connect"><WalletCards size={14} /> Connect Sui</button>}
-             <ConnectModal ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
+             {account ? <button type="button" onClick={() => void changeWallet()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change wallet</button> : <button type="button" onClick={openWalletPicker} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-casino-connect"><WalletCards size={14} /> Connect Sui</button>}
+             <ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
           </div>
         </div>
       </header>
