@@ -17770,10 +17770,16 @@ mysten-dapp-kit-connect-modal {
   opacity: .8;
 }
 .casino-modern-page .casino-modern-game-card > img {
-  right: -19%;
-  bottom: -12%;
-  width: 132%;
-  height: 112%;
+  top: 2.65rem;
+  right: .55rem;
+  bottom: 2.9rem;
+  left: .55rem;
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 1.1rem);
+  max-height: calc(100% - 5.55rem);
+  object-fit: contain;
+  object-position: center;
   opacity: .75;
   filter: saturate(1.15) contrast(1.05);
 }
