@@ -23,6 +23,7 @@ import { Transaction } from '@mysten/sui/transactions';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
+import { getReadClient } from '@/lib/dapp-kit';
 import { listAllFungibleCoins } from '@/lib/sui-coin-discovery';
 import type { EspnFixture } from '@/types/jason-betting';
 
@@ -560,7 +561,7 @@ export default function JasonBetting() {
     }
 
     const prediction = selection === 'home' ? 0 : selection === 'away' ? 1 : 2;
-    const client = dAppKit.getClient(mainnet);
+    const client = getReadClient(mainnet);
     submittingRef.current = true;
     setIsSubmitting(true);
     setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(makerStake, assetDecimals, 6)} ${currency}.`);
@@ -692,7 +693,7 @@ export default function JasonBetting() {
     const takerStake = BigInt(offer.takerStakeRequired);
     const asset = offerAsset(offer);
     const assetDecimals = asset === 'SUI' ? 9 : 6;
-    const client = dAppKit.getClient(mainnet);
+    const client = getReadClient(mainnet);
     setAcceptingOfferId(offer.offerId);
     setNotice(`Rechecking the live ${asset} offer before wallet approval…`);
 
