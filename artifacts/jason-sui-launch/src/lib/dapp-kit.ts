@@ -20,8 +20,21 @@ const graphqlClients = {
   mainnet: new SuiGraphQLClient({ network: 'mainnet', url: graphqlUrls.mainnet }),
 } as const;
 
+const walletReadClients = {
+  devnet: new SuiGrpcClient({ network: 'devnet', baseUrl: grpcUrls.devnet }),
+  testnet: new SuiGrpcClient({ network: 'testnet', baseUrl: grpcUrls.testnet }),
+  mainnet: new SuiGrpcClient({ network: 'mainnet', baseUrl: grpcUrls.mainnet }),
+} as const;
+
 export function getReadClient(network: keyof typeof graphqlClients) {
   return graphqlClients[network];
+}
+
+// Wallet coin discovery uses the same gRPC state service as dApp Kit. This
+// avoids a stale GraphQL filtered-coin index making a wallet look empty even
+// though its aggregate balance is already visible.
+export function getWalletReadClient(network: keyof typeof walletReadClients) {
+  return walletReadClients[network];
 }
 
 export const dAppKit = createDAppKit({

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 import { useDAppKit } from '@mysten/dapp-kit-react';
 import { Transaction } from '@mysten/sui/transactions';
-import { getReadClient } from '@/lib/dapp-kit';
+import { getWalletReadClient } from '@/lib/dapp-kit';
 import { listAllFungibleCoins } from '@/lib/sui-coin-discovery';
 
 type PokerAsset = 'sui' | 'jason';
@@ -252,7 +252,7 @@ export function PokerTableOnchain({
   }, [network, packageId, tableId, table?.phase, isSubmitting, asset, jasonCoinType]);
 
   const listCoins = async () => {
-    const client = getReadClient(network);
+    const client = getWalletReadClient(network);
     return listAllFungibleCoins(client, accountAddress || '', coinType, assetLabel);
   };
 

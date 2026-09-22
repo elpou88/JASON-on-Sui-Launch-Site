@@ -4,7 +4,7 @@ import { canonicalMoveType, listAllFungibleCoins, normalizeSuiAddress, readFungi
 const jasonType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const normalizedOwner = `0x${'0'.repeat(61)}abc`;
 
-function createClient({ aggregateBalance, ownedObjects = [], listedCoins = [] }) {
+function createClient({ aggregateBalance, ownedObjects = [], listedCoins = [], listedCoinsByCall }) {
   const calls = { balances: [], listCoins: [], ownedObjects: [] };
   return {
     calls,
@@ -17,7 +17,8 @@ function createClient({ aggregateBalance, ownedObjects = [], listedCoins = [] })
       calls.listCoins.push(options);
       assert.equal(options.owner, normalizedOwner);
       assert.equal(options.coinType, canonicalMoveType(jasonType));
-      return { objects: listedCoins, hasNextPage: false, cursor: null };
+      const objects = listedCoinsByCall?.[calls.listCoins.length - 1] ?? listedCoins;
+      return { objects, hasNextPage: false, cursor: null };
     },
     listOwnedObjects: async (options) => {
       calls.ownedObjects.push(options);
@@ -48,6 +49,17 @@ function createClient({ aggregateBalance, ownedObjects = [], listedCoins = [] })
   await assert.rejects(
     () => listAllFungibleCoins(client, '0xabc', jasonType, 'JASON'),
     /non-zero JASON balance, but no spendable JASON coin object is available yet/,
+  );
+}
+
+{
+  const client = createClient({
+    aggregateBalance: '42',
+    listedCoinsByCall: [[], [{ objectId: '0xdelayed-jason-coin', balance: '42' }]],
+  });
+  assert.deepEqual(
+    await listAllFungibleCoins(client, '0xabc', jasonType, 'JASON'),
+    [{ objectId: '0xdelayed-jason-coin', balance: '42' }],
   );
 }
 

@@ -18,7 +18,7 @@ import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { Transaction, type TransactionArgument } from '@mysten/sui/transactions';
-import { getReadClient } from '@/lib/dapp-kit';
+import { getReadClient, getWalletReadClient } from '@/lib/dapp-kit';
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
@@ -1970,7 +1970,7 @@ export default function JasonCasino() {
       return;
     }
     try {
-      const client = getReadClient(casinoConfig.network);
+      const client = getWalletReadClient(casinoConfig.network);
       const balances = await readWalletBalances(client, address, activeCoinType);
       setBalance(balances.asset);
       setSuiBalance(balances.sui);
@@ -2450,7 +2450,7 @@ export default function JasonCasino() {
       const tx = new Transaction();
       tx.setSender(account.address);
       tx.setGasBudget(casinoGasBudgetMist);
-      const client = getReadClient(network);
+      const client = getWalletReadClient(network);
       let transactionTable = jasonTable;
       let wager: TransactionArgument | undefined;
 
@@ -2848,7 +2848,7 @@ export default function JasonCasino() {
     try {
       const tx = new Transaction();
       tx.setGasBudget(casinoGasBudgetMist);
-      const client = getReadClient(network);
+      const client = getWalletReadClient(network);
       const freshBalances = await readWalletBalances(client, account.address, activeCoinType);
       if (!assetIsJason && freshBalances.asset < requestedStake) {
         throw new Error(`The connected wallet has ${formatTokenAmount(freshBalances.asset, assetDecimals, 6)} ${assetLabel}, below the exact ${formatTokenAmount(requestedStake, assetDecimals, 6)} ${assetLabel} stake.`);
