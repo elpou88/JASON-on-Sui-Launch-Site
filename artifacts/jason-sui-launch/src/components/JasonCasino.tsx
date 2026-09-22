@@ -237,6 +237,10 @@ function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk, arca
 }
 
 const newGameIds: GameId[] = ['coinflip', 'rps', 'limbo', 'mines', 'keno', 'hilo', 'range', 'tower', 'baccarat', 'crash'];
+// These rooms need a visible result review before the global payout dialog.
+// The payout is already atomic on-chain, but the player should see the actual
+// game outcome and why it won before the wallet summary takes focus.
+const resultReviewGameIds: GameId[] = [...newGameIds, 'plinko'];
 const gameOptions = allGameOptions.filter((game) => casinoConfig.newGamesEnabled || !newGameIds.includes(game.id));
 const arcadeChoiceOptions: Record<string, string[]> = {
   coinflip: ['HEADS', 'TAILS'],
@@ -291,6 +295,32 @@ function arcadeOutcomeLabel(game: GameId, outcome: number, target: number) {
   if (game === 'jackpot') return `REELS ${String(outcome).padStart(3, '0')}`;
   if (game === 'wheel') return wheelSegments[outcome] ? `SLOT ${outcome} / ${wheelSegments[outcome].label}` : `SLOT ${outcome}`;
   return String(outcome);
+}
+
+function arcadeResultExplanation(
+  game: GameId,
+  choice: number,
+  target: number,
+  outcome: number,
+  won: boolean,
+  payout: bigint,
+  stake: bigint,
+) {
+  const choiceLabels = arcadeChoiceOptions[game] || [];
+  const selected = choiceLabels[choice] || String(choice);
+  const outcomeLabel = arcadeOutcomeLabel(game, outcome, target);
+  const result = payout === stake ? 'Your stake was returned.' : won ? 'The settled return is above your stake.' : 'The settled return is below your stake.';
+  if (game === 'coinflip') return `You called ${selected}. The chain returned ${outcomeLabel}; ${result}`;
+  if (game === 'rps') return `You threw ${selected}. The house resolved ${outcomeLabel}; ${result}`;
+  if (game === 'limbo') return `Your target was ${target}× and the chain signal was ${outcome}/100 (${outcome <= target ? 'cleared' : 'missed'}); ${result}`;
+  if (game === 'mines') return `${selected} set a ${minesSafeThreshold(target)}+ safe threshold. The draw was ${outcome}/100: ${outcome >= minesSafeThreshold(target) ? 'safe tile' : 'mine'}; ${result}`;
+  if (game === 'keno') return `You picked number ${selected}. The house drew ${outcome}; ${outcome === choice ? 'your number hit' : 'your number missed'} and ${result.toLowerCase()}`;
+  if (game === 'hilo') return `You called ${selected}. The house card was ${outcomeLabel}; ${result}`;
+  if (game === 'range') return `Your winning band was ${50 - Math.floor(target / 2)}–${50 + Math.floor(target / 2)}. The roll was ${outcome}; ${result}`;
+  if (game === 'tower') return `You picked ${selected}. The signal reached ${outcomeLabel}; ${result}`;
+  if (game === 'baccarat') return `You backed ${selected}. The hand resolved to ${outcomeLabel}; ${result}`;
+  if (game === 'crash') return `Your cashout target was ${target}× and the signal reached ${outcome}/100; ${outcome >= target ? 'the target was reached' : 'the round crashed before it'} and ${result.toLowerCase()}`;
+  return `${outcomeLabel}; ${result}`;
 }
 
 function formatBlackjackEncoding(outcome: number) {
@@ -2604,7 +2634,10 @@ export default function JasonCasino() {
              won,
            });
            setBlackjackPhase('settled');
-           setWinCelebrationOpen(true);
+       // Additive rooms show their verified game result in the stage first.
+       // Opening the payout dialog automatically hides that gameplay context
+       // behind a modal, which made a winning round look like a bare transfer.
+       setWinCelebrationOpen(!resultReviewGameIds.includes(activeGame));
            setWagerConfirmed(false);
            setCasinoSaveStatus('saving');
            try {
@@ -3008,7 +3041,8 @@ export default function JasonCasino() {
         payout: parsedPayout,
         won: displayWon,
       });
-      setWinCelebrationOpen(true);
+       // Keep the verified game result in view before the payout breakdown.
+       setWinCelebrationOpen(!resultReviewGameIds.includes(activeGame));
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
       let databaseNotice = '';
       setCasinoSaveStatus('saving');
@@ -3443,6 +3477,18 @@ export default function JasonCasino() {
            <div className="modern-arcade-picker" aria-label={`${activeOption.label} controls`}>
              {activeGame !== 'coinflip' && activeGame !== 'rps' && activeGame !== 'keno' && activeGame !== 'tower' && activeGame !== 'baccarat' && activeGame !== 'crash' && choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
           </div>
+           {settlement && <div className={`modern-arcade-result-card ${resultPush ? 'is-push' : resultWon ? 'is-win' : 'is-loss'}`} data-testid={`casino-result-review-${activeGame}`} aria-live="polite">
+             <div className="modern-arcade-result-card-head">
+               <div><span>ROUND RESULT / MOVE VERIFIED</span><strong>{resultPush ? 'PUSH · STAKE RETURNED' : resultWon ? 'YOU WON' : 'ROUND LOST'}</strong></div>
+               <span className="modern-arcade-result-outcome">{outcomeLabel}</span>
+             </div>
+             <p>{arcadeResultExplanation(activeGame, arcadeChoice, selectedChoice, outcome ?? 0, resultWon, resultPayout ?? 0n, resultStake ?? 0n)}</p>
+             <div className="modern-arcade-result-card-footer">
+               <span><small>GROSS RETURN</small><b>{resultPayout === null ? '—' : `${formatTokenAmount(resultPayout, assetDecimals, 6)} ${assetLabel}`}</b></span>
+               <span><small>WALLET NET</small><b className={resultWon ? 'is-positive' : resultPush ? 'is-push' : 'is-negative'}>{resultPayout === null || resultStake === null ? '—' : `${formatSignedTokenAmount(resultPayout - resultStake, assetDecimals, 6)} ${assetLabel}`}</b></span>
+               <button type="button" className="modern-arcade-payout-button" onClick={() => setWinCelebrationOpen(true)}>Open payout breakdown <ArrowLeft size={13} className="rotate-180" /></button>
+             </div>
+           </div>}
            <div className="modern-stage-footer"><span>{settlement ? `${outcomeLabel} / VERIFIED` : reveal ? (reveal.phase === 'revealed' ? `${outcomeLabel} / REVEALED` : 'WAITING FOR RESULT REVEAL') : isSubmitting ? 'WAITING FOR MOVE' : 'READY TO PLAY'}</span><b>ON-CHAIN OUTCOME · FIXED 2.5% FEE</b></div>
         </div>
       );
@@ -3474,6 +3520,18 @@ export default function JasonCasino() {
             <strong>{plinkoOutcome === null ? '—' : plinkoMultiplierLabel(plinkoRisk, plinkoOutcome)}</strong>
             <small>{plinkoOutcome === null ? 'AWAITING DROP' : `BIN ${plinkoOutcome + 1} / VERIFIED`}</small>
           </div>
+           {lastSettlement?.game === 'plinko' && <div className={`modern-arcade-result-card modern-plinko-result-card ${plinkoSettlementTone(lastSettlement) === 'win' ? 'is-win' : plinkoSettlementTone(lastSettlement) === 'push' ? 'is-push' : 'is-loss'}`} data-testid="casino-result-review-plinko" aria-live="polite">
+             <div className="modern-arcade-result-card-head">
+               <div><span>ROUND RESULT / MOVE VERIFIED</span><strong>{plinkoSettlementTone(lastSettlement) === 'win' ? 'YOU WON' : plinkoSettlementTone(lastSettlement) === 'push' ? 'PUSH · STAKE RETURNED' : 'ROUND LOST'}</strong></div>
+               <span className="modern-arcade-result-outcome">BIN {(lastSettlement.outcome % 10) + 1} · {plinkoMultiplierLabel(plinkoRisk, lastSettlement.outcome % 10)}</span>
+             </div>
+             <p> The ball landed in bin {(lastSettlement.outcome % 10) + 1} on the {plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. The confirmed Move event returned {formatTokenAmount(lastSettlement.payout, assetDecimals, 6)} {assetLabel}; wallet net is {formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, assetDecimals, 6)} {assetLabel}.</p>
+             <div className="modern-arcade-result-card-footer">
+               <span><small>GROSS RETURN</small><b>{formatTokenAmount(lastSettlement.payout, assetDecimals, 6)} {assetLabel}</b></span>
+               <span><small>WALLET NET</small><b className={plinkoSettlementTone(lastSettlement) === 'win' ? 'is-positive' : plinkoSettlementTone(lastSettlement) === 'push' ? 'is-push' : 'is-negative'}>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, assetDecimals, 6)} {assetLabel}</b></span>
+               <button type="button" className="modern-arcade-payout-button" onClick={() => setWinCelebrationOpen(true)}>Open payout breakdown <ArrowLeft size={13} className="rotate-180" /></button>
+             </div>
+           </div>}
           <div className="modern-plinko-payouts" aria-label="Plinko prize map">
             <div className="modern-plinko-payout-heading"><span>PRIZE MAP</span><b>{plinkoRiskLabels[plinkoRisk]} RISK</b></div>
              <div className="modern-plinko-payout-grid">{plinkoBins.map((bin) => <span key={bin} className={plinkoOutcome === bin ? 'is-hit' : ''}><b>{plinkoOutcome === null ? '—' : plinkoMultiplierLabel(plinkoRisk, bin)}</b><small>{plinkoOutcome === null ? 'HIDDEN UNTIL LANDING' : `BIN ${bin + 1}`}</small></span>)}</div>

@@ -16815,11 +16815,130 @@ mysten-dapp-kit-connect-modal {
   font: .42rem/1.35 'Space Mono', monospace;
   letter-spacing: .08em;
 }
+.casino-modern-page .modern-arcade-result-card {
+  position: relative;
+  z-index: 9;
+  display: grid;
+  gap: .75rem;
+  width: min(100%, 62rem);
+  margin: .85rem auto 0;
+  border: 1px solid color-mix(in srgb, var(--room-accent) 62%, transparent);
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--room-accent) 13%, transparent), transparent 55%),
+    rgba(7, 8, 13, .9);
+  padding: .95rem 1rem;
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.025),
+    0 16px 32px rgba(0,0,0,.2),
+    0 0 26px color-mix(in srgb, var(--room-accent) 12%, transparent);
+  font-family: 'Space Mono', monospace;
+}
+.casino-modern-page .modern-arcade-result-card.is-win { --room-accent: var(--modern-mint); }
+.casino-modern-page .modern-arcade-result-card.is-loss { --room-accent: #ff806b; }
+.casino-modern-page .modern-arcade-result-card.is-push { --room-accent: var(--modern-yellow); }
+.casino-modern-page .modern-arcade-result-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.casino-modern-page .modern-arcade-result-card-head > div {
+  display: grid;
+  gap: .28rem;
+}
+.casino-modern-page .modern-arcade-result-card-head span:first-child {
+  color: var(--room-accent);
+  font-size: .46rem;
+  letter-spacing: .14em;
+}
+.casino-modern-page .modern-arcade-result-card-head strong {
+  color: var(--modern-copy);
+  font: 1.4rem/.9 'Bebas Neue', sans-serif;
+  letter-spacing: .08em;
+}
+.casino-modern-page .modern-arcade-result-outcome {
+  max-width: 48%;
+  color: var(--modern-yellow);
+  font-size: .5rem;
+  letter-spacing: .1em;
+  line-height: 1.45;
+  text-align: right;
+}
+.casino-modern-page .modern-arcade-result-card > p {
+  margin: 0;
+  color: var(--modern-muted);
+  font-size: .56rem;
+  line-height: 1.55;
+  letter-spacing: .025em;
+}
+.casino-modern-page .modern-arcade-result-card-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  border-top: 1px solid rgba(255,255,255,.1);
+  padding-top: .7rem;
+}
+.casino-modern-page .modern-arcade-result-card-footer > span {
+  display: grid;
+  gap: .22rem;
+  min-width: 7.5rem;
+}
+.casino-modern-page .modern-arcade-result-card-footer small {
+  color: var(--modern-muted);
+  font-size: .42rem;
+  letter-spacing: .12em;
+}
+.casino-modern-page .modern-arcade-result-card-footer b {
+  color: var(--modern-copy);
+  font-size: .62rem;
+  letter-spacing: .04em;
+}
+.casino-modern-page .modern-arcade-result-card-footer b.is-positive { color: var(--modern-mint); }
+.casino-modern-page .modern-arcade-result-card-footer b.is-push { color: var(--modern-yellow); }
+.casino-modern-page .modern-arcade-result-card-footer b.is-negative { color: #ff806b; }
+.casino-modern-page .modern-arcade-payout-button {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin-left: auto;
+  border: 1px solid color-mix(in srgb, var(--room-accent) 62%, transparent);
+  background: color-mix(in srgb, var(--room-accent) 9%, transparent);
+  padding: .62rem .72rem;
+  color: var(--room-accent);
+  font: 700 .48rem/1 'Space Mono', monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  transition: background-color .2s ease, transform .2s ease;
+}
+.casino-modern-page .modern-arcade-payout-button:hover {
+  background: color-mix(in srgb, var(--room-accent) 17%, transparent);
+  transform: translateY(-1px);
+}
+.casino-modern-page .modern-plinko-result-card {
+  width: min(100%, 42rem);
+  margin: .9rem auto 0;
+}
 @keyframes modern-reveal-pulse {
   50% { box-shadow: 0 0 34px color-mix(in srgb, var(--room-accent) 24%, transparent); }
 }
 @keyframes modern-pending-pulse {
   50% { opacity: .68; box-shadow: 0 0 42px color-mix(in srgb, var(--room-accent) 28%, transparent); }
+}
+@media (max-width: 640px) {
+  .casino-modern-page .modern-arcade-result-card-head {
+    flex-direction: column;
+    gap: .55rem;
+  }
+  .casino-modern-page .modern-arcade-result-outcome {
+    max-width: none;
+    text-align: left;
+  }
+  .casino-modern-page .modern-arcade-payout-button {
+    width: 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
 }
 
 /* Room accents are also carried by the selector cards, so the floor reads as
