@@ -1744,7 +1744,15 @@ async function resolveJasonCoinType(client: Pick<JasonCoinClient, 'listBalances'
 
 async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinType: string) {
   const coins: JasonCoin[] = [];
-  const resolvedCoinType = await resolveJasonCoinType(client, owner, coinType);
+  // Balance indexing is not consistent across wallet/browser transports. Use
+  // the configured exact type immediately, then opportunistically use the
+  // wallet's normalized type when that endpoint is available.
+  let resolvedCoinType = coinType;
+  try {
+    resolvedCoinType = await resolveJasonCoinType(client, owner, coinType);
+  } catch {
+    resolvedCoinType = coinType;
+  }
   let listCoinsError: unknown = null;
   let cursor: string | null = null;
   do {
@@ -1773,62 +1781,81 @@ async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinTyp
   // filter, then keep only exact Coin<JASON> objects and read their balances.
   // This remains fail-closed: a same-symbol token is never accepted.
   const ownedCoins: JasonCoin[] = [];
-  cursor = null;
-  do {
-    const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true; json: true }> = await client.listOwnedObjects<{ content: true; json: true }>({
-      owner,
-      limit: 50,
-      cursor,
-      include: { content: true, json: true },
-    });
-    for (const object of page.objects) {
-      const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
-      if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
-      const json = object.json;
-      const jsonBalance = json && typeof json === 'object'
-        ? (json.balance ?? (json.fields && typeof json.fields === 'object' ? (json.fields as Record<string, unknown>).balance : undefined))
-        : undefined;
-      if (typeof jsonBalance === 'string' && /^\d+$/.test(jsonBalance)) {
-        ownedCoins.push({ objectId: object.objectId, balance: jsonBalance });
-        continue;
+  let ownedObjectsError: unknown = null;
+  try {
+    cursor = null;
+    do {
+      const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true; json: true }> = await client.listOwnedObjects<{ content: true; json: true }>({
+        owner,
+        limit: 50,
+        cursor,
+        include: { content: true, json: true },
+      });
+      for (const object of page.objects) {
+        const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
+        if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
+        const json = object.json;
+        const jsonBalance = json && typeof json === 'object'
+          ? (json.balance ?? (json.fields && typeof json.fields === 'object' ? (json.fields as Record<string, unknown>).balance : undefined))
+          : undefined;
+        if (typeof jsonBalance === 'string' && /^\d+$/.test(jsonBalance)) {
+          ownedCoins.push({ objectId: object.objectId, balance: jsonBalance });
+          continue;
+        }
+        // Coin<T> content is the standard Move BCS layout: UID (32-byte
+        // address) followed by the little-endian u64 balance.
+        const content = object.content;
+        if (!content || content.byteLength < 40) continue;
+        try {
+          const balance = new DataView(content.buffer, content.byteOffset, content.byteLength).getBigUint64(32, true).toString();
+          ownedCoins.push({ objectId: object.objectId, balance });
+        } catch {
+          // Ignore malformed/non-coin content and remain fail-closed.
+        }
       }
-      // Coin<T> content is the standard Move BCS layout: UID (32-byte
-      // address) followed by the little-endian u64 balance.
-      const content = object.content;
-      if (!content || content.byteLength < 40) continue;
-      try {
-        const balance = new DataView(content.buffer, content.byteOffset, content.byteLength).getBigUint64(32, true).toString();
-        ownedCoins.push({ objectId: object.objectId, balance });
-      } catch {
-        // Ignore malformed/non-coin content and remain fail-closed.
+      cursor = page.hasNextPage ? page.cursor : null;
+      if (page.hasNextPage && !cursor) {
+        throw new Error('The wallet returned an incomplete owned-object page. No transaction was built.');
       }
-    }
-    cursor = page.hasNextPage ? page.cursor : null;
-    if (page.hasNextPage && !cursor) {
-      throw new Error('The wallet returned an incomplete owned-object page. No transaction was built.');
-    }
-  } while (cursor);
+    } while (cursor);
+  } catch (error) {
+    ownedObjectsError = error;
+  }
 
   if (ownedCoins.length) return ownedCoins;
-  if (listCoinsError) throw listCoinsError;
+  // An empty, successfully scanned owned-object result is a real zero-balance
+  // result. Only fail when both discovery paths failed to read the wallet.
+  if (ownedObjectsError && listCoinsError) throw ownedObjectsError;
+  if (ownedObjectsError && !listCoinsError) throw ownedObjectsError;
   return coins;
 }
 
 async function readWalletBalances(
-  client: Pick<JasonCoinClient, 'listBalances'> & { getBalance: (options: SuiClientTypes.GetBalanceOptions) => Promise<SuiClientTypes.GetBalanceResponse> },
+  client: JasonCoinClient & { getBalance: (options: SuiClientTypes.GetBalanceOptions) => Promise<SuiClientTypes.GetBalanceResponse> },
   owner: string,
   coinType: string | undefined,
 ): Promise<WalletBalances> {
-  const resolvedCoinType = coinType ? await resolveJasonCoinType(client, owner, coinType) : undefined;
-  const [assetResponse, gasResponse] = await Promise.all([
-    client.getBalance({ owner, coinType: resolvedCoinType }),
-    coinType
-      ? client.getBalance({ owner, coinType: '0x2::sui::SUI' })
-      : Promise.resolve(null),
-  ]);
+  let asset = 0n;
+  if (coinType) {
+    try {
+      const coins = await listAllJasonCoins(client, owner, coinType);
+      asset = coins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
+    } catch {
+      // Keep the balance display usable if a wallet blocks owned-object
+      // enumeration but still exposes the aggregate balance endpoint.
+      const assetResponse = await client.getBalance({ owner, coinType });
+      asset = BigInt(assetResponse.balance.balance);
+    }
+  } else {
+    const assetResponse = await client.getBalance({ owner });
+    asset = BigInt(assetResponse.balance.balance);
+  }
+  const gasResponse = coinType
+    ? await client.getBalance({ owner, coinType: '0x2::sui::SUI' })
+    : null;
   return {
-    asset: BigInt(assetResponse.balance.balance),
-    sui: BigInt(gasResponse?.balance.balance ?? assetResponse.balance.balance),
+    asset,
+    sui: gasResponse ? BigInt(gasResponse.balance.balance) : asset,
   };
 }
 

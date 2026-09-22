@@ -17809,6 +17809,99 @@ mysten-dapp-kit-connect-modal {
   font: .36rem/1 'Space Mono', monospace;
 }
 
+/* Keep the called face readable at all times. The old nested Y rotation could
+   expose a mirrored HEADS face when TAILS was selected. */
+.casino-modern-page .modern-coin {
+  transform-style: flat;
+}
+.casino-modern-page .modern-coin.is-heads-result,
+.casino-modern-page .modern-coin.is-tails-result {
+  transform: perspective(900px) rotateX(3deg) rotateZ(-1deg);
+}
+.casino-modern-page .modern-coin-face {
+  transform: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, visibility .2s ease, filter .2s ease;
+}
+.casino-modern-page .modern-coin.is-heads-result .modern-coin-heads,
+.casino-modern-page .modern-coin.is-tails-result .modern-coin-tails {
+  opacity: 1;
+  visibility: visible;
+  filter: saturate(1.12) brightness(1.06);
+}
+.casino-modern-page .modern-coin.is-flipping {
+  animation: modern-coin-face-pulse .72s ease-in-out infinite;
+}
+.casino-modern-page .modern-coin-face strong {
+  position: relative;
+  z-index: 1;
+  color: #251605;
+  text-shadow: 0 1px 0 rgba(255, 243, 169, .72), 0 0 13px rgba(255, 244, 173, .4);
+}
+.casino-modern-page .modern-coin-face small {
+  position: relative;
+  z-index: 1;
+  color: rgba(46, 25, 4, .78);
+  font-weight: 700;
+}
+.casino-modern-page .modern-coin-face i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 2px solid rgba(61, 37, 11, .7);
+  background: rgba(255, 233, 140, .12);
+  box-shadow:
+    0 0 .9rem rgba(88, 46, 4, .24),
+    inset 0 0 .5rem rgba(255, 238, 150, .42),
+    0 0 0 .22rem rgba(255, 246, 191, .12);
+}
+.casino-modern-page .modern-coin-heads i {
+  border-radius: 50%;
+}
+.casino-modern-page .modern-coin-heads i::before {
+  content: 'J';
+  color: rgba(61, 37, 11, .82);
+  font: 2.1rem/.8 'Bebas Neue', sans-serif;
+  text-shadow: 0 1px 0 rgba(255, 245, 184, .6);
+}
+.casino-modern-page .modern-coin-heads i::after {
+  position: absolute;
+  top: .42rem;
+  right: .6rem;
+  width: .22rem;
+  height: .22rem;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(61, 37, 11, .7);
+  box-shadow: -1.35rem .9rem 0 rgba(61, 37, 11, .5), 1.05rem 1.08rem 0 rgba(61, 37, 11, .46);
+  content: '';
+}
+.casino-modern-page .modern-coin-tails i {
+  border-radius: .32rem;
+  transform: rotate(45deg);
+}
+.casino-modern-page .modern-coin-tails i::before {
+  content: 'T';
+  color: rgba(61, 37, 11, .82);
+  font: 2rem/.8 'Bebas Neue', sans-serif;
+  transform: rotate(-45deg);
+}
+.casino-modern-page .modern-coin-tails i::after {
+  display: none;
+}
+@keyframes modern-coin-face-pulse {
+  0%, 100% {
+    transform: perspective(900px) rotateX(3deg) rotateZ(-2deg) translateY(0);
+  }
+  50% {
+    transform: perspective(900px) rotateX(3deg) rotateZ(2deg) translateY(-.2rem);
+  }
+}
+
 .casino-modern-page .modern-rps-scene {
   padding-top: 3.7rem;
 }
