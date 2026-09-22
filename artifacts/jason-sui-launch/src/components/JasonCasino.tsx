@@ -152,21 +152,38 @@ const allGameOptions: Array<{ id: GameId; label: string; kicker: string; descrip
   { id: 'keno', label: 'Keno', kicker: '11 / number draw', description: 'Pick one number from ten lanes and wait for the confirmed draw.', icon: Dices, risk: '10% hit rate', art: 'dice-run-art.png' },
   { id: 'hilo', label: 'Hi / Lo', kicker: '12 / card call', description: 'Call low or high against a protocol-random card from the live House.', icon: Spade, risk: '1.96x max', art: 'jason-blackjack-table.png' },
   { id: 'range', label: 'Range', kicker: '13 / target band', description: 'Choose the width of your winning band around the center and verify the roll.', icon: RefreshCw, risk: 'Your odds', art: 'roulette-wheel-art.png' },
-  { id: 'tower', label: 'Tower', kicker: '14 / floor pick', description: 'Choose a floor and see whether the on-chain signal reaches your level.', icon: Gamepad2, risk: 'Up to 4x', art: 'jason-style-hero.png' },
+  { id: 'tower', label: 'Tower', kicker: '14 / floor pick', description: 'Choose a floor and see whether the on-chain signal reaches your level.', icon: Gamepad2, risk: 'Up to 5x', art: 'jason-style-hero.png' },
   { id: 'baccarat', label: 'Baccarat', kicker: '15 / player vs banker', description: 'Call Player or Banker and settle the hand from two protocol-random draws.', icon: Spade, risk: 'Classic odds', art: 'jason-blackjack-table.png' },
   { id: 'crash', label: 'Crash', kicker: '16 / cashout point', description: 'Set your cashout point and verify whether the chain reaches it before the crash.', icon: Zap, risk: 'Up to 20x', art: 'roulette-wheel-art.png' },
 ];
 const modernRoomInstructions: Partial<Record<GameId, string>> = {
   coinflip: 'Choose HEADS or TAILS. Your signed round reveals the coin result.',
-  rps: 'Choose ROCK, PAPER, or SCISSORS. The house throw is revealed after settlement.',
+  rps: 'Choose ROCK, PAPER, or SCISSORS. The contract generates one house throw; a matching throw returns your stake.',
   limbo: 'Choose a target multiplier. The random result must clear your target to win.',
-  mines: 'Choose a risk lane. The signed round reveals whether the resolved tile is safe.',
+  mines: 'Choose a risk lane. The signed round reveals whether the 0–99 draw clears its safety threshold; there is no tile pick.',
   keno: 'Choose one number from 0 to 9. The house draw is revealed after settlement.',
-  hilo: 'Choose LOW or HIGH. The house card is revealed after settlement.',
-  range: 'Choose a winning-band width around 50. The roll must land inside that band.',
-  tower: 'Choose a floor. The settled signal shows which floor the round reached.',
-  baccarat: 'Choose PLAYER or BANKER. The deal resolves to PLAYER, BANKER, or TIE.',
-  crash: 'Choose a cashout point. The settled result shows whether the round reached it.',
+  hilo: 'Choose LOW for ranks 1–6 or HIGH for ranks 8–13. Rank 7 is a house loss.',
+  range: 'Choose an integer band width around 50. The roll must land inside the inclusive band.',
+  tower: 'Choose one of three equally likely floors. The selected floor pays 3x, 4x, or 5x by floor index.',
+  baccarat: 'Choose PLAYER or BANKER. The contract compares one random 0–9 score per side; a tie returns your stake.',
+  crash: 'Choose a target from 2x to 20x. One random 1–100 signal decides the target; there is no live cash-out.',
+};
+const modernRoomRules: Partial<Record<GameId, string>> = {
+  jackpot: 'RULE / three independent digits · only 777 returns 5.00x',
+  wheel: 'RULE / 12 slots · colored slots pay 1.50x–3.00x · HOUSE slots pay 0x',
+  dice: 'RULE / UNDER wins on roll ≤ line · ABOVE wins on roll > line',
+  blackjack: 'RULE / two cards each · natural 21 returns 2.50x · other win returns 2.00x',
+  plinko: 'RULE / eight binary bounces · one of nine bins · payout follows the selected risk lane',
+  coinflip: 'RULE / matching side returns 1.96x gross',
+  rps: 'RULE / matching throw is a push · a winning throw returns 2.94x gross',
+  limbo: 'RULE / signal 1–100 must be ≤ target · lower targets pay more',
+  mines: 'RULE / safe at 25+, 50+, or 75+ by lane · returns 1.50x, 3.00x, or 5.00x',
+  keno: 'RULE / exact match on one of ten numbers · winning return is 5.00x gross',
+  hilo: 'RULE / LOW is 1–6 · HIGH is 8–13 · rank 7 returns 0x',
+  range: 'RULE / inclusive band centered on 50 · payout is 98 ÷ selected width',
+  tower: 'RULE / exact floor match · floor 1/2/3 returns 3.00x/4.00x/5.00x',
+  baccarat: 'RULE / higher single digit wins · PLAYER 2.00x · BANKER 1.95x · tie push',
+  crash: 'RULE / signal 1–100 must be ≥ target · target multiplier is paid on success',
 };
 const wheelSegments = [
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
@@ -237,10 +254,6 @@ function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk, arca
 }
 
 const newGameIds: GameId[] = ['coinflip', 'rps', 'limbo', 'mines', 'keno', 'hilo', 'range', 'tower', 'baccarat', 'crash'];
-// These rooms need a visible result review before the global payout dialog.
-// The payout is already atomic on-chain, but the player should see the actual
-// game outcome and why it won before the wallet summary takes focus.
-const resultReviewGameIds: GameId[] = [...newGameIds, 'plinko'];
 const gameOptions = allGameOptions.filter((game) => casinoConfig.newGamesEnabled || !newGameIds.includes(game.id));
 const arcadeChoiceOptions: Record<string, string[]> = {
   coinflip: ['HEADS', 'TAILS'],
@@ -1799,7 +1812,6 @@ export default function JasonCasino() {
   const [diceAbove, setDiceAbove] = useState(false);
   const [diceOutcome, setDiceOutcome] = useState<number | null>(null);
   const [arcadeChoice, setArcadeChoice] = useState(0);
-  const [rpsLobbyJoined, setRpsLobbyJoined] = useState(false);
   const [blackjackSession, setBlackjackSession] = useState<BlackjackSessionView | null>(null);
   const [blackjackOutcome, setBlackjackOutcome] = useState<number | null>(null);
   const [blackjackPhase, setBlackjackPhase] = useState<'ready' | 'opening' | 'active' | 'settled'>('ready');
@@ -2637,7 +2649,7 @@ export default function JasonCasino() {
        // Additive rooms show their verified game result in the stage first.
        // Opening the payout dialog automatically hides that gameplay context
        // behind a modal, which made a winning round look like a bare transfer.
-       setWinCelebrationOpen(!resultReviewGameIds.includes(activeGame));
+        setWinCelebrationOpen(false);
            setWagerConfirmed(false);
            setCasinoSaveStatus('saving');
            try {
@@ -3042,7 +3054,7 @@ export default function JasonCasino() {
         won: displayWon,
       });
        // Keep the verified game result in view before the payout breakdown.
-       setWinCelebrationOpen(!resultReviewGameIds.includes(activeGame));
+        setWinCelebrationOpen(false);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
       let databaseNotice = '';
       setCasinoSaveStatus('saving');
@@ -3264,6 +3276,7 @@ export default function JasonCasino() {
             <span className="modern-eyebrow">01 / JACKPOT</span>
             <h2>Three reels.<br /><em>One pull.</em></h2>
             <p>Every result is read from the confirmed Move event.</p>
+              <span className="modern-stage-rule">{modernRoomRules.jackpot}</span>
           </div>
             <div className="modern-jackpot-scene">
             <div className="modern-neon-sign">JASON<br /><span>JACKPOT</span></div>
@@ -3287,6 +3300,7 @@ export default function JasonCasino() {
             <span className="modern-eyebrow">02 / ROULETTE</span>
             <h2>Spin the<br /><em>signal.</em></h2>
             <p>One wheel. Twelve slots. The Move event is the only result that counts.</p>
+              <span className="modern-stage-rule">{modernRoomRules.wheel}</span>
           </div>
             <div className="modern-wheel-scene">
              <div className="modern-scene-sigil modern-scene-sigil-wheel" aria-hidden="true">12</div>
@@ -3328,6 +3342,7 @@ export default function JasonCasino() {
             <span className="modern-eyebrow">03 / HIGH / LOW</span>
             <h2>Pick a<br /><em>number.</em></h2>
             <p>Set the line. Choose a side. Let Sui randomness roll.</p>
+              <span className="modern-stage-rule">{modernRoomRules.dice}</span>
           </div>
            <div className="modern-dice-scene">
              <div className="modern-scene-sigil modern-scene-sigil-dice" aria-hidden="true">100</div>
@@ -3375,11 +3390,6 @@ export default function JasonCasino() {
       return (
         <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame} ${isSubmitting ? 'is-in-flight' : ''}`}>
           {renderModernLiveHud()}
-          {isSubmitting && !reveal && !settlement && <div className="modern-arcade-pending" role="status" aria-live="polite">
-            <span>MOVE IN FLIGHT</span>
-            <strong>WAITING FOR HOUSE RANDOMNESS</strong>
-            <small>KEEP THIS ROUND OPEN · CONFIRMING ON SUI</small>
-          </div>}
           <div className="modern-stage-copy">
             <span className="modern-eyebrow">{activeOption.kicker}</span>
             <h2>{activeGame === 'coinflip' ? <>Call the<br /><em>flip.</em></> :
@@ -3393,6 +3403,7 @@ export default function JasonCasino() {
               activeGame === 'baccarat' ? <>Back your<br /><em>side.</em></> :
               <>Ride the<br /><em>line.</em></>}</h2>
             <p>{modernRoomInstructions[activeGame] ?? activeOption.description} The signed Move result is final.</p>
+             <span className="modern-stage-rule">{modernRoomRules[activeGame]}</span>
             <div className="modern-room-howto" aria-label="How to play">
               <span className="modern-room-howto-label">HOW TO PLAY</span>
               <div className="modern-room-steps">
@@ -3424,15 +3435,14 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'rps' && <div className="modern-rps-scene">
-              <div className="modern-rps-player"><span>YOUR THROW</span><strong>{choices[arcadeChoice]}</strong><b>{['ROCK', 'PAPER', 'SCISSORS'][arcadeChoice]}</b><small>SELECT YOUR MOVE BELOW</small></div>
-             <div className="modern-rps-lobby" data-testid="status-rps-lobby"><span>OPEN LOBBY</span><strong>{rpsLobbyJoined ? 'JOINED / HOUSE FALLBACK' : 'WAITING FOR PLAYER'}</strong><small>{rpsLobbyJoined ? 'NO PLAYER REQUIRED TO SETTLE' : 'A HOUSE MATCH OPENS IF THE LOBBY STAYS EMPTY'}</small><button type="button" onClick={() => { setRpsLobbyJoined(true); setNotice('Open RPS lobby joined. If no player arrives, the signed round uses the house fallback.'); }} disabled={isSubmitting || rpsLobbyJoined} data-testid="button-rps-join-lobby">{rpsLobbyJoined ? 'LOBBY JOINED' : 'JOIN OPEN LOBBY'}</button></div>
-             <div className="modern-rps-versus">VS<span>OPEN / HOUSE</span></div>
-              <div className="modern-rps-house"><span>OPPONENT / OPEN / HOUSE</span><strong>{outcome === null ? (rpsLobbyJoined ? 'OPEN / HOUSE' : 'OPEN') : resultLabel(['ROCK', 'PAPER', 'SCISSORS'])}</strong><b>{outcome === null ? (rpsLobbyJoined ? 'FALLBACK READY' : 'WAITING') : resultPush ? 'PUSH' : resultWon ? 'YOU WIN' : 'YOU LOSE'}</b></div>
+             <div className="modern-rps-player"><span>YOUR THROW</span><strong>{choices[arcadeChoice]}</strong><b>{['ROCK', 'PAPER', 'SCISSORS'][arcadeChoice]}</b><small>SELECT YOUR MOVE BELOW</small></div>
+              <div className="modern-rps-versus">VS<span>HOUSE THROW</span></div>
+               <div className="modern-rps-house"><span>PROTOCOL-RANDOM OPPONENT</span><strong>{outcome === null ? 'HIDDEN' : resultLabel(['ROCK', 'PAPER', 'SCISSORS'])}</strong><b>{outcome === null ? 'REVEALED AFTER SETTLEMENT' : resultPush ? 'PUSH' : resultWon ? 'YOU WIN' : 'YOU LOSE'}</b></div>
             <div className="modern-rps-ring" aria-hidden="true" />
              <div className="modern-rps-controls" aria-label="Choose your RPS move">
                 {choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting} data-testid={`button-rps-${choice.toLowerCase()}`}>{choice}</button>)}
              </div>
-              <div className="modern-rps-match-note"><i /> {rpsLobbyJoined ? 'OPEN LOBBY JOINED' : 'OPEN LOBBY / HOUSE FALLBACK'} <span>player wait · instant house settlement</span></div>
+               <div className="modern-rps-match-note"><i /> HOUSE THROW GENERATED AFTER SIGNING <span>same throw pushes · winning throw pays</span></div>
           </div>}
 
           {activeGame === 'limbo' && <div className="modern-limbo-scene">
@@ -3442,14 +3452,14 @@ export default function JasonCasino() {
           </div>}
 
            {activeGame === 'mines' && <div className="modern-mines-scene">
-            <div className="modern-mines-board" aria-label="Mines volatility board">
-              {Array.from({ length: 25 }, (_, index) => {
-                const revealed = outcome !== null && index === outcome % 25;
+             <div className="modern-mines-board" aria-label="Mines risk draw grid">
+               {Array.from({ length: 100 }, (_, index) => {
+                 const revealed = outcome !== null && index === outcome;
                 const safe = outcome !== null && outcome >= minesSafeThreshold(selectedChoice);
-                return <span key={index} className={revealed ? safe ? 'is-safe' : 'is-mine' : ''} aria-hidden="true"><span>{revealed ? safe ? 'SAFE' : 'MINE' : '·'}</span><small>{String(index + 1).padStart(2, '0')}</small></span>;
+                 return <span key={index} className={revealed ? safe ? 'is-safe' : 'is-mine' : ''} aria-hidden="true"><span>{revealed ? safe ? 'SAFE' : 'MINE' : '·'}</span><small>{String(index).padStart(2, '0')}</small></span>;
               })}
             </div>
-              <div className="modern-mines-readout"><small>VOLATILITY LANE / CONTRACT TARGET {selectedChoice}</small><strong>{choices[arcadeChoice]}</strong><b>{outcome === null ? 'HOUSE DRAW / TILE HIDDEN' : `${outcome >= minesSafeThreshold(selectedChoice) ? 'SAFE' : 'MINE'} SIGNAL / DRAW ${outcome}/100`}</b><span>The contract encodes risk, then resolves a 0–99 draw. No tile choice is sent on-chain.</span></div>
+               <div className="modern-mines-readout"><small>VOLATILITY LANE / SAFETY FLOOR {minesSafeThreshold(selectedChoice)}+</small><strong>{choices[arcadeChoice]}</strong><b>{outcome === null ? 'HOUSE DRAW / SIGNAL HIDDEN' : `${outcome >= minesSafeThreshold(selectedChoice) ? 'SAFE DRAW' : 'MINE DRAW'} / ${outcome}/99`}</b><span>The contract sends only the risk lane. It generates one 0–99 draw; the highlighted cell is the verified signal, not a player-selected tile.</span></div>
           </div>}
 
           {activeGame === 'keno' && <div className="modern-keno-scene">
@@ -3521,6 +3531,7 @@ export default function JasonCasino() {
           <span className="modern-eyebrow">05 / PLINKO</span>
           <h2>Drop into<br /><em>the dark.</em></h2>
           <p>Pick your risk lane, then release the ball through the live board.</p>
+           <span className="modern-stage-rule">{modernRoomRules.plinko}</span>
         </div>
          <div className="modern-plinko-scene">
            <div className="modern-scene-sigil modern-scene-sigil-plinko" aria-hidden="true">DROP</div>
