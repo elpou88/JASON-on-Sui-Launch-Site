@@ -10,6 +10,7 @@ import {
   Clock3,
   Filter,
   Gauge,
+  Home,
   Info,
   RefreshCw,
   Sparkles,
@@ -212,6 +213,33 @@ function offerPredictionLabel(offer: OpenOffer) {
 
 function offerAmount(value: string | number, offer: OpenOffer) {
   return formatTokenAmount(BigInt(value), offerAsset(offer) === 'SUI' ? 9 : 6);
+}
+
+function OpenOfferCard({ offer, accepting, onAccept }: { offer: OpenOffer; accepting: boolean; onAccept: (offer: OpenOffer) => void }) {
+  const asset = offerAsset(offer);
+
+  return (
+    <article className="border border-[#67c7ff]/30 bg-[#070b20]/80 p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="mono text-[9px] text-[#67c7ff]">{offer.sportName} / {offer.leagueName}</span>
+          <h3 className="display mt-2 text-3xl text-[#f7f8ff]">{offer.awayTeam} <span className="text-[#73878b]">at</span> {offer.homeTeam}</h3>
+        </div>
+        <span className="betting-live-pill">OPEN</span>
+      </div>
+      <div className="mt-5 grid gap-3 border-y border-white/10 py-4 sm:grid-cols-3">
+        <div><span className="mono text-[8px] text-[#73878b]">PICK</span><strong className="mt-1 block text-sm text-[#ddff3f]">{offerPredictionLabel(offer)}</strong></div>
+        <div><span className="mono text-[8px] text-[#73878b]">PRICE</span><strong className="mt-1 block text-sm text-[#f7f8ff]">{offerDecimalOdds(offer).toFixed(2)}x</strong></div>
+        <div><span className="mono text-[8px] text-[#73878b]">TAKER STAKE</span><strong className="mt-1 block text-sm text-[#f7f8ff]">{offerAmount(offer.takerStakeRequired, offer)} {asset}</strong></div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <span className="mono text-[9px] text-[#73878b]">MATCH {formatFixtureTime(new Date(Number(offer.matchStartMs)).toISOString())}</span>
+        <button type="button" onClick={() => onAccept(offer)} disabled={accepting} className="lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">
+          {accepting ? 'Checking offer' : 'Accept bet'} <ArrowUpRight size={14} />
+        </button>
+      </div>
+    </article>
+  );
 }
 
 type BetslipProps = {
@@ -490,6 +518,11 @@ export default function JasonBetting() {
     setLegs((current) => current.map((leg) => leg.fixture.id === fixtureId ? { ...leg, odds: nextOdds } : leg));
   };
 
+  const openBet = () => {
+    setSelectedFixture(visibleFixtures[0] ?? null);
+    document.getElementById('fixtures')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const stageOffer = async () => {
     if (accumulatorMode || legs.length > 1) {
       setNotice('Accumulator pricing is calculated correctly in the betslip, but the published sports contract only accepts one fixture per offer. No unsafe transaction was created.');
@@ -739,6 +772,7 @@ export default function JasonBetting() {
     <main className="betting-page min-h-screen bg-[#050817] text-[#f7f8ff]">
       <section className="betting-art-frame" aria-label="JASON sports betting desk">
         <img className="betting-artwork" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" />
+        <a href={import.meta.env.BASE_URL} className="betting-art-home" data-testid="link-betting-home" aria-label="Return to homepage" title="Return to homepage"><Home size={18} /></a>
           <button type="button" onClick={() => account ? void changeWallet() : openWalletPicker()} className="betting-art-wallet-hotspot inline-flex items-center justify-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em]" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'}>
           <WalletCards size={14} />
           <span>{account ? shortenAddress(account.address) : 'Connect wallet'}</span>
@@ -747,6 +781,7 @@ export default function JasonBetting() {
         <div className="betting-art-panel">
           <div className="betting-panel-intro">
             <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">JASON / P2P SPORTS BOARD</span></div>
+            <a href="#fixtures" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-open-bet">Open a Bet <ArrowUpRight size={13} /></a>
           </div>
 
       <section id="fixtures" className="betting-panel-section scroll-mt-24 pb-8">
@@ -774,12 +809,18 @@ export default function JasonBetting() {
            <div><span className="mono text-[9px] text-[#ff2dbd]">02 / OPEN COMMUNITY OFFERS</span><h2 className="display mt-3 text-5xl text-[#f7f8ff]">TAKE A SIDE.<br /><span className="text-[#ddff3f]">SET THE TERMS.</span></h2></div>
            <span className="mono text-[9px] text-[#73878b]">P2P / WALLET TO WALLET</span>
          </div>
-         <div className="betting-offers-layout mt-8">
-           <div className="betting-offer-empty">
-             <div className="betting-offer-empty-mark"><WalletCards size={24} className="text-[#67c7ff]" /></div>
-             <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'No open offers yet.' : 'Offers are not live yet.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'When another JASON user creates a fixture offer, it will appear here for you to review and accept.' : 'The fixture feed is live, but the JASON sports settlement contract still needs to be published and configured before users can create or accept funded offers.'}</p></div>
-             <button type="button" disabled={!jasonSportsConfig.enabled || visibleFixtures.length === 0} onClick={() => setSelectedFixture(visibleFixtures[0] ?? null)} className="outline-button mt-6 inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">{jasonSportsConfig.enabled ? 'Create an offer' : 'Create offer unavailable'} <ArrowUpRight size={14} /></button>
-          </div>
+          <div className="betting-offers-layout mt-8">
+            {offersLoading && !offers.length
+              ? <div className="betting-offer-empty"><RefreshCw size={24} className="animate-spin text-[#67c7ff]" /><div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">Reading the live board.</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">Checking the published sports events for open wallet-to-wallet offers.</p></div></div>
+              : offersError
+                ? <div className="betting-offer-empty"><CircleAlert size={24} className="text-[#ff6955]" /><div><span className="mono text-[9px] text-[#ff6955]">OPEN OFFERS / ERROR</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">Board unavailable.</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{offersError}</p></div></div>
+                : offers.length > 0
+                  ? <div className="grid gap-4">{offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} onAccept={(nextOffer) => void acceptOffer(nextOffer)} />)}</div>
+                  : <div className="betting-offer-empty">
+                    <div className="betting-offer-empty-mark"><WalletCards size={24} className="text-[#67c7ff]" /></div>
+                    <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'No open offers yet.' : 'Offers are not live yet.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'When another JASON user creates a fixture offer, it will appear here for you to review and accept.' : 'The fixture feed is live, but the JASON sports settlement contract still needs to be published and configured before users can create or accept funded offers.'}</p></div>
+                    <button type="button" disabled={!jasonSportsConfig.enabled || visibleFixtures.length === 0} onClick={openBet} className="outline-button mt-6 inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-bet-empty">{jasonSportsConfig.enabled ? 'Open a Bet' : 'Open bet unavailable'} <ArrowUpRight size={14} /></button>
+                  </div>}
           <div className="betting-offer-steps">
              <span className="mono text-[9px] text-[#ddff3f]">HOW P2P ACCEPTANCE WORKS</span>
              <ol className="mt-5">
