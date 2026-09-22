@@ -3208,9 +3208,24 @@ export default function JasonCasino() {
   };
 
   const renderModernGameStage = () => {
+    const roundInPlay = isSubmitting
+      || slotSpinning
+      || wheelSpinning
+      || plinkoDropState === 'dropping'
+      || blackjackPhase === 'active';
+    const roundSettled = lastSettlement?.game === activeGame || (activeGame === 'blackjack' && blackjackPhase === 'settled');
+    const renderModernLiveHud = () => (
+      <div className={`modern-live-hud ${roundInPlay ? 'is-active' : ''} ${roundSettled ? 'is-settled' : ''}`} aria-live="polite">
+        <span><i /> LIVE ROUND / {activeOption.label}</span>
+        <strong>{roundInPlay ? 'IN PLAY' : roundSettled ? 'ROUND COMPLETE' : 'ROOM READY'}</strong>
+        <small>{isSubmitting ? 'MOVE IN FLIGHT · KEEP THIS ROOM OPEN' : roundInPlay ? 'ACTION WINDOW OPEN' : roundSettled ? 'RESULT VERIFIED ON SUI' : 'WAITING FOR YOUR SIGNED MOVE'}</small>
+      </div>
+    );
+
     if (activeGame === 'blackjack') {
       return (
         <div className="modern-blackjack-room">
+          {renderModernLiveHud()}
           <div className="modern-blackjack-room-head">
             <span className="modern-eyebrow">04 / BLACKJACK</span>
             <strong>DEALER'S TABLE</strong>
@@ -3233,6 +3248,7 @@ export default function JasonCasino() {
     if (activeGame === 'poker') {
       return (
         <div className="modern-poker-room">
+          {renderModernLiveHud()}
           <div className="modern-poker-room-banner"><span className="modern-eyebrow">06 / POKER</span><strong>NO-LIMIT AFTER HOURS</strong><span>LIVE MOVE TABLE / WALLET RAIL ONLINE</span></div>
           <div className="modern-poker-room-stats"><span><small>TABLE</small><b>JASON HIGH STAKES</b></span><span><small>PLAYERS</small><b>06 SEATS</b></span><span><small>STATUS</small><b>ON-CHAIN</b></span></div>
           {renderPokerTable()}
@@ -3242,7 +3258,8 @@ export default function JasonCasino() {
 
     if (activeGame === 'jackpot') {
       return (
-        <div className="modern-game-stage modern-stage-jackpot">
+        <div className={`modern-game-stage modern-stage-jackpot ${slotSpinning || isSubmitting ? 'is-in-flight' : ''}`}>
+          {renderModernLiveHud()}
           <div className="modern-stage-copy">
             <span className="modern-eyebrow">01 / JACKPOT</span>
             <h2>Three reels.<br /><em>One pull.</em></h2>
@@ -3264,7 +3281,8 @@ export default function JasonCasino() {
 
     if (activeGame === 'wheel') {
       return (
-        <div className="modern-game-stage modern-stage-wheel">
+        <div className={`modern-game-stage modern-stage-wheel ${wheelSpinning || isSubmitting ? 'is-in-flight' : ''}`}>
+          {renderModernLiveHud()}
           <div className="modern-stage-copy">
             <span className="modern-eyebrow">02 / ROULETTE</span>
             <h2>Spin the<br /><em>signal.</em></h2>
@@ -3304,7 +3322,8 @@ export default function JasonCasino() {
 
     if (activeGame === 'dice') {
       return (
-        <div className="modern-game-stage modern-stage-dice">
+        <div className={`modern-game-stage modern-stage-dice ${isSubmitting ? 'is-in-flight' : ''}`}>
+          {renderModernLiveHud()}
           <div className="modern-stage-copy">
             <span className="modern-eyebrow">03 / HIGH / LOW</span>
             <h2>Pick a<br /><em>number.</em></h2>
@@ -3355,6 +3374,7 @@ export default function JasonCasino() {
       const coinFace = outcome ?? arcadeChoice;
       return (
         <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame} ${isSubmitting ? 'is-in-flight' : ''}`}>
+          {renderModernLiveHud()}
           {isSubmitting && !reveal && !settlement && <div className="modern-arcade-pending" role="status" aria-live="polite">
             <span>MOVE IN FLIGHT</span>
             <strong>WAITING FOR HOUSE RANDOMNESS</strong>
@@ -3495,7 +3515,8 @@ export default function JasonCasino() {
     }
 
     return (
-      <div className="modern-game-stage modern-stage-plinko">
+      <div className={`modern-game-stage modern-stage-plinko ${plinkoDropState === 'dropping' || isSubmitting ? 'is-in-flight' : ''}`}>
+        {renderModernLiveHud()}
         <div className="modern-stage-copy">
           <span className="modern-eyebrow">05 / PLINKO</span>
           <h2>Drop into<br /><em>the dark.</em></h2>

@@ -16919,6 +16919,135 @@ mysten-dapp-kit-connect-modal {
   width: min(100%, 42rem);
   margin: .9rem auto 0;
 }
+/* Live-room focus pass: keep the actual game readable while a signed move is
+   travelling through the wallet and Move network. */
+.casino-modern-page .modern-game-stage,
+.casino-modern-page .modern-blackjack-room,
+.casino-modern-page .modern-poker-room {
+  --live-accent: var(--room-accent, var(--modern-pink));
+}
+.casino-modern-page .modern-live-hud {
+  position: absolute;
+  top: 1.05rem;
+  right: 2.25rem;
+  z-index: 14;
+  display: grid;
+  gap: .28rem;
+  min-width: 13rem;
+  max-width: min(22rem, calc(100% - 3rem));
+  padding: .62rem .75rem;
+  border: 1px solid color-mix(in srgb, var(--live-accent) 38%, transparent);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--live-accent) 10%, rgba(7, 8, 13, .84)), rgba(7, 8, 13, .72));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .06);
+  backdrop-filter: blur(10px);
+  font-family: 'Space Mono', monospace;
+  pointer-events: none;
+}
+.casino-modern-page .modern-live-hud::after {
+  position: absolute;
+  top: -1px;
+  left: 12%;
+  width: 38%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--live-accent), transparent);
+  content: '';
+  opacity: .8;
+}
+.casino-modern-page .modern-live-hud > span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  color: var(--live-accent);
+  font-size: .42rem;
+  letter-spacing: .13em;
+}
+.casino-modern-page .modern-live-hud > span i {
+  width: .38rem;
+  height: .38rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 12px currentColor;
+}
+.casino-modern-page .modern-live-hud > strong {
+  color: var(--modern-copy);
+  font: 1.1rem/.85 'Bebas Neue', sans-serif;
+  letter-spacing: .1em;
+}
+.casino-modern-page .modern-live-hud > small {
+  overflow: hidden;
+  color: var(--modern-muted);
+  font-size: .4rem;
+  letter-spacing: .07em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.casino-modern-page .modern-live-hud.is-active {
+  border-color: color-mix(in srgb, var(--live-accent) 72%, transparent);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--live-accent) 15%, transparent), 0 12px 30px rgba(0, 0, 0, .24);
+}
+.casino-modern-page .modern-live-hud.is-active > span i {
+  animation: modern-live-dot 1s ease-in-out infinite;
+}
+.casino-modern-page .modern-live-hud.is-settled {
+  --live-accent: var(--modern-mint);
+}
+.casino-modern-page .modern-game-stage.is-in-flight::before,
+.casino-modern-page .modern-blackjack-room:has(.modern-live-hud.is-active)::before,
+.casino-modern-page .modern-poker-room:has(.modern-live-hud.is-active)::before {
+  opacity: .78;
+  background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  animation: modern-live-grid 7s linear infinite;
+}
+.casino-modern-page .modern-game-stage.is-in-flight .modern-coin,
+.casino-modern-page .modern-game-stage.is-in-flight .modern-wheel,
+.casino-modern-page .modern-game-stage.is-in-flight .modern-dice,
+.casino-modern-page .modern-game-stage.is-in-flight .modern-plinko-board,
+.casino-modern-page .modern-game-stage.is-in-flight .modern-crash-chart {
+  filter: saturate(1.16) brightness(1.08);
+}
+.casino-modern-page .modern-arcade-pending {
+  top: 4.65rem;
+  right: 2.25rem;
+  left: auto;
+  min-width: 0;
+  width: min(24rem, calc(100% - 4.5rem));
+  padding: .62rem .8rem;
+  transform: none;
+  text-align: left;
+}
+.casino-modern-page .modern-arcade-pending strong {
+  font-size: .98rem;
+}
+.casino-modern-page .modern-arcade-pending small {
+  display: block;
+}
+@keyframes modern-live-dot {
+  0%, 100% { opacity: .5; transform: scale(.8); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+@keyframes modern-live-grid {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 4rem, 4rem 0; }
+}
+@media (max-width: 760px) {
+  .casino-modern-page .modern-live-hud {
+    top: .8rem;
+    right: 1rem;
+    max-width: calc(100% - 2rem);
+  }
+  .casino-modern-page .modern-arcade-pending {
+    top: 5rem;
+    right: 1rem;
+    width: calc(100% - 2rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-modern-page .modern-live-hud.is-active > span i,
+  .casino-modern-page .modern-game-stage.is-in-flight::before {
+    animation: none;
+  }
+}
+
 @keyframes modern-reveal-pulse {
   50% { box-shadow: 0 0 34px color-mix(in srgb, var(--room-accent) 24%, transparent); }
 }
