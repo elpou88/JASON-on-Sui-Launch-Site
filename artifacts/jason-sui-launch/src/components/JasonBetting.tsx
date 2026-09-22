@@ -23,6 +23,7 @@ import { Transaction } from '@mysten/sui/transactions';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
+import { listAllFungibleCoins } from '@/lib/sui-coin-discovery';
 import type { EspnFixture } from '@/types/jason-betting';
 
 const refreshMs = 45_000;
@@ -123,90 +124,12 @@ type SportsCoin = {
   balance: string;
 };
 
-function canonicalMoveType(value: string) {
-  const parts = value.trim().split('::');
-  if (parts.length !== 3) return value.trim();
-  const address = parts[0].replace(/^0x/i, '').toLowerCase();
-  return `0x${address.padStart(64, '0')}::${parts[1]}::${parts[2]}`;
-}
-
-async function resolveSportsCoinType(
-  client: Pick<SuiClientTypes.TransportMethods, 'listBalances'>,
-  owner: string,
-  configuredCoinType: string,
-) {
-  let cursor: string | null = null;
-  do {
-    const page = await client.listBalances({ owner, limit: 50, cursor });
-    const matchingBalance = page.balances.find((balance) => canonicalMoveType(balance.coinType) === canonicalMoveType(configuredCoinType));
-    if (matchingBalance) return matchingBalance.coinType;
-    cursor = page.hasNextPage ? page.cursor : null;
-    if (page.hasNextPage && !cursor) {
-      throw new Error('The wallet returned an incomplete balance page. No offer was built.');
-    }
-  } while (cursor);
-  return configuredCoinType;
-}
-
 async function listAllSportsCoins(
-  client: Pick<SuiClientTypes.TransportMethods, 'listCoins' | 'listOwnedObjects' | 'listBalances'>,
+  client: Pick<SuiClientTypes.TransportMethods, 'listCoins' | 'listOwnedObjects' | 'getBalance'>,
   owner: string,
   coinType: string,
 ) {
-  const coins: SportsCoin[] = [];
-  const resolvedCoinType = await resolveSportsCoinType(client, owner, coinType);
-  let listCoinsError: unknown = null;
-  let cursor: string | null = null;
-  do {
-    try {
-      const page = await client.listCoins({ owner, coinType: resolvedCoinType, limit: 50, cursor });
-      coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
-      cursor = page.hasNextPage ? page.cursor : null;
-      if (page.hasNextPage && !cursor) throw new Error('The wallet returned an incomplete coin page. No offer was built.');
-    } catch (error) {
-      listCoinsError = error;
-      break;
-    }
-  } while (cursor);
-
-  if (coins.length) return coins;
-
-  const ownedCoins: SportsCoin[] = [];
-  cursor = null;
-  do {
-    const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true; json: true }> = await client.listOwnedObjects<{ content: true; json: true }>({
-      owner,
-      limit: 50,
-      cursor,
-      include: { content: true, json: true },
-    });
-    for (const object of page.objects) {
-      const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
-      if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
-      const json = object.json;
-      const jsonBalance = json && typeof json === 'object'
-        ? (json.balance ?? (json.fields && typeof json.fields === 'object' ? (json.fields as Record<string, unknown>).balance : undefined))
-        : undefined;
-      if (typeof jsonBalance === 'string' && /^\d+$/.test(jsonBalance)) {
-        ownedCoins.push({ objectId: object.objectId, balance: jsonBalance });
-        continue;
-      }
-      const content = object.content;
-      if (!content || content.byteLength < 40) continue;
-      try {
-        const balance = new DataView(content.buffer, content.byteOffset, content.byteLength).getBigUint64(32, true).toString();
-        ownedCoins.push({ objectId: object.objectId, balance });
-      } catch {
-        // Ignore malformed/non-coin content and remain fail-closed.
-      }
-    }
-    cursor = page.hasNextPage ? page.cursor : null;
-    if (page.hasNextPage && !cursor) throw new Error('The wallet returned an incomplete owned-object page. No offer was built.');
-  } while (cursor);
-
-  if (ownedCoins.length) return ownedCoins;
-  if (listCoinsError) throw listCoinsError;
-  return coins;
+  return listAllFungibleCoins(client, owner, coinType);
 }
 
 function TeamLogo({ src }: { src?: string }) {

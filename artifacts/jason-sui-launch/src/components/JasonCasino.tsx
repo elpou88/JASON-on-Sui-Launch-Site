@@ -31,6 +31,12 @@ import {
   type ValidatedHouse,
   worstCasePayoutPercent,
 } from '@/lib/casino-config';
+import {
+  canonicalMoveType,
+  listAllFungibleCoins,
+  normalizeSuiAddress,
+  readFungibleBalance,
+} from '@/lib/sui-coin-discovery';
 
 type GameId =
   | 'jackpot' | 'wheel' | 'dice' | 'blackjack' | 'plinko' | 'poker'
@@ -117,6 +123,7 @@ type JasonCoin = {
   balance: string;
 };
 type JasonCoinClient = {
+  getBalance: (options: SuiClientTypes.GetBalanceOptions) => Promise<SuiClientTypes.GetBalanceResponse>;
   listCoins: (options: SuiClientTypes.ListCoinsOptions) => Promise<SuiClientTypes.ListCoinsResponse>;
   listOwnedObjects: <Include extends SuiClientTypes.ObjectInclude = {}>(
     options: SuiClientTypes.ListOwnedObjectsOptions<Include>,
@@ -1721,113 +1728,8 @@ function statusLabel(status: HouseStatus | null, loading: boolean) {
   return 'LIVE READ';
 }
 
-function canonicalMoveType(value: string) {
-  const parts = value.trim().split('::');
-  if (parts.length !== 3) return value.trim();
-  const address = parts[0].replace(/^0x/i, '').toLowerCase();
-  return `0x${address.padStart(64, '0')}::${parts[1]}::${parts[2]}`;
-}
-
-async function resolveJasonCoinType(client: Pick<JasonCoinClient, 'listBalances'>, owner: string, configuredCoinType: string) {
-  let cursor: string | null = null;
-  do {
-    const page = await client.listBalances({ owner, limit: 50, cursor });
-    const matchingBalance = page.balances.find((balance) => canonicalMoveType(balance.coinType) === canonicalMoveType(configuredCoinType));
-    if (matchingBalance) return matchingBalance.coinType;
-    cursor = page.hasNextPage ? page.cursor : null;
-    if (page.hasNextPage && !cursor) {
-      throw new Error('The wallet returned an incomplete balance page. No wager was built.');
-    }
-  } while (cursor);
-  return configuredCoinType;
-}
-
 async function listAllJasonCoins(client: JasonCoinClient, owner: string, coinType: string) {
-  const coins: JasonCoin[] = [];
-  // Balance indexing is not consistent across wallet/browser transports. Use
-  // the configured exact type immediately, then opportunistically use the
-  // wallet's normalized type when that endpoint is available.
-  let resolvedCoinType = coinType;
-  try {
-    resolvedCoinType = await resolveJasonCoinType(client, owner, coinType);
-  } catch {
-    resolvedCoinType = coinType;
-  }
-  let listCoinsError: unknown = null;
-  let cursor: string | null = null;
-  do {
-    try {
-      const page = await client.listCoins({
-        owner,
-        coinType: resolvedCoinType,
-        limit: 50,
-        cursor,
-      });
-      coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
-      cursor = page.hasNextPage ? page.cursor : null;
-      if (page.hasNextPage && !cursor) {
-        throw new Error('The wallet returned an incomplete JASON coin page. No transaction was built.');
-      }
-    } catch (error) {
-      listCoinsError = error;
-      break;
-    }
-  } while (cursor);
-
-  if (coins.length) return coins;
-
-  // Some mobile wallet transports return balances correctly but apply an
-  // over-specific filter inside listCoins. Scan owned objects without a type
-  // filter, then keep only exact Coin<JASON> objects and read their balances.
-  // This remains fail-closed: a same-symbol token is never accepted.
-  const ownedCoins: JasonCoin[] = [];
-  let ownedObjectsError: unknown = null;
-  try {
-    cursor = null;
-    do {
-      const page: SuiClientTypes.ListOwnedObjectsResponse<{ content: true; json: true }> = await client.listOwnedObjects<{ content: true; json: true }>({
-        owner,
-        limit: 50,
-        cursor,
-        include: { content: true, json: true },
-      });
-      for (const object of page.objects) {
-        const coinTypeMatch = object.type.match(/^0x2::coin::Coin<(.+)>$/);
-        if (!coinTypeMatch || canonicalMoveType(coinTypeMatch[1]) !== canonicalMoveType(resolvedCoinType)) continue;
-        const json = object.json;
-        const jsonBalance = json && typeof json === 'object'
-          ? (json.balance ?? (json.fields && typeof json.fields === 'object' ? (json.fields as Record<string, unknown>).balance : undefined))
-          : undefined;
-        if (typeof jsonBalance === 'string' && /^\d+$/.test(jsonBalance)) {
-          ownedCoins.push({ objectId: object.objectId, balance: jsonBalance });
-          continue;
-        }
-        // Coin<T> content is the standard Move BCS layout: UID (32-byte
-        // address) followed by the little-endian u64 balance.
-        const content = object.content;
-        if (!content || content.byteLength < 40) continue;
-        try {
-          const balance = new DataView(content.buffer, content.byteOffset, content.byteLength).getBigUint64(32, true).toString();
-          ownedCoins.push({ objectId: object.objectId, balance });
-        } catch {
-          // Ignore malformed/non-coin content and remain fail-closed.
-        }
-      }
-      cursor = page.hasNextPage ? page.cursor : null;
-      if (page.hasNextPage && !cursor) {
-        throw new Error('The wallet returned an incomplete owned-object page. No transaction was built.');
-      }
-    } while (cursor);
-  } catch (error) {
-    ownedObjectsError = error;
-  }
-
-  if (ownedCoins.length) return ownedCoins;
-  // An empty, successfully scanned owned-object result is a real zero-balance
-  // result. Only fail when both discovery paths failed to read the wallet.
-  if (ownedObjectsError && listCoinsError) throw ownedObjectsError;
-  if (ownedObjectsError && !listCoinsError) throw ownedObjectsError;
-  return coins;
+  return listAllFungibleCoins(client, normalizeSuiAddress(owner), coinType);
 }
 
 async function readWalletBalances(
@@ -1835,23 +1737,11 @@ async function readWalletBalances(
   owner: string,
   coinType: string | undefined,
 ): Promise<WalletBalances> {
-  let asset = 0n;
-  if (coinType) {
-    try {
-      const coins = await listAllJasonCoins(client, owner, coinType);
-      asset = coins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
-    } catch {
-      // Keep the balance display usable if a wallet blocks owned-object
-      // enumeration but still exposes the aggregate balance endpoint.
-      const assetResponse = await client.getBalance({ owner, coinType });
-      asset = BigInt(assetResponse.balance.balance);
-    }
-  } else {
-    const assetResponse = await client.getBalance({ owner });
-    asset = BigInt(assetResponse.balance.balance);
-  }
+  const asset = coinType
+    ? await readFungibleBalance(client, normalizeSuiAddress(owner), coinType)
+    : BigInt((await client.getBalance({ owner: normalizeSuiAddress(owner) })).balance.balance);
   const gasResponse = coinType
-    ? await client.getBalance({ owner, coinType: '0x2::sui::SUI' })
+    ? await client.getBalance({ owner: normalizeSuiAddress(owner), coinType: '0x2::sui::SUI' })
     : null;
   return {
     asset,

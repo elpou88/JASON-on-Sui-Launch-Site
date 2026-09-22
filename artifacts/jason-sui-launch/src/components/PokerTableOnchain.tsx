@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 import { useDAppKit } from '@mysten/dapp-kit-react';
 import { Transaction } from '@mysten/sui/transactions';
+import { listAllFungibleCoins } from '@/lib/sui-coin-discovery';
 
 type PokerAsset = 'sui' | 'jason';
 
@@ -251,15 +252,7 @@ export function PokerTableOnchain({
 
   const listCoins = async () => {
     const client = dAppKit.getClient(network);
-    const coins: ListedCoin[] = [];
-    let cursor: string | null = null;
-    do {
-      const page = await client.listCoins({ owner: accountAddress || '', coinType, limit: 50, cursor });
-      coins.push(...page.objects.map((coin) => ({ objectId: coin.objectId, balance: coin.balance })));
-      cursor = page.hasNextPage ? page.cursor : null;
-      if (page.hasNextPage && !cursor) throw new Error(`The wallet returned an incomplete ${assetLabel} coin page.`);
-    } while (cursor);
-    return coins;
+    return listAllFungibleCoins(client, accountAddress || '', coinType);
   };
 
   const buildStake = async (tx: Transaction, requested: bigint) => {
