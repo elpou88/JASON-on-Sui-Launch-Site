@@ -48,7 +48,7 @@ function createClient({ aggregateBalance, ownedObjects = [], listedCoins = [], l
   const client = createClient({ aggregateBalance: '42' });
   await assert.rejects(
     () => listAllFungibleCoins(client, '0xabc', jasonType, 'JASON'),
-    /non-zero JASON balance, but no spendable JASON coin object is available yet/,
+    /non-zero JASON balance, but the Sui state service has not exposed a spendable JASON coin yet/,
   );
 }
 
