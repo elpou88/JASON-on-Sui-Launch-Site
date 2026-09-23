@@ -17750,13 +17750,13 @@ mysten-dapp-kit-connect-modal {
   box-shadow: 0 0 10px currentColor;
 }
 .casino-modern-page .casino-modern-game-grid {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   max-width: 1240px;
-  gap: .55rem;
+  gap: .75rem;
   margin: 0 auto;
 }
 .casino-modern-page .casino-modern-game-card {
-  min-height: 12.8rem;
+  min-height: 17rem;
   border-color: rgba(245, 240, 228, .12);
   border-radius: .35rem;
   background: #151923;
@@ -17778,23 +17778,25 @@ mysten-dapp-kit-connect-modal {
   opacity: .8;
 }
 .casino-modern-page .casino-modern-game-card > img {
-  top: 2.65rem;
-  right: .55rem;
-  bottom: 2.9rem;
-  left: .55rem;
+  top: 2.9rem;
+  right: .7rem;
+  bottom: 4rem;
+  left: .7rem;
   width: auto;
   height: auto;
-  max-width: calc(100% - 1.1rem);
-  max-height: calc(100% - 5.55rem);
+  max-width: calc(100% - 1.4rem);
+  max-height: calc(100% - 6.9rem);
+  border: 1px solid rgba(245, 240, 228, .1);
+  border-radius: .18rem;
   object-fit: contain;
   object-position: center;
   opacity: .75;
-  filter: saturate(1.15) contrast(1.05);
+  filter: saturate(1.18) contrast(1.06) drop-shadow(0 8px 14px rgba(0, 0, 0, .28));
 }
 .casino-modern-page .casino-modern-game-card:hover > img,
 .casino-modern-page .casino-modern-game-card.is-active > img {
   opacity: .98;
-  transform: scale(1.1);
+  transform: scale(1.045);
 }
 .casino-modern-page .casino-modern-game-card.is-active {
   border-color: var(--game-accent, var(--modern-pink));
@@ -17827,7 +17829,7 @@ mysten-dapp-kit-connect-modal {
   white-space: nowrap;
 }
 .casino-modern-page .casino-modern-game-card .modern-card-info strong {
-  font-size: clamp(1.45rem, 1.8vw, 2rem);
+  font-size: clamp(1.55rem, 2.2vw, 2.35rem);
   line-height: .82;
 }
 .casino-modern-page .casino-modern-game-card .modern-card-info em {
@@ -17911,6 +17913,14 @@ mysten-dapp-kit-connect-modal {
   }
   .casino-modern-page .casino-modern-game-card {
     min-height: 12rem;
+  }
+  .casino-modern-page .casino-modern-game-card > img {
+    top: 2.65rem;
+    right: .55rem;
+    bottom: 3.55rem;
+    left: .55rem;
+    max-width: calc(100% - 1.1rem);
+    max-height: calc(100% - 6.2rem);
   }
 }
 
