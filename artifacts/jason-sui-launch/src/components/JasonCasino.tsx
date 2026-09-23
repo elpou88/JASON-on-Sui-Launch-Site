@@ -394,6 +394,21 @@ function plinkoBinCenter(bin: number) {
   return plinkoBinCenters[bin] ?? plinkoBinCenters[4];
 }
 
+function crashChartPoint(progress: number, outcome: number | null) {
+  const normalizedProgress = Math.max(0, Math.min(1, progress));
+  const targetX = outcome === null ? 470 : Math.min(430, 330 + outcome);
+  const targetY = outcome === null ? 38 : Math.max(30, 100 - outcome / 2);
+  const x = 32 + (targetX - 32) * normalizedProgress;
+  const y = 190 + (targetY - 190) * Math.pow(normalizedProgress, 0.9);
+  return { x, y };
+}
+
+function crashChartPath(progress: number, outcome: number | null) {
+  const point = crashChartPoint(progress, outcome);
+  const curve = Math.max(0, Math.min(1, progress));
+  return `M0 190 C${Math.round(44 + curve * 36)} ${Math.round(188 - curve * 16)} ${Math.round(120 + curve * 88)} ${Math.round(174 - curve * 58)} ${Math.round(point.x)} ${Math.round(point.y)}`;
+}
+
 function plinkoSettlementTone(settlement: PlaySettlement | null) {
   if (!settlement) return 'pending';
   const net = settlement.payout - settlement.stake;
@@ -1794,7 +1809,8 @@ export default function JasonCasino() {
       : 'blackjack';
   });
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('game') !== 'poker') return;
+    const requestedGame = new URLSearchParams(window.location.search).get('game');
+    if (!requestedGame || !gameOptions.some((game) => game.id === requestedGame)) return;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById('tables')?.scrollIntoView({ block: 'start' });
     });
@@ -1844,6 +1860,7 @@ export default function JasonCasino() {
   const [casinoLeaderboardLoading, setCasinoLeaderboardLoading] = useState(true);
   const [casinoLeaderboardError, setCasinoLeaderboardError] = useState<string | null>(null);
   const [casinoSaveStatus, setCasinoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [liveActionProgress, setLiveActionProgress] = useState(0);
   const walletModalRef = useRef<HTMLElement | null>(null);
   const slotTimer = useRef<number | null>(null);
   const submittingRef = useRef(false);
@@ -1959,6 +1976,41 @@ export default function JasonCasino() {
   useEffect(() => () => {
     if (slotTimer.current !== null) window.clearInterval(slotTimer.current);
   }, []);
+
+  useEffect(() => {
+    const currentArcadeReveal = arcadeReveal?.game === activeGame ? arcadeReveal : null;
+    const currentSettlement = lastSettlement?.game === activeGame ? lastSettlement : null;
+    const hasLiveRound = isSubmitting || Boolean(currentArcadeReveal) || Boolean(currentSettlement);
+    if (!hasLiveRound) {
+      setLiveActionProgress(0);
+      return;
+    }
+
+    // The chain remains the source of truth. This progress value is only the
+    // shared presentation clock that lets every room show the signed move
+    // travelling through the wallet and network before the verified result is
+    // painted into the scene.
+    if (currentSettlement) {
+      setLiveActionProgress(1);
+      return;
+    }
+
+    const revealingVerifiedOutcome = Boolean(currentArcadeReveal || currentSettlement);
+    const duration = revealingVerifiedOutcome ? arcadeResultRevealDurationMs : 5_200;
+    const startedAt = window.performance.now();
+    setLiveActionProgress(0);
+    let frame = 0;
+    const animate = (now: number) => {
+      const rawProgress = Math.min(1, (now - startedAt) / duration);
+      const easedProgress = 1 - ((1 - rawProgress) ** 2);
+      setLiveActionProgress(revealingVerifiedOutcome ? easedProgress : Math.min(.9, easedProgress * .9));
+      if (rawProgress < 1 && (revealingVerifiedOutcome || easedProgress < 1)) {
+        frame = window.requestAnimationFrame(animate);
+      }
+    };
+    frame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeGame, arcadeReveal?.game, arcadeReveal?.outcome, isSubmitting, lastSettlement?.game]);
 
   useEffect(() => {
     const modal = walletModalRef.current;
@@ -3246,13 +3298,17 @@ export default function JasonCasino() {
     const renderModernLiveHud = () => (
       <div
         className={`modern-live-hud ${roundInPlay ? 'is-active' : ''} ${roundSettled ? 'is-settled' : ''} ${activeHousePaused ? 'is-paused' : ''}`}
-        style={{ '--live-progress': activeHousePaused ? '0%' : roundSettled ? '100%' : roundInPlay ? '68%' : '24%' } as CSSProperties}
+        style={{ '--live-progress': activeHousePaused ? '0%' : roundSettled ? '100%' : roundInPlay ? `${Math.max(4, Math.round(liveActionProgress * 100))}%` : '24%' } as CSSProperties}
         aria-live="polite"
       >
         <span><i /> LIVE ROUND / {activeOption.label}</span>
         <strong>{activeHousePaused ? 'PAUSED SAFELY' : roundInPlay ? 'IN PLAY' : roundSettled ? 'ROUND COMPLETE' : 'ROOM READY'}</strong>
         <small>{activeHousePaused ? 'WALLET PREVIEW PROTECTION · NO WAGER CREATED' : isSubmitting ? 'MOVE IN FLIGHT · KEEP THIS ROOM OPEN' : roundInPlay ? 'ACTION WINDOW OPEN' : roundSettled ? 'RESULT VERIFIED ON SUI' : 'WAITING FOR YOUR SIGNED MOVE'}</small>
         <div className="modern-live-progress" aria-hidden="true"><i /></div>
+        <div className="modern-live-action-readout">
+          <span>LIVE ACTION</span>
+          <strong>{activeHousePaused ? 'SAFE PAUSE' : roundSettled ? 'LOCKED TO RESULT' : roundInPlay ? `${Math.round(liveActionProgress * 100)}% SIGNAL` : 'READY TO START'}</strong>
+        </div>
         <div className="modern-live-phases" aria-hidden="true">
           <span className={roundInPlay || roundSettled ? 'is-complete' : ''}>STAKE LOCK</span>
           <i />
@@ -3416,6 +3472,7 @@ export default function JasonCasino() {
       const crashResult = outcome === null ? null : `${outcome}/100`;
       const outcomeLabel = outcome === null ? null : arcadeOutcomeLabel(activeGame, outcome, selectedChoice);
       const coinFace = outcome ?? arcadeChoice;
+      const liveMultiplier = (1 + liveActionProgress * Math.max(1, selectedChoice - 1)).toFixed(2);
       return (
         <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame} ${isSubmitting ? 'is-in-flight' : ''}`}>
           {renderModernLiveHud()}
@@ -3528,8 +3585,11 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'crash' && <div className="modern-crash-scene">
-             <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash multiplier chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className="modern-crash-line" d={outcome === null ? 'M0 190 C90 184 112 162 166 170 S250 108 310 125 S390 52 520 42' : `M0 190 C80 184 130 155 178 164 S250 101 300 118 S${Math.min(430, 330 + outcome)} ${Math.max(30, 100 - outcome / 2)} L${Math.min(430, 330 + outcome)} ${Math.max(30, 100 - outcome / 2)}`} /><circle className="modern-crash-dot" cx={outcome === null ? 470 : Math.min(430, 330 + outcome)} cy={outcome === null ? 48 : Math.max(30, 100 - outcome / 2)} r="6" /></svg><span className="modern-crash-axis">LIVE MULTIPLIER</span><span className="modern-crash-y-axis">20×</span><span className="modern-crash-zero-axis">0×</span></div>
-              <div className="modern-crash-readout" data-testid="status-crash-target"><small>CASHOUT TARGET</small><strong>{selectedChoice}<em>×</em></strong><b>{crashResult ? `${contractWon ? 'TARGET REACHED' : 'CRASHED BEFORE EXIT'} / RAW SIGNAL ${crashResult}` : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b><span>{crashResult ? `MULTIPLIER ${outcome}/100` : 'EXIT POINT LOCKS WITH YOUR SIGNED MOVE'}</span></div>
+              {(() => {
+                 const crashPoint = crashChartPoint(liveActionProgress, outcome);
+                 return <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash multiplier chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className={`modern-crash-line ${outcome !== null ? 'is-verified' : ''}`} d={crashChartPath(liveActionProgress, outcome)} /><circle className={`modern-crash-dot ${outcome !== null ? 'is-verified' : ''}`} cx={crashPoint.x} cy={crashPoint.y} r="6" /></svg><span className="modern-crash-axis">LIVE MULTIPLIER</span><span className="modern-crash-y-axis">20×</span><span className="modern-crash-zero-axis">0×</span><span className="modern-crash-live-label">{outcome === null ? `LIVE PATH PREVIEW · ${liveMultiplier}×` : `VERIFIED CRASH · ${outcome}/100`}</span></div>;
+              })()}
+                <div className="modern-crash-readout" data-testid="status-crash-target"><small>CASHOUT TARGET</small><strong>{selectedChoice}<em>×</em></strong><b>{crashResult ? `${contractWon ? 'TARGET REACHED' : 'CRASHED BEFORE EXIT'} / RAW SIGNAL ${crashResult}` : isSubmitting ? 'LIVE RUNNING / FOLLOW THE SIGNAL' : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b><span>{crashResult ? `MULTIPLIER ${outcome}/100 · VERIFIED` : isSubmitting ? `LIVE PATH PREVIEW ${liveMultiplier}× · RESULT PENDING` : 'EXIT POINT LOCKS WITH YOUR SIGNED MOVE'}</span></div>
               <div className="modern-crash-presets">{choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting} data-testid={`button-crash-target-${choice}`}>{choice}</button>)}</div>
           </div>}
 
