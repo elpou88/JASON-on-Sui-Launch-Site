@@ -17604,6 +17604,7 @@ mysten-dapp-kit-connect-modal {
   place-items: center;
   width: 42%;
   height: 86%;
+  overflow: hidden;
   border: 1px solid rgba(245, 240, 228, .35);
   background:
     linear-gradient(135deg, transparent 48%, rgba(245, 240, 228, .08) 49%, transparent 51%),
@@ -17646,13 +17647,20 @@ mysten-dapp-kit-connect-modal {
 }
 .casino-modern-page .casino-modern-feature-art-jackpot {
   color: var(--modern-yellow);
-  background: linear-gradient(135deg, rgba(246, 215, 119, .12), transparent), rgba(9, 11, 17, .5);
+  background:
+    linear-gradient(135deg, rgba(9, 11, 17, .2), rgba(9, 11, 17, .58)),
+    url('/jason-casino-jackpot.png') center / cover no-repeat;
+  background-blend-mode: normal, screen;
 }
 .casino-modern-page .casino-modern-feature-art-poker {
   grid-template-columns: repeat(3, 1fr);
   gap: .2rem;
   padding: 1rem;
   color: var(--modern-mint);
+  background:
+    linear-gradient(135deg, rgba(9, 11, 17, .24), rgba(9, 11, 17, .58)),
+    url('/jason-casino-poker.png') center / cover no-repeat;
+  background-blend-mode: normal, screen;
 }
 .casino-modern-page .casino-modern-feature-art-poker b {
   font-size: clamp(1.7rem, 3vw, 3rem);

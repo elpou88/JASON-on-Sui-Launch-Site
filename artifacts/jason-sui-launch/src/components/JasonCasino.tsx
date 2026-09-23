@@ -137,7 +137,12 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-const suiPlayPaused = true;
+// Do not allow a wallet approval to expose a simulated casino outcome before
+// the player commits. The current one-transaction package can reveal its
+// random payout in some wallet previews, which creates a cancel-on-loss /
+// accept-on-win advantage. Keep all wager rails fail-closed until the package
+// is replaced with a commit-reveal flow.
+const casinoWalletPreviewPlayPaused = true;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'jason-casino-wheel.png' },
@@ -1860,7 +1865,7 @@ export default function JasonCasino() {
   const assetDecimals = assetIsJason ? 6 : 9;
   const activeHouseId = assetIsJason ? casinoConfig.jasonHouseId : casinoConfig.houseId;
   const activeHouseEnabled = assetIsJason ? casinoConfig.jasonEnabled : casinoConfig.enabled;
-  const activeHousePaused = (!assetIsJason && suiPlayPaused) || Boolean(houseStatus?.paused);
+  const activeHousePaused = casinoWalletPreviewPlayPaused || Boolean(houseStatus?.paused);
   const activeCoinType = assetIsJason ? casinoConfig.jasonCoinType : undefined;
   const activeOption = gameOptions.find((game) => game.id === activeGame) || gameOptions[0];
   const walletLabel = account ? `${connection.wallet?.name || 'Sui wallet'} · ${shortenAddress(account.address)}` : 'Connect a Sui wallet';
@@ -2202,6 +2207,10 @@ export default function JasonCasino() {
   };
 
   const submitBlackjackAction = async (action: 'hit' | 'stand' | 'forfeit') => {
+    if (casinoWalletPreviewPlayPaused) {
+      setNotice('Casino play is temporarily paused while wallet-preview result exposure is fixed. No transaction was created.');
+      return;
+    }
     if (!account || !blackjackSession) {
       setNotice('Open a Blackjack hand before using a hand action.');
       return;
@@ -2395,6 +2404,10 @@ export default function JasonCasino() {
     newHost?: string,
     requestedTableId?: string,
   ) => {
+    if (casinoWalletPreviewPlayPaused) {
+      setNotice('Casino play is temporarily paused while wallet-preview result exposure is fixed. No transaction was created.');
+      return;
+    }
     if (!account) {
       setWalletPickerOpen(true);
       setNotice('Connect a Sui wallet before using the shared Blackjack table.');
@@ -2737,6 +2750,10 @@ export default function JasonCasino() {
   }, [account?.address, isSubmitting, jasonTable]);
 
   const submitRound = async () => {
+    if (casinoWalletPreviewPlayPaused) {
+      setNotice('Casino play is temporarily paused while wallet-preview result exposure is fixed. No transaction was created.');
+      return;
+    }
     if (activeGame === 'poker') {
       setNotice('Poker is a presentation room for now. Wallet actions stay locked until its published settlement contract is verified.');
       return;

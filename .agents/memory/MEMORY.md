@@ -22,3 +22,4 @@
 - [Sui wallet token discovery](sui-wallet-token-discovery.md) — Separate aggregate token balances from spendable coin-object discovery across wallet/browser transports.
 - [Casino result reveal](casino-result-reveal.md) — Atomic Move payouts still need a staged UI reveal: validate PlayEvent, show outcome, then open payout presentation.
 - [Artifact build environment](artifact-build-environment.md) — Direct Vite builds for artifact services need the service-injected PORT and BASE_PATH values.
+- [Casino wallet-preview mitigation](casino-wallet-preview-mitigation.md) — Pause browser wager rails until the one-transaction random payout flow is replaced with commit/reveal settlement.
