@@ -3244,10 +3244,22 @@ export default function JasonCasino() {
       || blackjackPhase === 'active';
     const roundSettled = lastSettlement?.game === activeGame || (activeGame === 'blackjack' && blackjackPhase === 'settled');
     const renderModernLiveHud = () => (
-      <div className={`modern-live-hud ${roundInPlay ? 'is-active' : ''} ${roundSettled ? 'is-settled' : ''}`} aria-live="polite">
+      <div
+        className={`modern-live-hud ${roundInPlay ? 'is-active' : ''} ${roundSettled ? 'is-settled' : ''} ${activeHousePaused ? 'is-paused' : ''}`}
+        style={{ '--live-progress': activeHousePaused ? '0%' : roundSettled ? '100%' : roundInPlay ? '68%' : '24%' } as CSSProperties}
+        aria-live="polite"
+      >
         <span><i /> LIVE ROUND / {activeOption.label}</span>
-        <strong>{roundInPlay ? 'IN PLAY' : roundSettled ? 'ROUND COMPLETE' : 'ROOM READY'}</strong>
-        <small>{isSubmitting ? 'MOVE IN FLIGHT · KEEP THIS ROOM OPEN' : roundInPlay ? 'ACTION WINDOW OPEN' : roundSettled ? 'RESULT VERIFIED ON SUI' : 'WAITING FOR YOUR SIGNED MOVE'}</small>
+        <strong>{activeHousePaused ? 'PAUSED SAFELY' : roundInPlay ? 'IN PLAY' : roundSettled ? 'ROUND COMPLETE' : 'ROOM READY'}</strong>
+        <small>{activeHousePaused ? 'WALLET PREVIEW PROTECTION · NO WAGER CREATED' : isSubmitting ? 'MOVE IN FLIGHT · KEEP THIS ROOM OPEN' : roundInPlay ? 'ACTION WINDOW OPEN' : roundSettled ? 'RESULT VERIFIED ON SUI' : 'WAITING FOR YOUR SIGNED MOVE'}</small>
+        <div className="modern-live-progress" aria-hidden="true"><i /></div>
+        <div className="modern-live-phases" aria-hidden="true">
+          <span className={roundInPlay || roundSettled ? 'is-complete' : ''}>STAKE LOCK</span>
+          <i />
+          <span className={isSubmitting || roundSettled ? 'is-complete' : ''}>RANDOMNESS</span>
+          <i />
+          <span className={roundSettled ? 'is-complete' : ''}>VERIFIED</span>
+        </div>
       </div>
     );
 
