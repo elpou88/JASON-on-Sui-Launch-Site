@@ -137,12 +137,6 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-// Do not allow a wallet approval to expose a simulated casino outcome before
-// the player commits. The current one-transaction package can reveal its
-// random payout in some wallet previews, which creates a cancel-on-loss /
-// accept-on-win advantage. Keep all wager rails fail-closed until the package
-// is replaced with a commit-reveal flow.
-const casinoWalletPreviewPlayPaused = true;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'jason-casino-wheel.png' },
@@ -888,11 +882,9 @@ function CasinoLiveRoomPreview({
 }) {
   const activeOption = gameOptions.find((game) => game.id === activeGame) || gameOptions[0];
   const occupiedSeats = table?.seats.filter((seat) => seat.occupied) || [];
-  const roomState = activeHousePaused
-    ? 'HOUSE PAUSED'
-    : activeGame === 'blackjack' && table?.phase === 1
-      ? 'ROUND IN PLAY'
-      : 'ROOM OPEN';
+  const roomState = activeGame === 'blackjack' && table?.phase === 1
+    ? 'ROUND IN PLAY'
+    : 'ROOM OPEN';
   return (
     <div className="casino-live-room" aria-label={`${activeOption.label} live room preview`}>
       <div className="casino-live-room-stage">
@@ -1884,7 +1876,7 @@ export default function JasonCasino() {
   const assetDecimals = assetIsJason ? 6 : 9;
   const activeHouseId = assetIsJason ? casinoConfig.jasonHouseId : casinoConfig.houseId;
   const activeHouseEnabled = assetIsJason ? casinoConfig.jasonEnabled : casinoConfig.enabled;
-  const activeHousePaused = casinoWalletPreviewPlayPaused || Boolean(houseStatus?.paused);
+  const activeHousePaused = Boolean(houseStatus?.paused);
   const activeCoinType = assetIsJason ? casinoConfig.jasonCoinType : undefined;
   const activeOption = gameOptions.find((game) => game.id === activeGame) || gameOptions[0];
   const walletLabel = account ? `${connection.wallet?.name || 'Sui wallet'} · ${shortenAddress(account.address)}` : 'Connect a Sui wallet';
@@ -2261,10 +2253,6 @@ export default function JasonCasino() {
   };
 
   const submitBlackjackAction = async (action: 'hit' | 'stand' | 'forfeit') => {
-    if (casinoWalletPreviewPlayPaused) {
-      setNotice('Casino play is temporarily paused while wallet-preview result exposure is fixed. No transaction was created.');
-      return;
-    }
     if (!account || !blackjackSession) {
       setNotice('Open a Blackjack hand before using a hand action.');
       return;
@@ -2458,10 +2446,6 @@ export default function JasonCasino() {
     newHost?: string,
     requestedTableId?: string,
   ) => {
-    if (casinoWalletPreviewPlayPaused) {
-      setNotice('Casino play is temporarily paused while wallet-preview result exposure is fixed. No transaction was created.');
-      return;
-    }
     if (!account) {
       setWalletPickerOpen(true);
       setNotice('Connect a Sui wallet before using the shared Blackjack table.');
@@ -2804,10 +2788,6 @@ export default function JasonCasino() {
   }, [account?.address, isSubmitting, jasonTable]);
 
   const submitRound = async () => {
-    if (casinoWalletPreviewPlayPaused) {
-      setNotice('Casino play is temporarily paused while wallet-preview result exposure is fixed. No transaction was created.');
-      return;
-    }
     if (activeGame === 'poker') {
       setNotice('Poker is a presentation room for now. Wallet actions stay locked until its published settlement contract is verified.');
       return;
@@ -3761,7 +3741,7 @@ export default function JasonCasino() {
            <span className="casino-modern-toolbar-live"><i /> HOUSE STATUS / {activeHousePaused ? 'PAUSED' : 'LIVE'}</span>
            <span>SWIPE TO EXPLORE</span>
          </div>
-         <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" /><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : activeHousePaused ? 'PAUSED' : 'LIVE'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+       <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" /><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
@@ -3920,7 +3900,7 @@ export default function JasonCasino() {
                     table={jasonTable}
                     accountAddress={account?.address}
                   />}
-               <div className="casino-game-grid mt-5">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button casino-game-button-${game.id} text-left ${active ? 'casino-game-button-active' : ''}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties} data-testid={`button-casino-game-${game.id}`}><div className="casino-game-card-body"><div className="casino-game-card-top"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={18} /></div><div className="casino-game-card-heading"><span className="casino-game-kicker mono">{game.kicker}</span><span className="casino-status-pill casino-status-pill-small">{activeHousePaused ? 'PAUSED' : 'LIVE'}</span></div><h3 className="display">{game.label}</h3><p>{game.description}</p><div className="casino-game-card-footer"><span className="casino-game-card-risk">{game.risk}</span><span className="casino-game-card-status mono">{active ? 'Selected' : 'Open room'} {active && <Check size={12} className="ml-1 inline" />}</span></div><div className="casino-game-card-cta"><span><i /> {activeHousePaused ? 'House paused' : 'Table open'}</span><span>{active ? 'In focus' : 'View table'} <ArrowLeft size={13} className="rotate-180" /></span></div></div></button>; })}</div>
+               <div className="casino-game-grid mt-5">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button casino-game-button-${game.id} text-left ${active ? 'casino-game-button-active' : ''}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties} data-testid={`button-casino-game-${game.id}`}><div className="casino-game-card-body"><div className="casino-game-card-top"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={18} /></div><div className="casino-game-card-heading"><span className="casino-game-kicker mono">{game.kicker}</span><span className="casino-status-pill casino-status-pill-small">{game.id === 'poker' ? 'PREVIEW' : 'OPEN'}</span></div><h3 className="display">{game.label}</h3><p>{game.description}</p><div className="casino-game-card-footer"><span className="casino-game-card-risk">{game.risk}</span><span className="casino-game-card-status mono">{active ? 'Selected' : 'Open room'} {active && <Check size={12} className="ml-1 inline" />}</span></div><div className="casino-game-card-cta"><span><i /> {game.id === 'poker' ? 'Preview room' : 'Table open'}</span><span>{active ? 'In focus' : 'View table'} <ArrowLeft size={13} className="rotate-180" /></span></div></div></button>; })}</div>
               <div className="casino-proof-strip mt-4">
                 <div className="casino-proof-strip-main">
                   <span className="mono">FAIRNESS</span>
