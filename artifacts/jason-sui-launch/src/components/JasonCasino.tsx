@@ -1812,7 +1812,9 @@ export default function JasonCasino() {
     const requestedGame = new URLSearchParams(window.location.search).get('game');
     if (!requestedGame || !gameOptions.some((game) => game.id === requestedGame)) return;
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById('tables')?.scrollIntoView({ block: 'start' });
+      window.requestAnimationFrame(() => {
+        document.querySelector('.modern-game-stage, .modern-blackjack-room, .modern-poker-room')?.scrollIntoView({ block: 'start' });
+      });
     });
     return () => window.cancelAnimationFrame(frame);
   }, []);
@@ -3472,6 +3474,13 @@ export default function JasonCasino() {
       const crashResult = outcome === null ? null : `${outcome}/100`;
       const outcomeLabel = outcome === null ? null : arcadeOutcomeLabel(activeGame, outcome, selectedChoice);
       const coinFace = outcome ?? arcadeChoice;
+      const rpsHands = ['✊', '✋', '✌'];
+      const rpsHouseChoice = outcome === null ? null : resultLabel(['ROCK', 'PAPER', 'SCISSORS']);
+      const limboLivePosition = Math.min(92, Math.max(8, 8 + liveActionProgress * 84));
+      const rangeLivePosition = outcome === null
+        ? 50 + Math.sin(liveActionProgress * Math.PI * 8) * (isSubmitting ? 28 : 0)
+        : rangeResult;
+      const baccaratResultLabel = outcome === null ? null : resultLabel(['PLAYER', 'BANKER', 'TIE']);
       const liveMultiplier = (1 + liveActionProgress * Math.max(1, selectedChoice - 1)).toFixed(2);
       return (
         <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame} ${isSubmitting ? 'is-in-flight' : ''}`}>
@@ -3520,10 +3529,24 @@ export default function JasonCasino() {
             <div className="modern-coinflip-rail"><i /><i /><i /><i /><i /></div>
           </div>}
 
-          {activeGame === 'rps' && <div className="modern-rps-scene">
-             <div className="modern-rps-player"><span>YOUR THROW</span><strong>{choices[arcadeChoice]}</strong><b>{['ROCK', 'PAPER', 'SCISSORS'][arcadeChoice]}</b><small>SELECT YOUR MOVE BELOW</small></div>
-              <div className="modern-rps-versus">VS<span>HOUSE THROW</span></div>
-               <div className="modern-rps-house"><span>PROTOCOL-RANDOM OPPONENT</span><strong>{outcome === null ? 'HIDDEN' : resultLabel(['ROCK', 'PAPER', 'SCISSORS'])}</strong><b>{outcome === null ? 'REVEALED AFTER SETTLEMENT' : resultPush ? 'PUSH' : resultWon ? 'YOU WIN' : 'YOU LOSE'}</b></div>
+           {activeGame === 'rps' && <div className="modern-rps-scene">
+             <div className="modern-rps-player">
+               <span>YOUR THROW</span>
+               <div className={`modern-rps-hand modern-rps-hand-${choices[arcadeChoice].toLowerCase()}`} aria-hidden="true">{rpsHands[arcadeChoice]}</div>
+               <strong>{choices[arcadeChoice]}</strong>
+               <small>LOCKED BEFORE SIGNING</small>
+             </div>
+              <div className={`modern-rps-versus ${outcome !== null ? 'is-revealed' : ''}`}>
+                <span className="modern-rps-countdown">{outcome === null ? (isSubmitting ? 'HOUSE THROW IN FLIGHT' : 'HOUSE THROW HIDDEN') : 'HOUSE THROW VERIFIED'}</span>
+                <strong>VS</strong>
+                <span>{outcome === null ? 'WAITING FOR THE MOVE' : resultPush ? 'SAME THROW · PUSH' : resultWon ? 'YOUR THROW WINS' : 'HOUSE THROW WINS'}</span>
+              </div>
+               <div className={`modern-rps-house ${outcome !== null ? 'is-revealed' : ''}`}>
+                 <span>PROTOCOL-RANDOM OPPONENT</span>
+                 <div className={`modern-rps-hand modern-rps-hand-${rpsHouseChoice?.toLowerCase() ?? 'hidden'}`} aria-label={rpsHouseChoice ? `Verified house throw: ${rpsHouseChoice}` : 'House throw hidden'}>{outcome === null ? '?' : rpsHands[outcome]}</div>
+                 <strong>{outcome === null ? 'HIDDEN' : rpsHouseChoice}</strong>
+                 <b>{outcome === null ? (isSubmitting ? 'REVEALING…' : 'REVEALED AFTER SETTLEMENT') : resultPush ? 'PUSH' : resultWon ? 'YOU WIN' : 'YOU LOSE'}</b>
+               </div>
             <div className="modern-rps-ring" aria-hidden="true" />
              <div className="modern-rps-controls" aria-label="Choose your RPS move">
                 {choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting} data-testid={`button-rps-${choice.toLowerCase()}`}>{choice}</button>)}
@@ -3532,9 +3555,17 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'limbo' && <div className="modern-limbo-scene">
-             <div className="modern-limbo-meter" data-testid="status-limbo-runway"><span className="modern-limbo-target" style={{ left: `${Math.min(92, Math.max(8, selectedChoice * 1.8))}%` }}><b>{selectedChoice}<em>×</em></b><i /></span><span className="modern-limbo-baseline" /><strong>{outcome === null ? 'READY' : `${outcome}%`}</strong><small className="modern-limbo-runway-start">1×</small><small className="modern-limbo-runway-end">100</small></div>
-             <div className="modern-limbo-readout"><small>SET TARGET</small><b>{selectedChoice}<em>×</em></b><span>{outcome === null ? 'LOWER TARGET / HIGHER PAYOUT' : `SIGNAL ${outcome <= selectedChoice ? 'CLEARED' : 'MISSED'}`}</span></div>
-             <div className="modern-limbo-grid">{Array.from({ length: 8 }, (_, index) => <i key={index} />)}</div>
+             <div className="modern-limbo-meter" data-testid="status-limbo-runway">
+               <span className="modern-limbo-ceiling-label">CEILING / TARGET LINE</span>
+               <span className="modern-limbo-flight" style={{ left: `${outcome === null ? limboLivePosition : Math.min(92, Math.max(8, outcome))}%` }}><i /><b>{outcome === null ? (isSubmitting ? 'LIVE' : 'ARMED') : 'VERIFIED'}</b></span>
+               <span className="modern-limbo-target" style={{ left: `${Math.min(92, Math.max(8, selectedChoice * 1.8))}%` }}><b>{selectedChoice}<em>×</em></b><i /></span>
+               <span className="modern-limbo-baseline" />
+               <strong>{outcome === null ? (isSubmitting ? 'RUN' : 'READY') : `${outcome}%`}</strong>
+               <small className="modern-limbo-runway-start">1× / LOW</small>
+               <small className="modern-limbo-runway-end">100 / HIGH</small>
+             </div>
+             <div className="modern-limbo-readout"><small>CEILING TARGET</small><b>{selectedChoice}<em>×</em></b><span>{outcome === null ? (isSubmitting ? 'SIGNAL CLIMBING / RESULT PENDING' : 'LOWER CEILING / HIGHER PAYOUT') : `VERIFIED SIGNAL ${outcome}/100 · ${outcome <= selectedChoice ? 'CLEARED' : 'MISSED'}`}</span></div>
+             <div className="modern-limbo-grid" aria-hidden="true">{Array.from({ length: 8 }, (_, index) => <i key={index} />)}</div>
           </div>}
 
            {activeGame === 'mines' && <div className="modern-mines-scene">
@@ -3560,27 +3591,38 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'range' && <div className="modern-range-scene">
-              <div className="modern-range-target" data-testid="status-range-target"><span>WINNING BAND / 0—100</span><strong>±{rangeHalfWidth}%</strong><small>CENTER LOCK / 50</small></div>
-              <div className="modern-range-track" data-testid="status-range-track"><i style={{ left: `${rangeLower}%`, width: `${rangeBandWidth}%` }} /><b style={{ left: `${rangeResult}%` }}>{outcome === null ? '?' : outcome}</b><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
-              <div className="modern-range-readout"><small>ROLL SIGNAL</small><strong>{outcome === null ? 'READY' : contractWon ? 'IN RANGE' : 'OUTSIDE'}</strong><span>{outcome === null ? 'THE BAND IS CENTERED ON 50' : `RESULT ${rangeResult} / 100`}</span></div>
+              <div className="modern-range-target" data-testid="status-range-target"><span>PRECISION BAND / 0—100</span><strong>±{rangeHalfWidth}%</strong><small>CENTER LOCK / 50</small></div>
+              <div className="modern-range-instrument">
+                <span className="modern-range-instrument-label">ROLL RADAR</span>
+                <div className="modern-range-track" data-testid="status-range-track">
+                  <i style={{ left: `${rangeLower}%`, width: `${rangeBandWidth}%` }} />
+                  <span className="modern-range-centerline"><b>50</b></span>
+                  <b className={outcome === null ? 'is-pending' : 'is-verified'} style={{ left: `${rangeLivePosition}%` }}>{outcome === null ? (isSubmitting ? 'LIVE' : '?') : outcome}</b>
+                  <span className="modern-range-tick">0</span><span className="modern-range-tick">25</span><span className="modern-range-tick">50</span><span className="modern-range-tick">75</span><span className="modern-range-tick">100</span>
+                </div>
+                <div className="modern-range-instrument-legend"><span>LOW</span><span>WINNING BAND</span><span>HIGH</span></div>
+              </div>
+              <div className="modern-range-readout"><small>ROLL SIGNAL</small><strong>{outcome === null ? (isSubmitting ? 'SCANNING' : 'READY') : contractWon ? 'IN RANGE' : 'OUTSIDE'}</strong><span>{outcome === null ? (isSubmitting ? 'RADAR MOVING / RESULT PENDING' : 'THE BAND IS CENTERED ON 50') : `VERIFIED ROLL ${rangeResult}/100`}</span></div>
           </div>}
 
           {activeGame === 'tower' && <div className="modern-tower-scene">
-              <div className="modern-tower-stack" data-testid="status-tower-ascent"><span className="modern-tower-peak">PEAK / 03</span>{choices.map((choice, index) => <button key={choice} type="button" className={`${arcadeChoice === index ? 'is-picked' : ''} ${outcome === index ? 'is-result' : ''}`} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting} data-testid={`button-tower-floor-${index + 1}`}><span>{choice}</span><b>{outcome === index ? 'SIGNAL' : index === arcadeChoice ? 'YOUR PICK' : 'LOCKED'}</b></button>).reverse()}<span className="modern-tower-ground">GROUND / 00</span></div>
-              <div className="modern-tower-readout"><small>ASCENT STATUS</small><strong>{outcome === null ? 'CHOOSE A FLOOR' : `FLOOR ${outcome + 1} / VERIFIED`}</strong><span>{outcome === null ? 'ONE SIGNAL / THREE FLOORS' : resultWon ? 'THE TOWER HELD' : 'THE TOWER FELL'}</span></div>
+              <div className="modern-tower-stack" data-testid="status-tower-ascent"><span className="modern-tower-peak">PEAK / 03</span><span className="modern-tower-lift" aria-hidden="true" />{choices.map((choice, index) => <button key={choice} type="button" className={`${arcadeChoice === index ? 'is-picked' : ''} ${outcome === index ? 'is-result' : ''}`} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting} data-testid={`button-tower-floor-${index + 1}`}><span className="modern-tower-floor-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-tower-floor-name">{choice}</span><b>{outcome === index ? 'REACHED' : index === arcadeChoice ? 'YOUR PICK' : 'LOCKED'}</b></button>).reverse()}<span className="modern-tower-ground">GROUND / 00</span></div>
+              <div className="modern-tower-readout"><small>ASCENT STATUS</small><strong>{outcome === null ? (isSubmitting ? 'CLIMB IN PROGRESS' : 'CHOOSE A FLOOR') : `FLOOR ${outcome + 1} / VERIFIED`}</strong><span>{outcome === null ? (isSubmitting ? 'LIFT SIGNAL MOVING / RESULT PENDING' : 'ONE SIGNAL / THREE FLOORS') : resultWon ? 'THE TOWER HELD' : 'THE TOWER FELL'}</span><i>{outcome === null ? 'SELECT A FLOOR TO ARM THE LIFT' : `ON-CHAIN SIGNAL · ${outcomeLabel}`}</i></div>
           </div>}
 
           {activeGame === 'baccarat' && <div className="modern-baccarat-scene">
-             <button type="button" className={`modern-baccarat-side ${arcadeChoice === 0 ? 'is-picked' : ''}`} onClick={() => { setArcadeChoice(0); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
-              <span>{choices[0]}</span>
-              <strong>{outcome === null ? '—' : outcome === 0 ? 'WIN' : outcome === 2 ? 'DRAW' : 'LOSS'}</strong>
-              <div><i>CALL</i><i>PLAYER</i></div>
+             <button type="button" className={`modern-baccarat-side ${arcadeChoice === 0 ? 'is-picked' : ''} ${outcome === 0 || outcome === 2 ? 'is-result' : ''}`} onClick={() => { setArcadeChoice(0); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
+              <span className="modern-baccarat-side-label">PLAYER HAND</span>
+              <div className="modern-baccarat-cards"><i>{outcome === 0 || outcome === 2 ? 'P' : '·'}</i><i>{outcome === 0 || outcome === 2 ? '✦' : '·'}</i></div>
+              <strong>{outcome === null ? 'WAITING' : outcome === 0 ? 'WIN' : outcome === 2 ? 'TIE' : 'LOSS'}</strong>
+              <small>{arcadeChoice === 0 ? 'YOUR CALL' : 'OPEN SIDE'}</small>
             </button>
-            <div className="modern-baccarat-center"><span>BACCARAT</span><strong>{outcome === null ? 'DEAL' : resultLabel(['PLAYER', 'BANKER', 'TIE'])}</strong><small>PLAYER VS BANKER</small></div>
-             <button type="button" className={`modern-baccarat-side ${arcadeChoice === 1 ? 'is-picked' : ''}`} onClick={() => { setArcadeChoice(1); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
-              <span>{choices[1]}</span>
-              <strong>{outcome === null ? '—' : outcome === 1 ? 'WIN' : outcome === 2 ? 'DRAW' : 'LOSS'}</strong>
-              <div><i>CALL</i><i>BANKER</i></div>
+            <div className={`modern-baccarat-center ${outcome !== null ? 'is-revealed' : ''}`}><span>DEALER TABLE / BACCARAT</span><div className="modern-baccarat-shoe" aria-hidden="true"><i /><i /><i /></div><strong>{baccaratResultLabel ?? (isSubmitting ? 'DEALING…' : 'DEAL')}</strong><small>{outcome === null ? 'CARD VALUES HIDDEN UNTIL VERIFIED' : 'ON-CHAIN HAND RESULT'}</small></div>
+             <button type="button" className={`modern-baccarat-side ${arcadeChoice === 1 ? 'is-picked' : ''} ${outcome === 1 || outcome === 2 ? 'is-result' : ''}`} onClick={() => { setArcadeChoice(1); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
+              <span className="modern-baccarat-side-label">BANKER HAND</span>
+              <div className="modern-baccarat-cards"><i>{outcome === 1 || outcome === 2 ? 'B' : '·'}</i><i>{outcome === 1 || outcome === 2 ? '✦' : '·'}</i></div>
+              <strong>{outcome === null ? 'WAITING' : outcome === 1 ? 'WIN' : outcome === 2 ? 'TIE' : 'LOSS'}</strong>
+              <small>{arcadeChoice === 1 ? 'YOUR CALL' : 'OPEN SIDE'}</small>
             </button>
           </div>}
 
