@@ -137,10 +137,12 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-// The published one-transaction casino functions reveal their payout in
-// wallet simulation before the player signs. Keep every wallet rail closed
-// until the package is upgraded to commit/reveal settlement.
-const casinoWalletPreviewPlayPaused = true;
+// Legacy one-transaction casino functions reveal their payout in wallet
+// simulation before the player signs. The only enabled wager rail is the
+// staged commit/reveal path, which locks the stake before randomness is read.
+// Keep every wallet rail closed when the deployment has not explicitly opted
+// into that verified path.
+const casinoWalletPreviewPlayPaused = !casinoConfig.commitRevealEnabled;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'jason-casino-wheel.png' },
@@ -2950,7 +2952,13 @@ export default function JasonCasino() {
           commitTx.object('0x6'),
         ],
       });
-      const commitResult = await dAppKit.signAndExecuteTransaction({ transaction: commitTx });
+       // Resolve Coin<T>, gas, and shared-object versions before wallet
+       // approval. This keeps wallet extensions from reconstructing the
+       // address-balance withdrawal or generic PTB inputs themselves.
+       const resolvedCommitTx = Transaction.from(await commitTx.build({ client }));
+       const commitResult = await dAppKit.signAndExecuteTransaction({
+         transaction: await resolvedCommitTx.toJSON(),
+       });
       if ('FailedTransaction' in commitResult) {
         const failed = commitResult.FailedTransaction;
         throw new Error(failed?.status.error?.message || 'Sui rejected the transaction.');
@@ -2987,7 +2995,10 @@ export default function JasonCasino() {
           revealTx.object('0x6'),
         ],
       });
-      const result = await dAppKit.signAndExecuteTransaction({ transaction: revealTx });
+       const resolvedRevealTx = Transaction.from(await revealTx.build({ client }));
+       const result = await dAppKit.signAndExecuteTransaction({
+         transaction: await resolvedRevealTx.toJSON(),
+       });
       if ('FailedTransaction' in result) {
         const failed = result.FailedTransaction;
         throw new Error(failed?.status.error?.message || `Reveal rejected. Commitment ${commitmentId} remains locked until its expiry window.`);
