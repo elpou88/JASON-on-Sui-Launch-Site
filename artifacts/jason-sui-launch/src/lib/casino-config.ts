@@ -91,6 +91,9 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const configuredNewGamesEnabled = readId(env, 'VITE_JASON_CASINO_NEW_GAMES_ENABLED').toLowerCase();
   const newGamesEnabled = configuredNewGamesEnabled === 'true';
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
+  // The flag describes ABI availability only. The browser rail has a
+  // separate hard safety lock until reveal no longer transfers payouts in the
+  // approval being previewed.
   const commitRevealEnabled = configuredCommitRevealEnabled === 'true';
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage

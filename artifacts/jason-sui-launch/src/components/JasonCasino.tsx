@@ -137,11 +137,11 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-// Never expose a payout-bearing casino transaction to a wallet approval
-// screen. The staged commit/reveal path prevents stake recovery after a
-// rejected reveal, but the reveal approval can still simulate a positive
-// payout. Keep every browser wager/action rail closed until settlement is
-// handled by a neutral flow that cannot reveal the result before approval.
+// v8 separates the stake commitment from random settlement, but its reveal
+// entrypoint still transfers a winning payout in that approval. A wallet can
+// therefore still preview a positive return on reveal. Keep every browser
+// wager/action rail closed until a payout-neutral reveal/claim upgrade is
+// deployed and verified; do not rely on the feature flag as a safety proof.
 const casinoWalletPreviewPlayPaused = true;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
@@ -363,8 +363,8 @@ function compareBlackjackTotals(playerTotal: number, dealerTotal: number): Black
 }
 
 function blackjackSettlementLabel(settlement: PlaySettlement) {
-  if (settlement.payout === settlement.stake) return 'PUSH / STAKE RETURNED';
-  return settlement.payout > settlement.stake ? 'WIN CONFIRMED' : 'LOSS CONFIRMED';
+  if (settlement.payout === settlement.stake) return 'PUSH';
+  return settlement.payout > settlement.stake ? 'WIN' : 'LOSS';
 }
 
 function settlementOutcomeLabel(settlement: PlaySettlement) {
@@ -413,6 +413,14 @@ function plinkoSettlementTone(settlement: PlaySettlement | null) {
   return net > 0n ? 'win' : net === 0n ? 'push' : 'loss';
 }
 
+function settlementHeadline(settlement: PlaySettlement) {
+  if (settlement.payout === settlement.stake) return 'PUSH / STAKE RETURNED';
+  if (settlement.payout > settlement.stake) {
+    return settlement.game === 'crash' ? 'TARGET REACHED' : 'WIN VERIFIED';
+  }
+  return settlement.game === 'crash' ? 'TARGET MISSED' : 'LOSS SETTLED';
+}
+
 function playingCardLabel(rank: number) {
   if (rank === 1) return 'A';
   if (rank === 11) return 'J';
@@ -459,7 +467,7 @@ function BlackjackPlayingCard({
       {winCelebrationOpen && lastSettlement && <div className={`casino-payout-celebration ${lastSettlement.payout > 0n ? 'is-cash-out' : 'is-loss'}`} role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
         <div className="casino-payout-card">
           <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
-          <div className="jason-payout-simple"><div><span className="mono">MOVE VERIFIED</span><strong>{lastSettlement.payout > 0n ? 'CASH OUT' : 'ROUND SETTLED'}</strong><b>{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</b></div><div><span>STAKE SENT <strong>−{formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)}</strong></span><span>WALLET NET <strong>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)}</strong></span><p>{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'} completed on-chain.</p><button type="button" className="jason-action-button" onClick={() => setWinCelebrationOpen(false)}>{lastSettlement.payout > 0n ? 'Continue playing' : 'Close result'} <Check size={15} /></button></div></div>
+          <div className="jason-payout-simple"><div><span className="mono">MOVE VERIFIED</span><strong>{settlementHeadline(lastSettlement)}</strong><b>{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</b></div><div><span>STAKE SENT <strong>−{formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)}</strong></span><span>WALLET NET <strong>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)}</strong></span><p>{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'} completed on-chain.</p><button type="button" className="jason-action-button" onClick={() => setWinCelebrationOpen(false)}>{lastSettlement.payout > 0n ? 'Continue playing' : 'Close result'} <Check size={15} /></button></div></div>
         </div>
       </div>}
       <header className="jason-casino-header">
@@ -3356,9 +3364,19 @@ export default function JasonCasino() {
       || wheelSpinning
       || plinkoDropState === 'dropping'
       || blackjackPhase === 'active';
-    const roundSettled = lastSettlement?.game === activeGame || (activeGame === 'blackjack' && blackjackPhase === 'settled');
+    const activeTableSeat = activeGame === 'blackjack' && account?.address && jasonTable?.phase === 2
+      ? jasonTable.seats.find((seat) => seat.occupied && sameSuiAddress(seat.player, account.address))
+      : undefined;
+    const tableSettlement = activeTableSeat ? blackjackTableResult(activeTableSeat.result) : null;
+    const roundSettled = lastSettlement?.game === activeGame
+      || (activeGame === 'blackjack' && blackjackPhase === 'settled')
+      || Boolean(tableSettlement);
     const renderModernLiveHud = () => {
-      const settledLabel = roundSettled && lastSettlement ? blackjackSettlementLabel(lastSettlement) : null;
+      const settledLabel = roundSettled
+        ? lastSettlement?.game === activeGame
+          ? blackjackSettlementLabel(lastSettlement)
+          : tableSettlement?.label || (activeGame === 'blackjack' ? 'WIN / LOSS / PUSH' : null)
+        : null;
       return (
       <div
         className={`modern-live-hud ${roundInPlay ? 'is-active' : ''} ${roundSettled ? 'is-settled' : ''} ${activeHousePaused ? 'is-paused' : ''}`}
@@ -3694,7 +3712,7 @@ export default function JasonCasino() {
                  const crashPoint = crashChartPoint(liveActionProgress, outcome);
                  return <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash multiplier chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className={`modern-crash-line ${outcome !== null ? 'is-verified' : ''}`} d={crashChartPath(liveActionProgress, outcome)} /><circle className={`modern-crash-dot ${outcome !== null ? 'is-verified' : ''}`} cx={crashPoint.x} cy={crashPoint.y} r="6" /></svg><span className="modern-crash-axis">LIVE MULTIPLIER</span><span className="modern-crash-y-axis">20×</span><span className="modern-crash-zero-axis">0×</span><span className="modern-crash-live-label">{outcome === null ? `LIVE PATH PREVIEW · ${liveMultiplier}×` : `VERIFIED CRASH · ${outcome}/100`}</span></div>;
               })()}
-              <div className="modern-crash-readout" data-testid="status-crash-target"><small>SETTLEMENT TARGET</small><strong>{selectedChoice}<em>×</em></strong><b>{crashResult ? `${contractWon ? 'TARGET REACHED' : 'TARGET MISSED'} / SIGNAL ${crashResult}` : isSubmitting ? 'SETTLEMENT IN PROGRESS' : 'SET A TARGET BEFORE SETTLEMENT'}</b><span>{crashResult ? `MULTIPLIER ${outcome}/100 · VERIFIED` : isSubmitting ? 'RESULT PENDING · NO CASHOUT ACTION' : 'TARGET LOCKS WITH YOUR SIGNED MOVE'}</span></div>
+              <div className="modern-crash-readout" data-testid="status-crash-target"><small>SETTLEMENT TARGET</small><strong>{selectedChoice}<em>×</em></strong><b>{crashResult ? `${contractWon ? 'TARGET REACHED' : 'TARGET MISSED'} / SIGNAL ${crashResult}` : isSubmitting ? 'SETTLEMENT IN PROGRESS' : 'SET A TARGET BEFORE SETTLEMENT'}</b><span>{crashResult ? `MULTIPLIER ${outcome}/100 · VERIFIED` : isSubmitting ? 'RESULT PENDING · NO EARLY RESULT' : 'TARGET LOCKS WITH YOUR SIGNED MOVE'}</span></div>
               <div className="modern-crash-presets">{choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting} data-testid={`button-crash-target-${choice}`}>{choice}</button>)}</div>
           </div>}
 
@@ -3778,7 +3796,7 @@ export default function JasonCasino() {
           <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
            <div className="casino-payout-layout">
              <div className="casino-payout-art-wrap"><img className="casino-payout-mark" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><strong className="casino-payout-art-amount">{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong></div>
-            <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED / {gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'CASINO'}</span><strong id="casino-payout-title">{lastSettlement.payout > lastSettlement.stake ? 'WIN VERIFIED' : lastSettlement.payout === lastSettlement.stake ? 'PUSH / STAKE RETURNED' : 'LOSS SETTLED'}</strong><p>{settlementOutcomeLabel(lastSettlement)}. Gross return {formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'} against a {formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} stake.</p><button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
+              <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED / {gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'CASINO'}</span><strong id="casino-payout-title">{settlementHeadline(lastSettlement)}</strong><p>{settlementOutcomeLabel(lastSettlement)}. Gross return {formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'} against a {formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} stake.</p><button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
           </div>
         </div>
       </div>}
@@ -3866,7 +3884,7 @@ export default function JasonCasino() {
                 ? <img
                     className="casino-payout-art"
                     src={`${import.meta.env.BASE_URL}cash-out-art.png`}
-                    alt="Verified JASON cash-out artwork"
+                    alt="Verified JASON settlement artwork"
                     draggable="false"
                     onError={(event) => {
                       const fallbackArtwork = lastSettlement.game === 'plinko'
@@ -3884,8 +3902,8 @@ export default function JasonCasino() {
               <span className="casino-payout-art-caption">{lastSettlement.payout > 0n ? 'GROSS PAYOUT / STAKE + WINNINGS' : 'NO PAYOUT / RESULT VERIFIED'}</span>
             </div>
             <div className="casino-payout-summary">
-              <span className="casino-payout-eyebrow mono">{lastSettlement.payout > 0n ? 'CASH OUT / MOVE VERIFIED' : 'ROUND CLOSE / MOVE VERIFIED'}</span>
-              <strong id="casino-payout-title">{lastSettlement.payout > 0n ? 'CASH OUT VERIFIED' : 'ROUND SETTLED'}</strong>
+              <span className="casino-payout-eyebrow mono">SETTLEMENT / MOVE VERIFIED</span>
+              <strong id="casino-payout-title">{settlementHeadline(lastSettlement)}</strong>
               <p>{gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'Casino game'} completed on-chain. The wallet change below is the confirmed result of this round.</p>
               <div className="casino-payout-summary-grid">
                 <span><small>STAKE SENT</small><b>−{formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</b></span>
