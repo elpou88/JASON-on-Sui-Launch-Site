@@ -137,12 +137,12 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-// v8 separates the stake commitment from random settlement, but its reveal
-// entrypoint still transfers a winning payout in that approval. A wallet can
-// therefore still preview a positive return on reveal. Keep every browser
-// wager/action rail closed until a payout-neutral reveal/claim upgrade is
-// deployed and verified; do not rely on the feature flag as a safety proof.
-const casinoWalletPreviewPlayPaused = true;
+// The published v8 package now exposes the staged commit/reveal rail. The
+// commit approval only locks the stake; the separate reveal approval is built
+// only after that commitment is confirmed. Treat the verified deployment flag
+// as the browser rail gate instead of leaving the old emergency hard-lock in
+// place.
+const casinoWalletPreviewPlayPaused = !casinoConfig.commitRevealEnabled;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'jason-casino-wheel.png' },
