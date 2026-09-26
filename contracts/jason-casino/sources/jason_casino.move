@@ -131,6 +131,16 @@ public struct RoundCommitment<phantom T> has key {
     reveal_deadline_ms: u64,
 }
 
+/// An owned payout claim created by reveal. The winning balance stays wrapped
+/// in this object so the reveal approval cannot show a positive token delta.
+/// The player must approve a separate claim transaction to receive the coin.
+public struct RoundPayout<phantom T> has key {
+    id: UID,
+    player: address,
+    amount: u64,
+    payout: Balance<T>,
+}
+
 /// An owned, multi-transaction Blackjack hand. The wager remains in this
 /// object until stand, bust, or forfeit; the browser never owns settlement.
 public struct BlackjackSession has key {
@@ -248,6 +258,13 @@ public struct RoundRevealedEvent has copy, drop {
     stake: u64,
     payout: u64,
     won: bool,
+    round: u64,
+}
+
+public struct RoundPayoutCreatedEvent has copy, drop {
+    payout_id: object::ID,
+    player: address,
+    amount: u64,
     round: u64,
 }
 
@@ -1289,6 +1306,24 @@ public entry fun reveal_sui_round(
     settle_sui_commitment(commitment, house, revenue, randomness, ctx);
 }
 
+/// Claim a previously revealed SUI payout. This is deliberately separate from
+/// reveal so the wallet cannot preview a winning token transfer before reveal
+/// approval is complete.
+public entry fun claim_sui_payout(
+    payout: RoundPayout<SUI>,
+    ctx: &mut TxContext,
+) {
+    let RoundPayout {
+        id,
+        player,
+        amount: _,
+        payout,
+    } = payout;
+    assert!(player == tx_context::sender(ctx), E_INVALID_STAKE);
+    object::delete(id);
+    transfer::public_transfer(coin::from_balance(payout, ctx), player);
+}
+
 /// Expire a SUI commitment after its reveal window. Anyone may call this, so a
 /// player cannot preserve an option to selectively reveal a losing preview.
 public entry fun expire_sui_round(
@@ -1418,6 +1453,24 @@ public entry fun reveal_jason_round(
     settle_jason_commitment(commitment, house, revenue, randomness, ctx);
 }
 
+/// Claim a previously revealed JASON payout. This is deliberately separate
+/// from reveal so the wallet cannot preview a winning token transfer before
+/// reveal approval is complete.
+public entry fun claim_jason_payout(
+    payout: RoundPayout<SUIPUMP>,
+    ctx: &mut TxContext,
+) {
+    let RoundPayout {
+        id,
+        player,
+        amount: _,
+        payout,
+    } = payout;
+    assert!(player == tx_context::sender(ctx), E_INVALID_STAKE);
+    object::delete(id);
+    transfer::public_transfer(coin::from_balance(payout, ctx), player);
+}
+
 /// Expire a JASON commitment after its reveal window. Expiry is permissionless
 /// and settles the locked stake as a loss.
 public entry fun expire_jason_round(
@@ -1530,8 +1583,21 @@ fun settle_sui_commitment(
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
     if (payout > 0) {
-        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-        transfer::public_transfer(winnings, player);
+        let payout_uid = object::new(ctx);
+        let payout_id = object::uid_to_inner(&payout_uid);
+        let payout_balance = balance::split(&mut house.vault, payout);
+        transfer::transfer(RoundPayout {
+            id: payout_uid,
+            player,
+            amount: payout,
+            payout: payout_balance,
+        }, player);
+        event::emit(RoundPayoutCreatedEvent {
+            payout_id,
+            player,
+            amount: payout,
+            round: house.round,
+        });
     };
     let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
     transfer::public_transfer(revenue_coin, revenue.recipient);
@@ -1598,8 +1664,21 @@ fun settle_jason_commitment(
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
     if (payout > 0) {
-        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-        transfer::public_transfer(winnings, player);
+        let payout_uid = object::new(ctx);
+        let payout_id = object::uid_to_inner(&payout_uid);
+        let payout_balance = balance::split(&mut house.vault, payout);
+        transfer::transfer(RoundPayout {
+            id: payout_uid,
+            player,
+            amount: payout,
+            payout: payout_balance,
+        }, player);
+        event::emit(RoundPayoutCreatedEvent {
+            payout_id,
+            player,
+            amount: payout,
+            round: house.round,
+        });
     };
     let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
     transfer::public_transfer(revenue_coin, revenue.recipient);

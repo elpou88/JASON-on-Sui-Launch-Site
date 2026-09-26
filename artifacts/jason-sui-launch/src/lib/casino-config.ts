@@ -13,6 +13,7 @@ export type CasinoConfig = {
   jasonTableV2Enabled: boolean;
   newGamesEnabled: boolean;
   commitRevealEnabled: boolean;
+  payoutClaimEnabled: boolean;
   revenueConfigId: string;
   enabled: boolean;
   jasonEnabled: boolean;
@@ -95,6 +96,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   // separate hard safety lock until reveal no longer transfers payouts in the
   // approval being previewed.
   const commitRevealEnabled = configuredCommitRevealEnabled === 'true';
+  const payoutClaimEnabled = readId(env, 'VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED').toLowerCase() === 'true';
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
@@ -130,6 +132,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     jasonTableV2Enabled,
     newGamesEnabled,
     commitRevealEnabled,
+    payoutClaimEnabled,
     revenueConfigId,
     enabled: missing.length === 0,
     jasonEnabled: missing.length === 0 && isSuiId(jasonHouseId),

@@ -55,6 +55,11 @@ type PlaySettlement = {
   payout: bigint;
   won: boolean;
 };
+type PayoutClaim = {
+  id: string;
+  asset: WagerAsset;
+  amount: bigint;
+};
 type ArcadeReveal = {
   game: GameId;
   target: number;
@@ -137,12 +142,12 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-// The published v8 package now exposes the staged commit/reveal rail. The
-// commit approval only locks the stake; the separate reveal approval is built
-// only after that commitment is confirmed. Treat the verified deployment flag
-// as the browser rail gate instead of leaving the old emergency hard-lock in
-// place.
-const casinoWalletPreviewPlayPaused = !casinoConfig.commitRevealEnabled;
+// The published v8 package exposes staged commit/reveal entrypoints, but the
+// reveal transaction still transfers a winning payout in the same approval.
+// ABI availability alone is not enough to prove that wallet previews are
+// safe, so fail closed until a payout-neutral reveal/claim flow is published
+// and verified against the wallet approval screen.
+const casinoWalletPreviewPlayPaused = !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'jason-casino-wheel.png' },
@@ -1838,6 +1843,7 @@ export default function JasonCasino() {
   const [houseLoading, setHouseLoading] = useState(casinoConfig.enabled);
   const [houseError, setHouseError] = useState<string | null>(null);
   const [lastSettlement, setLastSettlement] = useState<PlaySettlement | null>(null);
+  const [payoutClaim, setPayoutClaim] = useState<PayoutClaim | null>(null);
   const [arcadeReveal, setArcadeReveal] = useState<ArcadeReveal | null>(null);
   const [winCelebrationOpen, setWinCelebrationOpen] = useState(false);
   const [diceLine, setDiceLine] = useState(50);
@@ -1882,6 +1888,7 @@ export default function JasonCasino() {
     setBlackjackOutcome(null);
     setBlackjackPhase('ready');
     setLastSettlement(null);
+    setPayoutClaim(null);
     setArcadeReveal(null);
     setWinCelebrationOpen(false);
     setWagerConfirmed(false);
