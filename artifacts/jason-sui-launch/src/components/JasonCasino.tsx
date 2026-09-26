@@ -137,12 +137,12 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-// Legacy one-transaction casino functions reveal their payout in wallet
-// simulation before the player signs. The only enabled wager rail is the
-// staged commit/reveal path, which locks the stake before randomness is read.
-// Keep every wallet rail closed when the deployment has not explicitly opted
-// into that verified path.
-const casinoWalletPreviewPlayPaused = !casinoConfig.commitRevealEnabled;
+// Never expose a payout-bearing casino transaction to a wallet approval
+// screen. The staged commit/reveal path prevents stake recovery after a
+// rejected reveal, but the reveal approval can still simulate a positive
+// payout. Keep every browser wager/action rail closed until settlement is
+// handled by a neutral flow that cannot reveal the result before approval.
+const casinoWalletPreviewPlayPaused = true;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'jason-casino-wheel.png' },
@@ -159,7 +159,7 @@ const allGameOptions: Array<{ id: GameId; label: string; kicker: string; descrip
   { id: 'range', label: 'Range', kicker: '13 / target band', description: 'Choose the width of your winning band around the center and verify the roll.', icon: RefreshCw, risk: 'Your odds', art: 'jason-casino-range.png' },
   { id: 'tower', label: 'Tower', kicker: '14 / floor pick', description: 'Choose a floor and see whether the on-chain signal reaches your level.', icon: Gamepad2, risk: 'Up to 5x', art: 'jason-casino-tower.png' },
   { id: 'baccarat', label: 'Baccarat', kicker: '15 / player vs banker', description: 'Call Player or Banker and settle the hand from two protocol-random draws.', icon: Spade, risk: 'Classic odds', art: 'jason-casino-baccarat.png' },
-  { id: 'crash', label: 'Crash', kicker: '16 / cashout point', description: 'Set your cashout point and verify whether the chain reaches it before the crash.', icon: Zap, risk: 'Up to 20x', art: 'jason-casino-crash.png' },
+  { id: 'crash', label: 'Crash', kicker: '16 / target point', description: 'Set a target multiplier and verify the settled signal against it.', icon: Zap, risk: 'Up to 20x', art: 'jason-casino-crash.png' },
 ];
 const modernRoomInstructions: Partial<Record<GameId, string>> = {
   coinflip: 'Choose HEADS or TAILS. Your signed round reveals the coin result.',
@@ -171,7 +171,7 @@ const modernRoomInstructions: Partial<Record<GameId, string>> = {
   range: 'Choose an integer band width around 50. The roll must land inside the inclusive band.',
   tower: 'Choose one of three equally likely floors. The selected floor pays 3x, 4x, or 5x by floor index.',
   baccarat: 'Choose PLAYER or BANKER. The contract compares one random 0–9 score per side; a tie returns your stake.',
-  crash: 'Choose a target from 2x to 20x. One random 1–100 signal decides the target; there is no live cash-out.',
+  crash: 'Choose a target from 2x to 20x. One random 1–100 signal decides the settled result; there is no live cash-out action.',
 };
 const modernRoomRules: Partial<Record<GameId, string>> = {
   jackpot: 'RULE / three independent digits · only 777 returns 5.00x',
@@ -337,7 +337,7 @@ function arcadeResultExplanation(
   if (game === 'range') return `Your winning band was ${50 - Math.floor(target / 2)}–${50 + Math.floor(target / 2)}. The roll was ${outcome}; ${result}`;
   if (game === 'tower') return `You picked ${selected}. The signal reached ${outcomeLabel}; ${result}`;
   if (game === 'baccarat') return `You backed ${selected}. The hand resolved to ${outcomeLabel}; ${result}`;
-  if (game === 'crash') return `Your cashout target was ${target}× and the signal reached ${outcome}/100; ${outcome >= target ? 'the target was reached' : 'the round crashed before it'} and ${result.toLowerCase()}`;
+  if (game === 'crash') return `Your target was ${target}× and the signal reached ${outcome}/100; ${outcome >= target ? 'the target was reached' : 'the round ended below the target'} and ${result.toLowerCase()}`;
   return `${outcomeLabel}; ${result}`;
 }
 
@@ -363,10 +363,8 @@ function compareBlackjackTotals(playerTotal: number, dealerTotal: number): Black
 }
 
 function blackjackSettlementLabel(settlement: PlaySettlement) {
-  if (settlement.game !== 'blackjack') return settlement.won ? 'WIN SETTLED' : 'LOSS SETTLED';
-  const { playerTotal, dealerTotal } = decodeBlackjackOutcome(settlement.outcome);
-  const comparison = compareBlackjackTotals(playerTotal, dealerTotal);
-  return comparison === 'push' ? 'PUSH SETTLED' : settlement.won ? 'WIN SETTLED' : 'LOSS SETTLED';
+  if (settlement.payout === settlement.stake) return 'PUSH / STAKE RETURNED';
+  return settlement.payout > settlement.stake ? 'WIN CONFIRMED' : 'LOSS CONFIRMED';
 }
 
 function settlementOutcomeLabel(settlement: PlaySettlement) {
@@ -1821,8 +1819,8 @@ export default function JasonCasino() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState(
     casinoConfig.error
-      || (!casinoConfig.commitRevealEnabled
-        ? 'Casino wagering is paused until the staged commit/reveal package ABI is verified.'
+      || (casinoWalletPreviewPlayPaused
+        ? 'Casino wagering is paused until wallet approval can no longer expose a payout. No transaction will be created.'
         : 'Reading live House configuration.'),
   );
   const [balance, setBalance] = useState<bigint | null>(null);
@@ -3359,19 +3357,21 @@ export default function JasonCasino() {
       || plinkoDropState === 'dropping'
       || blackjackPhase === 'active';
     const roundSettled = lastSettlement?.game === activeGame || (activeGame === 'blackjack' && blackjackPhase === 'settled');
-    const renderModernLiveHud = () => (
+    const renderModernLiveHud = () => {
+      const settledLabel = roundSettled && lastSettlement ? blackjackSettlementLabel(lastSettlement) : null;
+      return (
       <div
         className={`modern-live-hud ${roundInPlay ? 'is-active' : ''} ${roundSettled ? 'is-settled' : ''} ${activeHousePaused ? 'is-paused' : ''}`}
         style={{ '--live-progress': activeHousePaused ? '0%' : roundSettled ? '100%' : roundInPlay ? `${Math.max(4, Math.round(liveActionProgress * 100))}%` : '24%' } as CSSProperties}
         aria-live="polite"
       >
         <span><i /> LIVE ROUND / {activeOption.label}</span>
-        <strong>{activeHousePaused ? 'PAUSED SAFELY' : roundInPlay ? 'IN PLAY' : roundSettled ? 'ROUND COMPLETE' : 'ROOM READY'}</strong>
-        <small>{activeHousePaused ? 'WALLET PREVIEW PROTECTION · NO WAGER CREATED' : isSubmitting ? 'MOVE IN FLIGHT · KEEP THIS ROOM OPEN' : roundInPlay ? 'ACTION WINDOW OPEN' : roundSettled ? 'RESULT VERIFIED ON SUI' : 'WAITING FOR YOUR SIGNED MOVE'}</small>
+        <strong>{activeHousePaused ? 'PAUSED SAFELY' : casinoRailPaused ? 'LOCKED SAFELY' : settledLabel || (roundInPlay ? 'IN PLAY' : 'ROOM READY')}</strong>
+        <small>{activeHousePaused || casinoRailPaused ? 'WALLET PREVIEW PROTECTION · NO WAGER CREATED' : isSubmitting ? 'MOVE IN FLIGHT · KEEP THIS ROOM OPEN' : roundInPlay ? 'ACTION WINDOW OPEN' : roundSettled ? 'RESULT VERIFIED ON SUI' : 'WAITING FOR YOUR SIGNED MOVE'}</small>
         <div className="modern-live-progress" aria-hidden="true"><i /></div>
         <div className="modern-live-action-readout">
           <span>LIVE ACTION</span>
-          <strong>{activeHousePaused ? 'SAFE PAUSE' : roundSettled ? 'LOCKED TO RESULT' : roundInPlay ? `${Math.round(liveActionProgress * 100)}% SIGNAL` : 'READY TO START'}</strong>
+          <strong>{activeHousePaused || casinoRailPaused ? 'SAFE PAUSE' : settledLabel || (roundInPlay ? `${Math.round(liveActionProgress * 100)}% SIGNAL` : 'READY TO START')}</strong>
         </div>
         <div className="modern-live-phases" aria-hidden="true">
           <span className={roundInPlay || roundSettled ? 'is-complete' : ''}>STAKE LOCK</span>
@@ -3381,7 +3381,8 @@ export default function JasonCasino() {
           <span className={roundSettled ? 'is-complete' : ''}>VERIFIED</span>
         </div>
       </div>
-    );
+      );
+    };
 
     if (activeGame === 'blackjack') {
       return (
@@ -3693,7 +3694,7 @@ export default function JasonCasino() {
                  const crashPoint = crashChartPoint(liveActionProgress, outcome);
                  return <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash multiplier chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className={`modern-crash-line ${outcome !== null ? 'is-verified' : ''}`} d={crashChartPath(liveActionProgress, outcome)} /><circle className={`modern-crash-dot ${outcome !== null ? 'is-verified' : ''}`} cx={crashPoint.x} cy={crashPoint.y} r="6" /></svg><span className="modern-crash-axis">LIVE MULTIPLIER</span><span className="modern-crash-y-axis">20×</span><span className="modern-crash-zero-axis">0×</span><span className="modern-crash-live-label">{outcome === null ? `LIVE PATH PREVIEW · ${liveMultiplier}×` : `VERIFIED CRASH · ${outcome}/100`}</span></div>;
               })()}
-                <div className="modern-crash-readout" data-testid="status-crash-target"><small>CASHOUT TARGET</small><strong>{selectedChoice}<em>×</em></strong><b>{crashResult ? `${contractWon ? 'TARGET REACHED' : 'CRASHED BEFORE EXIT'} / RAW SIGNAL ${crashResult}` : isSubmitting ? 'LIVE RUNNING / FOLLOW THE SIGNAL' : 'SET YOUR EXIT BEFORE THE SIGNAL'}</b><span>{crashResult ? `MULTIPLIER ${outcome}/100 · VERIFIED` : isSubmitting ? `LIVE PATH PREVIEW ${liveMultiplier}× · RESULT PENDING` : 'EXIT POINT LOCKS WITH YOUR SIGNED MOVE'}</span></div>
+              <div className="modern-crash-readout" data-testid="status-crash-target"><small>SETTLEMENT TARGET</small><strong>{selectedChoice}<em>×</em></strong><b>{crashResult ? `${contractWon ? 'TARGET REACHED' : 'TARGET MISSED'} / SIGNAL ${crashResult}` : isSubmitting ? 'SETTLEMENT IN PROGRESS' : 'SET A TARGET BEFORE SETTLEMENT'}</b><span>{crashResult ? `MULTIPLIER ${outcome}/100 · VERIFIED` : isSubmitting ? 'RESULT PENDING · NO CASHOUT ACTION' : 'TARGET LOCKS WITH YOUR SIGNED MOVE'}</span></div>
               <div className="modern-crash-presets">{choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting} data-testid={`button-crash-target-${choice}`}>{choice}</button>)}</div>
           </div>}
 
@@ -3839,7 +3840,7 @@ export default function JasonCasino() {
               {tokenStake !== null && <p className="modern-exact-wager" data-testid="casino-exact-wager"><small>EXACT INPUT</small><strong>{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong></p>}
               {houseStatus && !activeHousePaused && <label className="modern-confirm"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} /><span>I understand this is a real {assetLabel} wager with a 2.5% fee.</span></label>}
             </>}
-            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
+            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
             {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{gameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong><a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
           </aside>
