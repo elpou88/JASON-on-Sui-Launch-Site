@@ -12,6 +12,7 @@ export type CasinoConfig = {
   jasonTableV2Id: string;
   jasonTableV2Enabled: boolean;
   newGamesEnabled: boolean;
+  commitRevealEnabled: boolean;
   revenueConfigId: string;
   enabled: boolean;
   jasonEnabled: boolean;
@@ -87,6 +88,8 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID');
   const configuredNewGamesEnabled = readId(env, 'VITE_JASON_CASINO_NEW_GAMES_ENABLED').toLowerCase();
   const newGamesEnabled = configuredNewGamesEnabled === 'true';
+  const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
+  const commitRevealEnabled = configuredCommitRevealEnabled === 'true';
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
@@ -121,6 +124,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     jasonTableV2Id,
     jasonTableV2Enabled,
     newGamesEnabled,
+    commitRevealEnabled,
     revenueConfigId,
     enabled: missing.length === 0,
     jasonEnabled: missing.length === 0 && isSuiId(jasonHouseId),

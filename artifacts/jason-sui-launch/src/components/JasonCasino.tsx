@@ -1817,7 +1817,12 @@ export default function JasonCasino() {
   const [walletPickerOpen, setWalletPickerOpen] = useState(false);
   const [stake, setStake] = useState('0.01');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [notice, setNotice] = useState(casinoConfig.error || 'Reading live House configuration.');
+  const [notice, setNotice] = useState(
+    casinoConfig.error
+      || (!casinoConfig.commitRevealEnabled
+        ? 'Casino wagering is paused until the staged commit/reveal package ABI is verified.'
+        : 'Reading live House configuration.'),
+  );
   const [balance, setBalance] = useState<bigint | null>(null);
   const [suiBalance, setSuiBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
@@ -1910,6 +1915,7 @@ export default function JasonCasino() {
   );
   const bettingBlocked = !activeHouseEnabled || !houseStatus || Boolean(houseError)
     || activeHousePaused || houseUnderfunded || currentNetwork !== casinoConfig.network
+    || !casinoConfig.commitRevealEnabled
     || activeGame === 'poker'
     || (newGameIds.includes(activeGame) && !casinoConfig.newGamesEnabled);
   const stakePresets = useMemo(() => {
@@ -2911,8 +2917,6 @@ export default function JasonCasino() {
     setWinCelebrationOpen(false);
     setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(requestedStake, assetDecimals, 6)} ${assetLabel}.`);
     try {
-      const tx = new Transaction();
-      tx.setGasBudget(casinoGasBudgetMist);
       const client = getWalletReadClient(network);
       const freshBalances = await readWalletBalances(client, account.address, activeCoinType);
       if (!assetIsJason && freshBalances.asset < requestedStake) {
@@ -2924,29 +2928,69 @@ export default function JasonCasino() {
       if (!assetIsJason && requestedStake + casinoGasBudgetMist > freshBalances.sui) {
         throw new Error(`This SUI wager leaves less than ${formatTokenAmount(casinoGasBudgetMist, 9, 3)} SUI for gas. Choose a smaller stake.`);
       }
-      tx.setSender(account.address);
+      const commitTx = new Transaction();
+      commitTx.setGasBudget(casinoGasBudgetMist);
+      commitTx.setSender(account.address);
       let wager;
       if (!assetIsJason) {
-        [wager] = tx.splitCoins(tx.gas, [requestedStake]);
+        [wager] = commitTx.splitCoins(commitTx.gas, [requestedStake]);
       } else {
-         wager = tx.coin({ balance: requestedStake, type: casinoConfig.jasonCoinType });
+         wager = commitTx.coin({ balance: requestedStake, type: casinoConfig.jasonCoinType });
       }
-      tx.moveCall({
-        target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'play_jason_with_revenue' : 'play_with_revenue'}`,
+      const target = gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice));
+      commitTx.moveCall({
+        target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'commit_jason_round' : 'commit_sui_round'}`,
         arguments: [
-          tx.object(activeHouseId),
-          tx.object(casinoConfig.revenueConfigId),
-          tx.object('0x8'),
-          tx.pure.u8(gameCode(activeGame)),
-          tx.pure.u8(gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice))),
-          tx.pure.bool(activeGame === 'dice' ? diceAbove : false),
+          commitTx.object(activeHouseId),
+          commitTx.object(casinoConfig.revenueConfigId),
+          commitTx.pure.u8(gameCode(activeGame)),
+          commitTx.pure.u8(target),
+          commitTx.pure.bool(activeGame === 'dice' ? diceAbove : false),
           wager,
+          commitTx.object('0x6'),
         ],
       });
-      const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
+      const commitResult = await dAppKit.signAndExecuteTransaction({ transaction: commitTx });
+      if ('FailedTransaction' in commitResult) {
+        const failed = commitResult.FailedTransaction;
+        throw new Error(failed?.status.error?.message || 'Sui rejected the transaction.');
+      }
+      const commitDigest = commitResult.Transaction.digest;
+      const commitConfirmation = await dAppKit.getClient(network).waitForTransaction({
+        digest: commitDigest,
+        include: { events: true },
+      });
+      if (!('Transaction' in commitConfirmation)) {
+        throw new Error(`Commit transaction ${commitDigest} was submitted, but its final status could not be read.`);
+      }
+      const committedTransaction = commitConfirmation.Transaction;
+      if (!committedTransaction) {
+        throw new Error(`Commit transaction ${commitDigest} was submitted, but its confirmed transaction payload is unavailable.`);
+      }
+      const committedEvent = committedTransaction.events?.find((event) => event.eventType.endsWith('::RoundCommittedEvent'));
+      const committedData = eventJson(committedEvent);
+      const commitmentId = committedData ? String(moveScalar(committedData.commitment_id) || '') : '';
+      if (!/^0x[0-9a-f]+$/i.test(commitmentId)) {
+        throw new Error(`Commit transaction ${commitDigest} confirmed without a valid RoundCommitment object. Do not submit another wager until it is reviewed.`);
+      }
+      setNotice(`Stake locked in commitment ${commitmentId.slice(0, 10)}… Sign the separate reveal transaction to settle it.`);
+      const revealTx = new Transaction();
+      revealTx.setGasBudget(casinoGasBudgetMist);
+      revealTx.setSender(account.address);
+      revealTx.moveCall({
+        target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'reveal_jason_round' : 'reveal_sui_round'}`,
+        arguments: [
+          revealTx.object(commitmentId),
+          revealTx.object(activeHouseId),
+          revealTx.object(casinoConfig.revenueConfigId),
+          revealTx.object('0x8'),
+          revealTx.object('0x6'),
+        ],
+      });
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: revealTx });
       if ('FailedTransaction' in result) {
         const failed = result.FailedTransaction;
-        throw new Error(failed?.status.error?.message || 'Sui rejected the transaction.');
+        throw new Error(failed?.status.error?.message || `Reveal rejected. Commitment ${commitmentId} remains locked until its expiry window.`);
       }
       const digest = result.Transaction.digest;
       if (activeGame === 'wheel') {

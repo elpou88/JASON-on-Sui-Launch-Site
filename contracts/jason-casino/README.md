@@ -19,15 +19,26 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 - Blackjack V2 is an additive feature introduced in the mainnet v7 package. It introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
 - V2 actions include an expected `action_seq`, so a browser must refresh after a conflict instead of retrying against stale state. Anyone may call the timeout entrypoint after the on-chain turn deadline; lobby cancellation refunds are available to the host or permissionless after the lobby deadline.
 
+## Staged commit/reveal upgrade
+
+The next additive upgrade adds a two-phase settlement path for every single-round game code `0`–`14`:
+
+- `commit_sui_round` / `commit_jason_round` validate the game parameters, reserve pre-existing House liquidity, and move the stake into an owned `RoundCommitment<T>` object.
+- `reveal_sui_round` / `reveal_jason_round` consume that commitment and use Sui protocol randomness in a separate transaction. The player cannot recover the locked stake by rejecting a losing reveal preview.
+- `expire_sui_round` / `expire_jason_round` are permissionless timeout paths after the five-minute reveal window. They settle the locked stake as a loss and pay the fixed revenue fee.
+
+The browser calls these entrypoints only when `VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true`. That flag must remain unset/false until the upgraded package is published, the live ABI is queried on the target network, the new package ID and lineage are recorded, and a funded testnet rehearsal confirms commit, reveal, expiry, and all game-code outcome ranges. The current mainnet v7 package is not changed by this source-only staged path.
+
 ## Build and publish
 
 Run these commands from this directory with a current Sui CLI:
 
 ```sh
-sui move build
-sui move test
-sui client switch --env mainnet
-sui client upgrade --upgrade-capability <UPGRADE_CAP_ID> --gas-budget 100000000 .
+$HOME/.local/bin/sui --version # expected: 1.79.0 for the recorded deployment
+$HOME/.local/bin/sui move build
+$HOME/.local/bin/sui move test
+$HOME/.local/bin/sui client switch --env mainnet
+$HOME/.local/bin/sui client upgrade --upgrade-capability <UPGRADE_CAP_ID> --gas-budget 100000000 .
 ```
 
 After the initial publish, record the package ID, shared `House` object ID, `AdminCap`, and `UpgradeCap`. Create exactly one shared `RevenueConfig` with the `AdminCap`; the current mainnet deployment already has one:
@@ -77,9 +88,13 @@ VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<ORIGINAL_PACKAGE_ID>
 # Optional comma-separated intermediate published package IDs from upgrades:
 VITE_JASON_CASINO_PACKAGE_LINEAGE=<OLDER_PUBLISHED_PACKAGE_ID>,<ANOTHER_OLDER_PUBLISHED_PACKAGE_ID>
 VITE_JASON_CASINO_NEW_GAMES_ENABLED=true
+# Keep false until the staged package ABI and testnet rehearsal are verified.
+VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=false
 ```
 
 Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the additive package is published, the live `play_with_revenue` and `play_jason_with_revenue` ABI is verified, and the exact upgraded package/House configuration is deployed. The current mainnet v7 configuration enables codes `5`–`14`; keep the flag false on any network where those checks have not been completed.
+
+Set `VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true` only for a verified deployment exposing `commit_sui_round` / `reveal_sui_round` or `commit_jason_round` / `reveal_jason_round`. The frontend submits two wallet approvals: commit first, then reveal. If reveal approval is rejected, the commitment remains locked until the permissionless expiry path can be called.
 
 The browser validates all three objects through the same network client before enabling play. It accepts only the current package, the original package, and explicitly configured intermediate published package IDs. A RevenueConfig from another package, an invalid network, or missing configuration disables casino play.
 
