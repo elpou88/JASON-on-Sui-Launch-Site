@@ -59,7 +59,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 ## Gotchas
 
 - The Vite config requires `PORT` and `BASE_PATH`; the managed Replit workflow supplies them.
-- The imported project uses Sui CLI `1.79.0`, matching `contracts/jason-casino/Published.toml`; it is installed at `$HOME/.local/bin/sui`. Do not broadcast an upgrade until the signer address is checked against the recorded UpgradeCap owner and the exact upgrade is dry-run successfully.
+- The current mainnet package is recorded in `contracts/jason-casino/Published.toml` and was upgraded with Sui CLI `1.80.1`. For any future upgrade, check the signer address against the recorded UpgradeCap owner and complete an exact dry run before broadcasting.
 - Open `/casino?game=poker` to land directly on the poker table. The uploaded OBJ/GLB models render when WebGL is available; the preview uses local reference renders when the browser sandbox has no WebGL context.
 - Jason's Labs uses Sui's current mainnet GraphQL API at `https://graphql.mainnet.sui.io/graphql` for curve state, transaction forensics, object history, Move package inspection, and public wallet evidence. Do not reintroduce the deprecated fullnode JSON-RPC endpoint.
 - Railway uses the root `railway-server.mjs` for the site and `/api/news`; configure an X bearer token under `X_BEARER_TOKEN`, `TWITTER_BEARER_TOKEN`, `X_API_BEARER_TOKEN`, `TWITTER_ACCESS_TOKEN`, or `X_ACCESS_TOKEN`, or provide `TWITTER_API_KEY` plus `TWITTER_API_SECRET` so the server can exchange them for an app-only token (then redeploy so the server receives the variables).

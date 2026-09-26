@@ -29,17 +29,19 @@ export type ValidatedHouse = {
 };
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
-const knownMainnetPackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
+const knownMainnetPackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
-const knownMainnetPreviousPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
-const knownMainnetIntermediatePackage = '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0';
-const knownMainnetOlderPackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
+const knownMainnetPreviousPackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
+const knownMainnetIntermediatePackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
+const knownMainnetOlderPackage = '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0';
+const knownMainnetOldestPackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
 const knownMainnetJasonTable = '0xe3412f5f7f017df06ffbcf8415c7b3f86cdb2adbe97f91afa883b086abd67261';
 const defaultJasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const knownMainnetLegacyPackages = new Set([
   knownMainnetPreviousPackage,
   knownMainnetIntermediatePackage,
   knownMainnetOlderPackage,
+  knownMainnetOldestPackage,
 ]);
 
 function isSuiId(value: string) {
@@ -99,7 +101,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     configuredPackageId,
     originalPackageId,
      ...(packageId.toLowerCase() === knownMainnetPackage
-       ? [knownMainnetPreviousPackage, knownMainnetIntermediatePackage, knownMainnetOlderPackage]
+        ? [knownMainnetPreviousPackage, knownMainnetIntermediatePackage, knownMainnetOlderPackage, knownMainnetOldestPackage]
        : []),
     ...configuredLineage,
   ]);
