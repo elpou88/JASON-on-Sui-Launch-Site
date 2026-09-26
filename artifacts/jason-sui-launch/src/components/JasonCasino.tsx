@@ -1887,12 +1887,23 @@ export default function JasonCasino() {
   const assetDecimals = assetIsJason ? 6 : 9;
   const activeHouseId = assetIsJason ? casinoConfig.jasonHouseId : casinoConfig.houseId;
   const activeHouseEnabled = assetIsJason ? casinoConfig.jasonEnabled : casinoConfig.enabled;
-  const activeHousePaused = casinoWalletPreviewPlayPaused || Boolean(houseStatus?.paused);
+  const activeHousePaused = Boolean(houseStatus?.paused);
+  const casinoRailPaused = casinoWalletPreviewPlayPaused;
   const activeCoinType = assetIsJason ? casinoConfig.jasonCoinType : undefined;
   const activeOption = gameOptions.find((game) => game.id === activeGame) || gameOptions[0];
   const walletLabel = account ? `${connection.wallet?.name || 'Sui wallet'} · ${shortenAddress(account.address)}` : 'Connect a Sui wallet';
   const walletBalanceLabel = account && balance !== null ? `${formatTokenAmount(balance, assetDecimals, 4)} ${assetLabel}` : 'Connect wallet';
-  const wagerState = isSubmitting ? 'SETTLING' : lastSettlement ? 'CONFIRMED' : activeHousePaused ? 'PAUSED' : houseLoading ? 'SYNCING' : 'READY';
+  const wagerState = isSubmitting
+    ? 'SETTLING'
+    : lastSettlement
+      ? 'CONFIRMED'
+      : activeHousePaused
+        ? 'PAUSED'
+        : casinoRailPaused
+          ? 'LOCKED'
+          : houseLoading
+            ? 'SYNCING'
+            : 'READY';
   const tokenStake = parseTokenAmount(stake, assetDecimals);
   const maxReserve = houseStatus ? requiredLiquidityMist(houseStatus.maxBet, houseStatus.maxPayoutBps) : null;
   const houseUnderfunded = Boolean(houseStatus && maxReserve !== null && houseStatus.vaultMist < maxReserve);
@@ -1917,7 +1928,7 @@ export default function JasonCasino() {
   );
   const bettingBlocked = !activeHouseEnabled || !houseStatus || Boolean(houseError)
     || activeHousePaused || houseUnderfunded || currentNetwork !== casinoConfig.network
-    || !casinoConfig.commitRevealEnabled
+    || casinoRailPaused
     || activeGame === 'poker'
     || (newGameIds.includes(activeGame) && !casinoConfig.newGamesEnabled);
   const stakePresets = useMemo(() => {
@@ -3950,7 +3961,7 @@ export default function JasonCasino() {
         <div className="section-wrap">
           <div className="casino-floor-heading flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="mono text-[10px] text-[#ff2dbd]">Live floor / select a room</p><h2 className="display mt-3 text-6xl leading-[.8] text-[#f7f8ff] sm:text-8xl">PLAY<br /><span className="text-[#67c7ff]">THE FLOOR.</span></h2></div><p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Sixteen rooms, one signed wager at a time. Pick a live game, set your exact stake, and watch the settlement resolve from Move events. Poker is the new physical-room preview.</p></div>
               <div className="casino-floor-toolbar mt-8">
-                <div className="casino-asset-toggle flex flex-wrap items-center gap-2 border border-white/10 bg-[#050817] p-2"><span className="mono px-3 text-[9px] text-[#73878b]">WAGER ASSET</span>{(['sui', ...(casinoConfig.jasonEnabled ? ['jason'] : [])] as WagerAsset[]).map((option) => <button key={option} type="button" disabled={isSubmitting || Boolean(blackjackSession && blackjackPhase !== 'settled')} onClick={() => { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setAsset(option); setStake(option === 'jason' ? '1' : '0.01'); setWagerConfirmed(false); setNotice(`${option === 'jason' ? 'JASON' : 'SUI'} House selected. Review the live limits before signing.`); }} className={`border px-4 py-2 text-[10px] font-bold uppercase tracking-[.12em] ${asset === option ? 'border-[#ff2dbd] bg-[#ff2dbd]/10 text-[#f7f8ff]' : 'border-white/10 text-[#9eadaf]'}`}>{option === 'jason' ? 'JASON / 6 decimals' : 'SUI / PAUSED'}</button>)}</div>
+                <div className="casino-asset-toggle flex flex-wrap items-center gap-2 border border-white/10 bg-[#050817] p-2"><span className="mono px-3 text-[9px] text-[#73878b]">WAGER ASSET</span>{(['sui', ...(casinoConfig.jasonEnabled ? ['jason'] : [])] as WagerAsset[]).map((option) => <button key={option} type="button" disabled={isSubmitting || Boolean(blackjackSession && blackjackPhase !== 'settled')} onClick={() => { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setAsset(option); setStake(option === 'jason' ? '1' : '0.01'); setWagerConfirmed(false); setNotice(`${option === 'jason' ? 'JASON' : 'SUI'} House selected. Review the live limits before signing.`); }} className={`border px-4 py-2 text-[10px] font-bold uppercase tracking-[.12em] ${asset === option ? 'border-[#ff2dbd] bg-[#ff2dbd]/10 text-[#f7f8ff]' : 'border-white/10 text-[#9eadaf]'}`}>{option === 'jason' ? 'JASON / 6 decimals' : 'SUI / live'}</button>)}</div>
                 <div className="casino-pro-mode" aria-label="Jason Pro Mode">
                   <span className="casino-pro-mode-mark"><Sparkles size={14} /></span>
                   <span><b className="mono">JASON PRO MODE</b><strong>HOUSE EDITION</strong></span>
