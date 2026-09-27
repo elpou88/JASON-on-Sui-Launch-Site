@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v8**; the ten-game extension, Blackjack V2, and staged commit/reveal entrypoints are included in that additive upgrade. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
+This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v9**; the ten-game extension, Blackjack V2, staged commit/reveal entrypoints, and payout claims are included in that additive upgrade. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
 
 ## Contract guarantees
 
@@ -16,18 +16,19 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 - `play_with_revenue` checks the existing vault against the selected wager's worst-case payout plus its 2.5% fee before accepting the stake. The wager itself is not counted as pre-existing reserve liquidity.
 - `JasonHouse` uses the published `0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP` type, six decimals, a default 1 JASON minimum, and a default 10,000 JASON maximum. It starts paused and has separate capability-gated funding, limits, withdrawal, and play entrypoints.
 - The additive play branch currently defines ten additional one-transaction game codes: Coinflip (`5`), RPS (`6`), Limbo (`7`), Mines (`8`), Keno (`9`), Hi/Lo (`10`), Range (`11`), Tower (`12`), Baccarat (`13`), and Crash (`14`). Each has its own Move randomness branch, target validation, worst-case liquidity reserve, and payout calculation; none reuses Jackpot settlement semantics.
-- Blackjack V2 is an additive feature introduced in the mainnet v8 package. It introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
+- Blackjack V2 is an additive feature introduced in the mainnet v8 package and carried forward in v9. It introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
 - V2 actions include an expected `action_seq`, so a browser must refresh after a conflict instead of retrying against stale state. Anyone may call the timeout entrypoint after the on-chain turn deadline; lobby cancellation refunds are available to the host or permissionless after the lobby deadline.
 
 ## Staged commit/reveal upgrade
 
-The next additive upgrade adds a two-phase settlement path for every single-round game code `0`–`14`:
+The v9 upgrade adds a two-phase settlement path for every single-round game code `0`–`14`:
 
 - `commit_sui_round` / `commit_jason_round` validate the game parameters, reserve pre-existing House liquidity, and move the stake into an owned `RoundCommitment<T>` object.
 - `reveal_sui_round` / `reveal_jason_round` consume that commitment and use Sui protocol randomness in a separate transaction. The player cannot recover the locked stake by rejecting a losing reveal preview.
+- A winning reveal creates an owned `RoundPayout<T>` object without transferring tokens. The player must approve `claim_sui_payout` or `claim_jason_payout` separately to receive the payout.
 - `expire_sui_round` / `expire_jason_round` are permissionless timeout paths after the five-minute reveal window. They settle the locked stake as a loss and pay the fixed revenue fee.
 
-The browser calls these entrypoints only when `VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true`. That flag must remain unset/false until the live ABI is queried on the target network and a funded testnet rehearsal confirms commit, reveal, expiry, and all game-code outcome ranges. The current mainnet v8 package contains this staged path, but the browser flag remains disabled until those checks are complete.
+The browser calls these entrypoints only when `VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true` and `VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true`. The mainnet v9 ABI was verified to expose both claim entrypoints; the browser still validates the confirmed `PlayEvent` and owned `RoundPayout<T>` before presenting the claim approval.
 
 ## Build and publish
 
@@ -88,19 +89,20 @@ VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<ORIGINAL_PACKAGE_ID>
 # Optional comma-separated intermediate published package IDs from upgrades:
 VITE_JASON_CASINO_PACKAGE_LINEAGE=<OLDER_PUBLISHED_PACKAGE_ID>,<ANOTHER_OLDER_PUBLISHED_PACKAGE_ID>
 VITE_JASON_CASINO_NEW_GAMES_ENABLED=true
-# Keep false until the staged package ABI and testnet rehearsal are verified.
-VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=false
+# Enable only after the staged package ABI and settlement rehearsal are verified.
+VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true
+VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true
 ```
 
-Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the additive package is published, the live `play_with_revenue` and `play_jason_with_revenue` ABI is verified, and the exact upgraded package/House configuration is deployed. The current mainnet v8 configuration enables codes `5`–`14`; keep the flag false on any network where those checks have not been completed.
+Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the additive package is published, the live `play_with_revenue` and `play_jason_with_revenue` ABI is verified, and the exact upgraded package/House configuration is deployed. The current mainnet v9 configuration enables codes `5`–`14`; keep the flag false on any network where those checks have not been completed.
 
-Set `VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true` only for a verified deployment exposing `commit_sui_round` / `reveal_sui_round` or `commit_jason_round` / `reveal_jason_round`. The frontend submits two wallet approvals: commit first, then reveal. If reveal approval is rejected, the commitment remains locked until the permissionless expiry path can be called.
+Set both staged-settlement flags to `true` only for a verified deployment exposing the commit, reveal, and matching claim entrypoints. The frontend submits commit first, reveal second, and claim third only when a winning `RoundPayout<T>` is confirmed. If reveal approval is rejected, the commitment remains locked until the permissionless expiry path can be called.
 
 The browser validates all three objects through the same network client before enabling play. It accepts only the current package, the original package, and explicitly configured intermediate published package IDs. A RevenueConfig from another package, an invalid network, or missing configuration disables casino play.
 
 ## Blackjack V2 ABI and release sequence
 
-The mainnet v8 package exposes `create_jason_blackjack_table_v2` and the other V2 entrypoints. Mainnet JASON Blackjack still supports the one-shot `play_jason_with_revenue` path with game code `3`; use the V2 table flow when the shared table object has been created and validated.
+The mainnet v9 package exposes `create_jason_blackjack_table_v2` and the other V2 entrypoints. Mainnet JASON Blackjack still supports the one-shot `play_jason_with_revenue` path with game code `3`; use the V2 table flow when the shared table object has been created and validated.
 
 V2 is a separate shared object and does not migrate or rewrite a V1 table. Publish the additive package upgrade only after Move build/tests and a funded testnet rehearsal. Then create or configure the V2 table:
 
@@ -150,6 +152,21 @@ The v7 upgrade was executed successfully with Sui CLI `1.79.0`:
 
 The upgrade used gas coin `0xab117c01a84edb17eb6972c10eae4af0773cbfd02e0782263617078e3d0a1d09` and charged `292409620` MIST.
 
+## Confirmed mainnet v9 deployment
+
+The v9 upgrade was executed successfully with Sui CLI `1.80.1`:
+
+- Package ID: `0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544625a4e6e95db244c78177b06b28`
+- Upgrade transaction: `8J1Bo6G6Lxzw5kmaAJZx1U1ENwFT73V6e1PSKBbuyRKm`
+- Checkpoint: `327497705`
+- Gas charged: `322134020` MIST
+- Previous package ID: `0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca`
+- Original package ID: `0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4`
+- UpgradeCap: `0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b`
+- Live ABI: `claim_sui_payout` and `claim_jason_payout` are public entrypoints.
+
+The recorded shared House, RevenueConfig, and JasonHouse objects remain valid through the package lineage and are the browser's mainnet defaults. The SUI House is currently empty, so its live liquidity check keeps SUI play blocked; the funded, unpaused JasonHouse is the active mainnet wagering rail.
+
 ## Confirmed mainnet v8 deployment
 
 The v8 additive upgrade was executed successfully with Sui CLI `1.80.1`:
@@ -166,9 +183,7 @@ The v8 additive upgrade was executed successfully with Sui CLI `1.80.1`:
 
 The reported mainnet transaction `7e7TYpTNwrp5j1prB2vAGwkvmSVSipahgJMzE5472fDr` is confirmed successful. The live package at `0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca` reports Move package version `8` and digest `5snvM1yuM1DMScEb2xS1FShXavDWRoRuvBpJaspnAzW4`.
 
-The live ABI exposes `commit_sui_round`, `commit_jason_round`, `reveal_sui_round`, and `reveal_jason_round`, but does **not** expose `claim_sui_payout` or `claim_jason_payout`. The repository source contains the intended `RoundPayout`/claim implementation, but that payout-neutral reveal fix is not present in the package currently published at this address. The UpgradeCap advancement from v11 to v12 therefore does not prove that the claim-enabled package was published.
-
-Keep `VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=false` and the browser casino rail fail-closed until a new published package exposes both claim entrypoints and the live ABI is rechecked. Do not unpause browser wagers against this deployment: its reveal path still settles the fungible payout in the reveal approval.
+The v8 ABI exposed `commit_sui_round`, `commit_jason_round`, `reveal_sui_round`, and `reveal_jason_round`, but did not expose `claim_sui_payout` or `claim_jason_payout`. The v9 deployment above is the verified payout-neutral release; do not point the browser at the v8 package or enable the claim flags for it.
 
 ## Confirmed mainnet v5 deployment
 

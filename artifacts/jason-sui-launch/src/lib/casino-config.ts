@@ -30,12 +30,15 @@ export type ValidatedHouse = {
 };
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
-const knownMainnetPackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
+const knownMainnetPackage = '0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544625a4e6e95db244c78177b06b28';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
-const knownMainnetPreviousPackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
-const knownMainnetIntermediatePackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
-const knownMainnetOlderPackage = '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0';
-const knownMainnetOldestPackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
+const knownMainnetPreviousPackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
+const knownMainnetIntermediatePackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
+const knownMainnetOlderPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
+const knownMainnetOldestPackage = '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0';
+const knownMainnetHouse = '0xe3d7a8dd7bbf3c838e974a9726f6a3e2efff602a5465249d5fd8a664429c3e2b';
+const knownMainnetRevenueConfig = '0x1e521a7c78f8f2150c0e8d912b9641ebf49d4a6765093ed10a748f891ccc6e89';
+const knownMainnetJasonHouse = '0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8';
 const knownMainnetJasonTable = '0xe3412f5f7f017df06ffbcf8415c7b3f86cdb2adbe97f91afa883b086abd67261';
 const defaultJasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const knownMainnetLegacyPackages = new Set([
@@ -74,13 +77,18 @@ function canonicalPackageId(network: CasinoNetwork | null, packageId: string) {
 export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const rawNetwork = typeof env.VITE_JASON_CASINO_NETWORK === 'string'
     ? env.VITE_JASON_CASINO_NETWORK.trim().toLowerCase()
-    : '';
+    : 'mainnet';
   const network = networks.has(rawNetwork as CasinoNetwork) ? rawNetwork as CasinoNetwork : null;
   const jasonCoinType = readId(env, 'VITE_JASON_COIN_TYPE') || defaultJasonCoinType;
   const configuredPackageId = readId(env, 'VITE_JASON_CASINO_PACKAGE_ID');
-  const packageId = canonicalPackageId(network, configuredPackageId);
-  const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID');
-  const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID');
+  const packageId = canonicalPackageId(
+    network,
+    configuredPackageId || (network === 'mainnet' ? knownMainnetPackage : ''),
+  );
+  const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID')
+    || (network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage ? knownMainnetHouse : '');
+  const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID')
+    || (network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage ? knownMainnetJasonHouse : '');
   const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID')
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetJasonTable : '');
   const jasonTableV2Id = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ID');
@@ -88,15 +96,22 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const jasonTableV2Enabled = configuredV2Enabled
     ? configuredV2Enabled === 'true'
     : packageId.toLowerCase() === knownMainnetPackage;
-  const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID');
+  const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID')
+    || (network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage ? knownMainnetRevenueConfig : '');
   const configuredNewGamesEnabled = readId(env, 'VITE_JASON_CASINO_NEW_GAMES_ENABLED').toLowerCase();
-  const newGamesEnabled = configuredNewGamesEnabled === 'true';
+  const newGamesEnabled = configuredNewGamesEnabled
+    ? configuredNewGamesEnabled === 'true'
+    : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
-  // The flag describes ABI availability only. The browser rail has a
-  // separate hard safety lock until reveal no longer transfers payouts in the
-  // approval being previewed.
-  const commitRevealEnabled = configuredCommitRevealEnabled === 'true';
-  const payoutClaimEnabled = readId(env, 'VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED').toLowerCase() === 'true';
+  // The flags are enabled by default only for the verified v9 mainnet package.
+  // Deployments on other networks must opt in after their ABI is checked.
+  const commitRevealEnabled = configuredCommitRevealEnabled
+    ? configuredCommitRevealEnabled === 'true'
+    : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
+  const configuredPayoutClaimEnabled = readId(env, 'VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED').toLowerCase();
+  const payoutClaimEnabled = configuredPayoutClaimEnabled
+    ? configuredPayoutClaimEnabled === 'true'
+    : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
