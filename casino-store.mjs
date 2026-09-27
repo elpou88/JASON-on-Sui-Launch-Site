@@ -8,6 +8,13 @@ const gameIds = new Set(["jackpot", "wheel", "dice", "blackjack", "plinko"]);
 const assets = new Set(["SUI", "JASON"]);
 const displayNamePattern = /^[A-Za-z0-9 _.-]{2,24}$/;
 
+class CasinoValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "CasinoValidationError";
+  }
+}
+
 function sendJson(response, status, payload) {
   const body = JSON.stringify(payload);
   response.writeHead(status, {
@@ -41,33 +48,37 @@ function readJson(request) {
 }
 
 function normalizeRound(payload) {
-  const round = {
-    digest: typeof payload.digest === "string" ? payload.digest.trim() : "",
-    playerAddress: typeof payload.playerAddress === "string" ? payload.playerAddress.trim().toLowerCase() : "",
-    network: typeof payload.network === "string" ? payload.network.trim().toLowerCase() : "",
-    packageId: typeof payload.packageId === "string" ? payload.packageId.trim().toLowerCase() : "",
-    game: typeof payload.game === "string" ? payload.game.trim().toLowerCase() : "",
-    asset: typeof payload.asset === "string" ? payload.asset.trim().toUpperCase() : "",
-    outcome: Number.isInteger(payload.outcome) ? payload.outcome : Number(payload.outcome),
-    stake: typeof payload.stake === "string" ? payload.stake.trim() : String(payload.stake ?? ""),
-    payout: typeof payload.payout === "string" ? payload.payout.trim() : String(payload.payout ?? ""),
-    won: payload.won === true,
-    round: typeof payload.round === "string" ? payload.round.trim() : String(payload.round ?? ""),
-  };
+  try {
+    const round = {
+      digest: typeof payload.digest === "string" ? payload.digest.trim() : "",
+      playerAddress: typeof payload.playerAddress === "string" ? payload.playerAddress.trim().toLowerCase() : "",
+      network: typeof payload.network === "string" ? payload.network.trim().toLowerCase() : "",
+      packageId: typeof payload.packageId === "string" ? payload.packageId.trim().toLowerCase() : "",
+      game: typeof payload.game === "string" ? payload.game.trim().toLowerCase() : "",
+      asset: typeof payload.asset === "string" ? payload.asset.trim().toUpperCase() : "",
+      outcome: Number.isInteger(payload.outcome) ? payload.outcome : Number(payload.outcome),
+      stake: typeof payload.stake === "string" ? payload.stake.trim() : String(payload.stake ?? ""),
+      payout: typeof payload.payout === "string" ? payload.payout.trim() : String(payload.payout ?? ""),
+      won: payload.won === true,
+      round: typeof payload.round === "string" ? payload.round.trim() : String(payload.round ?? ""),
+    };
 
-  if (!digestPattern.test(round.digest)) throw new Error("A valid transaction digest is required.");
-  if (!addressPattern.test(round.playerAddress)) throw new Error("A valid public Sui address is required.");
-  if (!networkPattern.test(round.network)) throw new Error("The casino network is invalid.");
-  if (!addressPattern.test(round.packageId)) throw new Error("A valid casino package ID is required.");
-  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
-  if (!assets.has(round.asset)) throw new Error("The wager asset is invalid.");
-  if (!Number.isInteger(round.outcome) || round.outcome < 0 || round.outcome > 99_999) throw new Error("The casino outcome is invalid.");
-  if (!amountPattern.test(round.stake) || !amountPattern.test(round.payout)) throw new Error("Stake and payout must be non-negative integer amounts.");
-  if (!round.stake || BigInt(round.stake) <= 0n) throw new Error("The stake must be greater than zero.");
-  if (BigInt(round.payout) > 0n && !round.won) throw new Error("A payout can only be recorded for a winning round.");
-  if (round.won && BigInt(round.payout) <= 0n) throw new Error("A winning round must include a positive payout.");
-  if (round.round && !/^\d{1,40}$/.test(round.round)) throw new Error("The casino round number is invalid.");
-  return round;
+    if (!digestPattern.test(round.digest)) throw new Error("A valid transaction digest is required.");
+    if (!addressPattern.test(round.playerAddress)) throw new Error("A valid public Sui address is required.");
+    if (!networkPattern.test(round.network)) throw new Error("The casino network is invalid.");
+    if (!addressPattern.test(round.packageId)) throw new Error("A valid casino package ID is required.");
+    if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+    if (!assets.has(round.asset)) throw new Error("The wager asset is invalid.");
+    if (!Number.isInteger(round.outcome) || round.outcome < 0 || round.outcome > 99_999) throw new Error("The casino outcome is invalid.");
+    if (!amountPattern.test(round.stake) || !amountPattern.test(round.payout)) throw new Error("Stake and payout must be non-negative integer amounts.");
+    if (!round.stake || BigInt(round.stake) <= 0n) throw new Error("The stake must be greater than zero.");
+    if (BigInt(round.payout) > 0n && !round.won) throw new Error("A payout can only be recorded for a winning round.");
+    if (round.won && BigInt(round.payout) <= 0n) throw new Error("A winning round must include a positive payout.");
+    if (round.round && !/^\d{1,40}$/.test(round.round)) throw new Error("The casino round number is invalid.");
+    return round;
+  } catch (error) {
+    throw new CasinoValidationError(error instanceof Error ? error.message : "The casino round is invalid.");
+  }
 }
 
 function normalizeChatScope(payload) {
@@ -229,13 +240,18 @@ export async function handleCasinoApi(request, response, requestPath) {
       response.end("Method Not Allowed");
       return true;
     }
-    const url = new URL(request.url || requestPath, "http://localhost");
-    const payload = await loadCasinoLeaderboard({
-      network: url.searchParams.get("network") || "testnet",
-      asset: url.searchParams.get("asset") || "SUI",
-      limit: url.searchParams.get("limit") || 50,
-    });
-    sendJson(response, 200, payload);
+    try {
+      const url = new URL(request.url || requestPath, "http://localhost");
+      const payload = await loadCasinoLeaderboard({
+        network: url.searchParams.get("network") || "testnet",
+        asset: url.searchParams.get("asset") || "SUI",
+        limit: url.searchParams.get("limit") || 50,
+      });
+      sendJson(response, 200, payload);
+    } catch (error) {
+      console.error("Casino leaderboard request failed", error);
+      sendJson(response, 500, { error: "The casino leaderboard is unavailable." });
+    }
     return true;
   }
 
@@ -245,8 +261,17 @@ export async function handleCasinoApi(request, response, requestPath) {
       response.end("Method Not Allowed");
       return true;
     }
-    const payload = await readJson(request);
-    sendJson(response, 201, await recordCasinoRound(payload));
+    try {
+      const payload = await readJson(request);
+      sendJson(response, 201, await recordCasinoRound(payload));
+    } catch (error) {
+      if (!(error instanceof CasinoValidationError)) {
+        console.error("Casino round request failed", error);
+      }
+      sendJson(response, error instanceof CasinoValidationError ? 400 : 500, {
+        error: error instanceof CasinoValidationError ? error.message : "The casino ledger is unavailable.",
+      });
+    }
     return true;
   }
 

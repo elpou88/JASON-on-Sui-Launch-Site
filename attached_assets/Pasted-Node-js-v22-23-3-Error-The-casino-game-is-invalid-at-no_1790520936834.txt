@@ -1,0 +1,102 @@
+Node.js v22.23.3
+Error: The casino game is invalid.
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
+    at handleCasinoApi (file:///app/casino-store.mjs:249:35)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Server.<anonymous> (file:///app/railway-server.mjs:828:7)
+file:///app/casino-store.mjs:62
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+                                      ^
+Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.
+JASON launch site listening on port 8080
+                                      ^
+Error: The casino game is invalid.
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
+    at handleCasinoApi (file:///app/casino-store.mjs:249:35)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Server.<anonymous> (file:///app/railway-server.mjs:828:7)
+Node.js v22.23.3
+file:///app/casino-store.mjs:62
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.
+JASON launch site listening on port 8080
+    at handleCasinoApi (file:///app/casino-store.mjs:249:35)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Server.<anonymous> (file:///app/railway-server.mjs:828:7)
+Node.js v22.23.3
+Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.
+file:///app/casino-store.mjs:62
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+JASON launch site listening on port 8080
+                                      ^
+Error: The casino game is invalid.
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
+    at handleCasinoApi (file:///app/casino-store.mjs:249:35)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Server.<anonymous> (file:///app/railway-server.mjs:828:7)
+file:///app/casino-store.mjs:62
+Node.js v22.23.3
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.
+                                      ^
+JASON launch site listening on port 8080
+Error: The casino game is invalid.
+    at handleCasinoApi (file:///app/casino-store.mjs:249:35)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Server.<anonymous> (file:///app/railway-server.mjs:828:7)
+Node.js v22.23.3
+Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.
+JASON launch site listening on port 8080
+file:///app/casino-store.mjs:62
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+                                      ^
+Error: The casino game is invalid.
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
+file:///app/casino-store.mjs:62
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+                                      ^
+Error: The casino game is invalid.
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
+    at handleCasinoApi (file:///app/casino-store.mjs:249:35)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Server.<anonymous> (file:///app/railway-server.mjs:828:7)
+Node.js v22.23.3
+Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.
+JASON launch site listening on port 8080
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+Error: The casino game is invalid.
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+                                      ^
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
+    at handleCasinoApi (file:///app/casino-store.mjs:249:35)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Server.<anonymous> (file:///app/railway-server.mjs:828:7)
+Node.js v22.23.3
+Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.
+JASON launch site listening on port 8080
+file:///app/casino-store.mjs:62
+    at handleCasinoApi (file:///app/casino-store.mjs:249:35)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Server.<anonymous> (file:///app/railway-server.mjs:828:7)
+Node.js v22.23.3
+Sports settlement worker disabled; set JASON_SPORTS_SETTLEMENT_ENABLED=true to enable it.
+JASON launch site listening on port 8080
+file:///app/casino-store.mjs:62
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+                                      ^
+Error: The casino game is invalid.
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
+file:///app/casino-store.mjs:62
+  if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
+                                      ^
+Error: The casino game is invalid.
+    at normalizeRound (file:///app/casino-store.mjs:62:39)
+    at recordCasinoRound (file:///app/casino-store.mjs:139:17)
