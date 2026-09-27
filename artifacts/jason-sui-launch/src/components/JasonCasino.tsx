@@ -303,6 +303,30 @@ function arcadeOutcomeBounds(game: GameId): [number, number] {
   return [0, 0];
 }
 
+function blackjackTotalIsValid(total: number) {
+  // The single-transaction contract deals exactly two cards. Resolved
+  // two-card totals cannot be below 4 or above 21.
+  return Number.isInteger(total) && total >= 4 && total <= 21;
+}
+
+function expectedArcadeWin(game: GameId, target: number, outcome: number) {
+  if (game === 'coinflip') return outcome === target;
+  if (game === 'rps') return outcome === target || outcome === (target + 2) % 3;
+  if (game === 'limbo') return outcome <= target;
+  if (game === 'mines') return outcome >= minesSafeThreshold(target);
+  if (game === 'keno') return outcome === target;
+  if (game === 'hilo') return target === 0 ? outcome <= 6 : outcome >= 8;
+  if (game === 'range') {
+    const lower = 50 - Math.floor(target / 2);
+    const upper = 50 + Math.floor(target / 2);
+    return outcome >= lower && outcome <= upper;
+  }
+  if (game === 'tower') return outcome === target;
+  if (game === 'baccarat') return outcome === target || outcome === 2;
+  if (game === 'crash') return outcome >= target;
+  return null;
+}
+
 function minesSafeThreshold(risk: number) {
   return risk === 0 ? 25 : risk === 1 ? 50 : 75;
 }
@@ -2473,7 +2497,9 @@ export default function JasonCasino() {
               digest,
               game: 'blackjack',
               asset,
-              player: account.address,
+                playerAddress: account.address,
+                network,
+                packageId: casinoConfig.packageId,
               outcome: playerTotal * 100 + dealerTotal,
               stake: parsedStake.toString(),
               payout: parsedPayout.toString(),
@@ -2788,7 +2814,9 @@ export default function JasonCasino() {
                  digest,
                  game: 'blackjack',
                  asset: 'jason',
-                 player: account.address,
+                  playerAddress: account.address,
+                  network: casinoConfig.network,
+                  packageId: casinoConfig.packageId,
                  outcome: playerTotal * 100 + dealerTotal,
                  stake: parsedStake.toString(),
                  payout: parsedPayout.toString(),
@@ -3164,6 +3192,7 @@ export default function JasonCasino() {
       }
       const playEvent = transaction?.events?.find((event) => event.eventType.endsWith('::PlayEvent'));
       const playData = eventJson(playEvent);
+      const eventPlayer = playData?.player ? String(moveScalar(playData.player)) : '';
       const eventGame = playData ? eventNumber(playData.game) : NaN;
       const parsedOutcome = playData ? eventNumber(playData.outcome) : NaN;
       const parsedStake = playData ? parseEventBigInt(playData.stake) : null;
@@ -3182,8 +3211,8 @@ export default function JasonCasino() {
              ? parsedOutcome >= 1 && parsedOutcome <= 100
              : activeGame === 'blackjack'
                ? blackjackResult !== null
-                 && blackjackResult.playerTotal >= 2 && blackjackResult.playerTotal <= 21
-                  && blackjackResult.dealerTotal >= 2 && blackjackResult.dealerTotal <= 31
+                  && blackjackTotalIsValid(blackjackResult.playerTotal)
+                  && blackjackTotalIsValid(blackjackResult.dealerTotal)
                 : activeGame === 'plinko'
                   ? plinkoResult !== null
                     && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
@@ -3198,6 +3227,9 @@ export default function JasonCasino() {
       // PlayEvent when the live package's slot table changes.
       const wheelOutcomeIsWinningSlot = activeGame !== 'wheel'
         || (parsedPayout !== null && parsedPayout > 0n);
+      const arcadeWinMatches = newGameIds.includes(activeGame) && Number.isInteger(parsedOutcome)
+        ? expectedArcadeWin(activeGame, target, parsedOutcome)
+        : null;
        const blackjackComparison = activeGame === 'blackjack' && blackjackResult
          ? compareBlackjackTotals(blackjackResult.playerTotal, blackjackResult.dealerTotal)
          : null;
@@ -3205,8 +3237,12 @@ export default function JasonCasino() {
          ? parsedPayout !== null
            && won === (blackjackComparison === 'win' || blackjackComparison === 'natural')
            && (blackjackComparison === 'push' ? parsedPayout === requestedStake : blackjackComparison === 'loss' ? parsedPayout === 0n : parsedPayout > 0n)
-         : parsedPayout !== null && won === (parsedPayout > 0n);
+        : parsedPayout !== null
+          && won === (parsedPayout > 0n)
+          && (arcadeWinMatches === null || won === arcadeWinMatches);
        if (
+       !sameSuiAddress(eventPlayer, account.address)
+       ||
         eventGame !== gameCode(activeGame)
         || !Number.isInteger(parsedOutcome)
         || !outcomeInRange
@@ -3300,7 +3336,7 @@ export default function JasonCasino() {
        if (newGameIds.includes(activeGame)) {
          setArcadeReveal({
            game: activeGame,
-           target: gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice)),
+            target,
            outcome: parsedOutcome,
            stake: parsedStake,
            payout: parsedPayout,
@@ -3322,7 +3358,7 @@ export default function JasonCasino() {
         digest,
         game: activeGame,
         asset,
-        target: gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice)),
+         target,
         stake: parsedStake,
         fee: revenueFee,
         outcome: parsedOutcome,
