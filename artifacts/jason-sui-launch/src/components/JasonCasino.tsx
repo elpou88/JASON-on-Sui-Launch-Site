@@ -177,14 +177,14 @@ const allGameOptions: Array<{ id: GameId; label: string; kicker: string; descrip
 const modernRoomInstructions: Partial<Record<GameId, string>> = {
   coinflip: 'Choose HEADS or TAILS. Your signed round reveals the coin result.',
   rps: 'Choose ROCK, PAPER, or SCISSORS. The contract generates one house throw; a matching throw returns your stake.',
-  limbo: 'Choose a target multiplier. The random result must clear your target to win.',
+  limbo: 'Choose a signal threshold from 2% to 50%. Lower thresholds are rarer and pay more when cleared.',
   mines: 'Choose a risk lane. The signed round reveals whether the 0–99 draw clears its safety threshold; there is no tile pick.',
   keno: 'Choose one number from 0 to 9. The house draw is revealed after settlement.',
   hilo: 'Choose LOW for ranks 1–6 or HIGH for ranks 8–13. Rank 7 is a house loss.',
   range: 'Choose an integer band width around 50. The roll must land inside the inclusive band.',
   tower: 'Choose one of three equally likely floors. Every winning floor returns 2.94x gross.',
   baccarat: 'Choose PLAYER or BANKER. The contract compares one random 0–9 score per side; a tie returns your stake.',
-  crash: 'Choose a target from 2x to 20x. The published curve returns at most about 1.20x; there is no live cash-out action.',
+  crash: 'Choose a signal threshold from 2% to 20%. The published curve sets the gross return; there is no live cash-out action.',
 };
 const modernRoomRules: Partial<Record<GameId, string>> = {
   jackpot: 'RULE / 1,000 equal reel results · published RTP 93.96% · house edge 6.04%',
@@ -194,14 +194,14 @@ const modernRoomRules: Partial<Record<GameId, string>> = {
   plinko: 'RULE / eight binary bounces · one of nine bins · payout follows the selected risk lane',
   coinflip: 'RULE / 50% hit chance · matching side returns 1.96x gross · RTP 98%',
    rps: 'RULE / 1/3 push, 1/3 loss, 1/3 win · win returns 1.94x · RTP 98%',
-  limbo: 'RULE / signal 1–100 ≤ target · payout 98 ÷ target · RTP ≤98%',
+  limbo: 'RULE / signal 1–100 ≤ threshold · gross return 98 ÷ threshold · RTP ≤98%',
   mines: 'RULE / safe at 25+, 50+, or 75+ · returns 1.26x, 1.90x, or 3.80x · RTP 94.5–95%',
   keno: 'RULE / exact match on one of ten numbers · winning return is 9.50x gross · RTP 95%',
   hilo: 'RULE / LOW is 1–6 · HIGH is 8–13 · rank 7 returns 0x',
   range: 'RULE / 100 equal rolls · band contains exactly the selected width · payout is 98 ÷ width',
   tower: 'RULE / exact floor match · each floor returns 2.94x · RTP 98%',
    baccarat: 'RULE / higher single digit wins · PLAYER 1.90x · BANKER 1.95x · tie push',
-  crash: 'RULE / signal 1–100 ≥ target · target 2–3 returns 1.00x, then RTP curve tops out near 98%',
+  crash: 'RULE / signal 1–100 ≥ threshold · 2–3% returns 1.00x · 20% returns 1.21x',
 };
 const wheelSegments = [
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
@@ -276,14 +276,14 @@ const gameOptions = allGameOptions.filter((game) => casinoConfig.newGamesEnabled
 const arcadeChoiceOptions: Record<string, string[]> = {
   coinflip: ['HEADS', 'TAILS'],
   rps: ['ROCK', 'PAPER', 'SCISSORS'],
-  limbo: ['2X', '5X', '10X', '20X', '50X'],
+  limbo: ['2%', '5%', '10%', '20%', '50%'],
   mines: ['LOW RISK', 'MEDIUM RISK', 'HIGH RISK'],
   keno: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
   hilo: ['LOW', 'HIGH'],
   range: ['5%', '10%', '20%', '30%', '40%', '50%'],
   tower: ['FLOOR 1', 'FLOOR 2', 'FLOOR 3'],
   baccarat: ['PLAYER', 'BANKER'],
-  crash: ['2X', '5X', '10X', '15X', '20X'],
+  crash: ['2%', '5%', '10%', '15%', '20%'],
 };
 
 function arcadeChoiceValue(game: GameId, choice: number) {
@@ -291,6 +291,14 @@ function arcadeChoiceValue(game: GameId, choice: number) {
   if (game === 'range') return [5, 10, 20, 30, 40, 50][choice] ?? 5;
   if (game === 'crash') return [2, 5, 10, 15, 20][choice] ?? 2;
   return choice;
+}
+
+function grossReturnMultiplierLabel(payout: bigint, stake: bigint) {
+  if (stake <= 0n || payout <= 0n) return '0.00×';
+  const payoutBps = payout * 100n / stake;
+  const whole = payoutBps / 100n;
+  const fractional = String(payoutBps % 100n).padStart(2, '0');
+  return `${whole}.${fractional}×`;
 }
 
 function arcadeOutcomeBounds(game: GameId): [number, number] {
@@ -367,7 +375,7 @@ function arcadeResultExplanation(
   const result = payout === stake ? 'Your stake was returned.' : won ? 'The settled return is above your stake.' : 'The settled return is below your stake.';
   if (game === 'coinflip') return `You called ${selected}. The chain returned ${outcomeLabel}; ${result}`;
   if (game === 'rps') return `You threw ${selected}. The house resolved ${outcomeLabel}; ${result}`;
-  if (game === 'limbo') return `Your target was ${target}× and the chain signal was ${outcome}/100 (${outcome <= target ? 'cleared' : 'missed'}); ${result}`;
+  if (game === 'limbo') return `Your signal threshold was ${target}% and the chain signal was ${outcome}/100 (${outcome <= target ? 'cleared' : 'missed'}). Gross return: ${grossReturnMultiplierLabel(payout, stake)}; ${result}`;
   if (game === 'mines') return `${selected} set a ${minesSafeThreshold(target)}+ safe threshold. The draw was ${outcome}/100: ${outcome >= minesSafeThreshold(target) ? 'safe tile' : 'mine'}; ${result}`;
   if (game === 'keno') return `You picked number ${selected}. The house drew ${outcome}; ${outcome === choice ? 'your number hit' : 'your number missed'} and ${result.toLowerCase()}`;
   if (game === 'hilo') return `You called ${selected}. The house card was ${outcomeLabel}; ${result}`;
@@ -378,7 +386,7 @@ function arcadeResultExplanation(
   }
   if (game === 'tower') return `You picked ${selected}. The signal reached ${outcomeLabel}; ${result}`;
   if (game === 'baccarat') return `You backed ${selected}. The hand resolved to ${outcomeLabel}; ${result}`;
-  if (game === 'crash') return `Your target was ${target}× and the signal reached ${outcome}/100; ${outcome >= target ? 'the target was reached' : 'the round ended below the target'} and ${result.toLowerCase()}`;
+  if (game === 'crash') return `Your signal threshold was ${target}% and the signal reached ${outcome}/100; ${outcome >= target ? 'the threshold was reached' : 'the round ended below the threshold'}. Gross return: ${grossReturnMultiplierLabel(payout, stake)}; ${result.toLowerCase()}`;
   return `${outcomeLabel}; ${result}`;
 }
 
@@ -457,9 +465,9 @@ function plinkoSettlementTone(settlement: PlaySettlement | null) {
 function settlementHeadline(settlement: PlaySettlement) {
   if (settlement.payout === settlement.stake) return 'PUSH / STAKE RETURNED';
   if (settlement.payout > settlement.stake) {
-    return settlement.game === 'crash' ? 'TARGET REACHED' : 'WIN VERIFIED';
+    return settlement.game === 'crash' ? 'THRESHOLD REACHED' : 'WIN VERIFIED';
   }
-  return settlement.game === 'crash' ? 'TARGET MISSED' : 'LOSS SETTLED';
+  return settlement.game === 'crash' ? 'THRESHOLD MISSED' : 'LOSS SETTLED';
 }
 
 function playingCardLabel(rank: number) {
@@ -3786,7 +3794,7 @@ export default function JasonCasino() {
         ? 50 + Math.sin(liveActionProgress * Math.PI * 8) * (isSubmitting ? 28 : 0)
         : rangeResult;
       const baccaratResultLabel = outcome === null ? null : resultLabel(['PLAYER', 'BANKER', 'TIE']);
-      const liveMultiplier = (1 + liveActionProgress * Math.max(1, selectedChoice - 1)).toFixed(2);
+       const liveSignal = Math.round(1 + liveActionProgress * 99);
       return (
         <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame} ${isSubmitting ? 'is-in-flight' : ''}`}>
           {renderModernLiveHud()}
@@ -3863,13 +3871,13 @@ export default function JasonCasino() {
              <div className="modern-limbo-meter" data-testid="status-limbo-runway">
                <span className="modern-limbo-ceiling-label">CEILING / TARGET LINE</span>
                <span className="modern-limbo-flight" style={{ left: `${outcome === null ? limboLivePosition : Math.min(92, Math.max(8, outcome))}%` }}><i /><b>{outcome === null ? (isSubmitting ? 'LIVE' : 'ARMED') : 'VERIFIED'}</b></span>
-               <span className="modern-limbo-target" style={{ left: `${Math.min(92, Math.max(8, selectedChoice * 1.8))}%` }}><b>{selectedChoice}<em>×</em></b><i /></span>
+                <span className="modern-limbo-target" style={{ left: `${Math.min(92, Math.max(8, selectedChoice * 1.8))}%` }}><b>{selectedChoice}<em>%</em></b><i /></span>
                <span className="modern-limbo-baseline" />
                <strong>{outcome === null ? (isSubmitting ? 'RUN' : 'READY') : `${outcome}%`}</strong>
-               <small className="modern-limbo-runway-start">1× / LOW</small>
+                <small className="modern-limbo-runway-start">1 / LOW</small>
                <small className="modern-limbo-runway-end">100 / HIGH</small>
              </div>
-             <div className="modern-limbo-readout"><small>CEILING TARGET</small><b>{selectedChoice}<em>×</em></b><span>{outcome === null ? (isSubmitting ? 'SIGNAL CLIMBING / RESULT PENDING' : 'LOWER CEILING / HIGHER PAYOUT') : `VERIFIED SIGNAL ${outcome}/100 · ${outcome <= selectedChoice ? 'CLEARED' : 'MISSED'}`}</span></div>
+              <div className="modern-limbo-readout"><small>SIGNAL THRESHOLD</small><b>{selectedChoice}<em>%</em></b><span>{outcome === null ? (isSubmitting ? 'SIGNAL CLIMBING / RESULT PENDING' : 'LOWER THRESHOLD / HIGHER RETURN') : `VERIFIED SIGNAL ${outcome}/100 · ${outcome <= selectedChoice ? 'CLEARED' : 'MISSED'}`}</span></div>
              <div className="modern-limbo-grid" aria-hidden="true">{Array.from({ length: 8 }, (_, index) => <i key={index} />)}</div>
           </div>}
 
@@ -3934,9 +3942,9 @@ export default function JasonCasino() {
           {activeGame === 'crash' && <div className="modern-crash-scene">
               {(() => {
                  const crashPoint = crashChartPoint(liveActionProgress, outcome);
-                 return <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash multiplier chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className={`modern-crash-line ${outcome !== null ? 'is-verified' : ''}`} d={crashChartPath(liveActionProgress, outcome)} /><circle className={`modern-crash-dot ${outcome !== null ? 'is-verified' : ''}`} cx={crashPoint.x} cy={crashPoint.y} r="6" /></svg><span className="modern-crash-axis">LIVE MULTIPLIER</span><span className="modern-crash-y-axis">20×</span><span className="modern-crash-zero-axis">0×</span><span className="modern-crash-live-label">{outcome === null ? `LIVE PATH PREVIEW · ${liveMultiplier}×` : `VERIFIED CRASH · ${outcome}/100`}</span></div>;
+                 return <div className="modern-crash-chart"><svg viewBox="0 0 520 210" role="img" aria-label="Crash signal chart"><path className="modern-crash-grid" d="M0 35H520M0 105H520M0 175H520M80 0V210M180 0V210M280 0V210M380 0V210M480 0V210" /><path className={`modern-crash-line ${outcome !== null ? 'is-verified' : ''}`} d={crashChartPath(liveActionProgress, outcome)} /><circle className={`modern-crash-dot ${outcome !== null ? 'is-verified' : ''}`} cx={crashPoint.x} cy={crashPoint.y} r="6" /></svg><span className="modern-crash-axis">LIVE SIGNAL</span><span className="modern-crash-y-axis">100</span><span className="modern-crash-zero-axis">1</span><span className="modern-crash-live-label">{outcome === null ? `LIVE SIGNAL PREVIEW · ${liveSignal}/100` : `VERIFIED CRASH SIGNAL · ${outcome}/100`}</span></div>;
               })()}
-              <div className="modern-crash-readout" data-testid="status-crash-target"><small>SETTLEMENT TARGET</small><strong>{selectedChoice}<em>×</em></strong><b>{crashResult ? `${contractWon ? 'TARGET REACHED' : 'TARGET MISSED'} / SIGNAL ${crashResult}` : isSubmitting ? 'SETTLEMENT IN PROGRESS' : 'SET A TARGET BEFORE SETTLEMENT'}</b><span>{crashResult ? `MULTIPLIER ${outcome}/100 · VERIFIED` : isSubmitting ? 'RESULT PENDING · NO EARLY RESULT' : 'TARGET LOCKS WITH YOUR SIGNED MOVE'}</span></div>
+               <div className="modern-crash-readout" data-testid="status-crash-target"><small>SIGNAL THRESHOLD</small><strong>{selectedChoice}<em>%</em></strong><b>{crashResult ? `${contractWon ? 'THRESHOLD REACHED' : 'THRESHOLD MISSED'} / SIGNAL ${crashResult}` : isSubmitting ? 'SETTLEMENT IN PROGRESS' : 'SET A THRESHOLD BEFORE SETTLEMENT'}</b><span>{crashResult ? `SIGNAL ${outcome}/100 · VERIFIED` : isSubmitting ? 'RESULT PENDING · NO EARLY RESULT' : 'THRESHOLD LOCKS WITH YOUR SIGNED MOVE'}</span></div>
               <div className="modern-crash-presets">{choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting} data-testid={`button-crash-target-${choice}`}>{choice}</button>)}</div>
           </div>}
 
