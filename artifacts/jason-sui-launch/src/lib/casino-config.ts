@@ -122,12 +122,14 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const claimablePlayEnabled = configuredClaimablePlayEnabled
     ? configuredClaimablePlayEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
-  // Keep this separate from package verification. The v11 payout corrections
-  // are live, but fair-odds wagering remains opt-in until independently audited.
+  // Keep an explicit false override available for emergency shutdowns. The
+  // verified v11 mainnet package enables the live fair-odds rail by default.
   const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
-  const fairOddsEnabled = configuredFairOddsEnabled === 'true'
-    && network !== null
-    && isSuiId(packageId);
+  const fairOddsEnabled = configuredFairOddsEnabled
+    ? configuredFairOddsEnabled === 'true'
+    : network === 'mainnet'
+      && packageId.toLowerCase() === knownMainnetPackage
+      && isSuiId(packageId);
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
