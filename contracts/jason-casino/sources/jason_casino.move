@@ -3466,11 +3466,11 @@ fun test_dice_probability_bound() {
 
 #[test]
 fun test_jackpot_payouts() {
-    assert!(jackpot_payout(7, 7, 7) == 500, 18);
-    assert!(jackpot_payout(4, 4, 4) == 200, 19);
-    assert!(jackpot_payout(4, 4, 9) == 50, 20);
-    assert!(jackpot_payout(1, 2, 3) == 33, 21);
-    assert!(jackpot_payout(9, 0, 1) == 33, 22);
+    assert!(jackpot_payout(7, 7, 7) == 1_960, 18);
+    assert!(jackpot_payout(4, 4, 4) == 1_000, 19);
+    assert!(jackpot_payout(4, 4, 9) == 300, 20);
+    assert!(jackpot_payout(1, 2, 3) == 200, 21);
+    assert!(jackpot_payout(9, 0, 1) == 200, 22);
     assert!(jackpot_payout(1, 2, 4) == 0, 23);
 }
 
@@ -3490,7 +3490,7 @@ fun test_worst_case_liquidity_math() {
     assert!(worst_case_payout_bps(GAME_BLACKJACK, 0, false, 500) == 230, 35);
     assert!(worst_case_payout_bps(GAME_RPS, 0, false, 500) == 194, 39);
     assert!(worst_case_payout_bps(GAME_BACCARAT, 0, false, 500) == 195, 40);
-    assert!(worst_case_payout_bps(GAME_PLINKO, 0, false, 500) == 300, 36);
+    assert!(worst_case_payout_bps(GAME_PLINKO, 0, false, 500) == 270, 36);
     assert!(worst_case_payout_bps(GAME_PLINKO, 1, false, 500) == 500, 37);
 }
 
@@ -3499,7 +3499,7 @@ fun test_five_x_cap_is_allowed_for_all_games() {
     assert!(DEFAULT_JASON_MAX_PAYOUT_BPS == 500, 31);
     assert!(MAX_ALLOWED_PAYOUT_BPS >= 500, 32);
     assert!(wheel_payout(10) == 390, 33);
-    assert!(jackpot_payout(7, 7, 7) == 500, 34);
+    assert!(jackpot_payout(7, 7, 7) == 1_960, 34);
     assert!(worst_case_payout_bps(GAME_DICE, 5, false, DEFAULT_JASON_MAX_PAYOUT_BPS) == 500, 35);
     assert!(plinko_payout(0, 4) == 70, 36);
     assert!(plinko_payout(1, 0) == 500, 37);

@@ -32,12 +32,13 @@ export type ValidatedHouse = {
 };
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
-const knownMainnetPackage = '0x2e8ab7383bf6310a49310645ab74814a313bd6fc8b266672a36eb5043b02ab03';
+const knownMainnetPackage = '0x96c40614b4aac3f26691859dde24ccc33d309ac5130f3f66f92c8a0a85ff8b64';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
-const knownMainnetPreviousPackage = '0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544625a4e6e95db244c78177b06b28';
-const knownMainnetIntermediatePackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
-const knownMainnetOlderPackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
-const knownMainnetOldestPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
+const knownMainnetPreviousPackage = '0x2e8ab7383bf6310a49310645ab74814a313bd6fc8b266672a36eb5043b02ab03';
+const knownMainnetIntermediatePackage = '0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544625a4e6e95db244c78177b06b28';
+const knownMainnetOlderPackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
+const knownMainnetOldestPackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
+const knownMainnetHistoricalPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
 const knownMainnetHouse = '0xe3d7a8dd7bbf3c838e974a9726f6a3e2efff602a5465249d5fd8a664429c3e2b';
 const knownMainnetRevenueConfig = '0x1e521a7c78f8f2150c0e8d912b9641ebf49d4a6765093ed10a748f891ccc6e89';
 const knownMainnetJasonHouse = '0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8';
@@ -48,6 +49,7 @@ const knownMainnetLegacyPackages = new Set([
   knownMainnetIntermediatePackage,
   knownMainnetOlderPackage,
   knownMainnetOldestPackage,
+  knownMainnetHistoricalPackage,
 ]);
 
 function isSuiId(value: string) {
@@ -105,7 +107,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     ? configuredNewGamesEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
-  // The flags are enabled by default only for the verified v10 mainnet package.
+  // The flags are enabled by default only for the verified v11 mainnet package.
   // Deployments on other networks must opt in after their ABI is checked.
   const commitRevealEnabled = configuredCommitRevealEnabled
     ? configuredCommitRevealEnabled === 'true'
@@ -114,15 +116,14 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const payoutClaimEnabled = configuredPayoutClaimEnabled
     ? configuredPayoutClaimEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
-  // This stays opt-in on other networks. The v10 mainnet package has both
+  // This stays opt-in on other networks. The v11 mainnet package has both
   // claimable entrypoints and a successful wallet-facing dev-inspect.
   const configuredClaimablePlayEnabled = readId(env, 'VITE_JASON_CASINO_CLAIMABLE_PLAY_ENABLED').toLowerCase();
   const claimablePlayEnabled = configuredClaimablePlayEnabled
     ? configuredClaimablePlayEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
-  // The currently published package contains the pre-audit payout tables.
-  // Keep the browser fail-closed until an upgraded package with the disclosed
-  // policy below is published and independently verified.
+  // Keep this separate from package verification. The v11 payout corrections
+  // are live, but fair-odds wagering remains opt-in until independently audited.
   const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
   const fairOddsEnabled = configuredFairOddsEnabled === 'true'
     && network !== null
@@ -136,7 +137,13 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     configuredPackageId,
     originalPackageId,
     ...(packageId.toLowerCase() === knownMainnetPackage
-      ? [knownMainnetPreviousPackage, knownMainnetIntermediatePackage, knownMainnetOlderPackage, knownMainnetOldestPackage]
+      ? [
+        knownMainnetPreviousPackage,
+        knownMainnetIntermediatePackage,
+        knownMainnetOlderPackage,
+        knownMainnetOldestPackage,
+        knownMainnetHistoricalPackage,
+      ]
       : []),
     ...configuredLineage,
   ]);
