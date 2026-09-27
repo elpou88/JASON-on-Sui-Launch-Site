@@ -1,23 +1,23 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v9**; the ten-game extension, Blackjack V2, staged commit/reveal entrypoints, and payout claims are included in that additive upgrade. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
+This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v10**; the ten-game extension, Blackjack V2, staged commit/reveal entrypoints, and payout claims are included in that additive upgrade. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
 
 ## Contract guarantees
 
 - Outcomes are generated inside Move with Sui's protocol `Random` object. The browser never supplies a roll, wheel slot, reel, payout, or settlement result.
 - Every game return schedule is bounded to a non-positive player expected return before the separate 2.5% protocol fee. In particular, RPS wins return 1.94x with pushes returning 1.00x; Baccarat pays 1.90x on Player or 1.95x on Banker with ties returning 1.00x; Blackjack uses 2.30x natural, 1.85x win, and 1.00x push across every settlement path.
-- The shared `House` owns a native SUI vault. Winning payouts are split from that vault in the same transaction; there is no balance table or Firebase credit ledger.
+- The shared `House` owns a native SUI vault. Winning balances are split from that vault into owned payout claims; there is no balance table or Firebase credit ledger.
 - Bets are bounded by on-chain minimum/maximum limits. Payouts are bounded by both configured limits and an immutable maximum.
 - `AdminCap` gates funding, withdrawals, pause/unpause, limit changes, and creation of the RevenueConfig. Never place it in a browser, server environment variable, or single hot wallet.
 - Treasury withdrawals require the shared House to be paused first, preventing an operator from draining payout liquidity while rounds are active.
-- `play_with_revenue` charges exactly 250 true basis points (2.5%) of every stake, calculated with integer MIST arithmetic, and transfers that fee atomically to the package-fixed revenue address `0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4`.
+- The legacy `play_with_revenue` and `play_jason_with_revenue` entrypoints are disabled after the claimable settlement upgrade. Direct payout in the same approval would let a wallet preview expose a result before the player decides whether to sign.
 - A failed or underfunded payout or fee transfer aborts the whole transaction, so the stake is not silently accepted without settlement.
 - `PlayEvent`, `RevenueEvent`, and `HouseWithdrawalEvent` provide public audit trails for games, fees, and treasury withdrawals.
 - `DepositEvent`, `PauseChangeEvent`, and `LimitChangeEvent` provide public audit trails for funding and operator configuration changes.
-- `play_with_revenue` checks the existing vault against the selected wager's worst-case payout plus its 2.5% fee before accepting the stake. The wager itself is not counted as pre-existing reserve liquidity.
-- `JasonHouse` uses the published `0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP` type, six decimals, a default 1 JASON minimum, and a default 10,000 JASON maximum. It starts paused and has separate capability-gated funding, limits, withdrawal, and play entrypoints.
+- The claimable and commit/reveal paths check the existing vault against the selected wager's worst-case payout plus its 2.5% fee before accepting the stake. The wager itself is not counted as pre-existing reserve liquidity.
+- `JasonHouse` uses the published `0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP` type, six decimals, a default 1 JASON minimum, and a default 10,000 JASON maximum. It starts paused and has separate capability-gated funding, limits, withdrawal, and play entrypoints. All Blackjack settlement paths create a separate payout claim instead of transferring a winning balance in the random-action transaction.
 - The additive play branch currently defines ten additional one-transaction game codes: Coinflip (`5`), RPS (`6`), Limbo (`7`), Mines (`8`), Keno (`9`), Hi/Lo (`10`), Range (`11`), Tower (`12`), Baccarat (`13`), and Crash (`14`). Each has its own Move randomness branch, target validation, worst-case liquidity reserve, and payout calculation; none reuses Jackpot settlement semantics.
-- Blackjack V2 is an additive feature introduced in the mainnet v8 package and carried forward in v9. It introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines.
+- Blackjack V2 is an additive feature introduced in the mainnet v8 package and carried forward in v10. It introduces `JasonBlackjackTableV2` and leaves the live V1 table type and entrypoints unchanged. V2 holds six fixed seats, keeps wagers escrowed until one final multi-seat settlement, and uses the shared Sui `Clock` object `0x6` for lobby and turn deadlines. Winning seats receive owned payout claims rather than a direct random-action transfer.
 - V2 actions include an expected `action_seq`, so a browser must refresh after a conflict instead of retrying against stale state. Anyone may call the timeout entrypoint after the on-chain turn deadline; lobby cancellation refunds are available to the host or permissionless after the lobby deadline.
 
 ## Mainnet v10 claimable settlement upgrade
@@ -112,7 +112,7 @@ VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true
 VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true
 ```
 
-Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the additive package is published, the live `play_with_revenue` and `play_jason_with_revenue` ABI is verified, and the exact upgraded package/House configuration is deployed. The current mainnet v10 configuration enables codes `5`–`14`; keep the flag false on any network where those checks have not been completed.
+Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the additive package is published, the live claimable or commit/reveal ABI is verified, and the exact upgraded package/House configuration is deployed. The current mainnet v10 configuration enables codes `5`–`14`; keep the flag false on any network where those checks have not been completed.
 
 Set both staged-settlement flags to `true` only for a verified deployment exposing the commit, reveal, and matching claim entrypoints. The frontend submits commit first, reveal second, and claim third only when a winning `RoundPayout<T>` is confirmed. If reveal approval is rejected, the commitment remains locked until the permissionless expiry path can be called.
 
@@ -120,7 +120,7 @@ The browser validates all three objects through the same network client before e
 
 ## Blackjack V2 ABI and release sequence
 
-The mainnet v10 package exposes `create_jason_blackjack_table_v2` and the other V2 entrypoints. Mainnet JASON Blackjack still supports the one-shot `play_jason_with_revenue` path with game code `3`; use the V2 table flow when the shared table object has been created and validated.
+The mainnet v10 package exposes `create_jason_blackjack_table_v2` and the other V2 entrypoints. The safe one-shot Blackjack path is `play_jason_round_claimable` with game code `3`; use the V2 table flow only after the live ABI also exposes claim-object settlement for shared-table wins.
 
 V2 is a separate shared object and does not migrate or rewrite a V1 table. Publish the additive package upgrade only after Move build/tests and a funded testnet rehearsal. Then create or configure the V2 table:
 
@@ -145,7 +145,7 @@ The browser calls these V2 entrypoints with the arguments below:
 - `cancel_jason_blackjack_table_v2(table)` or `cancel_expired_jason_blackjack_table_v2(table, clock 0x6)`
 - `rematch_jason_blackjack_table_v2(table, clock 0x6)`
 
-The V2 table must have at least two occupied seats marked ready before the host can start. The active turn, deadline, sequence, six-seat records, and final payout events are read from the confirmed shared object; clients must not infer them from local UI state.
+The V2 table must have at least one occupied seat marked ready before the host can start. The active turn, deadline, sequence, six-seat records, and final payout events are read from the confirmed shared object; clients must not infer them from local UI state.
 
 ## Transaction test suite
 

@@ -297,15 +297,15 @@ function playCall(
   target = 50,
 ) {
   tx.moveCall({
-    target: `${TEST_PACKAGE}::casino::play_with_revenue`,
+    target: `${TEST_PACKAGE}::casino::play_sui_round_claimable`,
     arguments: [
       tx.object(houseId),
       tx.object(revenueId),
-      tx.object(RANDOM_OBJECT),
       tx.pure.u8(2),
       tx.pure.u8(target),
       tx.pure.bool(false),
       tx.object(stakeCoinId),
+      tx.object(RANDOM_OBJECT),
     ],
   });
 }

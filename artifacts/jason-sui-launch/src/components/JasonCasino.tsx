@@ -371,7 +371,11 @@ function arcadeResultExplanation(
   if (game === 'mines') return `${selected} set a ${minesSafeThreshold(target)}+ safe threshold. The draw was ${outcome}/100: ${outcome >= minesSafeThreshold(target) ? 'safe tile' : 'mine'}; ${result}`;
   if (game === 'keno') return `You picked number ${selected}. The house drew ${outcome}; ${outcome === choice ? 'your number hit' : 'your number missed'} and ${result.toLowerCase()}`;
   if (game === 'hilo') return `You called ${selected}. The house card was ${outcomeLabel}; ${result}`;
-  if (game === 'range') return `Your winning band was ${50 - Math.floor(target / 2)}–${50 + Math.floor(target / 2)}. The roll was ${outcome}; ${result}`;
+  if (game === 'range') {
+    const lower = 50 - Math.floor(target / 2);
+    const upper = lower + target - 1;
+    return `Your winning band was ${lower}–${upper}. The roll was ${outcome}; ${result}`;
+  }
   if (game === 'tower') return `You picked ${selected}. The signal reached ${outcomeLabel}; ${result}`;
   if (game === 'baccarat') return `You backed ${selected}. The hand resolved to ${outcomeLabel}; ${result}`;
   if (game === 'crash') return `Your target was ${target}× and the signal reached ${outcome}/100; ${outcome >= target ? 'the target was reached' : 'the round ended below the target'} and ${result.toLowerCase()}`;
@@ -2467,6 +2471,23 @@ export default function JasonCasino() {
         ) {
           throw new Error(`Transaction ${digest} returned Blackjack result or payout values that do not match the settled hand.`);
         }
+         const payoutEvent = events.find((event) => event.eventType.endsWith('::RoundPayoutCreatedEvent'));
+         const payoutData = eventJson(payoutEvent);
+         const payoutId = payoutData?.payout_id ? String(moveScalar(payoutData.payout_id)) : '';
+         const payoutAmount = payoutData ? parseEventBigInt(payoutData.amount) : null;
+         const payoutPlayer = payoutData?.player ? String(moveScalar(payoutData.player)) : '';
+         if (parsedPayout > 0n) {
+           if (
+             !/^0x[0-9a-f]+$/i.test(payoutId)
+             || payoutAmount !== parsedPayout
+             || !sameSuiAddress(payoutPlayer, account.address)
+           ) {
+             throw new Error(`Transaction ${digest} reported a Blackjack win without a valid owned payout claim.`);
+           }
+           setPayoutClaim({ id: payoutId, asset, amount: payoutAmount });
+         } else {
+           setPayoutClaim(null);
+         }
         const won = resultCode === 1 || resultCode === 3;
         const settledSession = {
           ...blackjackSession,
@@ -2518,7 +2539,7 @@ export default function JasonCasino() {
           setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled Blackjack hand could not be saved.');
           setNotice(`Blackjack settled on-chain, but leaderboard sync needs attention. ${digest}`);
         }
-        setNotice(`Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `House return: ${formatTokenAmount(parsedPayout, assetDecimals, 6)} ${assetLabel}.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was sent.'}`);
+         setNotice(`Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `Payout claim ready: ${formatTokenAmount(parsedPayout, assetDecimals, 6)} ${assetLabel}. Approve the separate claim when ready.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was created.'}`);
         setWagerConfirmed(false);
         await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
       }
@@ -2792,6 +2813,27 @@ export default function JasonCasino() {
            ) {
              throw new Error(`Transaction ${digest} returned a malformed shared Blackjack settlement.`);
            }
+            const payoutEvent = events.find((event) => {
+              if (!event.eventType.endsWith('::RoundPayoutCreatedEvent')) return false;
+              const data = eventJson(event);
+              return typeof data?.player === 'string' && sameSuiAddress(data.player, account.address);
+            });
+            const payoutData = eventJson(payoutEvent);
+            const payoutId = payoutData?.payout_id ? String(moveScalar(payoutData.payout_id)) : '';
+            const payoutAmount = payoutData ? parseEventBigInt(payoutData.amount) : null;
+            const payoutPlayer = payoutData?.player ? String(moveScalar(payoutData.player)) : '';
+            if (parsedPayout > 0n) {
+              if (
+                !/^0x[0-9a-f]+$/i.test(payoutId)
+                || payoutAmount !== parsedPayout
+                || !sameSuiAddress(payoutPlayer, account.address)
+              ) {
+                throw new Error(`Transaction ${digest} reported a shared Blackjack win without a valid owned payout claim.`);
+              }
+              setPayoutClaim({ id: payoutId, asset: 'jason', amount: payoutAmount });
+            } else {
+              setPayoutClaim(null);
+            }
            const won = resultCode === 1 || resultCode === 3;
            setLastSettlement({
              digest,
@@ -2836,7 +2878,7 @@ export default function JasonCasino() {
              setCasinoSaveStatus('error');
              setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled shared Blackjack hand could not be saved.');
            }
-          settlementNotice = `Shared Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `House return: ${formatTokenAmount(parsedPayout, 6, 6)} JASON.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was sent.'}`;
+          settlementNotice = `Shared Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `Payout claim ready: ${formatTokenAmount(parsedPayout, 6, 6)} JASON. Approve the separate claim when ready.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was created.'}`;
          }
         await refreshJasonBlackjackTable(tableId);
          await refreshJasonBlackjackLobbies();
@@ -3731,7 +3773,7 @@ export default function JasonCasino() {
       const rangeWidth = Number(selectedChoice) || 5;
       const rangeHalfWidth = Math.floor(rangeWidth / 2);
       const rangeLower = 50 - rangeHalfWidth;
-      const rangeUpper = 50 + rangeHalfWidth;
+      const rangeUpper = rangeLower + rangeWidth - 1;
       const rangeBandWidth = rangeUpper - rangeLower + 1;
       const rangeResult = outcome === null ? 50 : Math.max(0, Math.min(100, outcome));
       const crashResult = outcome === null ? null : `${outcome}/100`;

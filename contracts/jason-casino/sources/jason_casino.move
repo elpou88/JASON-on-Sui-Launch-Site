@@ -694,95 +694,20 @@ public entry fun set_jason_limits(
     });
 }
 
-/// Play with a JASON coin. The same on-chain random outcome, payout cap,
-/// pre-existing-liquidity check, and fixed 2.5% fee apply as for SUI.
+/// The legacy direct-payout entry point is intentionally disabled. Keeping the
+/// signature prevents callers from using the old wallet-previewable path after
+/// upgrade; use play_jason_round_claimable or commit_jason_round instead.
 entry fun play_jason_with_revenue(
-    house: &mut JasonHouse,
-    revenue: &RevenueConfig,
-    randomness: &Random,
-    game: u8,
-    target: u8,
-    above: bool,
-    stake: Coin<SUIPUMP>,
-    ctx: &mut TxContext,
+    _house: &mut JasonHouse,
+    _revenue: &RevenueConfig,
+    _randomness: &Random,
+    _game: u8,
+    _target: u8,
+    _above: bool,
+    _stake: Coin<SUIPUMP>,
+    _ctx: &mut TxContext,
 ) {
-    assert!(!house.paused, E_PAUSED);
-    assert!(
-        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
-        E_INVALID_REVENUE_CONFIG,
-    );
-    let amount = coin::value(&stake);
-    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    assert!(game <= GAME_CRASH, E_GAME_NOT_SUPPORTED);
-    if (game == GAME_DICE) {
-        assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
-    } else if (game == GAME_PLINKO) {
-        assert!(target <= 2, E_INVALID_TARGET);
-    } else if (game == GAME_COINFLIP || game == GAME_HILO || game == GAME_BACCARAT) {
-        assert!(target <= 1, E_INVALID_TARGET);
-    } else if (game == GAME_RPS) {
-        assert!(target <= 2, E_INVALID_TARGET);
-    } else if (game == GAME_LIMBO || game == GAME_RANGE) {
-        assert!(target >= 2 && target <= 50, E_INVALID_TARGET);
-    } else if (game == GAME_MINES || game == GAME_TOWER) {
-        assert!(target <= 2, E_INVALID_TARGET);
-    } else if (game == GAME_KENO) {
-        assert!(target <= 9, E_INVALID_TARGET);
-    } else if (game == GAME_CRASH) {
-        assert!(target >= 2 && target <= 20, E_INVALID_TARGET);
-    };
-
-    let fee = amount * revenue.fee_bps / BASIS_POINTS;
-    assert!(fee > 0, E_INVALID_STAKE);
-    let worst_case_payout_bps = worst_case_payout_bps(game, target, above, house.max_payout_bps);
-    let required_liquidity = amount * worst_case_payout_bps / 100 + fee;
-    assert!(
-        balance::value(&house.vault) >= required_liquidity,
-        E_INSUFFICIENT_VAULT,
-    );
-
-    balance::join(&mut house.vault, coin::into_balance(stake));
-    let mut generator = random::new_generator(randomness, ctx);
-    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
-    let payout_bps = if (payout_bps > house.max_payout_bps) {
-        house.max_payout_bps
-    } else {
-        payout_bps
-    };
-    let payout = if (won) {
-        amount * payout_bps / 100
-    } else {
-        0
-    };
-    let vault_value = balance::value(&house.vault);
-    assert!(payout <= vault_value, E_INSUFFICIENT_VAULT);
-    assert!(fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
-
-    house.round = house.round + 1;
-    if (payout > 0) {
-        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-        transfer::public_transfer(winnings, tx_context::sender(ctx));
-    };
-    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
-    transfer::public_transfer(revenue_coin, revenue.recipient);
-
-    event::emit(PlayEvent {
-        player: tx_context::sender(ctx),
-        game,
-        outcome,
-        stake: amount,
-        payout,
-        won,
-        round: house.round,
-    });
-    event::emit(RevenueEvent {
-        player: tx_context::sender(ctx),
-        recipient: revenue.recipient,
-        game,
-        stake: amount,
-        fee,
-        round: house.round,
-    });
+    abort E_PAUSED
 }
 
 /// Open a full Blackjack hand. The session is owned by the player, while the
@@ -1153,98 +1078,20 @@ public entry fun play(
     abort E_PAUSED
 }
 
-/// Play one round using Sui's protocol randomness and pay a fixed 2.5% fee
-/// atomically to the package-configured revenue recipient. The payout is
-/// calculated from the full stake; the fee is an additional, explicit house
-/// outflow. If either payout or fee is underfunded, the whole transaction
-/// aborts and the wager is not accepted.
+/// The legacy direct-payout entry point is intentionally disabled. Keeping the
+/// signature prevents callers from using the old wallet-previewable path after
+/// upgrade; use play_sui_round_claimable or commit_sui_round instead.
 entry fun play_with_revenue(
-    house: &mut House,
-    revenue: &RevenueConfig,
-    randomness: &Random,
-    game: u8,
-    target: u8,
-    above: bool,
-    stake: Coin<SUI>,
-    ctx: &mut TxContext,
+    _house: &mut House,
+    _revenue: &RevenueConfig,
+    _randomness: &Random,
+    _game: u8,
+    _target: u8,
+    _above: bool,
+    _stake: Coin<SUI>,
+    _ctx: &mut TxContext,
 ) {
-    assert!(!house.paused, E_PAUSED);
-    assert!(
-        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
-        E_INVALID_REVENUE_CONFIG,
-    );
-    let amount = coin::value(&stake);
-    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    assert!(game <= GAME_CRASH, E_GAME_NOT_SUPPORTED);
-    if (game == GAME_DICE) {
-        assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
-    } else if (game == GAME_PLINKO) {
-        assert!(target <= 2, E_INVALID_TARGET);
-    } else if (game == GAME_COINFLIP || game == GAME_HILO || game == GAME_BACCARAT) {
-        assert!(target <= 1, E_INVALID_TARGET);
-    } else if (game == GAME_RPS) {
-        assert!(target <= 2, E_INVALID_TARGET);
-    } else if (game == GAME_LIMBO || game == GAME_RANGE) {
-        assert!(target >= 2 && target <= 50, E_INVALID_TARGET);
-    } else if (game == GAME_MINES || game == GAME_TOWER) {
-        assert!(target <= 2, E_INVALID_TARGET);
-    } else if (game == GAME_KENO) {
-        assert!(target <= 9, E_INVALID_TARGET);
-    } else if (game == GAME_CRASH) {
-        assert!(target >= 2 && target <= 20, E_INVALID_TARGET);
-    };
-
-    let fee = amount * revenue.fee_bps / BASIS_POINTS;
-    assert!(fee > 0, E_INVALID_STAKE);
-    let worst_case_payout_bps = worst_case_payout_bps(game, target, above, house.max_payout_bps);
-    let required_liquidity = amount * worst_case_payout_bps / 100 + fee;
-    assert!(
-        balance::value(&house.vault) >= required_liquidity,
-        E_INSUFFICIENT_VAULT,
-    );
-
-    balance::join(&mut house.vault, coin::into_balance(stake));
-    let mut generator = random::new_generator(randomness, ctx);
-    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
-    let payout_bps = if (payout_bps > house.max_payout_bps) {
-        house.max_payout_bps
-    } else {
-        payout_bps
-    };
-    let payout = if (won) {
-        amount * payout_bps / 100
-    } else {
-        0
-    };
-    let vault_value = balance::value(&house.vault);
-    assert!(payout <= vault_value, E_INSUFFICIENT_VAULT);
-    assert!(fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
-
-    house.round = house.round + 1;
-    if (payout > 0) {
-        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-        transfer::public_transfer(winnings, tx_context::sender(ctx));
-    };
-    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
-    transfer::public_transfer(revenue_coin, revenue.recipient);
-
-    event::emit(PlayEvent {
-        player: tx_context::sender(ctx),
-        game,
-        outcome,
-        stake: amount,
-        payout,
-        won,
-        round: house.round,
-    });
-    event::emit(RevenueEvent {
-        player: tx_context::sender(ctx),
-        recipient: revenue.recipient,
-        game,
-        stake: amount,
-        fee,
-        round: house.round,
-    });
+    abort E_PAUSED
 }
 
 /// Play one SUI round in a single approval while keeping the random payout
@@ -2733,8 +2580,21 @@ fun settle_jason_blackjack_table_v2(
         let vault_value = balance::value(&house.vault);
         assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
         if (payout > 0) {
-            let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-            transfer::public_transfer(winnings, player);
+            let payout_uid = object::new(ctx);
+            let payout_id = object::uid_to_inner(&payout_uid);
+            let payout_balance = balance::split(&mut house.vault, payout);
+            transfer::transfer(RoundPayout {
+                id: payout_uid,
+                player,
+                amount: payout,
+                payout: payout_balance,
+            }, player);
+            event::emit(RoundPayoutCreatedEvent {
+                payout_id,
+                player,
+                amount: payout,
+                round: settlement_round,
+            });
         };
         if (fee > 0) {
             let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
@@ -3004,8 +2864,21 @@ fun settle_jason_blackjack_table_seat(
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
     if (payout > 0) {
-        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-        transfer::public_transfer(winnings, player);
+        let payout_uid = object::new(ctx);
+        let payout_id = object::uid_to_inner(&payout_uid);
+        let payout_balance = balance::split(&mut house.vault, payout);
+        transfer::transfer(RoundPayout {
+            id: payout_uid,
+            player,
+            amount: payout,
+            payout: payout_balance,
+        }, player);
+        event::emit(RoundPayoutCreatedEvent {
+            payout_id,
+            player,
+            amount: payout,
+            round: house.round,
+        });
     };
     let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
     transfer::public_transfer(revenue_coin, revenue.recipient);
@@ -3065,8 +2938,21 @@ fun settle_blackjack_sui(
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
     if (payout > 0) {
-        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-        transfer::public_transfer(winnings, player);
+        let payout_uid = object::new(ctx);
+        let payout_id = object::uid_to_inner(&payout_uid);
+        let payout_balance = balance::split(&mut house.vault, payout);
+        transfer::transfer(RoundPayout {
+            id: payout_uid,
+            player,
+            amount: payout,
+            payout: payout_balance,
+        }, player);
+        event::emit(RoundPayoutCreatedEvent {
+            payout_id,
+            player,
+            amount: payout,
+            round: house.round,
+        });
     };
     let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
     transfer::public_transfer(revenue_coin, revenue.recipient);
@@ -3164,8 +3050,21 @@ fun settle_blackjack_jason(
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
     if (payout > 0) {
-        let winnings = coin::from_balance(balance::split(&mut house.vault, payout), ctx);
-        transfer::public_transfer(winnings, player);
+        let payout_uid = object::new(ctx);
+        let payout_id = object::uid_to_inner(&payout_uid);
+        let payout_balance = balance::split(&mut house.vault, payout);
+        transfer::transfer(RoundPayout {
+            id: payout_uid,
+            player,
+            amount: payout,
+            payout: payout_balance,
+        }, player);
+        event::emit(RoundPayoutCreatedEvent {
+            payout_id,
+            player,
+            amount: payout,
+            round: house.round,
+        });
     };
     let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
     transfer::public_transfer(revenue_coin, revenue.recipient);
@@ -3584,13 +3483,13 @@ fun test_revenue_fee_rounding() {
 #[test]
 fun test_worst_case_liquidity_math() {
     assert!(worst_case_payout_bps(GAME_JACKPOT, 0, false, 500) == 500, 26);
-    assert!(worst_case_payout_bps(GAME_WHEEL, 0, false, 500) == 500, 27);
+    assert!(worst_case_payout_bps(GAME_WHEEL, 0, false, 500) == 390, 27);
     assert!(worst_case_payout_bps(GAME_DICE, 50, false, 500) == 196, 28);
     assert!(worst_case_payout_bps(GAME_DICE, 5, false, 500) == 500, 29);
     assert!(worst_case_payout_bps(GAME_DICE, 95, true, 500) == 500, 30);
     assert!(worst_case_payout_bps(GAME_BLACKJACK, 0, false, 500) == 230, 35);
     assert!(worst_case_payout_bps(GAME_RPS, 0, false, 500) == 194, 39);
-    assert!(worst_case_payout_bps(GAME_BACCARAT, 0, false, 500) == 175, 40);
+    assert!(worst_case_payout_bps(GAME_BACCARAT, 0, false, 500) == 195, 40);
     assert!(worst_case_payout_bps(GAME_PLINKO, 0, false, 500) == 300, 36);
     assert!(worst_case_payout_bps(GAME_PLINKO, 1, false, 500) == 500, 37);
 }
