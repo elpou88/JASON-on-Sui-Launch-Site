@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v10**; the ten-game extension, Blackjack V2, staged commit/reveal entrypoints, and payout claims are included in that additive upgrade. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
+This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v11**; the ten-game extension, Blackjack V2, staged commit/reveal entrypoints, payout claims, and bounded-return math corrections are included in the additive upgrades. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
 
 ## Contract guarantees
 
@@ -169,6 +169,20 @@ The v7 upgrade was executed successfully with Sui CLI `1.79.0`:
 - UpgradeCap: `0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b`
 
 The upgrade used gas coin `0xab117c01a84edb17eb6972c10eae4af0773cbfd02e0782263617078e3d0a1d09` and charged `292409620` MIST.
+
+## Confirmed mainnet v11 deployment
+
+The v11 math-safety upgrade was executed successfully with Sui CLI `1.80.1`:
+
+- Package ID: `0x96c40614b4aac3f26691859dde24ccc33d309ac5130f3f66f92c8a0a85ff8b64`
+- Upgrade transaction: `A8LAjdz1x1qnXf4QB5hXasuFFFR6ejRm7aJXcr3yw7xS`
+- Checkpoint: `327615703`
+- Gas charged: `315714580` MIST
+- Previous package ID: `0x2e8ab7383bf6310a49310645ab74814a313bd6fc8b266672a36eb5043b02ab03`
+- Published package digest: `5gm9hNRgiRCYzFp4XrnRkvF7UcZkKqF5cnDu8WkGxPJw`
+- Original package ID: `0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4`
+- UpgradeCap: `0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b`
+- The prepared bounded-return corrections for the affected game schedules are live in the v11 package.
 
 ## Confirmed mainnet v10 deployment
 
