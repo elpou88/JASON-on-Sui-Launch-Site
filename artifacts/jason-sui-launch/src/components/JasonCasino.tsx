@@ -193,14 +193,14 @@ const modernRoomRules: Partial<Record<GameId, string>> = {
   blackjack: 'RULE / two cards each · natural returns 2.30x · other win returns 1.85x · baseline RTP ≈95%',
   plinko: 'RULE / eight binary bounces · one of nine bins · payout follows the selected risk lane',
   coinflip: 'RULE / 50% hit chance · matching side returns 1.96x gross · RTP 98%',
-  rps: 'RULE / 1/3 push, 1/3 loss, 1/3 win · win returns 2.94x · RTP 98%',
+   rps: 'RULE / 1/3 push, 1/3 loss, 1/3 win · win returns 1.94x · RTP 98%',
   limbo: 'RULE / signal 1–100 ≤ target · payout 98 ÷ target · RTP ≤98%',
   mines: 'RULE / safe at 25+, 50+, or 75+ · returns 1.26x, 1.90x, or 3.80x · RTP 94.5–95%',
   keno: 'RULE / exact match on one of ten numbers · winning return is 9.50x gross · RTP 95%',
   hilo: 'RULE / LOW is 1–6 · HIGH is 8–13 · rank 7 returns 0x',
   range: 'RULE / 100 equal rolls · band contains exactly the selected width · payout is 98 ÷ width',
   tower: 'RULE / exact floor match · each floor returns 2.94x · RTP 98%',
-  baccarat: 'RULE / higher single digit wins · PLAYER 1.90x · BANKER 1.95x · tie push',
+   baccarat: 'RULE / higher single digit wins · PLAYER 1.90x · BANKER 1.95x · tie push',
   crash: 'RULE / signal 1–100 ≥ target · target 2–3 returns 1.00x, then RTP curve tops out near 98%',
 };
 const wheelSegments = [
@@ -657,8 +657,8 @@ function blackjackResultFromHands(playerCards: number[], dealerCards: number[], 
 }
 
 function blackjackExpectedPayout(stake: bigint, result: number) {
-  if (result === 3) return stake * 250n / 100n;
-  if (result === 1) return stake * 200n / 100n;
+  if (result === 3) return stake * 230n / 100n;
+  if (result === 1) return stake * 185n / 100n;
   if (result === 2) return stake;
   return 0n;
 }
@@ -3240,7 +3240,7 @@ export default function JasonCasino() {
          : null;
        const settlementFlagsMatch = activeGame === 'blackjack' && blackjackComparison
          ? parsedPayout !== null
-           && won === (blackjackComparison === 'win' || blackjackComparison === 'natural')
+            && won === (blackjackComparison !== 'loss')
            && (blackjackComparison === 'push' ? parsedPayout === requestedStake : blackjackComparison === 'loss' ? parsedPayout === 0n : parsedPayout > 0n)
         : parsedPayout !== null
           && won === (parsedPayout > 0n)

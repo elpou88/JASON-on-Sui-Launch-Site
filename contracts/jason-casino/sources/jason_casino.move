@@ -38,6 +38,12 @@ const BLACKJACK_RESULT_WIN: u8 = 1;
 const BLACKJACK_RESULT_PUSH: u8 = 2;
 const BLACKJACK_RESULT_NATURAL: u8 = 3;
 const BLACKJACK_RESULT_FORFEIT: u8 = 4;
+const BLACKJACK_PUSH_PAYOUT_BPS: u64 = 100;
+const BLACKJACK_WIN_PAYOUT_BPS: u64 = 185;
+const BLACKJACK_NATURAL_PAYOUT_BPS: u64 = 230;
+const RPS_WIN_PAYOUT_BPS: u64 = 194;
+const BACCARAT_PLAYER_PAYOUT_BPS: u64 = 190;
+const BACCARAT_BANKER_PAYOUT_BPS: u64 = 195;
 const BLACKJACK_TABLE_LOBBY: u8 = 0;
 const BLACKJACK_TABLE_ACTIVE: u8 = 1;
 const BLACKJACK_TABLE_CANCELLED: u8 = 2;
@@ -798,7 +804,7 @@ public entry fun open_blackjack(
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     assert!(
-        balance::value(&house.vault) >= amount * 250 / 100 + fee,
+        balance::value(&house.vault) >= amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee,
         E_INSUFFICIENT_VAULT,
     );
 
@@ -972,7 +978,7 @@ public entry fun open_jason_blackjack(
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     assert!(
-        balance::value(&house.vault) >= amount * 250 / 100 + fee,
+        balance::value(&house.vault) >= amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee,
         E_INSUFFICIENT_VAULT,
     );
 
@@ -2020,7 +2026,7 @@ public entry fun join_jason_blackjack_table_v2(
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     assert!(
-        balance::value(&house.vault) >= amount * 250 / 100 + fee,
+        balance::value(&house.vault) >= amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee,
         E_INSUFFICIENT_VAULT,
     );
     {
@@ -2160,7 +2166,7 @@ public entry fun start_jason_blackjack_table_v2(
             occupied_count = occupied_count + 1;
             assert!(seat.ready, E_TABLE_NOT_READY);
             let fee = seat.wager * revenue.fee_bps / BASIS_POINTS;
-            required_liquidity = required_liquidity + seat.wager * 250 / 100 + fee;
+            required_liquidity = required_liquidity + seat.wager * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee;
         };
         index = index + 1;
     };
@@ -2350,7 +2356,7 @@ public entry fun join_jason_blackjack_table(
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     assert!(
-        balance::value(&house.vault) >= amount * 250 / 100 + fee,
+        balance::value(&house.vault) >= amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee,
         E_INSUFFICIENT_VAULT,
     );
     vector::push_back(&mut table.seats, JasonBlackjackTableSeat {
@@ -2398,7 +2404,7 @@ public entry fun start_jason_blackjack_table(
     while (index < seat_count) {
         let seat = vector::borrow(&table.seats, index);
         let fee = seat.wager * revenue.fee_bps / BASIS_POINTS;
-        required_liquidity = required_liquidity + seat.wager * 250 / 100 + fee;
+            required_liquidity = required_liquidity + seat.wager * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee;
         index = index + 1;
     };
     assert!(balance::value(&house.vault) >= required_liquidity, E_INSUFFICIENT_VAULT);
@@ -2721,15 +2727,7 @@ fun settle_jason_blackjack_table_v2(
         } else {
             wager * revenue.fee_bps / BASIS_POINTS
         };
-        let payout_bps = if (result == BLACKJACK_RESULT_NATURAL) {
-            230
-        } else if (result == BLACKJACK_RESULT_WIN) {
-            185
-        } else if (result == BLACKJACK_RESULT_PUSH) {
-            100
-        } else {
-            0
-        };
+        let payout_bps = blackjack_payout_bps(result);
         let payout = wager * payout_bps / 100;
         balance::join(&mut house.vault, held);
         let vault_value = balance::value(&house.vault);
@@ -2999,15 +2997,7 @@ fun settle_jason_blackjack_table_seat(
         (player, wager, held)
     };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
-    let payout_bps = if (result == BLACKJACK_RESULT_NATURAL) {
-        230
-    } else if (result == BLACKJACK_RESULT_WIN) {
-        185
-    } else if (result == BLACKJACK_RESULT_PUSH) {
-        100
-    } else {
-        0
-    };
+    let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
     balance::join(&mut house.vault, held);
     let vault_value = balance::value(&house.vault);
@@ -3068,15 +3058,7 @@ fun settle_blackjack_sui(
     } = session;
     let session_id = object::uid_to_inner(&id);
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
-    let payout_bps = if (result == BLACKJACK_RESULT_NATURAL) {
-        230
-    } else if (result == BLACKJACK_RESULT_WIN) {
-        185
-    } else if (result == BLACKJACK_RESULT_PUSH) {
-        100
-    } else {
-        0
-    };
+    let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
@@ -3175,15 +3157,7 @@ fun settle_blackjack_jason(
     } = session;
     let session_id = object::uid_to_inner(&id);
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
-    let payout_bps = if (result == BLACKJACK_RESULT_NATURAL) {
-        230
-    } else if (result == BLACKJACK_RESULT_WIN) {
-        185
-    } else if (result == BLACKJACK_RESULT_PUSH) {
-        100
-    } else {
-        0
-    };
+    let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
@@ -3286,8 +3260,12 @@ fun worst_case_payout_bps(
         plinko_max_payout_bps(target)
     } else if (game == GAME_COINFLIP || game == GAME_HILO) {
         196
-    } else if (game == GAME_RPS || game == GAME_TOWER || game == GAME_BACCARAT) {
+    } else if (game == GAME_RPS) {
+        RPS_WIN_PAYOUT_BPS
+    } else if (game == GAME_TOWER) {
         294
+    } else if (game == GAME_BACCARAT) {
+        BACCARAT_BANKER_PAYOUT_BPS
     } else if (game == GAME_MINES) {
         mines_max_payout_bps(target)
     } else if (game == GAME_KENO) {
@@ -3369,13 +3347,29 @@ fun resolve_blackjack(generator: &mut RandomGenerator): (u64, bool, u64) {
     let push = player_total == dealer_total && player_total <= 21;
     let won = player_total <= 21 && !push && (player_total > dealer_total || dealer_total > 21);
     let payout = if (push) {
-        100
+        BLACKJACK_PUSH_PAYOUT_BPS
     } else if (won) {
-        if (player_natural) { 250 } else { 200 }
+        if (player_natural) {
+            BLACKJACK_NATURAL_PAYOUT_BPS
+        } else {
+            BLACKJACK_WIN_PAYOUT_BPS
+        }
     } else {
         0
     };
-    (player_total * 100 + dealer_total, won, payout)
+    (player_total * 100 + dealer_total, won || push, payout)
+}
+
+fun blackjack_payout_bps(result: u8): u64 {
+    if (result == BLACKJACK_RESULT_NATURAL) {
+        BLACKJACK_NATURAL_PAYOUT_BPS
+    } else if (result == BLACKJACK_RESULT_WIN) {
+        BLACKJACK_WIN_PAYOUT_BPS
+    } else if (result == BLACKJACK_RESULT_PUSH) {
+        BLACKJACK_PUSH_PAYOUT_BPS
+    } else {
+        0
+    }
 }
 
 fun blackjack_card_value(rank: u8): u64 {
@@ -3423,7 +3417,7 @@ fun resolve_coinflip(generator: &mut RandomGenerator, choice: u8): (u64, bool, u
 fun resolve_rps(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
     let outcome = random::generate_u8_in_range(generator, 0, 2);
     let won = outcome == choice || outcome == (choice + 2) % 3;
-    let payout = if (outcome == choice) { 100 } else if (won) { 294 } else { 0 };
+    let payout = if (outcome == choice) { 100 } else if (won) { RPS_WIN_PAYOUT_BPS } else { 0 };
     (outcome as u64, won, payout)
 }
 
@@ -3481,7 +3475,13 @@ fun resolve_baccarat(generator: &mut RandomGenerator, choice: u8): (u64, bool, u
     let banker = random::generate_u8_in_range(generator, 0, 9);
     let outcome = if (player > banker) { 0 } else if (banker > player) { 1 } else { 2 };
     let won = outcome == choice || outcome == 2;
-    let payout = if (outcome == 2) { 100 } else if (won) { if (choice == 1) { 195 } else { 190 } } else { 0 };
+    let payout = if (outcome == 2) {
+        100
+    } else if (won) {
+        if (choice == 1) { BACCARAT_BANKER_PAYOUT_BPS } else { BACCARAT_PLAYER_PAYOUT_BPS }
+    } else {
+        0
+    };
     (outcome as u64, won, payout)
 }
 
@@ -3589,6 +3589,8 @@ fun test_worst_case_liquidity_math() {
     assert!(worst_case_payout_bps(GAME_DICE, 5, false, 500) == 500, 29);
     assert!(worst_case_payout_bps(GAME_DICE, 95, true, 500) == 500, 30);
     assert!(worst_case_payout_bps(GAME_BLACKJACK, 0, false, 500) == 230, 35);
+    assert!(worst_case_payout_bps(GAME_RPS, 0, false, 500) == 194, 39);
+    assert!(worst_case_payout_bps(GAME_BACCARAT, 0, false, 500) == 175, 40);
     assert!(worst_case_payout_bps(GAME_PLINKO, 0, false, 500) == 300, 36);
     assert!(worst_case_payout_bps(GAME_PLINKO, 1, false, 500) == 500, 37);
 }
@@ -3613,6 +3615,24 @@ fun test_blackjack_card_values_and_aces() {
     assert!(blackjack_total(1, 10) == 21, 42);
     assert!(blackjack_total(1, 9) == 20, 43);
     assert!(blackjack_total(1, 1) == 12, 44);
+}
+
+#[test]
+fun test_bounded_blackjack_payout_schedule() {
+    assert!(blackjack_payout_bps(BLACKJACK_RESULT_LOSS) == 0, 45);
+    assert!(blackjack_payout_bps(BLACKJACK_RESULT_WIN) == 185, 46);
+    assert!(blackjack_payout_bps(BLACKJACK_RESULT_PUSH) == 100, 47);
+    assert!(blackjack_payout_bps(BLACKJACK_RESULT_NATURAL) == 230, 48);
+    assert!(BLACKJACK_NATURAL_PAYOUT_BPS < 250, 49);
+}
+
+#[test]
+fun test_bounded_new_game_payouts() {
+    assert!(RPS_WIN_PAYOUT_BPS == 194, 50);
+    assert!((100 + RPS_WIN_PAYOUT_BPS) / 3 <= 98, 51);
+    assert!(BACCARAT_PLAYER_PAYOUT_BPS == 190, 52);
+    assert!(BACCARAT_BANKER_PAYOUT_BPS == 195, 53);
+    assert!((45 * BACCARAT_BANKER_PAYOUT_BPS + 10 * 100) <= 9_800, 54);
 }
 
 fun wheel_payout(slot: u8): u64 {

@@ -98,7 +98,7 @@ const NEW_GAME_OUTCOME_RANGES: Record<keyof typeof NEW_GAME_CODES, [number, numb
   mines: [0, 99],
   keno: [0, 9],
   hilo: [1, 13],
-  range: [0, 100],
+  range: [0, 99],
   tower: [0, 2],
   baccarat: [0, 2],
   crash: [1, 100],
@@ -108,19 +108,33 @@ function worstCasePayoutPercent(game: CasinoGame, target: number, above: boolean
   if (game === 'dice' && (target < 5 || target > 95)) throw new Error('Invalid dice target');
   const payout = game === 'dice'
     ? 9800n / BigInt(above ? 100 - target : target)
-    : game === 'coinflip' || game === 'hilo'
-      ? 196n
-      : game === 'blackjack'
-        ? 250n
-        : game === 'mines'
-          ? [150n, 300n, 500n][target] || 0n
-          : game === 'limbo'
-            ? 9800n / BigInt(target)
-            : game === 'range'
-              ? 9800n / BigInt(target)
-              : game === 'baccarat'
-                ? 200n
-                : 500n;
+    : game === 'jackpot'
+      ? 1960n
+      : game === 'wheel'
+        ? 390n
+        : game === 'blackjack'
+          ? 230n
+          : game === 'plinko'
+            ? target === 0 ? 270n : 500n
+            : game === 'coinflip' || game === 'hilo'
+              ? 196n
+              : game === 'rps'
+                ? 194n
+                : game === 'limbo'
+                  ? 9800n / BigInt(target)
+                  : game === 'mines'
+                    ? [126n, 190n, 380n][target] || 0n
+                    : game === 'keno'
+                      ? 950n
+                      : game === 'range'
+                        ? 9800n / BigInt(target)
+                        : game === 'tower'
+                          ? 294n
+                          : game === 'baccarat'
+                            ? 195n
+                            : game === 'crash'
+                              ? 121n
+                              : 0n;
   return payout > maxPayoutBps ? maxPayoutBps : payout;
 }
 
@@ -185,7 +199,7 @@ test('dice payout reserve rejects invalid targets before transaction constructio
 
 test('a 500% House cap covers the maximum advertised payout in every game', () => {
   assert.equal(worstCasePayoutPercent('jackpot', 0, false, 500n), 500n);
-  assert.equal(worstCasePayoutPercent('wheel', 0, false, 500n), 500n);
+  assert.equal(worstCasePayoutPercent('wheel', 0, false, 500n), 390n);
   assert.equal(worstCasePayoutPercent('dice', 5, false, 500n), 500n);
   assert.equal(requiredLiquidityMist(10_000_000_000n, 500n), 50_250_000_000n);
 });
@@ -210,8 +224,11 @@ test('new-game reserve math covers variable payouts before the house cap', () =>
   assert.equal(worstCasePayoutPercent('coinflip', 0, false, 2_500n), 196n);
   assert.equal(worstCasePayoutPercent('limbo', 2, false, 2_500n), 2_500n);
   assert.equal(worstCasePayoutPercent('range', 5, false, 2_500n), 1_960n);
-  assert.equal(worstCasePayoutPercent('crash', 20, false, 2_500n), 500n);
-  assert.equal(worstCasePayoutPercent('mines', 2, false, 2_500n), 500n);
+  assert.equal(worstCasePayoutPercent('crash', 20, false, 2_500n), 121n);
+  assert.equal(worstCasePayoutPercent('mines', 2, false, 2_500n), 380n);
+  assert.equal(worstCasePayoutPercent('rps', 0, false, 2_500n), 194n);
+  assert.equal(worstCasePayoutPercent('baccarat', 0, false, 2_500n), 195n);
+  assert.equal(worstCasePayoutPercent('jackpot', 0, false, 2_500n), 1_960n);
 });
 
 function liveTest(name: string, handler: () => Promise<void>) {

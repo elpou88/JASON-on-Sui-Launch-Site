@@ -5,6 +5,7 @@ This package is the on-chain settlement layer for the Jason Labs casino. The cur
 ## Contract guarantees
 
 - Outcomes are generated inside Move with Sui's protocol `Random` object. The browser never supplies a roll, wheel slot, reel, payout, or settlement result.
+- Every game return schedule is bounded to a non-positive player expected return before the separate 2.5% protocol fee. In particular, RPS wins return 1.94x with pushes returning 1.00x; Baccarat pays 1.90x on Player or 1.95x on Banker with ties returning 1.00x; Blackjack uses 2.30x natural, 1.85x win, and 1.00x push across every settlement path.
 - The shared `House` owns a native SUI vault. Winning payouts are split from that vault in the same transaction; there is no balance table or Firebase credit ledger.
 - Bets are bounded by on-chain minimum/maximum limits. Payouts are bounded by both configured limits and an immutable maximum.
 - `AdminCap` gates funding, withdrawals, pause/unpause, limit changes, and creation of the RevenueConfig. Never place it in a browser, server environment variable, or single hot wallet.

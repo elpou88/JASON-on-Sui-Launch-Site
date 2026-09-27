@@ -241,12 +241,14 @@ export function worstCasePayoutPercent(game: string, target: number, above: bool
     ? 1960n
     : game === 'wheel'
       ? 390n
-      : game === 'rps' || game === 'tower'
-        ? 294n
+       : game === 'rps'
+         ? 194n
+         : game === 'tower'
+           ? 294n
         : game === 'keno'
           ? 950n
-          : game === 'baccarat'
-            ? 195n
+           : game === 'baccarat'
+             ? 195n
     : game === 'coinflip' || game === 'hilo'
       ? 196n
       : game === 'mines'
