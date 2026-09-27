@@ -15,6 +15,7 @@ export type CasinoConfig = {
   commitRevealEnabled: boolean;
   payoutClaimEnabled: boolean;
   claimablePlayEnabled: boolean;
+  fairOddsEnabled: boolean;
   revenueConfigId: string;
   enabled: boolean;
   jasonEnabled: boolean;
@@ -119,6 +120,13 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const claimablePlayEnabled = configuredClaimablePlayEnabled
     ? configuredClaimablePlayEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
+  // The currently published package contains the pre-audit payout tables.
+  // Keep the browser fail-closed until an upgraded package with the disclosed
+  // policy below is published and independently verified.
+  const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
+  const fairOddsEnabled = configuredFairOddsEnabled === 'true'
+    && network !== null
+    && isSuiId(packageId);
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
@@ -156,6 +164,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     commitRevealEnabled,
     payoutClaimEnabled,
     claimablePlayEnabled,
+    fairOddsEnabled,
     revenueConfigId,
     enabled: missing.length === 0,
     jasonEnabled: missing.length === 0 && isSuiId(jasonHouseId),
@@ -228,14 +237,24 @@ export function worstCasePayoutPercent(game: string, target: number, above: bool
   if (game === 'dice' && (target < 5 || target > 95)) {
     throw new Error('Dice targets must be between 5 and 95.');
   }
-  const gamePayout = game === 'jackpot' || game === 'wheel' || game === 'rps' || game === 'keno' || game === 'tower' || game === 'baccarat' || game === 'crash'
-    ? 500n
+  const gamePayout = game === 'jackpot'
+    ? 1960n
+    : game === 'wheel'
+      ? 390n
+      : game === 'rps' || game === 'tower'
+        ? 294n
+        : game === 'keno'
+          ? 950n
+          : game === 'baccarat'
+            ? 195n
     : game === 'coinflip' || game === 'hilo'
       ? 196n
       : game === 'mines'
-        ? target === 0 ? 150n : target === 1 ? 300n : 500n
+        ? target === 0 ? 126n : target === 1 ? 190n : 380n
         : game === 'limbo' || game === 'range'
-          ? 500n
+          ? 4900n
+          : game === 'crash'
+            ? 121n
           : 9800n / BigInt(above ? 100 - target : target);
   return gamePayout > maxPayoutBps ? maxPayoutBps : gamePayout;
 }

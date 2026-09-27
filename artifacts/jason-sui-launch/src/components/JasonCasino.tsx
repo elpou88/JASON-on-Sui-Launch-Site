@@ -155,23 +155,24 @@ const sharedBlackjackTurnSeconds = 60;
 const casinoWalletPreviewPlayPaused = casinoConfig.claimablePlayEnabled
   ? !casinoConfig.payoutClaimEnabled
   : !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled;
+const casinoFairOddsPlayPaused = !casinoConfig.fairOddsEnabled;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
-  { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
-  { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'jason-casino-wheel.png' },
+  { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Every payout is disclosed before signing.', icon: Gamepad2, risk: '6.04% edge', art: 'jason-casino-jackpot.png' },
+  { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: '5% edge', art: 'jason-casino-wheel.png' },
   { id: 'dice', label: 'High / Low', kicker: '03 / dice run', description: 'Set the line, choose your side, and roll against secure Sui randomness.', icon: Dices, risk: 'Your odds', art: 'jason-casino-dice.png' },
-  { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Deal one complete hand with secure randomness and verify the player and dealer totals on-chain.', icon: Spade, risk: 'Skill play', art: 'jason-casino-blackjack.png' },
+  { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Deal one complete hand with secure randomness and verify the player and dealer totals on-chain.', icon: Spade, risk: '5% baseline edge', art: 'jason-casino-blackjack.png' },
   { id: 'plinko', label: 'Plinko', kicker: '05 / risk board', description: 'Choose a volatility lane, release the ball, and verify the landing bin on-chain.', icon: CircleDot, risk: 'Volatility', art: 'jason-casino-plinko.png' },
   { id: 'poker', label: 'Poker', kicker: '06 / no-limit arena', description: 'Open or join a shared table, fund your seat, and settle every turn through the published PokerTable contract.', icon: Spade, risk: 'Shared table', art: 'jason-casino-poker.png' },
-  { id: 'coinflip', label: 'Coinflip', kicker: '07 / binary signal', description: 'Call heads or tails, then verify the coin result from the upgraded JASON package.', icon: CircleDot, risk: '1.96x max', art: 'jason-casino-coinflip.png' },
-  { id: 'rps', label: 'RPS', kicker: '08 / three-way duel', description: 'Choose rock, paper, or scissors. The Move event resolves the opponent and payout.', icon: Sparkles, risk: '2.94x win', art: 'jason-casino-rps.png' },
+  { id: 'coinflip', label: 'Coinflip', kicker: '07 / binary signal', description: 'Call heads or tails, then verify the coin result from the upgraded JASON package.', icon: CircleDot, risk: '2% edge', art: 'jason-casino-coinflip.png' },
+  { id: 'rps', label: 'RPS', kicker: '08 / three-way duel', description: 'Choose rock, paper, or scissors. The Move event resolves the opponent and payout.', icon: Sparkles, risk: '2% edge', art: 'jason-casino-rps.png' },
   { id: 'limbo', label: 'Limbo', kicker: '09 / target run', description: 'Set a low target for a sharper multiplier and let protocol randomness pick the result.', icon: Zap, risk: 'Variable odds', art: 'jason-casino-limbo.png' },
-  { id: 'mines', label: 'Mines', kicker: '10 / safe tiles', description: 'Choose the volatility board and let the chain decide whether your tile is safe.', icon: ShieldAlert, risk: 'Risk ladder', art: 'jason-casino-mines.png' },
-  { id: 'keno', label: 'Keno', kicker: '11 / number draw', description: 'Pick one number from ten lanes and wait for the confirmed draw.', icon: Dices, risk: '10% hit rate', art: 'jason-casino-keno.png' },
+  { id: 'mines', label: 'Mines', kicker: '10 / safe tiles', description: 'Choose the volatility board and let the chain decide whether your tile is safe.', icon: ShieldAlert, risk: '5–5.5% edge', art: 'jason-casino-mines.png' },
+  { id: 'keno', label: 'Keno', kicker: '11 / number draw', description: 'Pick one number from ten lanes and wait for the confirmed draw.', icon: Dices, risk: '5% edge', art: 'jason-casino-keno.png' },
   { id: 'hilo', label: 'Hi / Lo', kicker: '12 / card call', description: 'Call low or high against a protocol-random card from the live House.', icon: Spade, risk: '1.96x max', art: 'jason-casino-hilo.png' },
   { id: 'range', label: 'Range', kicker: '13 / target band', description: 'Choose the width of your winning band around the center and verify the roll.', icon: RefreshCw, risk: 'Your odds', art: 'jason-casino-range.png' },
-  { id: 'tower', label: 'Tower', kicker: '14 / floor pick', description: 'Choose a floor and see whether the on-chain signal reaches your level.', icon: Gamepad2, risk: 'Up to 5x', art: 'jason-casino-tower.png' },
-  { id: 'baccarat', label: 'Baccarat', kicker: '15 / player vs banker', description: 'Call Player or Banker and settle the hand from two protocol-random draws.', icon: Spade, risk: 'Classic odds', art: 'jason-casino-baccarat.png' },
-  { id: 'crash', label: 'Crash', kicker: '16 / target point', description: 'Set a target multiplier and verify the settled signal against it.', icon: Zap, risk: 'Up to 20x', art: 'jason-casino-crash.png' },
+  { id: 'tower', label: 'Tower', kicker: '14 / floor pick', description: 'Choose a floor and see whether the on-chain signal reaches your level.', icon: Gamepad2, risk: '2% edge', art: 'jason-casino-tower.png' },
+  { id: 'baccarat', label: 'Baccarat', kicker: '15 / player vs banker', description: 'Call Player or Banker and settle the hand from two protocol-random draws.', icon: Spade, risk: '2.25–4.5% edge', art: 'jason-casino-baccarat.png' },
+  { id: 'crash', label: 'Crash', kicker: '16 / target point', description: 'Set a target and verify the settled signal against it. This room has no live cash-out.', icon: Zap, risk: '1–3% edge', art: 'jason-casino-crash.png' },
 ];
 const modernRoomInstructions: Partial<Record<GameId, string>> = {
   coinflip: 'Choose HEADS or TAILS. Your signed round reveals the coin result.',
@@ -181,39 +182,39 @@ const modernRoomInstructions: Partial<Record<GameId, string>> = {
   keno: 'Choose one number from 0 to 9. The house draw is revealed after settlement.',
   hilo: 'Choose LOW for ranks 1–6 or HIGH for ranks 8–13. Rank 7 is a house loss.',
   range: 'Choose an integer band width around 50. The roll must land inside the inclusive band.',
-  tower: 'Choose one of three equally likely floors. The selected floor pays 3x, 4x, or 5x by floor index.',
+  tower: 'Choose one of three equally likely floors. Every winning floor returns 2.94x gross.',
   baccarat: 'Choose PLAYER or BANKER. The contract compares one random 0–9 score per side; a tie returns your stake.',
-  crash: 'Choose a target from 2x to 20x. One random 1–100 signal decides the settled result; there is no live cash-out action.',
+  crash: 'Choose a target from 2x to 20x. The published curve returns at most about 1.20x; there is no live cash-out action.',
 };
 const modernRoomRules: Partial<Record<GameId, string>> = {
-  jackpot: 'RULE / three independent digits · only 777 returns 5.00x',
-  wheel: 'RULE / 12 slots · colored slots pay 1.50x–3.00x · HOUSE slots pay 0x',
+  jackpot: 'RULE / 1,000 equal reel results · published RTP 93.96% · house edge 6.04%',
+  wheel: 'RULE / 12 equal slots · five slots pay 1.50x, one pays 3.90x · RTP 95%',
   dice: 'RULE / UNDER wins on roll ≤ line · ABOVE wins on roll > line',
-  blackjack: 'RULE / two cards each · natural 21 returns 2.50x · other win returns 2.00x',
+  blackjack: 'RULE / two cards each · natural returns 2.30x · other win returns 1.85x · baseline RTP ≈95%',
   plinko: 'RULE / eight binary bounces · one of nine bins · payout follows the selected risk lane',
-  coinflip: 'RULE / matching side returns 1.96x gross',
-  rps: 'RULE / matching throw is a push · a winning throw returns 2.94x gross',
-  limbo: 'RULE / signal 1–100 must be ≤ target · lower targets pay more',
-  mines: 'RULE / safe at 25+, 50+, or 75+ by lane · returns 1.50x, 3.00x, or 5.00x',
-  keno: 'RULE / exact match on one of ten numbers · winning return is 5.00x gross',
+  coinflip: 'RULE / 50% hit chance · matching side returns 1.96x gross · RTP 98%',
+  rps: 'RULE / 1/3 push, 1/3 loss, 1/3 win · win returns 2.94x · RTP 98%',
+  limbo: 'RULE / signal 1–100 ≤ target · payout 98 ÷ target · RTP ≤98%',
+  mines: 'RULE / safe at 25+, 50+, or 75+ · returns 1.26x, 1.90x, or 3.80x · RTP 94.5–95%',
+  keno: 'RULE / exact match on one of ten numbers · winning return is 9.50x gross · RTP 95%',
   hilo: 'RULE / LOW is 1–6 · HIGH is 8–13 · rank 7 returns 0x',
-  range: 'RULE / inclusive band centered on 50 · payout is 98 ÷ selected width',
-  tower: 'RULE / exact floor match · floor 1/2/3 returns 3.00x/4.00x/5.00x',
-  baccarat: 'RULE / higher single digit wins · PLAYER 2.00x · BANKER 1.95x · tie push',
-  crash: 'RULE / signal 1–100 must be ≥ target · target multiplier is paid on success',
+  range: 'RULE / 100 equal rolls · band contains exactly the selected width · payout is 98 ÷ width',
+  tower: 'RULE / exact floor match · each floor returns 2.94x · RTP 98%',
+  baccarat: 'RULE / higher single digit wins · PLAYER 1.90x · BANKER 1.95x · tie push',
+  crash: 'RULE / signal 1–100 ≥ target · target 2–3 returns 1.00x, then RTP curve tops out near 98%',
 };
 const wheelSegments = [
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
-  { label: 'GREEN', multiplier: '1.75X', color: '#58d7ca' },
+  { label: 'GREEN', multiplier: '1.50X', color: '#58d7ca' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
-  { label: 'PURPLE', multiplier: '2X', color: '#9a8cff' },
+  { label: 'PURPLE', multiplier: '1.50X', color: '#9a8cff' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
-  { label: 'RED', multiplier: '3X', color: '#ff5d6c' },
+  { label: 'RED', multiplier: '1.50X', color: '#ff5d6c' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
   { label: 'BLUE', multiplier: '1.50X', color: '#67c7ff' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
-  { label: 'YELLOW', multiplier: '5X', color: '#f6d777' },
+  { label: 'YELLOW', multiplier: '3.90X', color: '#f6d777' },
   { label: 'HOUSE', multiplier: '0X', color: '#182b42' },
 ];
 // The published Move package generates twelve wheel outcomes (0–11).
@@ -250,7 +251,7 @@ const plinkoBins = Array.from({ length: 9 }, (_, index) => index);
 
 function plinkoPayoutBps(risk: PlinkoRisk, bin: number) {
   if (risk === 'low') {
-    return [300, 150, 120, 100, 80, 100, 120, 150, 300][bin] ?? 0;
+    return [270, 135, 110, 90, 70, 90, 110, 135, 270][bin] ?? 0;
   }
   if (risk === 'medium') {
     return [500, 250, 150, 75, 0, 75, 150, 250, 500][bin] ?? 0;
@@ -299,7 +300,7 @@ function arcadeOutcomeBounds(game: GameId): [number, number] {
   if (game === 'mines') return [0, 99];
   if (game === 'keno') return [0, 9];
   if (game === 'hilo') return [1, 13];
-  if (game === 'range') return [0, 100];
+  if (game === 'range') return [0, 99];
   return [0, 0];
 }
 
@@ -318,7 +319,7 @@ function expectedArcadeWin(game: GameId, target: number, outcome: number) {
   if (game === 'hilo') return target === 0 ? outcome <= 6 : outcome >= 8;
   if (game === 'range') {
     const lower = 50 - Math.floor(target / 2);
-    const upper = 50 + Math.floor(target / 2);
+    const upper = lower + target - 1;
     return outcome >= lower && outcome <= upper;
   }
   if (game === 'tower') return outcome === target;
@@ -340,7 +341,7 @@ function arcadeOutcomeLabel(game: GameId, outcome: number, target: number) {
   if (game === 'hilo') return `CARD ${['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][outcome - 1] || outcome}`;
   if (game === 'range') {
     const lower = 50 - Math.floor(target / 2);
-    const upper = 50 + Math.floor(target / 2);
+    const upper = lower + target - 1;
     return `ROLL ${outcome}/100 · ${outcome >= lower && outcome <= upper ? 'IN RANGE' : 'OUTSIDE'}`;
   }
   if (game === 'tower') return `FLOOR ${outcome + 1}`;
@@ -1933,7 +1934,7 @@ export default function JasonCasino() {
   const activeHouseId = assetIsJason ? casinoConfig.jasonHouseId : casinoConfig.houseId;
   const activeHouseEnabled = assetIsJason ? casinoConfig.jasonEnabled : casinoConfig.enabled;
   const activeHousePaused = Boolean(houseStatus?.paused);
-  const casinoRailPaused = casinoWalletPreviewPlayPaused;
+  const casinoRailPaused = casinoWalletPreviewPlayPaused || casinoFairOddsPlayPaused;
   const activeCoinType = assetIsJason ? casinoConfig.jasonCoinType : undefined;
   const activeOption = gameOptions.find((game) => game.id === activeGame) || gameOptions[0];
   const submitPhaseLabel = submitPhase === 'wallet'
@@ -2330,8 +2331,10 @@ export default function JasonCasino() {
   };
 
   const submitBlackjackAction = async (action: 'hit' | 'stand' | 'forfeit') => {
-    if (casinoWalletPreviewPlayPaused) {
-      setNotice('Casino play is paused while wallet-preview result exposure is fixed. No transaction was created.');
+    if (casinoRailPaused) {
+      setNotice(casinoFairOddsPlayPaused
+        ? 'Casino play is paused until the upgraded, disclosed house-edge package is published and verified. No transaction was created.'
+        : 'Casino play is paused while wallet-preview result exposure is fixed. No transaction was created.');
       return;
     }
     if (!account || !blackjackSession) {
@@ -2536,8 +2539,10 @@ export default function JasonCasino() {
     newHost?: string,
     requestedTableId?: string,
   ) => {
-    if (casinoWalletPreviewPlayPaused) {
-      setNotice('Casino play is paused while wallet-preview result exposure is fixed. No transaction was created.');
+    if (casinoRailPaused) {
+      setNotice(casinoFairOddsPlayPaused
+        ? 'Casino play is paused until the upgraded, disclosed house-edge package is published and verified. No transaction was created.'
+        : 'Casino play is paused while wallet-preview result exposure is fixed. No transaction was created.');
       return;
     }
     if (!account) {
