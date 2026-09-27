@@ -31,12 +31,12 @@ export type ValidatedHouse = {
 };
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
-const knownMainnetPackage = '0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544625a4e6e95db244c78177b06b28';
+const knownMainnetPackage = '0x2e8ab7383bf6310a49310645ab74814a313bd6fc8b266672a36eb5043b02ab03';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
-const knownMainnetPreviousPackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
-const knownMainnetIntermediatePackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
-const knownMainnetOlderPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
-const knownMainnetOldestPackage = '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0';
+const knownMainnetPreviousPackage = '0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544625a4e6e95db244c78177b06b28';
+const knownMainnetIntermediatePackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
+const knownMainnetOlderPackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
+const knownMainnetOldestPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
 const knownMainnetHouse = '0xe3d7a8dd7bbf3c838e974a9726f6a3e2efff602a5465249d5fd8a664429c3e2b';
 const knownMainnetRevenueConfig = '0x1e521a7c78f8f2150c0e8d912b9641ebf49d4a6765093ed10a748f891ccc6e89';
 const knownMainnetJasonHouse = '0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8';
@@ -104,7 +104,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     ? configuredNewGamesEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
-  // The flags are enabled by default only for the verified v9 mainnet package.
+  // The flags are enabled by default only for the verified v10 mainnet package.
   // Deployments on other networks must opt in after their ABI is checked.
   const commitRevealEnabled = configuredCommitRevealEnabled
     ? configuredCommitRevealEnabled === 'true'
@@ -113,11 +113,12 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const payoutClaimEnabled = configuredPayoutClaimEnabled
     ? configuredPayoutClaimEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
-  // This stays opt-in because the current published package only exposes the
-  // staged commit/reveal flow. Enable it only after the additive claimable
-  // entrypoints are published and their wallet preview is verified.
+  // This stays opt-in on other networks. The v10 mainnet package has both
+  // claimable entrypoints and a successful wallet-facing dev-inspect.
   const configuredClaimablePlayEnabled = readId(env, 'VITE_JASON_CASINO_CLAIMABLE_PLAY_ENABLED').toLowerCase();
-  const claimablePlayEnabled = configuredClaimablePlayEnabled === 'true';
+  const claimablePlayEnabled = configuredClaimablePlayEnabled
+    ? configuredClaimablePlayEnabled === 'true'
+    : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
@@ -126,9 +127,9 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     packageId,
     configuredPackageId,
     originalPackageId,
-     ...(packageId.toLowerCase() === knownMainnetPackage
-        ? [knownMainnetPreviousPackage, knownMainnetIntermediatePackage, knownMainnetOlderPackage, knownMainnetOldestPackage]
-       : []),
+    ...(packageId.toLowerCase() === knownMainnetPackage
+      ? [knownMainnetPreviousPackage, knownMainnetIntermediatePackage, knownMainnetOlderPackage, knownMainnetOldestPackage]
+      : []),
     ...configuredLineage,
   ]);
   const missing: string[] = [];
