@@ -19368,7 +19368,7 @@ mysten-dapp-kit-connect-modal {
 .casino-modern-page .modern-baccarat-cards i + i {
   transform: rotate(4deg) translateY(.35rem);
 }
-.casino-modern-page .modern-baccarat-side.is-result .modern-baccarat-cards i {
+.casino-modern-page .modern-baccarat-side.is-revealed .modern-baccarat-cards i {
   border-color: var(--modern-mint);
   background: linear-gradient(145deg, #f7f8ff, #c4d8d4);
   color: #17201f;

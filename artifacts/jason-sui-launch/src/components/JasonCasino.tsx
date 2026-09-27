@@ -3924,16 +3924,16 @@ export default function JasonCasino() {
           </div>}
 
           {activeGame === 'baccarat' && <div className="modern-baccarat-scene">
-             <button type="button" className={`modern-baccarat-side ${arcadeChoice === 0 ? 'is-picked' : ''} ${outcome === 0 || outcome === 2 ? 'is-result' : ''}`} onClick={() => { setArcadeChoice(0); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
+             <button type="button" className={`modern-baccarat-side ${arcadeChoice === 0 ? 'is-picked' : ''} ${outcome !== null ? 'is-revealed' : ''} ${outcome === 0 || outcome === 2 ? 'is-result' : ''}`} aria-label={`Player hand${outcome === null ? ' hidden until settlement' : ' revealed'}`} onClick={() => { setArcadeChoice(0); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
               <span className="modern-baccarat-side-label">PLAYER HAND</span>
-              <div className="modern-baccarat-cards"><i>{outcome === 0 || outcome === 2 ? 'P' : '·'}</i><i>{outcome === 0 || outcome === 2 ? '✦' : '·'}</i></div>
+              <div className="modern-baccarat-cards"><i>{outcome === null ? '·' : 'P'}</i><i>{outcome === null ? '·' : '✦'}</i></div>
               <strong>{outcome === null ? 'WAITING' : outcome === 0 ? 'WIN' : outcome === 2 ? 'TIE' : 'LOSS'}</strong>
               <small>{arcadeChoice === 0 ? 'YOUR CALL' : 'OPEN SIDE'}</small>
             </button>
             <div className={`modern-baccarat-center ${outcome !== null ? 'is-revealed' : ''}`}><span>DEALER TABLE / BACCARAT</span><div className="modern-baccarat-shoe" aria-hidden="true"><i /><i /><i /></div><strong>{baccaratResultLabel ?? (isSubmitting ? 'DEALING…' : 'DEAL')}</strong><small>{outcome === null ? 'CARD VALUES HIDDEN UNTIL VERIFIED' : 'ON-CHAIN HAND RESULT'}</small></div>
-             <button type="button" className={`modern-baccarat-side ${arcadeChoice === 1 ? 'is-picked' : ''} ${outcome === 1 || outcome === 2 ? 'is-result' : ''}`} onClick={() => { setArcadeChoice(1); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
+             <button type="button" className={`modern-baccarat-side ${arcadeChoice === 1 ? 'is-picked' : ''} ${outcome !== null ? 'is-revealed' : ''} ${outcome === 1 || outcome === 2 ? 'is-result' : ''}`} aria-label={`Banker hand${outcome === null ? ' hidden until settlement' : ' revealed'}`} onClick={() => { setArcadeChoice(1); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>
               <span className="modern-baccarat-side-label">BANKER HAND</span>
-              <div className="modern-baccarat-cards"><i>{outcome === 1 || outcome === 2 ? 'B' : '·'}</i><i>{outcome === 1 || outcome === 2 ? '✦' : '·'}</i></div>
+              <div className="modern-baccarat-cards"><i>{outcome === null ? '·' : 'B'}</i><i>{outcome === null ? '·' : '✦'}</i></div>
               <strong>{outcome === null ? 'WAITING' : outcome === 1 ? 'WIN' : outcome === 2 ? 'TIE' : 'LOSS'}</strong>
               <small>{arcadeChoice === 1 ? 'YOUR CALL' : 'OPEN SIDE'}</small>
             </button>
