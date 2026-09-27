@@ -162,6 +162,14 @@ The v8 additive upgrade was executed successfully with Sui CLI `1.80.1`:
 - UpgradeCap: `0xbab3837be86c760e860e7dc83b4cb2b94baa7843382bf4c9ec315a533a6c555b`
 - Gas charged: `318250020` MIST
 
+## Mainnet consistency check for the reveal fix
+
+The reported mainnet transaction `7e7TYpTNwrp5j1prB2vAGwkvmSVSipahgJMzE5472fDr` is confirmed successful. The live package at `0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca` reports Move package version `8` and digest `5snvM1yuM1DMScEb2xS1FShXavDWRoRuvBpJaspnAzW4`.
+
+The live ABI exposes `commit_sui_round`, `commit_jason_round`, `reveal_sui_round`, and `reveal_jason_round`, but does **not** expose `claim_sui_payout` or `claim_jason_payout`. The repository source contains the intended `RoundPayout`/claim implementation, but that payout-neutral reveal fix is not present in the package currently published at this address. The UpgradeCap advancement from v11 to v12 therefore does not prove that the claim-enabled package was published.
+
+Keep `VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=false` and the browser casino rail fail-closed until a new published package exposes both claim entrypoints and the live ABI is rechecked. Do not unpause browser wagers against this deployment: its reveal path still settles the fungible payout in the reveal approval.
+
 ## Confirmed mainnet v5 deployment
 
 The v5 upgrade was executed successfully with Sui CLI `1.79.0`:

@@ -14292,6 +14292,11 @@ mysten-dapp-kit-connect-modal {
 .modern-settlement b { color: var(--modern-muted); font: .5rem/1 'Space Mono', monospace; }
 .modern-settlement > strong { color: var(--modern-yellow); font: 1.4rem/1 'Space Mono', monospace; }
 .modern-settlement a { display: inline-flex; align-items: center; gap: .4rem; width: fit-content; color: var(--modern-copy); }
+.modern-payout-claim { display: grid !important; gap: .55rem; padding: .85rem; border: 1px solid rgba(221,255,63,.45); background: rgba(221,255,63,.06); }
+.modern-payout-claim span { color: var(--modern-yellow) !important; font-size: .48rem !important; }
+.modern-payout-claim b { color: var(--modern-copy) !important; font: 1.15rem/1 'Space Mono', monospace !important; }
+.modern-payout-claim button { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; width: fit-content; padding: .65rem .8rem; border: 1px solid var(--modern-yellow); color: var(--modern-yellow); background: transparent; font: 700 .56rem/1 'Space Mono', monospace; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.modern-payout-claim button:disabled { cursor: wait; opacity: .55; }
 .casino-modern-ledger { display: grid; grid-template-columns: .65fr 1.35fr; gap: 4rem; border-top: 1px solid var(--modern-line); }
 .modern-ledger-list { display: grid; gap: .45rem; }
 .modern-ledger-list > div { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto auto; align-items: center; gap: 1rem; padding: .9rem 0; border-bottom: 1px solid var(--modern-line); }

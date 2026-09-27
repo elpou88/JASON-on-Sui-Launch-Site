@@ -142,11 +142,10 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-// The published v8 package exposes staged commit/reveal entrypoints, but the
-// reveal transaction still transfers a winning payout in the same approval.
-// ABI availability alone is not enough to prove that wallet previews are
-// safe, so fail closed until a payout-neutral reveal/claim flow is published
-// and verified against the wallet approval screen.
+// The browser only enables this rail when both staged settlement and the
+// separate payout claim are explicitly configured. The live package must be
+// checked independently because a package can expose reveal_* without the
+// payout-neutral claim_* entrypoints.
 const casinoWalletPreviewPlayPaused = !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
@@ -497,7 +496,7 @@ function BlackjackPlayingCard({
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="jason-action-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-90" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="jason-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="jason-action-note is-warning">Preview only / wallet rail locked.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="jason-action-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={15} /></button>}
             <p className={`jason-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
             {houseError && <p className="jason-error"><ShieldAlert size={14} /> {houseError}</p>}{balanceError && account && <p className="jason-error"><ShieldAlert size={14} /> Wallet balance unavailable: {balanceError}</p>}
-            {lastSettlement && <div className="jason-settlement" data-testid="status-casino-settlement"><div className="jason-settlement-head"><span className="mono">{blackjackSettlementLabel(lastSettlement)}</span><b>{gameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><div className="jason-settlement-grid"><span>OUTCOME <b>{lastSettlement.outcome}{lastSettlement.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? ` / ${wheelSegments[lastSettlement.outcome].label}` : ''}</b></span><span>NET <b className={lastSettlement.payout >= lastSettlement.stake ? 'is-positive' : 'is-negative'}>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</b></span></div><details><summary className="mono">On-chain proof</summary><a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">Open transaction details</a></details></div>}
+            {lastSettlement && <div className="jason-settlement" data-testid="status-casino-settlement"><div className="jason-settlement-head"><span className="mono">{blackjackSettlementLabel(lastSettlement)}</span><b>{gameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><div className="jason-settlement-grid"><span>OUTCOME <b>{lastSettlement.outcome}{lastSettlement.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? ` / ${wheelSegments[lastSettlement.outcome].label}` : ''}</b></span><span>NET <b className={lastSettlement.payout >= lastSettlement.stake ? 'is-positive' : 'is-negative'}>{payoutClaim ? 'PAYOUT READY TO CLAIM' : formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {payoutClaim ? '' : lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</b></span></div>{payoutClaim && <div className="jason-payout-claim"><span className="mono">SEPARATE CLAIM / WALLET PREVIEW SAFE</span><strong>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {payoutClaim.asset === 'jason' ? 'JASON' : 'SUI'}</strong><button type="button" className="jason-action-button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={15} /></button><small>The result was verified first. This approval transfers the payout only.</small></div>}<details><summary className="mono">On-chain proof</summary><a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">Open transaction details</a></details></div>}
           </aside>
         </div>
         <section className="jason-support-grid">
@@ -2810,6 +2809,56 @@ export default function JasonCasino() {
     }
   };
 
+  const claimPayout = async () => {
+    if (!payoutClaim || !account || !casinoConfig.network) {
+      setNotice('There is no payout claim ready for this wallet.');
+      return;
+    }
+    if (currentNetwork !== casinoConfig.network) {
+      dAppKit.switchNetwork(casinoConfig.network);
+      setNotice(`Your wallet is on ${currentNetwork}. Switch it to ${casinoConfig.network}, then claim again.`);
+      return;
+    }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    const claimAssetLabel = payoutClaim.asset === 'jason' ? 'JASON' : 'SUI';
+    const claimDecimals = payoutClaim.asset === 'jason' ? 6 : 9;
+    setNotice(`Preparing the separate ${formatTokenAmount(payoutClaim.amount, claimDecimals, 6)} ${claimAssetLabel} payout claim.`);
+    try {
+      const client = getWalletReadClient(casinoConfig.network);
+      const tx = new Transaction();
+      tx.setSender(account.address);
+      tx.setGasBudget(casinoGasBudgetMist);
+      tx.moveCall({
+        target: `${casinoConfig.packageId}::casino::${payoutClaim.asset === 'jason' ? 'claim_jason_payout' : 'claim_sui_payout'}`,
+        arguments: [tx.object(payoutClaim.id)],
+      });
+      const resolvedTx = Transaction.from(await tx.build({ client }));
+      const result = await dAppKit.signAndExecuteTransaction({
+        transaction: await resolvedTx.toJSON(),
+      });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the payout claim.');
+      }
+      const digest = result.Transaction.digest;
+      const confirmation = await dAppKit.getClient(casinoConfig.network).waitForTransaction({ digest });
+      if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+        throw new Error(`Payout claim ${digest} was submitted, but its final status could not be read.`);
+      }
+      const claimedAmount = payoutClaim.amount;
+      setPayoutClaim(null);
+      setSubmittedRounds((current) => [{ game: `${claimAssetLabel} payout claim`, digest }, ...current].slice(0, 4));
+      setNotice(`Payout claimed on-chain. ${formatTokenAmount(claimedAmount, claimDecimals, 6)} ${claimAssetLabel} is now in the wallet.`);
+      await refreshBalance(account.address);
+    } catch (error) {
+      setNotice(`${formatError(error)} The payout object remains in this wallet and can be claimed again.`);
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   useEffect(() => {
     const table = jasonTable;
     if (
@@ -3105,6 +3154,19 @@ export default function JasonCasino() {
         }
         throw new Error(`Transaction ${digest} confirmed, but the ${activeOption.label} settlement event was missing or malformed. Verify the digest before playing again.`);
       }
+      const payoutEvent = transaction?.events?.find((event) => event.eventType.endsWith('::RoundPayoutCreatedEvent'));
+      const payoutData = eventJson(payoutEvent);
+      const payoutId = payoutData?.payout_id ? String(moveScalar(payoutData.payout_id)) : '';
+      const payoutAmount = payoutData ? parseEventBigInt(payoutData.amount) : null;
+      const payoutPlayer = payoutData?.player ? String(payoutData.player) : '';
+      if (parsedPayout > 0n) {
+        if (!/^0x[0-9a-f]+$/i.test(payoutId) || payoutAmount !== parsedPayout || !sameSuiAddress(payoutPlayer, account.address)) {
+          throw new Error(`Transaction ${digest} reported a winning payout without a valid owned RoundPayout claim object. Do not play another round until this digest is reviewed.`);
+        }
+        setPayoutClaim({ id: payoutId, asset, amount: payoutAmount });
+      } else {
+        setPayoutClaim(null);
+      }
       confirmedOutcome = parsedOutcome;
       if (activeGame === 'blackjack') {
         setBlackjackOutcome(parsedOutcome);
@@ -3252,8 +3314,11 @@ export default function JasonCasino() {
            : activeGame === 'plinko'
              ? `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. `
              : '';
-      const plinkoNotice = `Round confirmed on ${casinoConfig.network}. ${gameResultLabel}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${netChangeLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.`;
-      setNotice(`${activeGame === 'plinko' ? plinkoNotice : `Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}. Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${formatSignedTokenAmount(parsedPayout - requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}`}${databaseNotice}`);
+      const claimNotice = parsedPayout > 0n
+        ? ` The result was verified first; review the separate ${assetLabel} payout claim before signing it.`
+        : '';
+      const plinkoNotice = `Round confirmed on ${casinoConfig.network}. ${gameResultLabel}House gross return recorded: ${grossPayoutLabel} ${assetLabel}.${claimNotice} Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${netChangeLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.`;
+      setNotice(`${activeGame === 'plinko' ? plinkoNotice : `Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}.${claimNotice} ${parsedPayout > 0n ? '' : `Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${formatSignedTokenAmount(parsedPayout - requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel}. `}The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}`}${databaseNotice}`);
       setWagerConfirmed(false);
       await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
     } catch (error) {
@@ -3803,7 +3868,7 @@ export default function JasonCasino() {
           <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
            <div className="casino-payout-layout">
              <div className="casino-payout-art-wrap"><img className="casino-payout-mark" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><strong className="casino-payout-art-amount">{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong></div>
-              <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED / {gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'CASINO'}</span><strong id="casino-payout-title">{settlementHeadline(lastSettlement)}</strong><p>{settlementOutcomeLabel(lastSettlement)}. Gross return {formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'} against a {formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} stake.</p><button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
+               <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED / {gameOptions.find((game) => game.id === lastSettlement.game)?.label || 'CASINO'}</span><strong id="casino-payout-title">{settlementHeadline(lastSettlement)}</strong><p>{settlementOutcomeLabel(lastSettlement)}. Gross return {formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'} against a {formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} stake. {payoutClaim ? 'The winning balance is held in a separate claim object until you approve the payout.' : 'The wallet change below is the confirmed result of this round.'}</p>{payoutClaim && <button type="button" className="casino-payout-continue" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : `Claim ${formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} ${payoutClaim.asset === 'jason' ? 'JASON' : 'SUI'}`} <Check size={15} /></button>}<button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
           </div>
         </div>
       </div>}
@@ -3849,7 +3914,7 @@ export default function JasonCasino() {
            <span className="casino-modern-toolbar-live"><i /> HOUSE STATUS / {activeHousePaused ? 'PAUSED' : 'LIVE'}</span>
            <span>SWIPE TO EXPLORE</span>
          </div>
-       <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); setLastSettlement(null); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" /><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+       <div className="casino-modern-game-grid">{gameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); if (!payoutClaim) setLastSettlement(null); setWagerConfirmed(false); setNotice(payoutClaim ? 'A payout claim is ready. Claim it before starting another round.' : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" /><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
@@ -3867,7 +3932,7 @@ export default function JasonCasino() {
             </>}
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
-            {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{gameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong><a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
+             {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{gameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{payoutClaim ? 'PAYOUT READY TO CLAIM' : `${formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}</strong>{payoutClaim && <div className="modern-payout-claim"><span>SEPARATE CLAIM / WALLET PREVIEW SAFE</span><b>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {payoutClaim.asset === 'jason' ? 'JASON' : 'SUI'}</b><button type="button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={14} /></button></div>}<a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
           </aside>
         </div>
       </section>
