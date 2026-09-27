@@ -1236,6 +1236,166 @@ entry fun play_with_revenue(
     });
 }
 
+/// Play one SUI round in a single approval while keeping the random payout
+/// out of the wallet's simulated token delta. A winning round transfers an
+/// owned RoundPayout object; the player must approve claim_sui_payout later.
+public entry fun play_sui_round_claimable(
+    house: &mut House,
+    revenue: &RevenueConfig,
+    game: u8,
+    target: u8,
+    above: bool,
+    stake: Coin<SUI>,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let amount = coin::value(&stake);
+    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
+    validate_round(game, target, above);
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
+    assert!(
+        balance::value(&house.vault) >= amount * worst_case / 100 + fee,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    balance::join(&mut house.vault, coin::into_balance(stake));
+    let mut generator = random::new_generator(randomness, ctx);
+    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
+    let payout_bps = if (payout_bps > house.max_payout_bps) {
+        house.max_payout_bps
+    } else {
+        payout_bps
+    };
+    let payout = if (won) { amount * payout_bps / 100 } else { 0 };
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+
+    let player = tx_context::sender(ctx);
+    house.round = house.round + 1;
+    if (payout > 0) {
+        let payout_uid = object::new(ctx);
+        let payout_id = object::uid_to_inner(&payout_uid);
+        let payout_balance = balance::split(&mut house.vault, payout);
+        transfer::transfer(RoundPayout {
+            id: payout_uid,
+            player,
+            amount: payout,
+            payout: payout_balance,
+        }, player);
+        event::emit(RoundPayoutCreatedEvent {
+            payout_id,
+            player,
+            amount: payout,
+            round: house.round,
+        });
+    };
+    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(revenue_coin, revenue.recipient);
+    event::emit(PlayEvent {
+        player,
+        game,
+        outcome,
+        stake: amount,
+        payout,
+        won,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player,
+        recipient: revenue.recipient,
+        game,
+        stake: amount,
+        fee,
+        round: house.round,
+    });
+}
+
+/// JASON equivalent of play_sui_round_claimable.
+public entry fun play_jason_round_claimable(
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    game: u8,
+    target: u8,
+    above: bool,
+    stake: Coin<SUIPUMP>,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    let amount = coin::value(&stake);
+    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
+    validate_round(game, target, above);
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
+    assert!(
+        balance::value(&house.vault) >= amount * worst_case / 100 + fee,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    balance::join(&mut house.vault, coin::into_balance(stake));
+    let mut generator = random::new_generator(randomness, ctx);
+    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
+    let payout_bps = if (payout_bps > house.max_payout_bps) {
+        house.max_payout_bps
+    } else {
+        payout_bps
+    };
+    let payout = if (won) { amount * payout_bps / 100 } else { 0 };
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+
+    let player = tx_context::sender(ctx);
+    house.round = house.round + 1;
+    if (payout > 0) {
+        let payout_uid = object::new(ctx);
+        let payout_id = object::uid_to_inner(&payout_uid);
+        let payout_balance = balance::split(&mut house.vault, payout);
+        transfer::transfer(RoundPayout {
+            id: payout_uid,
+            player,
+            amount: payout,
+            payout: payout_balance,
+        }, player);
+        event::emit(RoundPayoutCreatedEvent {
+            payout_id,
+            player,
+            amount: payout,
+            round: house.round,
+        });
+    };
+    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(revenue_coin, revenue.recipient);
+    event::emit(PlayEvent {
+        player,
+        game,
+        outcome,
+        stake: amount,
+        payout,
+        won,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player,
+        recipient: revenue.recipient,
+        game,
+        stake: amount,
+        fee,
+        round: house.round,
+    });
+}
+
 /// Commit a SUI wager without resolving it. The stake is moved into an owned
 /// commitment object and cannot be recovered by rejecting a later reveal.
 public entry fun commit_sui_round(

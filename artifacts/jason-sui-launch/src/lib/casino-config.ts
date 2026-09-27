@@ -14,6 +14,7 @@ export type CasinoConfig = {
   newGamesEnabled: boolean;
   commitRevealEnabled: boolean;
   payoutClaimEnabled: boolean;
+  claimablePlayEnabled: boolean;
   revenueConfigId: string;
   enabled: boolean;
   jasonEnabled: boolean;
@@ -112,6 +113,11 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const payoutClaimEnabled = configuredPayoutClaimEnabled
     ? configuredPayoutClaimEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
+  // This stays opt-in because the current published package only exposes the
+  // staged commit/reveal flow. Enable it only after the additive claimable
+  // entrypoints are published and their wallet preview is verified.
+  const configuredClaimablePlayEnabled = readId(env, 'VITE_JASON_CASINO_CLAIMABLE_PLAY_ENABLED').toLowerCase();
+  const claimablePlayEnabled = configuredClaimablePlayEnabled === 'true';
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
     || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
@@ -148,6 +154,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     newGamesEnabled,
     commitRevealEnabled,
     payoutClaimEnabled,
+    claimablePlayEnabled,
     revenueConfigId,
     enabled: missing.length === 0,
     jasonEnabled: missing.length === 0 && isSuiId(jasonHouseId),

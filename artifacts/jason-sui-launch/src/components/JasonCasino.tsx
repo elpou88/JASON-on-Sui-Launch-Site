@@ -134,6 +134,12 @@ const mistPerSui = 1_000_000_000n;
 // estimate. A repeat round must leave enough SUI in the wallet for its own
 // gas, even when the wager is paid in JASON.
 const casinoGasBudgetMist = 100_000_000n;
+// A wallet can return as soon as the signature is accepted while the gRPC
+// index is still catching up. The old unbounded wait made a successful
+// approval look frozen forever. Keep the wait bounded and front-load the
+// polls so normal rounds advance quickly without polling the network forever.
+const casinoTransactionTimeoutMs = 45_000;
+const casinoTransactionPollScheduleMs = [0, 250, 600, 1_200, 2_500, 5_000, 9_000, 15_000];
 const wheelSpinDurationMs = 2_400;
 const wheelSettleDurationMs = 650;
 const diceResultRevealDurationMs = 1_200;
@@ -146,7 +152,9 @@ const sharedBlackjackTurnSeconds = 60;
 // separate payout claim are explicitly configured. The live package must be
 // checked independently because a package can expose reveal_* without the
 // payout-neutral claim_* entrypoints.
-const casinoWalletPreviewPlayPaused = !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled;
+const casinoWalletPreviewPlayPaused = casinoConfig.claimablePlayEnabled
+  ? !casinoConfig.payoutClaimEnabled
+  : !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Three 7s trigger the house siren.', icon: Gamepad2, risk: 'High variance', art: 'jason-casino-jackpot.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: 'Balanced', art: 'jason-casino-wheel.png' },
@@ -1829,6 +1837,7 @@ export default function JasonCasino() {
   const [walletPickerOpen, setWalletPickerOpen] = useState(false);
   const [stake, setStake] = useState('0.01');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitPhase, setSubmitPhase] = useState<'idle' | 'preparing' | 'wallet' | 'confirming' | 'revealing' | 'claiming'>('idle');
   const [notice, setNotice] = useState(
     casinoConfig.error
       || (casinoWalletPreviewPlayPaused
@@ -1903,6 +1912,15 @@ export default function JasonCasino() {
   const casinoRailPaused = casinoWalletPreviewPlayPaused;
   const activeCoinType = assetIsJason ? casinoConfig.jasonCoinType : undefined;
   const activeOption = gameOptions.find((game) => game.id === activeGame) || gameOptions[0];
+  const submitPhaseLabel = submitPhase === 'wallet'
+    ? 'Approve in wallet'
+    : submitPhase === 'confirming'
+      ? 'Confirming on-chain'
+      : submitPhase === 'revealing'
+        ? 'Prepare reveal'
+        : submitPhase === 'claiming'
+          ? 'Claiming payout'
+          : 'Preparing…';
   const walletLabel = account ? `${connection.wallet?.name || 'Sui wallet'} · ${shortenAddress(account.address)}` : 'Connect a Sui wallet';
   const walletBalanceLabel = account && balance !== null ? `${formatTokenAmount(balance, assetDecimals, 4)} ${assetLabel}` : 'Connect wallet';
   const wagerState = isSubmitting
@@ -2309,6 +2327,7 @@ export default function JasonCasino() {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
+    setSubmitPhase('preparing');
     setNotice(`Preparing the on-chain Blackjack ${action} transaction.`);
     try {
       const tx = new Transaction();
@@ -2327,14 +2346,19 @@ export default function JasonCasino() {
         target: `${casinoConfig.packageId}::casino::${functionName}`,
         arguments: args,
       });
+      setSubmitPhase('wallet');
       const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
       if ('FailedTransaction' in result) {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the Blackjack transaction.');
       }
       const digest = result.Transaction.digest;
+      setSubmitPhase('confirming');
+      setNotice(`Wallet approved. Confirming Blackjack transaction ${digest.slice(0, 10)}…`);
       const confirmationResult = await dAppKit.getClient(network).waitForTransaction({
         digest,
         include: { events: true },
+        timeout: casinoTransactionTimeoutMs,
+        pollSchedule: casinoTransactionPollScheduleMs,
       });
       if (!('Transaction' in confirmationResult)) throw new Error(`Transaction ${digest} did not return a final status.`);
       const confirmedTransaction = confirmationResult.Transaction;
@@ -2475,6 +2499,7 @@ export default function JasonCasino() {
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
+      setSubmitPhase('idle');
     }
   };
 
@@ -2537,6 +2562,7 @@ export default function JasonCasino() {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
+    setSubmitPhase('preparing');
     setNotice(action === 'create'
       ? 'Creating a six-seat Blackjack lobby.'
       : action === 'join'
@@ -2665,6 +2691,7 @@ export default function JasonCasino() {
       // wallet extensions from trying to infer Coin<T> or FundsWithdrawal
       // inputs themselves.
       const resolvedTransaction = Transaction.from(await tx.build({ client }));
+      setSubmitPhase('wallet');
       const result = await dAppKit.signAndExecuteTransaction({
         transaction: await resolvedTransaction.toJSON(),
       });
@@ -2672,7 +2699,14 @@ export default function JasonCasino() {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the shared Blackjack transaction.');
       }
       const digest = result.Transaction.digest;
-      const confirmationResult = await client.waitForTransaction({ digest, include: { events: true } });
+      setSubmitPhase('confirming');
+      setNotice(`Wallet approved. Confirming shared Blackjack transaction ${digest.slice(0, 10)}…`);
+      const confirmationResult = await client.waitForTransaction({
+        digest,
+        include: { events: true },
+        timeout: casinoTransactionTimeoutMs,
+        pollSchedule: casinoTransactionPollScheduleMs,
+      });
       if (!('Transaction' in confirmationResult) || !confirmationResult.Transaction) {
         throw new Error(`Transaction ${digest} did not return a final status.`);
       }
@@ -2806,6 +2840,7 @@ export default function JasonCasino() {
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
+      setSubmitPhase('idle');
     }
   };
 
@@ -2822,6 +2857,7 @@ export default function JasonCasino() {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
+    setSubmitPhase('claiming');
     const claimAssetLabel = payoutClaim.asset === 'jason' ? 'JASON' : 'SUI';
     const claimDecimals = payoutClaim.asset === 'jason' ? 6 : 9;
     setNotice(`Preparing the separate ${formatTokenAmount(payoutClaim.amount, claimDecimals, 6)} ${claimAssetLabel} payout claim.`);
@@ -2835,6 +2871,7 @@ export default function JasonCasino() {
         arguments: [tx.object(payoutClaim.id)],
       });
       const resolvedTx = Transaction.from(await tx.build({ client }));
+      setSubmitPhase('wallet');
       const result = await dAppKit.signAndExecuteTransaction({
         transaction: await resolvedTx.toJSON(),
       });
@@ -2842,7 +2879,13 @@ export default function JasonCasino() {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the payout claim.');
       }
       const digest = result.Transaction.digest;
-      const confirmation = await dAppKit.getClient(casinoConfig.network).waitForTransaction({ digest });
+      setSubmitPhase('confirming');
+      setNotice(`Wallet approved. Confirming payout claim ${digest.slice(0, 10)}…`);
+      const confirmation = await dAppKit.getClient(casinoConfig.network).waitForTransaction({
+        digest,
+        timeout: casinoTransactionTimeoutMs,
+        pollSchedule: casinoTransactionPollScheduleMs,
+      });
       if (!('Transaction' in confirmation) || !confirmation.Transaction) {
         throw new Error(`Payout claim ${digest} was submitted, but its final status could not be read.`);
       }
@@ -2856,6 +2899,7 @@ export default function JasonCasino() {
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
+      setSubmitPhase('idle');
     }
   };
 
@@ -2975,6 +3019,7 @@ export default function JasonCasino() {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
+    setSubmitPhase('preparing');
     if (activeGame === 'jackpot') startSlotSpin();
     if (activeGame === 'dice') setDiceOutcome(null);
     if (activeGame === 'blackjack') {
@@ -3003,94 +3048,117 @@ export default function JasonCasino() {
       if (!assetIsJason && requestedStake + casinoGasBudgetMist > freshBalances.sui) {
         throw new Error(`This SUI wager leaves less than ${formatTokenAmount(casinoGasBudgetMist, 9, 3)} SUI for gas. Choose a smaller stake.`);
       }
-      const commitTx = new Transaction();
-      commitTx.setGasBudget(casinoGasBudgetMist);
-      commitTx.setSender(account.address);
+      const oneTransactionPlay = casinoConfig.claimablePlayEnabled;
+      const roundTx = new Transaction();
+      roundTx.setGasBudget(casinoGasBudgetMist);
+      roundTx.setSender(account.address);
       let wager;
       if (!assetIsJason) {
-        [wager] = commitTx.splitCoins(commitTx.gas, [requestedStake]);
+        [wager] = roundTx.splitCoins(roundTx.gas, [requestedStake]);
       } else {
-         wager = commitTx.coin({ balance: requestedStake, type: casinoConfig.jasonCoinType });
+        wager = roundTx.coin({ balance: requestedStake, type: casinoConfig.jasonCoinType });
       }
       const target = gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice));
-      commitTx.moveCall({
-        target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'commit_jason_round' : 'commit_sui_round'}`,
-        arguments: [
-          commitTx.object(activeHouseId),
-          commitTx.object(casinoConfig.revenueConfigId),
-          commitTx.pure.u8(gameCode(activeGame)),
-          commitTx.pure.u8(target),
-          commitTx.pure.bool(activeGame === 'dice' ? diceAbove : false),
-          wager,
-          commitTx.object('0x6'),
-        ],
+      roundTx.moveCall({
+        target: `${casinoConfig.packageId}::casino::${oneTransactionPlay
+          ? (assetIsJason ? 'play_jason_round_claimable' : 'play_sui_round_claimable')
+          : (assetIsJason ? 'commit_jason_round' : 'commit_sui_round')}`,
+        arguments: oneTransactionPlay
+          ? [
+            roundTx.object(activeHouseId),
+            roundTx.object(casinoConfig.revenueConfigId),
+            roundTx.pure.u8(gameCode(activeGame)),
+            roundTx.pure.u8(target),
+            roundTx.pure.bool(activeGame === 'dice' ? diceAbove : false),
+            wager,
+            roundTx.object('0x8'),
+          ]
+          : [
+            roundTx.object(activeHouseId),
+            roundTx.object(casinoConfig.revenueConfigId),
+            roundTx.pure.u8(gameCode(activeGame)),
+            roundTx.pure.u8(target),
+            roundTx.pure.bool(activeGame === 'dice' ? diceAbove : false),
+            wager,
+            roundTx.object('0x6'),
+          ],
       });
-       // Resolve Coin<T>, gas, and shared-object versions before wallet
-       // approval. This keeps wallet extensions from reconstructing the
-       // address-balance withdrawal or generic PTB inputs themselves.
-       const resolvedCommitTx = Transaction.from(await commitTx.build({ client }));
-       const commitResult = await dAppKit.signAndExecuteTransaction({
-         transaction: await resolvedCommitTx.toJSON(),
-       });
-      if ('FailedTransaction' in commitResult) {
-        const failed = commitResult.FailedTransaction;
+      // Resolve Coin<T>, gas, and shared-object versions before wallet
+      // approval. This keeps wallet extensions from reconstructing the
+      // address-balance withdrawal or generic PTB inputs themselves.
+      const resolvedRoundTx = Transaction.from(await roundTx.build({ client }));
+      setSubmitPhase('wallet');
+      const firstResult = await dAppKit.signAndExecuteTransaction({
+        transaction: await resolvedRoundTx.toJSON(),
+      });
+      if ('FailedTransaction' in firstResult) {
+        const failed = firstResult.FailedTransaction;
         throw new Error(failed?.status.error?.message || 'Sui rejected the transaction.');
       }
-      const commitDigest = commitResult.Transaction.digest;
-      const commitConfirmation = await dAppKit.getClient(network).waitForTransaction({
-        digest: commitDigest,
+      let digest = firstResult.Transaction.digest;
+      setSubmitPhase('confirming');
+      setNotice(`Wallet approved. ${oneTransactionPlay ? 'Confirming round settlement' : 'Confirming stake lock'} ${digest.slice(0, 10)}…`);
+      const firstConfirmation = await dAppKit.getClient(network).waitForTransaction({
+        digest,
         include: { events: true },
+        timeout: casinoTransactionTimeoutMs,
+        pollSchedule: casinoTransactionPollScheduleMs,
       });
-      if (!('Transaction' in commitConfirmation)) {
-        throw new Error(`Commit transaction ${commitDigest} was submitted, but its final status could not be read.`);
+      if (!('Transaction' in firstConfirmation) || !firstConfirmation.Transaction) {
+        throw new Error(`Transaction ${digest} was submitted, but its final status could not be read.`);
       }
-      const committedTransaction = commitConfirmation.Transaction;
-      if (!committedTransaction) {
-        throw new Error(`Commit transaction ${commitDigest} was submitted, but its confirmed transaction payload is unavailable.`);
+      let transaction = firstConfirmation.Transaction;
+      if (!oneTransactionPlay) {
+        const committedEvent = transaction.events?.find((event) => event.eventType.endsWith('::RoundCommittedEvent'));
+        const committedData = eventJson(committedEvent);
+        const commitmentId = committedData ? String(moveScalar(committedData.commitment_id) || '') : '';
+        if (!/^0x[0-9a-f]+$/i.test(commitmentId)) {
+          throw new Error(`Commit transaction ${digest} confirmed without a valid RoundCommitment object. Do not submit another wager until it is reviewed.`);
+        }
+        setNotice(`Stake locked in commitment ${commitmentId.slice(0, 10)}… Sign the separate reveal transaction to settle it.`);
+        setSubmitPhase('revealing');
+        const revealTx = new Transaction();
+        revealTx.setGasBudget(casinoGasBudgetMist);
+        revealTx.setSender(account.address);
+        revealTx.moveCall({
+          target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'reveal_jason_round' : 'reveal_sui_round'}`,
+          arguments: [
+            revealTx.object(commitmentId),
+            revealTx.object(activeHouseId),
+            revealTx.object(casinoConfig.revenueConfigId),
+            revealTx.object('0x8'),
+            revealTx.object('0x6'),
+          ],
+        });
+        const resolvedRevealTx = Transaction.from(await revealTx.build({ client }));
+        setSubmitPhase('wallet');
+        const revealResult = await dAppKit.signAndExecuteTransaction({
+          transaction: await resolvedRevealTx.toJSON(),
+        });
+        if ('FailedTransaction' in revealResult) {
+          const failed = revealResult.FailedTransaction;
+          throw new Error(failed?.status.error?.message || `Reveal rejected. Commitment ${commitmentId} remains locked until its expiry window.`);
+        }
+        digest = revealResult.Transaction.digest;
+        setSubmitPhase('confirming');
+        setNotice(`Wallet approved. Confirming reveal ${digest.slice(0, 10)}…`);
+        const revealConfirmation = await dAppKit.getClient(network).waitForTransaction({
+          digest,
+          include: { events: true },
+          timeout: casinoTransactionTimeoutMs,
+          pollSchedule: casinoTransactionPollScheduleMs,
+        });
+        if (!('Transaction' in revealConfirmation) || !revealConfirmation.Transaction) {
+          throw new Error(`Transaction ${digest} was submitted, but its final status could not be read.`);
+        }
+        transaction = revealConfirmation.Transaction;
       }
-      const committedEvent = committedTransaction.events?.find((event) => event.eventType.endsWith('::RoundCommittedEvent'));
-      const committedData = eventJson(committedEvent);
-      const commitmentId = committedData ? String(moveScalar(committedData.commitment_id) || '') : '';
-      if (!/^0x[0-9a-f]+$/i.test(commitmentId)) {
-        throw new Error(`Commit transaction ${commitDigest} confirmed without a valid RoundCommitment object. Do not submit another wager until it is reviewed.`);
-      }
-      setNotice(`Stake locked in commitment ${commitmentId.slice(0, 10)}… Sign the separate reveal transaction to settle it.`);
-      const revealTx = new Transaction();
-      revealTx.setGasBudget(casinoGasBudgetMist);
-      revealTx.setSender(account.address);
-      revealTx.moveCall({
-        target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'reveal_jason_round' : 'reveal_sui_round'}`,
-        arguments: [
-          revealTx.object(commitmentId),
-          revealTx.object(activeHouseId),
-          revealTx.object(casinoConfig.revenueConfigId),
-          revealTx.object('0x8'),
-          revealTx.object('0x6'),
-        ],
-      });
-       const resolvedRevealTx = Transaction.from(await revealTx.build({ client }));
-       const result = await dAppKit.signAndExecuteTransaction({
-         transaction: await resolvedRevealTx.toJSON(),
-       });
-      if ('FailedTransaction' in result) {
-        const failed = result.FailedTransaction;
-        throw new Error(failed?.status.error?.message || `Reveal rejected. Commitment ${commitmentId} remains locked until its expiry window.`);
-      }
-      const digest = result.Transaction.digest;
       if (activeGame === 'wheel') {
         setWheelSpinning(true);
         setWheelRotation((current) => current + 2160 + Math.floor(Math.random() * 360));
         setNotice(`Wallet approved. Roulette is spinning while the on-chain result settles.`);
       }
       let confirmedOutcome: number | null = null;
-      const confirmationResult = await dAppKit.getClient(network).waitForTransaction({
-        digest,
-        include: { events: true },
-      });
-      if (!('Transaction' in confirmationResult)) {
-        throw new Error(`Transaction ${digest} was submitted, but its final status could not be read.`);
-      }
-      const transaction = confirmationResult.Transaction;
       if (activeGame === 'blackjack') {
         setNotice(`Blackjack confirmed. The live package dealt the complete hand in one on-chain transaction.`);
       }
@@ -3338,6 +3406,7 @@ export default function JasonCasino() {
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
+      setSubmitPhase('idle');
     }
   };
 

@@ -28,6 +28,12 @@ The v9 upgrade adds a two-phase settlement path for every single-round game code
 - A winning reveal creates an owned `RoundPayout<T>` object without transferring tokens. The player must approve `claim_sui_payout` or `claim_jason_payout` separately to receive the payout.
 - `expire_sui_round` / `expire_jason_round` are permissionless timeout paths after the five-minute reveal window. They settle the locked stake as a loss and pay the fixed revenue fee.
 
+The next additive upgrade also defines `play_sui_round_claimable` and
+`play_jason_round_claimable`. These consume the stake, resolve randomness, and
+create an owned `RoundPayout<T>` in one player approval; only a winning player
+then approves the separate claim entrypoint. Do not enable the browser rail
+until that upgrade is published and its ABI and wallet preview are verified.
+
 The browser calls these entrypoints only when `VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true` and `VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true`. The mainnet v9 ABI was verified to expose both claim entrypoints; the browser still validates the confirmed `PlayEvent` and owned `RoundPayout<T>` before presenting the claim approval.
 
 ## Build and publish
