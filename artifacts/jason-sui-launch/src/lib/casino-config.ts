@@ -240,20 +240,20 @@ export function worstCasePayoutPercent(game: string, target: number, above: bool
   } else if (game === 'dice') {
     if (target < 5 || target > 95) throw new Error('Dice targets must be between 5 and 95.');
     const chance = above ? 100 - target : target;
-    gamePayout = 9_800n / BigInt(chance);
+    gamePayout = 9_500n / BigInt(chance);
   } else if (game === 'blackjack') {
     gamePayout = 230n;
   } else if (game === 'plinko') {
     if (target < 0 || target > 2) throw new Error('Plinko risk must be low, medium, or high.');
     gamePayout = target === 0 ? 270n : 500n;
   } else if (game === 'coinflip' || game === 'hilo') {
-    gamePayout = 196n;
+    gamePayout = game === 'coinflip' ? 190n : 196n;
   } else if (game === 'rps') {
     if (target < 0 || target > 2) throw new Error('RPS choice is invalid.');
-    gamePayout = 194n;
+    gamePayout = 185n;
   } else if (game === 'limbo' || game === 'range') {
     if (target < 2 || target > 50) throw new Error(`${game} target must be between 2 and 50.`);
-    gamePayout = 9_800n / BigInt(target);
+    gamePayout = 9_500n / BigInt(target);
   } else if (game === 'mines') {
     if (target < 0 || target > 99) throw new Error('Mines box must be between 0 and 99.');
     gamePayout = 126n;
@@ -262,10 +262,10 @@ export function worstCasePayoutPercent(game: string, target: number, above: bool
     gamePayout = 950n;
   } else if (game === 'tower') {
     if (target < 0 || target > 2) throw new Error('Tower floor must be between 0 and 2.');
-    gamePayout = 294n;
+    gamePayout = 285n;
   } else if (game === 'baccarat') {
     if (target < 0 || target > 1) throw new Error('Baccarat choice must be Player or Banker.');
-    gamePayout = 195n;
+    gamePayout = 190n;
   } else {
     throw new Error(`Unsupported casino game: ${game}.`);
   }
