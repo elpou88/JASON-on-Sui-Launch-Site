@@ -25,6 +25,7 @@ import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
 import {
   expectedStructType,
+  buildCasinoTarget,
   loadCasinoConfig,
   parseHouseObject,
   parseRevenueConfig,
@@ -2388,7 +2389,7 @@ export default function JasonCasino() {
         args.push(tx.object(casinoConfig.revenueConfigId), tx.object('0x8'));
       }
       tx.moveCall({
-        target: `${casinoConfig.packageId}::casino::${functionName}`,
+        target: buildCasinoTarget(casinoConfig, 'casino', functionName),
         arguments: args,
       });
       setSubmitPhase('wallet');
@@ -2749,7 +2750,7 @@ export default function JasonCasino() {
                             ? 'transfer_jason_blackjack_table_v2_host'
                         : 'cancel_jason_blackjack_table_v2';
       tx.moveCall({
-        target: `${casinoConfig.packageId}::casino::${functionName}`,
+        target: buildCasinoTarget(casinoConfig, 'casino', functionName),
         arguments: tableArgs,
       });
       // Resolve address-balance withdrawals and shared-object versions with
@@ -2956,7 +2957,11 @@ export default function JasonCasino() {
       tx.setSender(account.address);
       tx.setGasBudget(casinoGasBudgetMist);
       tx.moveCall({
-        target: `${casinoConfig.packageId}::casino::${payoutClaim.asset === 'jason' ? 'claim_jason_payout' : 'claim_sui_payout'}`,
+        target: buildCasinoTarget(
+          casinoConfig,
+          'casino',
+          payoutClaim.asset === 'jason' ? 'claim_jason_payout' : 'claim_sui_payout',
+        ),
         arguments: [tx.object(payoutClaim.id)],
       });
       const resolvedTx = Transaction.from(await tx.build({ client }));
@@ -3153,9 +3158,13 @@ export default function JasonCasino() {
       }
       const target = gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice));
       roundTx.moveCall({
-        target: `${casinoConfig.packageId}::casino::${oneTransactionPlay
-          ? (assetIsJason ? 'play_jason_round_claimable' : 'play_sui_round_claimable')
-          : (assetIsJason ? 'commit_jason_round' : 'commit_sui_round')}`,
+        target: buildCasinoTarget(
+          casinoConfig,
+          'casino',
+          oneTransactionPlay
+            ? (assetIsJason ? 'play_jason_round_claimable' : 'play_sui_round_claimable')
+            : (assetIsJason ? 'commit_jason_round' : 'commit_sui_round'),
+        ),
         arguments: oneTransactionPlay
           ? [
             roundTx.object(activeHouseId),
@@ -3214,7 +3223,11 @@ export default function JasonCasino() {
         revealTx.setGasBudget(casinoGasBudgetMist);
         revealTx.setSender(account.address);
         revealTx.moveCall({
-          target: `${casinoConfig.packageId}::casino::${assetIsJason ? 'reveal_jason_round' : 'reveal_sui_round'}`,
+          target: buildCasinoTarget(
+            casinoConfig,
+            'casino',
+            assetIsJason ? 'reveal_jason_round' : 'reveal_sui_round',
+          ),
           arguments: [
             revealTx.object(commitmentId),
             revealTx.object(activeHouseId),

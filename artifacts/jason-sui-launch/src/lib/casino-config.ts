@@ -1,3 +1,7 @@
+import { buildCasinoTarget, MAINNET_CASINO_PACKAGE_ID } from '@workspace/casino-target';
+
+export { buildCasinoTarget, MAINNET_CASINO_PACKAGE_ID } from '@workspace/casino-target';
+
 export type CasinoNetwork = 'testnet' | 'devnet' | 'mainnet';
 
 export type CasinoConfig = {
@@ -32,7 +36,6 @@ export type ValidatedHouse = {
 };
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
-const knownMainnetPackage = '0x96c40614b4aac3f26691859dde24ccc33d309ac5130f3f66f92c8a0a85ff8b64';
 const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
 const knownMainnetPreviousPackage = '0x2e8ab7383bf6310a49310645ab74814a313bd6fc8b266672a36eb5043b02ab03';
 const knownMainnetIntermediatePackage = '0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544625a4e6e95db244c78177b06b28';
@@ -44,14 +47,6 @@ const knownMainnetRevenueConfig = '0x1e521a7c78f8f2150c0e8d912b9641ebf49d4a67650
 const knownMainnetJasonHouse = '0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8';
 const knownMainnetJasonTable = '0xe3412f5f7f017df06ffbcf8415c7b3f86cdb2adbe97f91afa883b086abd67261';
 const defaultJasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
-const knownMainnetLegacyPackages = new Set([
-  knownMainnetPreviousPackage,
-  knownMainnetIntermediatePackage,
-  knownMainnetOlderPackage,
-  knownMainnetOldestPackage,
-  knownMainnetHistoricalPackage,
-]);
-
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
 }
@@ -71,13 +66,6 @@ function uniqueIds(values: string[]) {
 
 const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env || {};
 
-function canonicalPackageId(network: CasinoNetwork | null, packageId: string) {
-  if (network === 'mainnet' && knownMainnetLegacyPackages.has(packageId.toLowerCase())) {
-    return knownMainnetPackage;
-  }
-  return packageId;
-}
-
 export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const rawNetwork = typeof env.VITE_JASON_CASINO_NETWORK === 'string'
     ? env.VITE_JASON_CASINO_NETWORK.trim().toLowerCase()
@@ -85,60 +73,60 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const network = networks.has(rawNetwork as CasinoNetwork) ? rawNetwork as CasinoNetwork : null;
   const jasonCoinType = readId(env, 'VITE_JASON_COIN_TYPE') || defaultJasonCoinType;
   const configuredPackageId = readId(env, 'VITE_JASON_CASINO_PACKAGE_ID');
-  const packageId = canonicalPackageId(
-    network,
-    configuredPackageId || (network === 'mainnet' ? knownMainnetPackage : ''),
-  );
+  const packageId = network === 'mainnet' ? MAINNET_CASINO_PACKAGE_ID : configuredPackageId;
+  const mainnetPackageMismatch = network === 'mainnet'
+    && Boolean(configuredPackageId)
+    && configuredPackageId.toLowerCase() !== MAINNET_CASINO_PACKAGE_ID;
   const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID')
-    || (network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage ? knownMainnetHouse : '');
+    || (network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetHouse : '');
   const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID')
-    || (network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage ? knownMainnetJasonHouse : '');
+    || (network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetJasonHouse : '');
   const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID')
-    || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetJasonTable : '');
+    || (packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetJasonTable : '');
   const jasonTableV2Id = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ID');
   const configuredV2Enabled = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ENABLED').toLowerCase();
   const jasonTableV2Enabled = configuredV2Enabled
     ? configuredV2Enabled === 'true'
-    : packageId.toLowerCase() === knownMainnetPackage;
+    : packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
   const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID')
-    || (network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage ? knownMainnetRevenueConfig : '');
+    || (network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetRevenueConfig : '');
   const configuredNewGamesEnabled = readId(env, 'VITE_JASON_CASINO_NEW_GAMES_ENABLED').toLowerCase();
   const newGamesEnabled = configuredNewGamesEnabled
     ? configuredNewGamesEnabled === 'true'
-    : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
+    : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
   // The flags are enabled by default only for the verified v11 mainnet package.
   // Deployments on other networks must opt in after their ABI is checked.
   const commitRevealEnabled = configuredCommitRevealEnabled
     ? configuredCommitRevealEnabled === 'true'
-    : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
+    : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
   const configuredPayoutClaimEnabled = readId(env, 'VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED').toLowerCase();
   const payoutClaimEnabled = configuredPayoutClaimEnabled
     ? configuredPayoutClaimEnabled === 'true'
-    : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
+    : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
   // This stays opt-in on other networks. The v11 mainnet package has both
   // claimable entrypoints and a successful wallet-facing dev-inspect.
   const configuredClaimablePlayEnabled = readId(env, 'VITE_JASON_CASINO_CLAIMABLE_PLAY_ENABLED').toLowerCase();
   const claimablePlayEnabled = configuredClaimablePlayEnabled
     ? configuredClaimablePlayEnabled === 'true'
-    : network === 'mainnet' && packageId.toLowerCase() === knownMainnetPackage;
+    : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
   // Keep an explicit false override available for emergency shutdowns. The
   // verified v11 mainnet package enables the live fair-odds rail by default.
   const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
   const fairOddsEnabled = configuredFairOddsEnabled
     ? configuredFairOddsEnabled === 'true'
     : network === 'mainnet'
-      && packageId.toLowerCase() === knownMainnetPackage
+      && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID
       && isSuiId(packageId);
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
   const originalPackageId = configuredOriginalPackage
-    || (packageId.toLowerCase() === knownMainnetPackage ? knownMainnetOriginalPackage : packageId);
+    || (packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetOriginalPackage : packageId);
   const configuredLineage = readLineage(env, 'VITE_JASON_CASINO_PACKAGE_LINEAGE');
   const packageLineage = uniqueIds([
     packageId,
     configuredPackageId,
     originalPackageId,
-    ...(packageId.toLowerCase() === knownMainnetPackage
+    ...(packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID
       ? [
         knownMainnetPreviousPackage,
         knownMainnetIntermediatePackage,
@@ -152,6 +140,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const missing: string[] = [];
 
   if (!network) missing.push('VITE_JASON_CASINO_NETWORK must be testnet, devnet, or mainnet');
+  if (mainnetPackageMismatch) missing.push(`Mainnet casino requires package ${MAINNET_CASINO_PACKAGE_ID}`);
   if (!isSuiId(packageId)) missing.push('VITE_JASON_CASINO_PACKAGE_ID is missing or invalid');
   if (!isSuiId(originalPackageId)) missing.push('VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID is missing or invalid');
   if (configuredLineage.some((value) => !isSuiId(value))) missing.push('VITE_JASON_CASINO_PACKAGE_LINEAGE contains an invalid package ID');

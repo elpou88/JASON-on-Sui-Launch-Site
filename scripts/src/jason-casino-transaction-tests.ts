@@ -4,6 +4,7 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { decodeSuiPrivateKey } from '@mysten/sui/cryptography';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Transaction } from '@mysten/sui/transactions';
+import { buildCasinoTarget } from '@workspace/casino-target';
 
 const TESTNET = 'testnet';
 const TEST_PACKAGE = process.env.SUI_CASINO_TEST_PACKAGE_ID || '';
@@ -283,7 +284,7 @@ function adminCall(
 ) {
   const tx = new Transaction();
   tx.moveCall({
-    target: `${TEST_PACKAGE}::casino::${functionName}`,
+    target: buildCasinoTarget({ network: TESTNET, packageId: TEST_PACKAGE }, 'casino', functionName),
     arguments: args(tx),
   });
   return tx;
@@ -297,7 +298,7 @@ function playCall(
   target = 50,
 ) {
   tx.moveCall({
-    target: `${TEST_PACKAGE}::casino::play_sui_round_claimable`,
+    target: buildCasinoTarget({ network: TESTNET, packageId: TEST_PACKAGE }, 'casino', 'play_sui_round_claimable'),
     arguments: [
       tx.object(houseId),
       tx.object(revenueId),

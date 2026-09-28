@@ -50,6 +50,7 @@
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "catalog:",
     "@workspace/api-client-react": "workspace:*",
+    "@workspace/casino-target": "workspace:*",
     "@react-three/drei": "^10.7.6",
     "@react-three/fiber": "^9.4.0",
     "class-variance-authority": "catalog:",

@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@mysten/sui": "^2.27.1",
+    "@workspace/casino-target": "workspace:*",
     "@types/node": "catalog:",
     "tsx": "catalog:"
   }

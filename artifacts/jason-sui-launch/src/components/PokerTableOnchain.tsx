@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 import { useDAppKit } from '@mysten/dapp-kit-react';
 import { Transaction } from '@mysten/sui/transactions';
+import { buildCasinoTarget } from '@/lib/casino-config';
 
 type PokerAsset = 'sui' | 'jason';
 
@@ -313,7 +314,10 @@ export function PokerTableOnchain({
           args = [tableArg, tx.object(CLOCK_ID), tx.pure.u64(value as bigint), tx.pure.u64(table?.actionSeq || 0n)];
         } else args = [tableArg];
       }
-      tx.moveCall({ target: `${packageId}::poker::${functionName}`, arguments: args });
+      tx.moveCall({
+        target: buildCasinoTarget({ network, packageId }, 'poker', functionName),
+        arguments: args,
+      });
       const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
       if ('FailedTransaction' in result) throw new Error(result.FailedTransaction?.status.error?.message || 'The Poker transaction was rejected.');
       const digest = result.Transaction.digest;
