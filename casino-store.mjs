@@ -99,6 +99,12 @@ function normalizeRound(payload) {
   }
 }
 
+function normalizeRoundHistoryQuery(value) {
+  const playerAddress = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (!addressPattern.test(playerAddress)) throw new CasinoValidationError("A valid public Sui address is required.");
+  return playerAddress;
+}
+
 function normalizeChatScope(payload) {
   const network = typeof payload.network === "string" ? payload.network.trim().toLowerCase() : "";
   const asset = typeof payload.asset === "string" ? payload.asset.trim().toUpperCase() : "";
@@ -227,6 +233,56 @@ export async function loadCasinoLeaderboard({ network, asset, limit = 50 } = {})
   };
 }
 
+export async function loadCasinoRounds({ network, asset, playerAddress, limit = 50 } = {}) {
+  const normalizedNetwork = typeof network === "string" && networkPattern.test(network) ? network : "testnet";
+  const normalizedAsset = typeof asset === "string" && assets.has(asset.toUpperCase()) ? asset.toUpperCase() : "SUI";
+  const normalizedPlayerAddress = normalizeRoundHistoryQuery(playerAddress);
+  await ensureDatabaseSchema();
+  const result = await getDatabasePool().query(
+    `SELECT
+       digest,
+       player_address,
+       network,
+       package_id,
+       game,
+       asset,
+       outcome,
+       stake::text,
+       payout::text,
+       won,
+       chain_round::text,
+       (payout - stake)::text AS net,
+       (stake * 250 / 10000)::text AS fee,
+       created_at
+     FROM casino_rounds
+     WHERE network = $1 AND asset = $2 AND player_address = $3
+     ORDER BY created_at DESC
+     LIMIT $4`,
+    [normalizedNetwork, normalizedAsset, normalizedPlayerAddress, Math.min(Math.max(Number(limit) || 50, 1), 100)],
+  );
+  return {
+    network: normalizedNetwork,
+    asset: normalizedAsset,
+    playerAddress: normalizedPlayerAddress,
+    entries: result.rows.map((row) => ({
+      digest: row.digest,
+      playerAddress: row.player_address,
+      network: row.network,
+      packageId: row.package_id,
+      game: row.game,
+      asset: row.asset,
+      outcome: Number(row.outcome),
+      stake: String(row.stake),
+      payout: String(row.payout),
+      net: String(row.net),
+      fee: String(row.fee),
+      won: Boolean(row.won),
+      chainRound: row.chain_round === null ? null : String(row.chain_round),
+      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+    })),
+  };
+}
+
 export async function handleCasinoApi(request, response, requestPath) {
   if (requestPath === "/api/casino/chat") {
     try {
@@ -274,8 +330,25 @@ export async function handleCasinoApi(request, response, requestPath) {
   }
 
   if (requestPath === "/api/casino/rounds") {
+    if (request.method === "GET") {
+      try {
+        const url = new URL(request.url || requestPath, "http://localhost");
+        const payload = await loadCasinoRounds({
+          network: url.searchParams.get("network") || "testnet",
+          asset: url.searchParams.get("asset") || "SUI",
+          playerAddress: url.searchParams.get("playerAddress") || "",
+          limit: url.searchParams.get("limit") || 50,
+        });
+        sendJson(response, 200, payload);
+      } catch (error) {
+        sendJson(response, error instanceof CasinoValidationError ? 400 : 500, {
+          error: error instanceof CasinoValidationError ? error.message : "The casino round history is unavailable.",
+        });
+      }
+      return true;
+    }
     if (request.method !== "POST") {
-      response.writeHead(405, { Allow: "POST" });
+      response.writeHead(405, { Allow: "GET, POST" });
       response.end("Method Not Allowed");
       return true;
     }

@@ -119,6 +119,22 @@ type CasinoLeaderboardEntry = {
   bestPayout: string;
   lastPlayedAt: string;
 };
+type CasinoRoundHistoryEntry = {
+  digest: string;
+  playerAddress: string;
+  network: string;
+  packageId: string;
+  game: GameId;
+  asset: WagerAsset;
+  outcome: number;
+  stake: string;
+  payout: string;
+  net: string;
+  fee: string;
+  won: boolean;
+  chainRound: string | null;
+  createdAt: string;
+};
 type HouseStatus = ValidatedHouse & {
   checkedNetwork: string;
   checkedAt: Date;
@@ -245,6 +261,7 @@ function gameCode(game: GameId) {
 
 const plinkoRiskTargets: Record<PlinkoRisk, number> = { low: 0, medium: 1, high: 2 };
 const plinkoRiskLabels: Record<PlinkoRisk, string> = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH' };
+const plinkoAdvertisedMaxPayoutBps = 500n;
 const plinkoBins = Array.from({ length: 9 }, (_, index) => index);
 
 function plinkoPayoutBps(risk: PlinkoRisk, bin: number) {
@@ -1767,6 +1784,14 @@ function formatStoredTokenAmount(value: string, tokenDecimals: number, displayDe
   }
 }
 
+function formatStoredSignedTokenAmount(value: string, tokenDecimals: number, displayDecimals = 4) {
+  try {
+    return formatSignedTokenAmount(BigInt(value), tokenDecimals, displayDecimals);
+  } catch {
+    return '—';
+  }
+}
+
 function formatError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   const normalized = message.toLowerCase();
@@ -1899,6 +1924,9 @@ export default function JasonCasino() {
   const [casinoLeaderboard, setCasinoLeaderboard] = useState<CasinoLeaderboardEntry[]>([]);
   const [casinoLeaderboardLoading, setCasinoLeaderboardLoading] = useState(true);
   const [casinoLeaderboardError, setCasinoLeaderboardError] = useState<string | null>(null);
+  const [casinoRounds, setCasinoRounds] = useState<CasinoRoundHistoryEntry[]>([]);
+  const [casinoRoundsLoading, setCasinoRoundsLoading] = useState(false);
+  const [casinoRoundsError, setCasinoRoundsError] = useState<string | null>(null);
   const [casinoSaveStatus, setCasinoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [liveActionProgress, setLiveActionProgress] = useState(0);
   const walletModalRef = useRef<HTMLElement | null>(null);
@@ -1953,6 +1981,8 @@ export default function JasonCasino() {
   const tokenStake = parseTokenAmount(stake, assetDecimals);
   const maxReserve = houseStatus ? requiredLiquidityMist(houseStatus.maxBet, houseStatus.maxPayoutBps) : null;
   const houseUnderfunded = Boolean(houseStatus && maxReserve !== null && houseStatus.vaultMist < maxReserve);
+  const plinkoCapMismatch = activeGame === 'plinko'
+    && Boolean(houseStatus && houseStatus.maxPayoutBps < plinkoAdvertisedMaxPayoutBps);
   const currentWagerReserve = tokenStake !== null && houseStatus
     ? activeGame === 'poker'
       ? null
@@ -1975,6 +2005,7 @@ export default function JasonCasino() {
   const bettingBlocked = !activeHouseEnabled || !houseStatus || Boolean(houseError)
     || activeHousePaused || houseUnderfunded || currentNetwork !== casinoConfig.network
     || casinoRailPaused
+    || plinkoCapMismatch
     || activeGame === 'poker'
     || (newGameIds.includes(activeGame) && !casinoConfig.newGamesEnabled);
   const stakePresets = useMemo(() => {
@@ -2013,11 +2044,44 @@ export default function JasonCasino() {
     }
   };
 
+  const refreshCasinoRounds = async () => {
+    if (!casinoConfig.network || !account?.address) {
+      setCasinoRounds([]);
+      setCasinoRoundsLoading(false);
+      setCasinoRoundsError(null);
+      return;
+    }
+    setCasinoRoundsLoading(true);
+    try {
+      const params = new URLSearchParams({
+        network: casinoConfig.network,
+        asset: assetIsJason ? 'JASON' : 'SUI',
+        playerAddress: account.address,
+        limit: '50',
+      });
+      const response = await fetch(`${import.meta.env.BASE_URL}api/casino/rounds?${params.toString()}`, { cache: 'no-store' });
+      const payload = await response.json() as { entries?: unknown; error?: string };
+      if (!response.ok || !Array.isArray(payload.entries)) {
+        throw new Error(payload.error || 'The saved casino history is unavailable.');
+      }
+      setCasinoRounds(payload.entries as CasinoRoundHistoryEntry[]);
+      setCasinoRoundsError(null);
+    } catch (error) {
+      setCasinoRoundsError(error instanceof Error ? error.message : 'The saved casino history is unavailable.');
+    } finally {
+      setCasinoRoundsLoading(false);
+    }
+  };
+
   useEffect(() => {
     void refreshCasinoLeaderboard();
-    const interval = window.setInterval(() => void refreshCasinoLeaderboard(), 15_000);
+    void refreshCasinoRounds();
+    const interval = window.setInterval(() => {
+      void refreshCasinoLeaderboard();
+      void refreshCasinoRounds();
+    }, 15_000);
     return () => window.clearInterval(interval);
-  }, [asset, casinoConfig.network]);
+  }, [account?.address, asset, casinoConfig.network]);
 
   const stopSlotSpin = (symbols: string[]) => {
     if (slotTimer.current !== null) {
@@ -2520,7 +2584,7 @@ export default function JasonCasino() {
           });
           if (!saveResponse.ok) throw new Error('The settled Blackjack hand could not be saved.');
           setCasinoSaveStatus('saved');
-          await refreshCasinoLeaderboard();
+          await Promise.all([refreshCasinoLeaderboard(), refreshCasinoRounds()]);
         } catch (error) {
           setCasinoSaveStatus('error');
           setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled Blackjack hand could not be saved.');
@@ -2860,7 +2924,7 @@ export default function JasonCasino() {
              });
              if (!saveResponse.ok) throw new Error('The settled shared Blackjack hand could not be saved.');
              setCasinoSaveStatus('saved');
-             await refreshCasinoLeaderboard();
+             await Promise.all([refreshCasinoLeaderboard(), refreshCasinoRounds()]);
            } catch (error) {
              setCasinoSaveStatus('error');
              setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled shared Blackjack hand could not be saved.');
@@ -3437,7 +3501,7 @@ export default function JasonCasino() {
         const savePayload = await saveResponse.json() as { error?: string };
         if (!saveResponse.ok) throw new Error(savePayload.error || 'The settled round could not be saved.');
         setCasinoSaveStatus('saved');
-        await refreshCasinoLeaderboard();
+        await Promise.all([refreshCasinoLeaderboard(), refreshCasinoRounds()]);
       } catch (error) {
         setCasinoSaveStatus('error');
         setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled round could not be saved.');
@@ -3991,7 +4055,8 @@ export default function JasonCasino() {
            </div>}
           <div className="modern-plinko-payouts" aria-label="Plinko prize map">
             <div className="modern-plinko-payout-heading"><span>PRIZE MAP</span><b>{plinkoRiskLabels[plinkoRisk]} RISK</b></div>
-             <div className="modern-plinko-payout-grid">{plinkoBins.map((bin) => <span key={bin} className={plinkoOutcome === bin ? 'is-hit' : ''}><b>{plinkoOutcome === null ? '—' : plinkoMultiplierLabel(plinkoRisk, bin)}</b><small>{plinkoOutcome === null ? 'HIDDEN UNTIL LANDING' : `BIN ${bin + 1}`}</small></span>)}</div>
+              <div className="modern-plinko-payout-grid">{plinkoBins.map((bin) => <span key={bin} className={plinkoOutcome === bin ? 'is-hit' : ''}><b>{plinkoMultiplierLabel(plinkoRisk, bin)}</b><small>BIN {bin + 1}</small></span>)}</div>
+             <p className="modern-plinko-payout-note">GROSS RETURN MAP · shown before drop. A 5.00× result returns 5× the stake; net profit is the return minus the stake and the separate 2.5% fee.</p>
           </div>
         </div>
         <div className="modern-risk-picker" aria-label="Plinko risk">
@@ -4015,7 +4080,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><span><b>$JASON</b><small>CASINO / SUI</small></span></a>
-        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#leaderboard">Leaderboard</a></nav>
+         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -4063,6 +4128,7 @@ export default function JasonCasino() {
           <div className="casino-modern-stage">{renderModernGameStage()}</div>
           <aside className="casino-modern-wager">
             <div className="modern-wager-head"><span className="modern-eyebrow">WAGER CONTROL</span><h3>Set your stake.</h3><div><span>{assetLabel}</span><span>{activeOption.risk}</span></div></div>
+             {plinkoCapMismatch && <p className="modern-cap-warning" role="alert">PLINKO PAUSED: the live House cap is {houseStatus?.maxPayoutBps.toString()} bps, below the advertised 5.00× edge bin. Wagering stays locked until the authorized House limit is raised; no winning result will be silently capped.</p>}
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled && <div className="modern-table-note">Stake control is on the live table.<button type="button" onClick={openJasonLobbyControls}>Jump to table <ArrowLeft size={14} className="rotate-180" /></button></div>}
             {!(activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) && <>
               <label className="modern-stake-field"><small>AMOUNT / {assetLabel}</small><div><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} /><b>{assetLabel}</b></div></label>
@@ -4071,13 +4137,38 @@ export default function JasonCasino() {
               {tokenStake !== null && <p className="modern-exact-wager" data-testid="casino-exact-wager"><small>EXACT INPUT</small><strong>{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong></p>}
               {houseStatus && !activeHousePaused && <label className="modern-confirm"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} /><span>I understand this is a real {assetLabel} wager with a 2.5% fee.</span></label>}
             </>}
-            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
+             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (plinkoCapMismatch ? 'Plinko cap review required' : casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
               {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{availableGameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{payoutClaim ? 'PAYOUT READY TO CLAIM' : `${formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}</strong>{payoutClaim && <div className="modern-payout-claim"><span>SEPARATE CLAIM / WALLET PREVIEW SAFE</span><b>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {payoutClaim.asset === 'jason' ? 'JASON' : 'SUI'}</b><button type="button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={14} /></button></div>}<a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
           </aside>
         </div>
       </section>
-      <section id="leaderboard" className="casino-modern-ledger"><div><span className="modern-eyebrow">SETTLED ROUNDS / {assetLabel}</span><h2>House ledger.</h2><p>On-chain results, saved for the floor.</p></div>{casinoLeaderboard.length > 0 ? <div className="modern-ledger-list">{casinoLeaderboard.slice(0, 5).map((entry) => <div key={entry.playerAddress}><span>{String(entry.rank).padStart(2, '0')}</span><b>{shortenAddress(entry.playerAddress)}</b><small>{entry.wins} wins / {entry.gamesPlayed} games</small><strong>{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} {assetLabel}</strong></div>)}</div> : <p className="modern-empty-ledger">No settled rounds yet.</p>}</section>
+       <section id="dashboard" className="casino-modern-dashboard">
+         <div className="casino-modern-dashboard-head">
+           <div><span className="modern-eyebrow">YOUR CASINO DASHBOARD / {assetLabel}</span><h2>Your plays.</h2><p>Every verified round stays here after a refresh: game, stake, gross return, net result, fee, and transaction proof.</p></div>
+           <span className="casino-modern-dashboard-status">{casinoRoundsLoading ? 'SYNCING' : casinoRoundsError ? 'SYNC ERROR' : account ? `${casinoRounds.length} ROUNDS` : 'CONNECT WALLET'}</span>
+         </div>
+         {casinoRoundsError && <p className="casino-modern-dashboard-error">{casinoRoundsError}</p>}
+         {!account && <p className="modern-empty-ledger">Connect the wallet used to play to load its persistent history.</p>}
+         {account && !casinoRoundsLoading && !casinoRoundsError && !casinoRounds.length && <p className="modern-empty-ledger">No settled rounds for this wallet yet.</p>}
+         {account && casinoRounds.length > 0 && <div className="casino-modern-history-list">
+           {casinoRounds.map((round) => {
+             const stakeAmount = BigInt(round.stake);
+             const payoutAmount = BigInt(round.payout);
+             const status = round.won ? 'WIN' : payoutAmount === stakeAmount ? 'PUSH' : 'LOSS';
+             const gameLabel = gameOptions.find((game) => game.id === round.game)?.label || round.game.toUpperCase();
+             return <article key={round.digest} className={`casino-modern-history-row is-${status.toLowerCase()}`}>
+               <div className="casino-modern-history-result"><span>{status}</span><strong>{gameLabel}</strong><small>{new Date(round.createdAt).toLocaleString()}</small></div>
+               <div><small>STAKE</small><b>{formatStoredTokenAmount(round.stake, assetDecimals)} {assetLabel}</b></div>
+               <div><small>GROSS RETURN</small><b>{formatStoredTokenAmount(round.payout, assetDecimals)} {assetLabel}</b></div>
+               <div><small>NET RESULT</small><b>{formatStoredSignedTokenAmount(round.net, assetDecimals)} {assetLabel}</b></div>
+               <div><small>FEE</small><b>{formatStoredTokenAmount(round.fee, assetDecimals)} {assetLabel}</b></div>
+               <a href={`https://suivision.xyz/txblock/${round.digest}`} target="_blank" rel="noreferrer">TX PROOF <ArrowLeft size={12} className="rotate-180" /></a>
+             </article>;
+           })}
+         </div>}
+       </section>
+       <section id="leaderboard" className="casino-modern-ledger"><div><span className="modern-eyebrow">SETTLED ROUNDS / {assetLabel}</span><h2>House ledger.</h2><p>On-chain results, saved for the floor.</p></div>{casinoLeaderboard.length > 0 ? <div className="modern-ledger-list">{casinoLeaderboard.slice(0, 5).map((entry) => <div key={entry.playerAddress}><span>{String(entry.rank).padStart(2, '0')}</span><b>{shortenAddress(entry.playerAddress)}</b><small>{entry.wins} wins / {entry.gamesPlayed} games</small><strong>{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} {assetLabel}</strong></div>)}</div> : <p className="modern-empty-ledger">No settled rounds yet.</p>}</section>
       <footer className="casino-modern-footer"><span>$JASON / HOUSE RULES</span><small>Every round is signed on Sui.</small></footer>
     </main>
   );

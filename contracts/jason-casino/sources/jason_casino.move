@@ -86,6 +86,10 @@ const JASON_DECIMALS: u8 = 6;
 const JASON_MIN_BET: u64 = 1_000_000;
 const JASON_MAX_BET: u64 = 10_000_000_000;
 const DEFAULT_JASON_MAX_PAYOUT_BPS: u64 = 500;
+/// Plinko's published prize map includes a 5.00x gross-return edge bin.
+/// Never accept a lower House cap for Plinko and silently turn that result
+/// into a smaller payout.
+const PLINKO_MAX_PAYOUT_BPS: u64 = 500;
 const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4;
 
 /// The shared house object owns the SUI vault and enforces every game rule.
@@ -1113,7 +1117,7 @@ public entry fun play_sui_round_claimable(
     );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    validate_round(game, target, above);
+    validate_round(game, target, above, house.max_payout_bps);
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
@@ -1192,7 +1196,7 @@ public entry fun play_jason_round_claimable(
     );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    validate_round(game, target, above);
+    validate_round(game, target, above, house.max_payout_bps);
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
@@ -1272,7 +1276,7 @@ public entry fun commit_sui_round(
     );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    validate_round(game, target, above);
+    validate_round(game, target, above, house.max_payout_bps);
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
@@ -1419,7 +1423,7 @@ public entry fun commit_jason_round(
     );
     let amount = coin::value(&stake);
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    validate_round(game, target, above);
+    validate_round(game, target, above, house.max_payout_bps);
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
@@ -1547,12 +1551,13 @@ public entry fun expire_jason_round(
     });
 }
 
-fun validate_round(game: u8, target: u8, _above: bool) {
+fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
     assert!(game <= GAME_BACCARAT, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     } else if (game == GAME_PLINKO) {
         assert!(target <= 2, E_INVALID_TARGET);
+        assert!(max_payout_bps >= PLINKO_MAX_PAYOUT_BPS, E_INVALID_LIMITS);
     } else if (game == GAME_COINFLIP || game == GAME_HILO || game == GAME_BACCARAT) {
         assert!(target <= 1, E_INVALID_TARGET);
     } else if (game == GAME_RPS) {
