@@ -40,9 +40,15 @@ const BLACKJACK_RESULT_FORFEIT: u8 = 4;
 const BLACKJACK_PUSH_PAYOUT_BPS: u64 = 100;
 const BLACKJACK_WIN_PAYOUT_BPS: u64 = 185;
 const BLACKJACK_NATURAL_PAYOUT_BPS: u64 = 230;
-const RPS_WIN_PAYOUT_BPS: u64 = 194;
+// These return schedules leave a positive House-vault margin after the
+// separate 2.5% revenue fee is paid from the wagered balance.
+const RPS_WIN_PAYOUT_BPS: u64 = 185;
 const BACCARAT_PLAYER_PAYOUT_BPS: u64 = 190;
-const BACCARAT_BANKER_PAYOUT_BPS: u64 = 195;
+const BACCARAT_BANKER_PAYOUT_BPS: u64 = 190;
+const COINFLIP_PAYOUT_BPS: u64 = 190;
+const DICE_BASE_PAYOUT_BPS: u64 = 9_500;
+const LIMBO_RANGE_BASE_PAYOUT_BPS: u64 = 9_500;
+const TOWER_PAYOUT_BPS: u64 = 285;
 const BLACKJACK_TABLE_LOBBY: u8 = 0;
 const BLACKJACK_TABLE_ACTIVE: u8 = 1;
 const BLACKJACK_TABLE_CANCELLED: u8 = 2;
@@ -3171,12 +3177,14 @@ fun worst_case_payout_bps(
         230
     } else if (game == GAME_PLINKO) {
         plinko_max_payout_bps(target)
-    } else if (game == GAME_COINFLIP || game == GAME_HILO) {
+    } else if (game == GAME_COINFLIP) {
+        COINFLIP_PAYOUT_BPS
+    } else if (game == GAME_HILO) {
         196
     } else if (game == GAME_RPS) {
         RPS_WIN_PAYOUT_BPS
     } else if (game == GAME_TOWER) {
-        294
+        TOWER_PAYOUT_BPS
     } else if (game == GAME_BACCARAT) {
         BACCARAT_BANKER_PAYOUT_BPS
     } else if (game == GAME_MINES) {
@@ -3184,10 +3192,10 @@ fun worst_case_payout_bps(
     } else if (game == GAME_KENO) {
         950
     } else if (game == GAME_LIMBO || game == GAME_RANGE) {
-        4_900
+        LIMBO_RANGE_BASE_PAYOUT_BPS / 2
     } else {
         let chance = if (above) { 100 - target } else { target };
-        9_800 / (chance as u64)
+        DICE_BASE_PAYOUT_BPS / (chance as u64)
     };
     if (game_payout_bps > max_payout_bps) {
         max_payout_bps
@@ -3323,7 +3331,7 @@ fun resolve_plinko(generator: &mut RandomGenerator, risk: u8): (u64, bool, u64) 
 fun resolve_coinflip(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
     let outcome = random::generate_u8_in_range(generator, 0, 1);
     let won = outcome == choice;
-    (outcome as u64, won, if (won) { 196 } else { 0 })
+    (outcome as u64, won, if (won) { COINFLIP_PAYOUT_BPS } else { 0 })
 }
 
 fun resolve_rps(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
@@ -3336,7 +3344,7 @@ fun resolve_rps(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {
 fun resolve_limbo(generator: &mut RandomGenerator, target: u8): (u64, bool, u64) {
     let outcome = random::generate_u8_in_range(generator, 1, 100);
     let won = outcome <= target;
-    let payout = if (won) { 9_800 / (target as u64) } else { 0 };
+    let payout = if (won) { LIMBO_RANGE_BASE_PAYOUT_BPS / (target as u64) } else { 0 };
     (outcome as u64, won, payout)
 }
 
@@ -3370,14 +3378,14 @@ fun resolve_range(generator: &mut RandomGenerator, width: u8): (u64, bool, u64) 
     let lower = 50 - (width / 2);
     let upper = lower + width - 1;
     let won = outcome >= lower && outcome <= upper;
-    let payout = if (won) { 9_800 / (width as u64) } else { 0 };
+    let payout = if (won) { LIMBO_RANGE_BASE_PAYOUT_BPS / (width as u64) } else { 0 };
     (outcome as u64, won, payout)
 }
 
 fun resolve_tower(generator: &mut RandomGenerator, floor: u8): (u64, bool, u64) {
     let outcome = random::generate_u8_in_range(generator, 0, 2);
     let won = outcome == floor;
-    let payout = if (won) { 294 } else { 0 };
+    let payout = if (won) { TOWER_PAYOUT_BPS } else { 0 };
     (outcome as u64, won, payout)
 }
 
@@ -3458,12 +3466,12 @@ fun test_wheel_payouts() {
 
 #[test]
 fun test_dice_probability_bound() {
-    assert!(dice_payout(50, false) == 196, 12);
-    assert!(dice_payout(50, true) == 196, 13);
-    assert!(dice_payout(5, false) == 1_960, 14);
-    assert!(dice_payout(5, true) == 103, 15);
-    assert!(dice_payout(95, false) == 103, 16);
-    assert!(dice_payout(95, true) == 1_960, 17);
+    assert!(dice_payout(50, false) == 190, 12);
+    assert!(dice_payout(50, true) == 190, 13);
+    assert!(dice_payout(5, false) == 1_900, 14);
+    assert!(dice_payout(5, true) == 100, 15);
+    assert!(dice_payout(95, false) == 100, 16);
+    assert!(dice_payout(95, true) == 1_900, 17);
 }
 
 #[test]
@@ -3486,12 +3494,12 @@ fun test_revenue_fee_rounding() {
 fun test_worst_case_liquidity_math() {
     assert!(worst_case_payout_bps(GAME_JACKPOT, 0, false, 500) == 500, 26);
     assert!(worst_case_payout_bps(GAME_WHEEL, 0, false, 500) == 390, 27);
-    assert!(worst_case_payout_bps(GAME_DICE, 50, false, 500) == 196, 28);
+    assert!(worst_case_payout_bps(GAME_DICE, 50, false, 500) == 190, 28);
     assert!(worst_case_payout_bps(GAME_DICE, 5, false, 500) == 500, 29);
     assert!(worst_case_payout_bps(GAME_DICE, 95, true, 500) == 500, 30);
     assert!(worst_case_payout_bps(GAME_BLACKJACK, 0, false, 500) == 230, 35);
-    assert!(worst_case_payout_bps(GAME_RPS, 0, false, 500) == 194, 39);
-    assert!(worst_case_payout_bps(GAME_BACCARAT, 0, false, 500) == 195, 40);
+    assert!(worst_case_payout_bps(GAME_RPS, 0, false, 500) == 185, 39);
+    assert!(worst_case_payout_bps(GAME_BACCARAT, 0, false, 500) == 190, 40);
     assert!(worst_case_payout_bps(GAME_PLINKO, 0, false, 500) == 270, 36);
     assert!(worst_case_payout_bps(GAME_PLINKO, 1, false, 500) == 500, 37);
 }
@@ -3529,11 +3537,11 @@ fun test_bounded_blackjack_payout_schedule() {
 
 #[test]
 fun test_bounded_new_game_payouts() {
-    assert!(RPS_WIN_PAYOUT_BPS == 194, 50);
-    assert!((100 + RPS_WIN_PAYOUT_BPS) / 3 <= 98, 51);
+    assert!(RPS_WIN_PAYOUT_BPS == 185, 50);
+    assert!((100 + RPS_WIN_PAYOUT_BPS) / 3 <= 95, 51);
     assert!(BACCARAT_PLAYER_PAYOUT_BPS == 190, 52);
-    assert!(BACCARAT_BANKER_PAYOUT_BPS == 195, 53);
-    assert!((45 * BACCARAT_BANKER_PAYOUT_BPS + 10 * 100) <= 9_800, 54);
+    assert!(BACCARAT_BANKER_PAYOUT_BPS == 190, 53);
+    assert!((45 * BACCARAT_BANKER_PAYOUT_BPS + 10 * 100) <= 9_550, 54);
 }
 
 fun wheel_payout(slot: u8): u64 {
@@ -3554,7 +3562,7 @@ fun wheel_payout(slot: u8): u64 {
 
 fun dice_payout(target: u8, above: bool): u64 {
     let chance = if (above) { 100 - target } else { target };
-    9_800 / (chance as u64)
+    DICE_BASE_PAYOUT_BPS / (chance as u64)
 }
 
 fun jackpot_payout(first: u8, second: u8, third: u8): u64 {

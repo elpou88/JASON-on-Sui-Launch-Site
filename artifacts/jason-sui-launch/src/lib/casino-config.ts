@@ -253,7 +253,9 @@ export function worstCasePayoutPercent(game: string, target: number, above: bool
     gamePayout = 185n;
   } else if (game === 'limbo' || game === 'range') {
     if (target < 2 || target > 50) throw new Error(`${game} target must be between 2 and 50.`);
-    gamePayout = 9_500n / BigInt(target);
+    // The Move reserve guard uses the maximum allowed payout for either
+    // variable-width game, which occurs at the minimum width of 2.
+    gamePayout = 4_750n;
   } else if (game === 'mines') {
     if (target < 0 || target > 99) throw new Error('Mines box must be between 0 and 99.');
     gamePayout = 126n;

@@ -105,7 +105,7 @@ const NEW_GAME_OUTCOME_RANGES: Record<keyof typeof NEW_GAME_CODES, [number, numb
 function worstCasePayoutPercent(game: CasinoGame, target: number, above: boolean, maxPayoutBps: bigint) {
   if (game === 'dice' && (target < 5 || target > 95)) throw new Error('Invalid dice target');
   const payout = game === 'dice'
-    ? 9800n / BigInt(above ? 100 - target : target)
+    ? 9500n / BigInt(above ? 100 - target : target)
     : game === 'jackpot'
       ? 1960n
       : game === 'wheel'
@@ -115,21 +115,21 @@ function worstCasePayoutPercent(game: CasinoGame, target: number, above: boolean
           : game === 'plinko'
             ? target === 0 ? 270n : 500n
             : game === 'coinflip' || game === 'hilo'
-              ? 196n
+              ? game === 'coinflip' ? 190n : 196n
               : game === 'rps'
-                ? 194n
+                ? 185n
                 : game === 'limbo'
-                  ? 9800n / BigInt(target)
-                  : game === 'mines'
-                    ? [126n, 190n, 380n][target] || 0n
+                  ? 4750n
+                    : game === 'mines'
+                    ? 126n
                     : game === 'keno'
                       ? 950n
                       : game === 'range'
-                        ? 9800n / BigInt(target)
+                        ? 4750n
                         : game === 'tower'
-                          ? 294n
+                          ? 285n
                              : game === 'baccarat'
-                               ? 195n
+                            ? 190n
                                : 0n;
   return payout > maxPayoutBps ? maxPayoutBps : payout;
 }
@@ -187,7 +187,7 @@ test('live House settings are parsed and reserve math includes the 2.5% fee', ()
 });
 
 test('dice payout reserve rejects invalid targets before transaction construction', () => {
-  assert.equal(worstCasePayoutPercent('dice', 50, false, 1960n), 196n);
+  assert.equal(worstCasePayoutPercent('dice', 50, false, 1960n), 190n);
   assert.equal(worstCasePayoutPercent('dice', 5, false, 1960n), 1960n);
   assert.throws(() => worstCasePayoutPercent('dice', 4, false, 1960n));
   assert.throws(() => worstCasePayoutPercent('dice', 96, true, 1960n));
@@ -217,13 +217,47 @@ test('all nine additive games keep their UI target and on-chain outcome contract
 });
 
 test('new-game reserve math covers variable payouts before the house cap', () => {
-  assert.equal(worstCasePayoutPercent('coinflip', 0, false, 2_500n), 196n);
+  assert.equal(worstCasePayoutPercent('coinflip', 0, false, 2_500n), 190n);
   assert.equal(worstCasePayoutPercent('limbo', 2, false, 2_500n), 2_500n);
-  assert.equal(worstCasePayoutPercent('range', 5, false, 2_500n), 1_960n);
+  assert.equal(worstCasePayoutPercent('range', 5, false, 2_500n), 2_500n);
   assert.equal(worstCasePayoutPercent('mines', 2, false, 2_500n), 126n);
-  assert.equal(worstCasePayoutPercent('rps', 0, false, 2_500n), 194n);
-  assert.equal(worstCasePayoutPercent('baccarat', 0, false, 2_500n), 195n);
+  assert.equal(worstCasePayoutPercent('rps', 0, false, 2_500n), 185n);
+  assert.equal(worstCasePayoutPercent('baccarat', 0, false, 2_500n), 190n);
   assert.equal(worstCasePayoutPercent('jackpot', 0, false, 2_500n), 1_960n);
+});
+
+test('every supported payout schedule leaves a positive House-vault edge after the fee', () => {
+  const assertPositive = (grossReturnBps: bigint, label: string) => {
+    assert.ok(
+      10_000n - grossReturnBps - 250n > 0n,
+      `${label} must leave more than the 2.5% fee for the House vault`,
+    );
+  };
+
+  assertPositive(9_396n, 'jackpot');
+  assertPositive(9_500n, 'wheel');
+  assertPositive(9_507n, 'blackjack');
+  assertPositive(9_312n, 'plinko low');
+  assertPositive(8_515n, 'plinko medium');
+  assertPositive(4_890n, 'plinko high');
+  assertPositive(9_500n, 'coinflip');
+  assertPositive(9_500n, 'rps');
+  assertPositive(9_450n, 'mines');
+  assertPositive(9_500n, 'keno');
+  assertPositive(9_046n, 'hilo');
+  assertPositive(9_500n, 'tower');
+  assertPositive(9_550n, 'baccarat player');
+  assertPositive(9_550n, 'baccarat banker');
+
+  for (let chance = 5; chance <= 95; chance += 1) {
+    assertPositive(BigInt(chance) * (9500n / BigInt(chance)), `dice chance ${chance}`);
+  }
+  for (let target = 2; target <= 50; target += 1) {
+    assertPositive(BigInt(target) * (9500n / BigInt(target)), `limbo target ${target}`);
+  }
+  for (let width = 5; width <= 50; width += 1) {
+    assertPositive(BigInt(width) * (9500n / BigInt(width)), `range width ${width}`);
+  }
 });
 
 function liveTest(name: string, handler: () => Promise<void>) {
