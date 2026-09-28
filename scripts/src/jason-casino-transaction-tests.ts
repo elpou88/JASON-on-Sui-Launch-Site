@@ -64,7 +64,7 @@ function requiredLiquidityMist(stakeMist: bigint, payoutPercent: bigint) {
 type CasinoGame =
   | 'jackpot' | 'wheel' | 'dice' | 'blackjack' | 'plinko'
   | 'coinflip' | 'rps' | 'limbo' | 'mines' | 'keno' | 'hilo'
-  | 'range' | 'tower' | 'baccarat' | 'crash';
+  | 'range' | 'tower' | 'baccarat';
 
 const NEW_GAME_CODES: Record<Exclude<CasinoGame, 'jackpot' | 'wheel' | 'dice' | 'blackjack' | 'plinko'>, number> = {
   coinflip: 5,
@@ -76,7 +76,6 @@ const NEW_GAME_CODES: Record<Exclude<CasinoGame, 'jackpot' | 'wheel' | 'dice' | 
   range: 11,
   tower: 12,
   baccarat: 13,
-  crash: 14,
 };
 
 const NEW_GAME_TARGETS: Record<keyof typeof NEW_GAME_CODES, number[]> = {
@@ -89,7 +88,6 @@ const NEW_GAME_TARGETS: Record<keyof typeof NEW_GAME_CODES, number[]> = {
   range: [5, 10, 20, 30, 40, 50],
   tower: [0, 1, 2],
   baccarat: [0, 1],
-  crash: [2, 5, 10, 15, 20],
 };
 
 const NEW_GAME_OUTCOME_RANGES: Record<keyof typeof NEW_GAME_CODES, [number, number]> = {
@@ -102,7 +100,6 @@ const NEW_GAME_OUTCOME_RANGES: Record<keyof typeof NEW_GAME_CODES, [number, numb
   range: [0, 99],
   tower: [0, 2],
   baccarat: [0, 2],
-  crash: [1, 100],
 };
 
 function worstCasePayoutPercent(game: CasinoGame, target: number, above: boolean, maxPayoutBps: bigint) {
@@ -131,11 +128,9 @@ function worstCasePayoutPercent(game: CasinoGame, target: number, above: boolean
                         ? 9800n / BigInt(target)
                         : game === 'tower'
                           ? 294n
-                          : game === 'baccarat'
-                            ? 195n
-                            : game === 'crash'
-                              ? 121n
-                              : 0n;
+                             : game === 'baccarat'
+                               ? 195n
+                               : 0n;
   return payout > maxPayoutBps ? maxPayoutBps : payout;
 }
 
@@ -205,13 +200,13 @@ test('a 500% House cap covers the maximum advertised payout in every game', () =
   assert.equal(requiredLiquidityMist(10_000_000_000n, 500n), 50_250_000_000n);
 });
 
-test('all ten additive games keep their UI target and on-chain outcome contracts aligned', () => {
+test('all nine additive games keep their UI target and on-chain outcome contracts aligned', () => {
   assert.deepEqual(Object.keys(NEW_GAME_CODES), [
     'coinflip', 'rps', 'limbo', 'mines', 'keno',
-    'hilo', 'range', 'tower', 'baccarat', 'crash',
+    'hilo', 'range', 'tower', 'baccarat',
   ]);
   for (const [game, code] of Object.entries(NEW_GAME_CODES) as Array<[keyof typeof NEW_GAME_CODES, number]>) {
-    assert.ok(code >= 5 && code <= 14);
+    assert.ok(code >= 5 && code <= 13);
     const targets = NEW_GAME_TARGETS[game];
     const [minimum, maximum] = NEW_GAME_OUTCOME_RANGES[game];
     assert.ok(targets.length > 0);
@@ -225,7 +220,6 @@ test('new-game reserve math covers variable payouts before the house cap', () =>
   assert.equal(worstCasePayoutPercent('coinflip', 0, false, 2_500n), 196n);
   assert.equal(worstCasePayoutPercent('limbo', 2, false, 2_500n), 2_500n);
   assert.equal(worstCasePayoutPercent('range', 5, false, 2_500n), 1_960n);
-  assert.equal(worstCasePayoutPercent('crash', 20, false, 2_500n), 121n);
   assert.equal(worstCasePayoutPercent('mines', 2, false, 2_500n), 380n);
   assert.equal(worstCasePayoutPercent('rps', 0, false, 2_500n), 194n);
   assert.equal(worstCasePayoutPercent('baccarat', 0, false, 2_500n), 195n);

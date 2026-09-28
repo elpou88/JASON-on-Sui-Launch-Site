@@ -25,7 +25,6 @@ const GAME_HILO: u8 = 10;
 const GAME_RANGE: u8 = 11;
 const GAME_TOWER: u8 = 12;
 const GAME_BACCARAT: u8 = 13;
-const GAME_CRASH: u8 = 14;
 const BLACKJACK_ACTIVE: u8 = 0;
 const BLACKJACK_SETTLED: u8 = 1;
 const BLACKJACK_FORFEITED: u8 = 2;
@@ -1549,7 +1548,7 @@ public entry fun expire_jason_round(
 }
 
 fun validate_round(game: u8, target: u8, _above: bool) {
-    assert!(game <= GAME_CRASH, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_BACCARAT, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     } else if (game == GAME_PLINKO) {
@@ -1564,8 +1563,6 @@ fun validate_round(game: u8, target: u8, _above: bool) {
         assert!(target <= 2, E_INVALID_TARGET);
     } else if (game == GAME_KENO) {
         assert!(target <= 9, E_INVALID_TARGET);
-    } else if (game == GAME_CRASH) {
-        assert!(target >= 2 && target <= 20, E_INVALID_TARGET);
     };
 }
 
@@ -3149,6 +3146,7 @@ fun worst_case_payout_bps(
     above: bool,
     max_payout_bps: u64,
 ): u64 {
+    assert!(game <= GAME_BACCARAT, E_GAME_NOT_SUPPORTED);
     let game_payout_bps = if (game == GAME_JACKPOT) {
         1_960
     } else if (game == GAME_WHEEL) {
@@ -3171,8 +3169,6 @@ fun worst_case_payout_bps(
         950
     } else if (game == GAME_LIMBO || game == GAME_RANGE) {
         4_900
-    } else if (game == GAME_CRASH) {
-        121
     } else {
         let chance = if (above) { 100 - target } else { target };
         9_800 / (chance as u64)
@@ -3190,6 +3186,7 @@ fun resolve_round(
     target: u8,
     above: bool,
 ): (u64, bool, u64) {
+    assert!(game <= GAME_BACCARAT, E_GAME_NOT_SUPPORTED);
     if (game == GAME_JACKPOT) {
         let first = random::generate_u8_in_range(generator, 0, 9);
         let second = random::generate_u8_in_range(generator, 0, 9);
@@ -3228,7 +3225,7 @@ fun resolve_round(
     } else if (game == GAME_BACCARAT) {
         resolve_baccarat(generator, target)
     } else {
-        resolve_crash(generator, target)
+        abort E_GAME_NOT_SUPPORTED
     }
 }
 
@@ -3382,16 +3379,6 @@ fun resolve_baccarat(generator: &mut RandomGenerator, choice: u8): (u64, bool, u
         0
     };
     (outcome as u64, won, payout)
-}
-
-fun resolve_crash(generator: &mut RandomGenerator, cashout: u8): (u64, bool, u64) {
-    let outcome = random::generate_u8_in_range(generator, 1, 100);
-    let won = outcome >= cashout;
-    // Low targets are reached almost every round, so paying the target
-    // multiplier would create a positive-EV game. Targets 2–3 return stake;
-    // higher targets use the disclosed 98% target-RTP curve.
-    let payout = if (cashout <= 3) { 100 } else { 9_800 / ((101 - cashout) as u64) };
-    (outcome as u64, won, if (won) { payout } else { 0 })
 }
 
 fun plinko_max_payout_bps(risk: u8): u64 {

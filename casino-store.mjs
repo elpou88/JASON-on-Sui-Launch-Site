@@ -5,7 +5,7 @@ const addressPattern = /^0x[0-9a-f]{1,64}$/i;
 const amountPattern = /^\d{1,40}$/;
 const digestPattern = /^[A-Za-z0-9+/=_-]{16,120}$/;
 // Keep this registry aligned with the published casino Move contract's
-// GAME_* constants (0 through 14). Poker is a separate shared-table preview
+// GAME_* constants (0 through 13). Poker is a separate shared-table preview
 // and must not be written to the single-round ledger.
 const gameIds = new Set([
   "jackpot",
@@ -22,7 +22,6 @@ const gameIds = new Set([
   "range",
   "tower",
   "baccarat",
-  "crash",
 ]);
 const assets = new Set(["SUI", "JASON"]);
 const displayNamePattern = /^[A-Za-z0-9 _.-]{2,24}$/;

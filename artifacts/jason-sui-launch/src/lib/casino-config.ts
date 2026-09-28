@@ -253,8 +253,6 @@ export function worstCasePayoutPercent(game: string, target: number, above: bool
         ? target === 0 ? 126n : target === 1 ? 190n : 380n
         : game === 'limbo' || game === 'range'
           ? 4900n
-          : game === 'crash'
-            ? 121n
           : 9800n / BigInt(above ? 100 - target : target);
   return gamePayout > maxPayoutBps ? maxPayoutBps : gamePayout;
 }
