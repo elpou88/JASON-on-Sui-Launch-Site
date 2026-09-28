@@ -86,6 +86,8 @@ const JASON_DECIMALS: u8 = 6;
 const JASON_MIN_BET: u64 = 1_000_000;
 const JASON_MAX_BET: u64 = 10_000_000_000;
 const DEFAULT_JASON_MAX_PAYOUT_BPS: u64 = 500;
+const MINES_FIXED_MINE_COUNT: u64 = 25;
+const MINES_FIXED_PAYOUT_BPS: u64 = 126;
 /// Plinko's published prize map includes a 5.00x gross-return edge bin.
 /// Never accept a lower House cap for Plinko and silently turn that result
 /// into a smaller payout.
@@ -1564,7 +1566,10 @@ fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
         assert!(target <= 2, E_INVALID_TARGET);
     } else if (game == GAME_LIMBO || game == GAME_RANGE) {
         assert!(target >= 2 && target <= 50, E_INVALID_TARGET);
-    } else if (game == GAME_MINES || game == GAME_TOWER) {
+    } else if (game == GAME_MINES) {
+        assert!(target <= 99, E_INVALID_TARGET);
+        assert!(max_payout_bps >= MINES_FIXED_PAYOUT_BPS, E_INVALID_LIMITS);
+    } else if (game == GAME_TOWER) {
         assert!(target <= 2, E_INVALID_TARGET);
     } else if (game == GAME_KENO) {
         assert!(target <= 9, E_INVALID_TARGET);
@@ -3169,7 +3174,7 @@ fun worst_case_payout_bps(
     } else if (game == GAME_BACCARAT) {
         BACCARAT_BANKER_PAYOUT_BPS
     } else if (game == GAME_MINES) {
-        mines_max_payout_bps(target)
+        MINES_FIXED_PAYOUT_BPS
     } else if (game == GAME_KENO) {
         950
     } else if (game == GAME_LIMBO || game == GAME_RANGE) {
@@ -3329,15 +3334,14 @@ fun resolve_limbo(generator: &mut RandomGenerator, target: u8): (u64, bool, u64)
     (outcome as u64, won, payout)
 }
 
-fun mines_max_payout_bps(risk: u8): u64 {
-    if (risk == 0) { 126 } else if (risk == 1) { 190 } else { 380 }
-}
-
-fun resolve_mines(generator: &mut RandomGenerator, risk: u8): (u64, bool, u64) {
-    let outcome = random::generate_u8_in_range(generator, 0, 99);
-    let safe = if (risk == 0) { outcome >= 25 } else if (risk == 1) { outcome >= 50 } else { outcome >= 75 };
-    let payout = if (safe) { mines_max_payout_bps(risk) } else { 0 };
-    (outcome as u64, safe, payout)
+fun resolve_mines(generator: &mut RandomGenerator, selected_box: u8): (u64, bool, u64) {
+    // Emit the seed so the frontend can reconstruct the same board after
+    // settlement. The selected box remains the player's signed input.
+    let seed = random::generate_u8_in_range(generator, 0, 99);
+    let board_position = ((selected_box as u64) + (seed as u64)) % 100;
+    let safe = board_position >= MINES_FIXED_MINE_COUNT;
+    let payout = if (safe) { MINES_FIXED_PAYOUT_BPS } else { 0 };
+    (seed as u64, safe, payout)
 }
 
 fun resolve_keno(generator: &mut RandomGenerator, choice: u8): (u64, bool, u64) {

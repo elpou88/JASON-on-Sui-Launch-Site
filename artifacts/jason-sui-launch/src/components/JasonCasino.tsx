@@ -183,7 +183,7 @@ const allGameOptions: Array<{ id: GameId; label: string; kicker: string; descrip
   { id: 'coinflip', label: 'Coinflip', kicker: '07 / binary signal', description: 'Call heads or tails, then verify the coin result from the upgraded JASON package.', icon: CircleDot, risk: '2% edge', art: 'jason-casino-coinflip.png' },
   { id: 'rps', label: 'RPS', kicker: '08 / three-way duel', description: 'Choose rock, paper, or scissors. The Move event resolves the opponent and payout.', icon: Sparkles, risk: '2% edge', art: 'jason-casino-rps.png' },
   { id: 'limbo', label: 'Limbo', kicker: '09 / target run', description: 'Set a low target for a sharper multiplier and let protocol randomness pick the result.', icon: Zap, risk: 'Variable odds', art: 'jason-casino-limbo.png' },
-  { id: 'mines', label: 'Mines', kicker: '10 / safe tiles', description: 'Choose the volatility board and let the chain decide whether your tile is safe.', icon: ShieldAlert, risk: '5–5.5% edge', art: 'jason-casino-mines.png' },
+  { id: 'mines', label: 'Mines', kicker: '10 / safe tiles', description: 'Choose one box from the 100-tile board and let the chain verify whether it is safe.', icon: ShieldAlert, risk: '25 mines / 5.5% edge', art: 'jason-casino-mines.png' },
   { id: 'keno', label: 'Keno', kicker: '11 / number draw', description: 'Pick one number from ten lanes and wait for the confirmed draw.', icon: Dices, risk: '5% edge', art: 'jason-casino-keno.png' },
   { id: 'hilo', label: 'Hi / Lo', kicker: '12 / card call', description: 'Call low or high against a protocol-random card from the live House.', icon: Spade, risk: '1.96x max', art: 'jason-casino-hilo.png' },
   { id: 'range', label: 'Range', kicker: '13 / target band', description: 'Choose the width of your winning band around the center and verify the roll.', icon: RefreshCw, risk: 'Your odds', art: 'jason-casino-range.png' },
@@ -194,7 +194,7 @@ const modernRoomInstructions: Partial<Record<GameId, string>> = {
   coinflip: 'Choose HEADS or TAILS. Your signed round reveals the coin result.',
   rps: 'Choose ROCK, PAPER, or SCISSORS. The contract generates one house throw; a matching throw returns your stake.',
   limbo: 'Choose a signal threshold from 2% to 50%. Lower thresholds are rarer and pay more when cleared.',
-  mines: 'Choose a risk lane. The signed round reveals whether the 0–99 draw clears its safety threshold; there is no tile pick.',
+  mines: 'Choose one box. The signed round uses that box against a fixed 25-mine board.',
   keno: 'Choose one number from 0 to 9. The house draw is revealed after settlement.',
   hilo: 'Choose LOW for ranks 1–6 or HIGH for ranks 8–13. Rank 7 is a house loss.',
   range: 'Choose an integer band width around 50. The roll must land inside the inclusive band.',
@@ -210,7 +210,7 @@ const modernRoomRules: Partial<Record<GameId, string>> = {
   coinflip: 'RULE / 50% hit chance · matching side returns 1.96x gross · RTP 98%',
    rps: 'RULE / 1/3 push, 1/3 loss, 1/3 win · win returns 1.94x · RTP 98%',
   limbo: 'RULE / signal 1–100 ≤ threshold · gross return 98 ÷ threshold · RTP ≤98%',
-  mines: 'RULE / safe at 25+, 50+, or 75+ · returns 1.26x, 1.90x, or 3.80x · RTP 94.5–95%',
+  mines: 'RULE / 100 boxes · 25 fixed mines · selected safe box returns 1.26x gross · RTP 94.5%',
   keno: 'RULE / exact match on one of ten numbers · winning return is 9.50x gross · RTP 95%',
   hilo: 'RULE / LOW is 1–6 · HIGH is 8–13 · rank 7 returns 0x',
   range: 'RULE / 100 equal rolls · band contains exactly the selected width · payout is 98 ÷ width',
@@ -263,6 +263,7 @@ const plinkoRiskTargets: Record<PlinkoRisk, number> = { low: 0, medium: 1, high:
 const plinkoRiskLabels: Record<PlinkoRisk, string> = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH' };
 const plinkoAdvertisedMaxPayoutBps = 500n;
 const plinkoBins = Array.from({ length: 9 }, (_, index) => index);
+const minesFixedMineCount = 25;
 
 function plinkoPayoutBps(risk: PlinkoRisk, bin: number) {
   if (risk === 'low') {
@@ -292,7 +293,7 @@ const arcadeChoiceOptions: Record<string, string[]> = {
   coinflip: ['HEADS', 'TAILS'],
   rps: ['ROCK', 'PAPER', 'SCISSORS'],
   limbo: ['2%', '5%', '10%', '20%', '50%'],
-  mines: ['LOW RISK', 'MEDIUM RISK', 'HIGH RISK'],
+  mines: Array.from({ length: 100 }, (_, index) => `BOX ${String(index + 1).padStart(2, '0')}`),
   keno: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
   hilo: ['LOW', 'HIGH'],
   range: ['5%', '10%', '20%', '30%', '40%', '50%'],
@@ -335,7 +336,7 @@ function expectedArcadeWin(game: GameId, target: number, outcome: number) {
   if (game === 'coinflip') return outcome === target;
   if (game === 'rps') return outcome === target || outcome === (target + 2) % 3;
   if (game === 'limbo') return outcome <= target;
-  if (game === 'mines') return outcome >= minesSafeThreshold(target);
+  if (game === 'mines') return ((target + outcome) % 100) >= minesFixedMineCount;
   if (game === 'keno') return outcome === target;
   if (game === 'hilo') return target === 0 ? outcome <= 6 : outcome >= 8;
   if (game === 'range') {
@@ -348,15 +349,11 @@ function expectedArcadeWin(game: GameId, target: number, outcome: number) {
   return null;
 }
 
-function minesSafeThreshold(risk: number) {
-  return risk === 0 ? 25 : risk === 1 ? 50 : 75;
-}
-
 function arcadeOutcomeLabel(game: GameId, outcome: number, target: number) {
   if (game === 'coinflip') return outcome === 0 ? 'HEADS' : 'TAILS';
   if (game === 'rps') return ['ROCK', 'PAPER', 'SCISSORS'][outcome] || `THROW ${outcome}`;
   if (game === 'limbo') return `SIGNAL ${outcome}/100 · ${outcome <= target ? 'CLEARED' : 'MISSED'}`;
-  if (game === 'mines') return `DRAW ${outcome}/100 · ${outcome >= minesSafeThreshold(target) ? 'SAFE' : 'MINE'}`;
+  if (game === 'mines') return `SEED ${outcome}/100 · ${expectedArcadeWin(game, target, outcome) ? 'SAFE BOX' : 'MINE'}`;
   if (game === 'keno') return `NUMBER ${outcome}`;
   if (game === 'hilo') return `CARD ${['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][outcome - 1] || outcome}`;
   if (game === 'range') {
@@ -369,6 +366,10 @@ function arcadeOutcomeLabel(game: GameId, outcome: number, target: number) {
   if (game === 'jackpot') return `REELS ${String(outcome).padStart(3, '0')}`;
   if (game === 'wheel') return wheelSegments[outcome] ? `SLOT ${outcome} / ${wheelSegments[outcome].label}` : `SLOT ${outcome}`;
   return String(outcome);
+}
+
+function minesBoxIsMine(box: number, seed: number | null) {
+  return seed !== null && ((box + seed) % 100) < minesFixedMineCount;
 }
 
 function arcadeResultExplanation(
@@ -387,7 +388,7 @@ function arcadeResultExplanation(
   if (game === 'coinflip') return `You called ${selected}. The chain returned ${outcomeLabel}; ${result}`;
   if (game === 'rps') return `You threw ${selected}. The house resolved ${outcomeLabel}; ${result}`;
   if (game === 'limbo') return `Your signal threshold was ${target}% and the chain signal was ${outcome}/100 (${outcome <= target ? 'cleared' : 'missed'}). Gross return: ${grossReturnMultiplierLabel(payout, stake)}; ${result}`;
-  if (game === 'mines') return `${selected} set a ${minesSafeThreshold(target)}+ safe threshold. The draw was ${outcome}/100: ${outcome >= minesSafeThreshold(target) ? 'safe tile' : 'mine'}; ${result}`;
+  if (game === 'mines') return `You selected ${selected}. The on-chain seed was ${outcome}/100 and resolved your box as ${expectedArcadeWin(game, target, outcome) ? 'safe' : 'a mine'}; ${result}`;
   if (game === 'keno') return `You picked number ${selected}. The house drew ${outcome}; ${outcome === choice ? 'your number hit' : 'your number missed'} and ${result.toLowerCase()}`;
   if (game === 'hilo') return `You called ${selected}. The house card was ${outcomeLabel}; ${result}`;
   if (game === 'range') {
@@ -3936,15 +3937,33 @@ export default function JasonCasino() {
           </div>}
 
            {activeGame === 'mines' && <div className="modern-mines-scene">
-             <div className="modern-mines-board" aria-label="Mines risk draw grid">
-               {Array.from({ length: 100 }, (_, index) => {
-                 const revealed = outcome !== null && index === outcome;
-                const safe = outcome !== null && outcome >= minesSafeThreshold(selectedChoice);
-                 return <span key={index} className={revealed ? safe ? 'is-safe' : 'is-mine' : ''} aria-hidden="true"><span>{revealed ? safe ? 'SAFE' : 'MINE' : '·'}</span><small>{String(index).padStart(2, '0')}</small></span>;
-              })}
-            </div>
-               <div className="modern-mines-readout"><small>VOLATILITY LANE / SAFETY FLOOR {minesSafeThreshold(selectedChoice)}+</small><strong>{choices[arcadeChoice]}</strong><b>{outcome === null ? 'HOUSE DRAW / SIGNAL HIDDEN' : `${outcome >= minesSafeThreshold(selectedChoice) ? 'SAFE DRAW' : 'MINE DRAW'} / ${outcome}/99`}</b><span>The contract sends only the risk lane. It generates one 0–99 draw; the highlighted cell is the verified signal, not a player-selected tile.</span></div>
-          </div>}
+             <div className="modern-mines-board" aria-label="Mines selectable 100-box board">
+                {Array.from({ length: 100 }, (_, index) => {
+                  const selected = arcadeChoice === index;
+                  const mine = minesBoxIsMine(index, outcome);
+                  const revealed = outcome !== null;
+                  return <button
+                    key={index}
+                    type="button"
+                    className={`${selected ? 'is-selected' : ''} ${revealed ? mine ? 'is-mine' : 'is-safe' : ''}`}
+                    aria-label={`Box ${index + 1}${selected ? ', selected' : ''}${revealed ? mine ? ', mine' : ', safe' : ''}`}
+                    aria-pressed={selected}
+                    onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }}
+                    disabled={isSubmitting}
+                    data-testid={`button-mines-box-${index + 1}`}
+                  >
+                    <span>{revealed ? mine ? 'MINE' : 'SAFE' : selected ? 'PICK' : '·'}</span>
+                    <small>{String(index + 1).padStart(2, '0')}</small>
+                  </button>;
+               })}
+             </div>
+             <div className="modern-mines-readout">
+               <small>FIXED BOARD / {minesFixedMineCount} MINES / {100 - minesFixedMineCount} SAFE</small>
+               <strong>{choices[arcadeChoice]}</strong>
+               <b>{outcome === null ? 'CHOOSE A BOX' : `${expectedArcadeWin(activeGame, selectedChoice, outcome) ? 'SAFE BOX' : 'MINE HIT'} / SEED ${outcome}/99`}</b>
+               <span>Select one box before signing. The chain generates the board seed and verifies whether your selected box is safe. Safe return: 1.26× gross.</span>
+             </div>
+           </div>}
 
           {activeGame === 'keno' && <div className="modern-keno-scene">
              <div className="modern-keno-draw" data-testid="status-keno-draw"><span>DRAWN NUMBER</span><strong>{outcome === null ? '—' : String(outcome).padStart(2, '0')}</strong><small>{outcome === null ? 'AWAITING THE HOUSE DRAW' : outcome === arcadeChoice ? 'YOUR NUMBER HIT' : 'NUMBER MISSED'}</small></div>
@@ -3994,7 +4013,7 @@ export default function JasonCasino() {
           </div>}
 
            <div className="modern-arcade-picker" aria-label={`${activeOption.label} controls`}>
-              {activeGame !== 'coinflip' && activeGame !== 'rps' && activeGame !== 'keno' && activeGame !== 'tower' && activeGame !== 'baccarat' && choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
+               {activeGame !== 'coinflip' && activeGame !== 'rps' && activeGame !== 'mines' && activeGame !== 'keno' && activeGame !== 'tower' && activeGame !== 'baccarat' && choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
           </div>
            {settlement && <div className={`modern-arcade-result-card ${resultPush ? 'is-push' : resultWon ? 'is-win' : 'is-loss'}`} data-testid={`casino-result-review-${activeGame}`} aria-live="polite">
              <div className="modern-arcade-result-card-head">
