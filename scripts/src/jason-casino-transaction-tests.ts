@@ -220,7 +220,7 @@ test('new-game reserve math covers variable payouts before the house cap', () =>
   assert.equal(worstCasePayoutPercent('coinflip', 0, false, 2_500n), 196n);
   assert.equal(worstCasePayoutPercent('limbo', 2, false, 2_500n), 2_500n);
   assert.equal(worstCasePayoutPercent('range', 5, false, 2_500n), 1_960n);
-  assert.equal(worstCasePayoutPercent('mines', 2, false, 2_500n), 380n);
+  assert.equal(worstCasePayoutPercent('mines', 2, false, 2_500n), 126n);
   assert.equal(worstCasePayoutPercent('rps', 0, false, 2_500n), 194n);
   assert.equal(worstCasePayoutPercent('baccarat', 0, false, 2_500n), 195n);
   assert.equal(worstCasePayoutPercent('jackpot', 0, false, 2_500n), 1_960n);

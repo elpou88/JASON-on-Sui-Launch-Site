@@ -1,0 +1,10 @@
+---
+name: Live v11 casino safety boundary
+description: The distinction between frontend v11 routing, claim-safe browser flows, and the still-pending on-chain vault reserve guard.
+---
+
+Mainnet casino calls must use the verified v11 package ID. Single-round casino, Blackjack, and shared Blackjack flows are only browser-safe when settlement creates a separate owned payout claim; Poker's published direct-transfer settlement must remain locked.
+
+**Why:** A frontend can point at v11 and still expose an unsafe published entrypoint. Also, a Move source change does not protect the live vault until the package is upgraded and its ABI and behavior are verified.
+
+**How to apply:** Keep v11 target enforcement and fail-closed browser guards. Treat any source-only withdrawal reserve change as pending until the live package upgrade, ABI check, dry run, and real-wallet preview verification are complete.

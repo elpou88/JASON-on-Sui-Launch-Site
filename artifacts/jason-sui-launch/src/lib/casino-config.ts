@@ -232,28 +232,43 @@ export function parseRevenueConfig(json: Record<string, unknown> | null | undefi
 }
 
 export function worstCasePayoutPercent(game: string, target: number, above: boolean, maxPayoutBps: bigint) {
-  if (game === 'dice' && (target < 5 || target > 95)) {
-    throw new Error('Dice targets must be between 5 and 95.');
+  let gamePayout: bigint;
+  if (game === 'jackpot') {
+    gamePayout = 1_960n;
+  } else if (game === 'wheel') {
+    gamePayout = 390n;
+  } else if (game === 'dice') {
+    if (target < 5 || target > 95) throw new Error('Dice targets must be between 5 and 95.');
+    const chance = above ? 100 - target : target;
+    gamePayout = 9_800n / BigInt(chance);
+  } else if (game === 'blackjack') {
+    gamePayout = 230n;
+  } else if (game === 'plinko') {
+    if (target < 0 || target > 2) throw new Error('Plinko risk must be low, medium, or high.');
+    gamePayout = target === 0 ? 270n : 500n;
+  } else if (game === 'coinflip' || game === 'hilo') {
+    gamePayout = 196n;
+  } else if (game === 'rps') {
+    if (target < 0 || target > 2) throw new Error('RPS choice is invalid.');
+    gamePayout = 194n;
+  } else if (game === 'limbo' || game === 'range') {
+    if (target < 2 || target > 50) throw new Error(`${game} target must be between 2 and 50.`);
+    gamePayout = 9_800n / BigInt(target);
+  } else if (game === 'mines') {
+    if (target < 0 || target > 99) throw new Error('Mines box must be between 0 and 99.');
+    gamePayout = 126n;
+  } else if (game === 'keno') {
+    if (target < 0 || target > 9) throw new Error('Keno choice must be between 0 and 9.');
+    gamePayout = 950n;
+  } else if (game === 'tower') {
+    if (target < 0 || target > 2) throw new Error('Tower floor must be between 0 and 2.');
+    gamePayout = 294n;
+  } else if (game === 'baccarat') {
+    if (target < 0 || target > 1) throw new Error('Baccarat choice must be Player or Banker.');
+    gamePayout = 195n;
+  } else {
+    throw new Error(`Unsupported casino game: ${game}.`);
   }
-  const gamePayout = game === 'jackpot'
-    ? 1960n
-    : game === 'wheel'
-      ? 390n
-       : game === 'rps'
-         ? 194n
-         : game === 'tower'
-           ? 294n
-        : game === 'keno'
-          ? 950n
-           : game === 'baccarat'
-             ? 195n
-    : game === 'coinflip' || game === 'hilo'
-      ? 196n
-      : game === 'mines'
-        ? target === 0 ? 126n : target === 1 ? 190n : 380n
-        : game === 'limbo' || game === 'range'
-          ? 4900n
-          : 9800n / BigInt(above ? 100 - target : target);
   return gamePayout > maxPayoutBps ? maxPayoutBps : gamePayout;
 }
 

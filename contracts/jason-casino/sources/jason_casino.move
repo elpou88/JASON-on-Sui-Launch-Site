@@ -549,7 +549,10 @@ public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
 /// operators should keep enough liquidity in the vault for advertised payouts.
 public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxContext) {
     assert!(house.paused, E_HOUSE_NOT_PAUSED);
-    assert!(amount <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    let vault_balance = balance::value(&house.vault);
+    let reserve = house.max_bet * house.max_payout_bps / 100
+        + house.max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(vault_balance >= reserve && amount <= vault_balance - reserve, E_INSUFFICIENT_VAULT);
     let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
     transfer::public_transfer(funds, REVENUE_RECIPIENT);
     event::emit(HouseWithdrawalEvent {
@@ -648,7 +651,10 @@ public entry fun withdraw_jason(
     ctx: &mut TxContext,
 ) {
     assert!(house.paused, E_HOUSE_NOT_PAUSED);
-    assert!(amount <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    let vault_balance = balance::value(&house.vault);
+    let reserve = house.max_bet * house.max_payout_bps / 100
+        + house.max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(vault_balance >= reserve && amount <= vault_balance - reserve, E_INSUFFICIENT_VAULT);
     let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
     transfer::public_transfer(funds, REVENUE_RECIPIENT);
     event::emit(HouseWithdrawalEvent {

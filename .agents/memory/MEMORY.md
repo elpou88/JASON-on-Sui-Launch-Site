@@ -26,3 +26,4 @@
 - [Casino wallet-preview mitigation](casino-wallet-preview-mitigation.md) — Pause browser wager rails until the one-transaction random payout flow is replaced with commit/reveal settlement.
 - [Sui live object reads](sui-live-object-reads.md) — Public Sui JSON-RPC is deprecated; use GraphQL for live object JSON and gRPC for wallet/read-client flows.
 - [Sui address-balance withdrawal tooling](sui-address-balance-withdrawal.md) — A pinned CLI may lag current PTB withdrawal syntax; use the SDK to convert same-address balance into spendable gas.
+- [Live v11 casino safety boundary](casino-v11-safety-boundary.md) — Mainnet casino targets are forced to v11; direct-payout Poker stays locked until its published settlement is claim-safe.

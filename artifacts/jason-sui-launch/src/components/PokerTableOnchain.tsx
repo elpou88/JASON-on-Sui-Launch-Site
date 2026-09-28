@@ -62,6 +62,10 @@ const SUI_COIN_TYPE = '0x2::sui::SUI';
 const CLOCK_ID = '0x6';
 const RANDOM_ID = '0x8';
 const MAX_SEATS = 6;
+// Poker settles winnings directly from the shared table to a wallet. Until
+// its published contract uses the same payout-claim flow as casino v11,
+// never create a Poker wallet transaction from the browser.
+const POKER_WALLET_RAIL_PAUSED = true;
 
 function scalar(value: unknown): unknown {
   if (value && typeof value === 'object' && 'value' in value) {
@@ -260,6 +264,10 @@ export function PokerTableOnchain({
     action: 'create' | 'join' | 'ready' | 'start' | 'check' | 'call' | 'raise' | 'fold' | 'timeout' | 'cancel',
     value?: bigint | boolean,
   ) => {
+    if (POKER_WALLET_RAIL_PAUSED) {
+      onNotice('Poker wallet actions are paused until its published settlement uses a separate payout claim. No transaction was created.');
+      return;
+    }
     if (!accountAddress) {
       onNotice('Connect a Sui wallet before opening or joining an on-chain Poker table.');
       return;
