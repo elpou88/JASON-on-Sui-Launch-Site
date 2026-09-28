@@ -83,11 +83,11 @@ const MAX_ALLOWED_BET: u64 = 100_000_000_000;
 const MAX_ALLOWED_PAYOUT_BPS: u64 = 2_500;
 const REVENUE_FEE_BPS: u64 = 250;
 const BASIS_POINTS: u64 = 10_000;
-/// Payout values use hundredths of a stake (196 = 1.96x). Every published
-/// game rule is bounded at or below a 98% expected return before the separate
+/// Payout values use hundredths of a stake (190 = 1.90x). Every published
+/// game rule is bounded at or below a 95% expected return before the separate
 /// protocol fee. Results are still generated exclusively from Sui protocol
 /// randomness.
-const TARGET_RTP_BPS: u64 = 9_800;
+const TARGET_RTP_BPS: u64 = 9_500;
 const JASON_DECIMALS: u8 = 6;
 const JASON_MIN_BET: u64 = 1_000_000;
 const JASON_MAX_BET: u64 = 10_000_000_000;

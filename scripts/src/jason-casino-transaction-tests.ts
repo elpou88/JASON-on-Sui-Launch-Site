@@ -188,7 +188,7 @@ test('live House settings are parsed and reserve math includes the 2.5% fee', ()
 
 test('dice payout reserve rejects invalid targets before transaction construction', () => {
   assert.equal(worstCasePayoutPercent('dice', 50, false, 1960n), 190n);
-  assert.equal(worstCasePayoutPercent('dice', 5, false, 1960n), 1960n);
+  assert.equal(worstCasePayoutPercent('dice', 5, false, 1960n), 1900n);
   assert.throws(() => worstCasePayoutPercent('dice', 4, false, 1960n));
   assert.throws(() => worstCasePayoutPercent('dice', 96, true, 1960n));
 });
