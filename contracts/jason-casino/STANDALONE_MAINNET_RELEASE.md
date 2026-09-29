@@ -74,9 +74,15 @@ $HOME/.local/bin/sui client call \
   --gas-budget 100000000
 ```
 
-Record the newly created `RevenueConfig` and `JasonHouse` IDs from each
-confirmed transaction. Both must be shared objects whose types begin with the
-new package ID. The new JasonHouse starts paused by design.
+The confirmed creation transactions produced these fresh shared objects:
+
+- `RevenueConfig`: `0x4870bd514c4c171237889d4f2d727794063b09280aae0ed677b1a2f14be7641c`
+  from `9jhJf2JMTFZ4NQgnscEznyeH4DkTwX7u6KBE8WYeJjJp`
+- `JasonHouse`: `0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86`
+  from `GVgccckKUk9GDSCAndN49mEkt7VDpVeqQHS4LBhqADvK`
+
+Both are shared objects whose types begin with the new package ID. The new
+JasonHouse starts paused by design and remains unfunded.
 
 ## 4. Verify before funding
 
