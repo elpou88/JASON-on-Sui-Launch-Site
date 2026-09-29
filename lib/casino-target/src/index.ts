@@ -1,10 +1,31 @@
 export type CasinoTargetNetwork = 'testnet' | 'devnet' | 'mainnet';
 export type CasinoMoveModule = 'casino' | 'poker';
 
-export const MAINNET_CASINO_PACKAGE_ID = '0x3e3c6e11f502a40e696c62e9299f830c69e66e80c4d71024efba6e9bc10e4994';
+// These package IDs belong to the old upgrade lineage. They remain callable on
+// Sui, so a mainnet browser must never target them again. A fresh standalone
+// publish has a new package/type identity and is accepted only after the
+// deployment explicitly supplies its ID.
+export const LEGACY_MAINNET_CASINO_PACKAGE_IDS = [
+  '0x3e3c6e11f502a40e696c62e9299f830c69e66e80c4d71024efba6e9bc10e499',
+  '0x96c40614b4aac3f26691859dde24ccc33d309ac5130f3f66f92c8a0a85ff8b64',
+  '0x2e8ab7383bf6310a49310645ab74814a313bd6fc8b266672a36eb5043b02ab03',
+  '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09',
+  '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca',
+  '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b',
+  '0x0181780b0d56f09557679a8e46335ed941a550e51221598ad8fa9e59a62a87a0',
+  '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4',
+  '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4',
+] as const;
+
+export const MAINNET_CASINO_PACKAGE_ID = LEGACY_MAINNET_CASINO_PACKAGE_IDS[0];
 
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
+}
+
+export function isStandaloneMainnetCasinoPackageId(value: string) {
+  return isSuiId(value)
+    && !LEGACY_MAINNET_CASINO_PACKAGE_IDS.some((legacyId) => legacyId === value.toLowerCase());
 }
 
 export function buildCasinoTarget(
@@ -18,8 +39,8 @@ export function buildCasinoTarget(
   if (!isSuiId(config.packageId)) {
     throw new Error('Casino package ID is missing or invalid.');
   }
-  if (config.network === 'mainnet' && config.packageId.toLowerCase() !== MAINNET_CASINO_PACKAGE_ID) {
-    throw new Error('Mainnet casino is locked to the verified v12 package.');
+  if (config.network === 'mainnet' && !isStandaloneMainnetCasinoPackageId(config.packageId)) {
+    throw new Error('Mainnet casino requires the fresh standalone package.');
   }
   if (!/^[a-z][a-z0-9_]*$/.test(functionName)) {
     throw new Error('Casino Move function name is invalid.');

@@ -28,11 +28,14 @@ function loadCasinoConfig(env: Record<string, unknown>) {
   const packageId = typeof env.VITE_JASON_CASINO_PACKAGE_ID === 'string' ? env.VITE_JASON_CASINO_PACKAGE_ID : '';
   const houseId = typeof env.VITE_JASON_CASINO_HOUSE_ID === 'string' ? env.VITE_JASON_CASINO_HOUSE_ID : '';
   const revenueConfigId = typeof env.VITE_JASON_CASINO_REVENUE_CONFIG_ID === 'string' ? env.VITE_JASON_CASINO_REVENUE_CONFIG_ID : '';
+  const standaloneMainnet = env.VITE_JASON_CASINO_STANDALONE_MAINNET === 'true';
+  const legacyMainnetPackage = packageId.toLowerCase() === '0x3e3c6e11f502a40e696c62e9299f830c69e66e80c4d71024efba6e9bc10e499';
   return {
     enabled: ['testnet', 'devnet', 'mainnet'].includes(String(network))
       && /^0x[0-9a-f]{1,64}$/i.test(packageId)
       && /^0x[0-9a-f]{1,64}$/i.test(houseId)
-      && /^0x[0-9a-f]{1,64}$/i.test(revenueConfigId),
+      && /^0x[0-9a-f]{1,64}$/i.test(revenueConfigId)
+      && (network !== 'mainnet' && !legacyMainnetPackage || network === 'mainnet' && standaloneMainnet && !legacyMainnetPackage),
     packageId,
   };
 }
@@ -153,6 +156,26 @@ test('configuration fails closed when the network is missing or invalid', () => 
     VITE_JASON_CASINO_HOUSE_ID: '0x2',
     VITE_JASON_CASINO_REVENUE_CONFIG_ID: '0x3',
   }).enabled, false);
+});
+
+test('mainnet accepts only an explicitly configured fresh standalone package', () => {
+  const base = {
+    VITE_JASON_CASINO_NETWORK: 'mainnet',
+    VITE_JASON_CASINO_STANDALONE_MAINNET: 'true',
+    VITE_JASON_CASINO_HOUSE_ID: '0x2',
+    VITE_JASON_CASINO_JASON_HOUSE_ID: '0x3',
+    VITE_JASON_CASINO_REVENUE_CONFIG_ID: '0x4',
+    VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED: 'true',
+    VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED: 'true',
+  };
+  assert.equal(loadCasinoConfig({
+    ...base,
+    VITE_JASON_CASINO_PACKAGE_ID: '0x3e3c6e11f502a40e696c62e9299f830c69e66e80c4d71024efba6e9bc10e499',
+  }).enabled, false);
+  assert.equal(loadCasinoConfig({
+    ...base,
+    VITE_JASON_CASINO_PACKAGE_ID: '0xabc123',
+  }).enabled, true);
 });
 
 test('House and RevenueConfig types must match the configured package', () => {

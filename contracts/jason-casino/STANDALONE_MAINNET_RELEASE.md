@@ -1,0 +1,150 @@
+# Standalone mainnet casino release
+
+This release must be a **fresh package publish**, not an upgrade. The old
+v10-v12 package lineage remains callable on Sui, so a new House created by an
+upgrade is not an isolation boundary.
+
+The existing source in this directory is the complete casino surface. Do not
+copy only the JASON functions or remove the SUI paths: the package includes:
+
+- SUI and JASON Houses
+- capability-gated deposit, withdrawal, pause, and limit controls
+- RevenueConfig and fixed 2.5% fee routing
+- all game codes `0` through `13`
+- commit/reveal/expire settlement
+- separate SUI and JASON payout claims
+- V1 and V2 Blackjack entrypoints
+- the published Poker module
+- public play, payout, revenue, deposit, pause, and limit events
+
+## 1. Build and test the exact source
+
+Use the pinned Sui CLI compatible with the source package. Do not use
+`sui client upgrade` for this release.
+
+```sh
+$HOME/.local/bin/sui --version
+cd contracts/jason-casino
+$HOME/.local/bin/sui move build
+$HOME/.local/bin/sui move test
+```
+
+## 2. Publish a new package
+
+Publish from this package directory with a funded deployment signer. The
+publish command is intentionally different from the upgrade command:
+
+```sh
+$HOME/.local/bin/sui client switch --env mainnet
+$HOME/.local/bin/sui client publish \
+  --gas-budget 100000000 \
+  .
+```
+
+Record the **new package ID**, the newly created **SUI House**, and the new
+owned **AdminCap** from the publish effects. The package ID must not be any
+ID in the retired v10-v12 lineage recorded in
+`lib/casino-target/src/index.ts`.
+
+Keep the new AdminCap and the new UpgradeCap in separate multisig or timelock
+custody. Neither capability belongs in the browser or a server environment
+variable.
+
+## 3. Create the new RevenueConfig and JasonHouse
+
+Use the new package ID and new AdminCap. These calls create new shared objects;
+they do not touch the old v12 House or RevenueConfig.
+
+```sh
+$HOME/.local/bin/sui client call \
+  --package <NEW_PACKAGE_ID> \
+  --module casino \
+  --function create_revenue_config \
+  --args <NEW_ADMIN_CAP_ID> \
+  --gas-budget 100000000
+
+$HOME/.local/bin/sui client call \
+  --package <NEW_PACKAGE_ID> \
+  --module casino \
+  --function create_jason_house \
+  --args <NEW_ADMIN_CAP_ID> \
+  --gas-budget 100000000
+```
+
+Record the newly created `RevenueConfig` and `JasonHouse` IDs from each
+confirmed transaction. Both must be shared objects whose types begin with the
+new package ID. The new JasonHouse starts paused by design.
+
+## 4. Verify before funding
+
+Before sending any JASON to the new vault, inspect the package and objects
+through Sui GraphQL or the current gRPC client:
+
+- package exists and exposes `casino` and `poker`
+- `House`, `JasonHouse`, and `RevenueConfig` types use the new package ID
+- RevenueConfig recipient and fee are the expected fixed values
+- JasonHouse is paused
+- JasonHouse starts with zero vault and the expected minimum, maximum, and
+  payout cap
+- the package exposes `commit_jason_round`, `reveal_jason_round`,
+  `expire_jason_round`, `claim_jason_payout`, `play_jason_round_claimable`,
+  and every game code needed by the UI
+- all relevant payout and revenue events are present in the published ABI
+
+Do not proceed if any object type resolves to the old package lineage.
+
+## 5. Fund, configure limits, and unpause
+
+Only after the verification above, fund the new JasonHouse with a spendable
+SUIPUMP coin. Use a fresh object reference and wait for the transaction to be
+visible through gRPC before the next dependent transaction.
+
+```sh
+$HOME/.local/bin/sui client call \
+  --package <NEW_PACKAGE_ID> \
+  --module casino \
+  --function deposit_jason \
+  --args <NEW_JASON_HOUSE_ID> <SPENDABLE_JASON_COIN_ID> <NEW_ADMIN_CAP_ID> \
+  --gas-budget 100000000
+
+$HOME/.local/bin/sui client call \
+  --package <NEW_PACKAGE_ID> \
+  --module casino \
+  --function set_jason_limits \
+  --args <NEW_JASON_HOUSE_ID> 1000000 10000000000 500 <NEW_ADMIN_CAP_ID> \
+  --gas-budget 100000000
+
+$HOME/.local/bin/sui client call \
+  --package <NEW_PACKAGE_ID> \
+  --module casino \
+  --function set_jason_paused \
+  --args <NEW_JASON_HOUSE_ID> false <NEW_ADMIN_CAP_ID> \
+  --gas-budget 100000000
+```
+
+The old House is deliberately not modified by this sequence. The old
+deployment remains a separate incident-response concern.
+
+## 6. Configure the browser only with the new IDs
+
+Set these values in the build environment and redeploy the static frontend.
+Restarting a running container does not change `VITE_*` values already baked
+into the bundle.
+
+```sh
+VITE_JASON_CASINO_NETWORK=mainnet
+VITE_JASON_CASINO_STANDALONE_MAINNET=true
+VITE_JASON_CASINO_PACKAGE_ID=<NEW_PACKAGE_ID>
+VITE_JASON_CASINO_HOUSE_ID=<NEW_SUI_HOUSE_ID>
+VITE_JASON_CASINO_JASON_HOUSE_ID=<NEW_JASON_HOUSE_ID>
+VITE_JASON_CASINO_REVENUE_CONFIG_ID=<NEW_REVENUE_CONFIG_ID>
+VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<NEW_PACKAGE_ID>
+VITE_JASON_CASINO_PACKAGE_LINEAGE=<NEW_PACKAGE_ID>
+VITE_JASON_CASINO_NEW_GAMES_ENABLED=true
+VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true
+VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true
+VITE_JASON_CASINO_FAIR_ODDS_ENABLED=true
+```
+
+Do not include v10, v11, v12, or the original upgrade-lineage IDs in
+`VITE_JASON_CASINO_PACKAGE_LINEAGE`. The frontend rejects them.

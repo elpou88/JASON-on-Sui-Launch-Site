@@ -1,6 +1,14 @@
-import { buildCasinoTarget, MAINNET_CASINO_PACKAGE_ID } from '@workspace/casino-target';
+import {
+  buildCasinoTarget,
+  isStandaloneMainnetCasinoPackageId,
+  LEGACY_MAINNET_CASINO_PACKAGE_IDS,
+} from '@workspace/casino-target';
 
-export { buildCasinoTarget, MAINNET_CASINO_PACKAGE_ID } from '@workspace/casino-target';
+export {
+  buildCasinoTarget,
+  isStandaloneMainnetCasinoPackageId,
+  LEGACY_MAINNET_CASINO_PACKAGE_IDS,
+} from '@workspace/casino-target';
 
 export type CasinoNetwork = 'testnet' | 'devnet' | 'mainnet';
 
@@ -10,6 +18,7 @@ export type CasinoConfig = {
   packageId: string;
   originalPackageId: string;
   packageLineage: string[];
+  standaloneMainnet: boolean;
   houseId: string;
   jasonHouseId: string;
   jasonTableId: string;
@@ -36,22 +45,6 @@ export type ValidatedHouse = {
 };
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
-const knownMainnetOriginalPackage = '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4';
-const knownMainnetPreviousPackage = '0x2e8ab7383bf6310a49310645ab74814a313bd6fc8b266672a36eb5043b02ab03';
-const knownMainnetIntermediatePackage = '0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544625a4e6e95db244c78177b06b28';
-const knownMainnetOlderPackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
-const knownMainnetOldestPackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
-const knownMainnetHistoricalPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
-// These defining IDs are retained by the current v12 package for the
-// additive JasonHouse and RevenueConfig types. They are verified through the
-// live package type-origin metadata, so the browser can accept the existing
-// shared objects without accepting arbitrary same-named objects.
-const knownMainnetJasonHouseDefiningPackage = '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b';
-const knownMainnetRevenueDefiningPackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
-const knownMainnetHouse = '0xe3d7a8dd7bbf3c838e974a9726f6a3e2efff602a5465249d5fd8a664429c3e2b';
-const knownMainnetRevenueConfig = '0x1e521a7c78f8f2150c0e8d912b9641ebf49d4a6765093ed10a748f891ccc6e89';
-const knownMainnetJasonHouse = '0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8';
-const knownMainnetJasonTable = '0xe3412f5f7f017df06ffbcf8415c7b3f86cdb2adbe97f91afa883b086abd67261';
 const defaultJasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
@@ -79,37 +72,32 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const network = networks.has(rawNetwork as CasinoNetwork) ? rawNetwork as CasinoNetwork : null;
   const jasonCoinType = readId(env, 'VITE_JASON_COIN_TYPE') || defaultJasonCoinType;
   const configuredPackageId = readId(env, 'VITE_JASON_CASINO_PACKAGE_ID');
-  const packageId = network === 'mainnet' ? MAINNET_CASINO_PACKAGE_ID : configuredPackageId;
+  const standaloneMainnet = readId(env, 'VITE_JASON_CASINO_STANDALONE_MAINNET').toLowerCase() === 'true';
+  const packageId = configuredPackageId;
   const mainnetPackageMismatch = network === 'mainnet'
-    && Boolean(configuredPackageId)
-    && configuredPackageId.toLowerCase() !== MAINNET_CASINO_PACKAGE_ID;
-  const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID')
-    || (network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetHouse : '');
-  const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID')
-    || (network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetJasonHouse : '');
-  const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID')
-    || (packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetJasonTable : '');
+    && (!standaloneMainnet || !isStandaloneMainnetCasinoPackageId(packageId));
+  const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID');
+  const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID');
+  const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID');
   const jasonTableV2Id = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ID');
   const configuredV2Enabled = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ENABLED').toLowerCase();
   const jasonTableV2Enabled = configuredV2Enabled
     ? configuredV2Enabled === 'true'
-    : packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
+    : false;
   const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID')
-    || (network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetRevenueConfig : '');
+    ;
   const configuredNewGamesEnabled = readId(env, 'VITE_JASON_CASINO_NEW_GAMES_ENABLED').toLowerCase();
   const newGamesEnabled = configuredNewGamesEnabled
     ? configuredNewGamesEnabled === 'true'
-    : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
+    : false;
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
-  // The flags are enabled by default only for the verified v12 mainnet package.
-  // Deployments on other networks must opt in after their ABI is checked.
   const commitRevealEnabled = configuredCommitRevealEnabled
     ? configuredCommitRevealEnabled === 'true'
-    : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
+    : false;
   const configuredPayoutClaimEnabled = readId(env, 'VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED').toLowerCase();
   const payoutClaimEnabled = configuredPayoutClaimEnabled
     ? configuredPayoutClaimEnabled === 'true'
-    : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
+    : false;
   // Keep the one-transaction claimable rail disabled on mainnet. It is the
   // exact entrypoint family that was previously emitted by the retired v10
   // browser flow; mainnet must use commit/reveal plus a separate claim.
@@ -122,37 +110,27 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
   const fairOddsEnabled = configuredFairOddsEnabled
     ? configuredFairOddsEnabled === 'true'
-    : network === 'mainnet'
-      && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID
-      && isSuiId(packageId);
+    : false;
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
-  const originalPackageId = configuredOriginalPackage
-    || (packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID ? knownMainnetOriginalPackage : packageId);
+  const originalPackageId = configuredOriginalPackage || packageId;
   const configuredLineage = readLineage(env, 'VITE_JASON_CASINO_PACKAGE_LINEAGE');
   const packageLineage = uniqueIds([
     packageId,
     configuredPackageId,
     originalPackageId,
-    ...(packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID
-      ? [
-        knownMainnetPreviousPackage,
-        knownMainnetIntermediatePackage,
-        knownMainnetOlderPackage,
-        knownMainnetOldestPackage,
-        knownMainnetHistoricalPackage,
-        knownMainnetJasonHouseDefiningPackage,
-        knownMainnetRevenueDefiningPackage,
-      ]
-      : []),
     ...configuredLineage,
   ]);
   const missing: string[] = [];
 
   if (!network) missing.push('VITE_JASON_CASINO_NETWORK must be testnet, devnet, or mainnet');
-  if (mainnetPackageMismatch) missing.push(`Mainnet casino requires package ${MAINNET_CASINO_PACKAGE_ID}`);
+  if (network === 'mainnet' && !standaloneMainnet) missing.push('VITE_JASON_CASINO_STANDALONE_MAINNET must be true for mainnet');
+  if (mainnetPackageMismatch) missing.push('Mainnet casino requires a fresh standalone package, not the retired upgrade lineage');
   if (!isSuiId(packageId)) missing.push('VITE_JASON_CASINO_PACKAGE_ID is missing or invalid');
   if (!isSuiId(originalPackageId)) missing.push('VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID is missing or invalid');
   if (configuredLineage.some((value) => !isSuiId(value))) missing.push('VITE_JASON_CASINO_PACKAGE_LINEAGE contains an invalid package ID');
+  if (network === 'mainnet' && [packageId, originalPackageId, ...configuredLineage].some((value) => LEGACY_MAINNET_CASINO_PACKAGE_IDS.some((legacyId) => value.toLowerCase() === legacyId))) {
+    missing.push('Mainnet package lineage contains a retired package ID');
+  }
   if (!isSuiId(houseId)) missing.push('VITE_JASON_CASINO_HOUSE_ID is missing or invalid');
   if (!isSuiId(revenueConfigId)) missing.push('VITE_JASON_CASINO_REVENUE_CONFIG_ID is missing or invalid');
 
@@ -162,6 +140,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     packageId,
     originalPackageId,
     packageLineage,
+    standaloneMainnet,
     houseId,
     jasonHouseId,
     jasonTableId,
