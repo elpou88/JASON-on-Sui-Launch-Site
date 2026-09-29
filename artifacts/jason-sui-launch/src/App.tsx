@@ -14,6 +14,7 @@ import nftRedline from '@/assets/nft-characters/nft-redline.jpg';
 import nftStarlet9 from '@/assets/nft-characters/nft-starlet-9.jpg';
 import nftVoidRunner from '@/assets/nft-characters/nft-void-runner.jpg';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import JasonCasino from '@/components/JasonCasino';
 import JasonBetting from '@/components/JasonBetting';
 import { Toaster } from '@/components/ui/toaster';
@@ -3057,6 +3058,7 @@ function AdminPage() {
             <button type="button" onClick={() => void logout()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-admin-logout"><LogOut size={12} /> Log out</button>
           </div>
         </div>
+        <JasonHouseAdminControl />
         <div className="mt-10 grid gap-8 lg:grid-cols-[.86fr_1.14fr] lg:items-start">
           <section>
             <p className="mono text-[10px] text-[#ff2dbd]">{editingId ? 'Edit dispatch' : 'New dispatch'}</p>
