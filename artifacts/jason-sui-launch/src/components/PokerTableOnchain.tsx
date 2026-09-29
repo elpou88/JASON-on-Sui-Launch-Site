@@ -63,7 +63,7 @@ const CLOCK_ID = '0x6';
 const RANDOM_ID = '0x8';
 const MAX_SEATS = 6;
 // Poker settles winnings directly from the shared table to a wallet. Until
-// its published contract uses the same payout-claim flow as casino v11,
+// its published contract uses the same payout-claim flow as casino v12,
 // never create a Poker wallet transaction from the browser.
 const POKER_WALLET_RAIL_PAUSED = true;
 

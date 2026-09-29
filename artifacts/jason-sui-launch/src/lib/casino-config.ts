@@ -95,7 +95,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     ? configuredNewGamesEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
-  // The flags are enabled by default only for the verified v11 mainnet package.
+  // The flags are enabled by default only for the verified v12 mainnet package.
   // Deployments on other networks must opt in after their ABI is checked.
   const commitRevealEnabled = configuredCommitRevealEnabled
     ? configuredCommitRevealEnabled === 'true'
@@ -104,14 +104,14 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const payoutClaimEnabled = configuredPayoutClaimEnabled
     ? configuredPayoutClaimEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
-  // This stays opt-in on other networks. The v11 mainnet package has both
+  // This stays opt-in on other networks. The v12 mainnet package has both
   // claimable entrypoints and a successful wallet-facing dev-inspect.
   const configuredClaimablePlayEnabled = readId(env, 'VITE_JASON_CASINO_CLAIMABLE_PLAY_ENABLED').toLowerCase();
   const claimablePlayEnabled = configuredClaimablePlayEnabled
     ? configuredClaimablePlayEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
   // Keep an explicit false override available for emergency shutdowns. The
-  // verified v11 mainnet package enables the live fair-odds rail by default.
+  // verified v12 mainnet package enables the live fair-odds rail by default.
   const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
   const fairOddsEnabled = configuredFairOddsEnabled
     ? configuredFairOddsEnabled === 'true'
