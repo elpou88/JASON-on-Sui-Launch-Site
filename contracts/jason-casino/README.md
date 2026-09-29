@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The current published mainnet version is **v12**; the ten-game extension, Blackjack V2, staged commit/reveal entrypoints, payout claims, and corrected payout schedules are included in the additive upgrades. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The additive JASON path creates a separate shared `JasonHouse` so the existing SUI `House` layout is not changed.
+This package is the on-chain settlement layer for the Jason Labs casino. The active mainnet deployment is the fresh standalone package `0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0` (version 1). It includes the SUI and JASON game paths, Blackjack V2, staged commit/reveal entrypoints, payout claims, corrected payout schedules, and Poker. The browser must have the package, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The JASON path creates a separate shared `JasonHouse` so the SUI `House` layout is not changed.
 
 ## Contract guarantees
 

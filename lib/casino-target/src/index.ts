@@ -17,7 +17,12 @@ export const LEGACY_MAINNET_CASINO_PACKAGE_IDS = [
   '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4',
 ] as const;
 
-export const MAINNET_CASINO_PACKAGE_ID = LEGACY_MAINNET_CASINO_PACKAGE_IDS[0];
+// Fresh standalone mainnet publish. Unlike the legacy IDs above, this package
+// owns a new type identity and must be used with newly created shared objects.
+export const STANDALONE_MAINNET_CASINO_PACKAGE_ID =
+  '0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0';
+
+export const MAINNET_CASINO_PACKAGE_ID = STANDALONE_MAINNET_CASINO_PACKAGE_ID;
 
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
