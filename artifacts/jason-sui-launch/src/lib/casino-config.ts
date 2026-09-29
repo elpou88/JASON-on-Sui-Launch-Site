@@ -42,6 +42,12 @@ const knownMainnetIntermediatePackage = '0x1ccf57aaa87ebd0cf425cd0c43e36d9ad5544
 const knownMainnetOlderPackage = '0x76dc245d97ca2c7730d27362410192fe3c9b7fa97e8665dfdaf3f92a8d2bc1ca';
 const knownMainnetOldestPackage = '0xa4a19191fd9de314736ecba219d39b98b133e9830325077bccdf811c8f88db09';
 const knownMainnetHistoricalPackage = '0xed40b90097e36a14dc6ca00562ec781a060a344d9e4175db18a80893687ad9c4';
+// These defining IDs are retained by the current v12 package for the
+// additive JasonHouse and RevenueConfig types. They are verified through the
+// live package type-origin metadata, so the browser can accept the existing
+// shared objects without accepting arbitrary same-named objects.
+const knownMainnetJasonHouseDefiningPackage = '0x57a0bbe112184a395e35494871a3f65e420fde2624ca6da8de1144021475d03b';
+const knownMainnetRevenueDefiningPackage = '0xa5a35b0f551aa96cf504d77e5991120735258eddf98e4913a02015c4c8f5b54e';
 const knownMainnetHouse = '0xe3d7a8dd7bbf3c838e974a9726f6a3e2efff602a5465249d5fd8a664429c3e2b';
 const knownMainnetRevenueConfig = '0x1e521a7c78f8f2150c0e8d912b9641ebf49d4a6765093ed10a748f891ccc6e89';
 const knownMainnetJasonHouse = '0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8';
@@ -133,6 +139,8 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
         knownMainnetOlderPackage,
         knownMainnetOldestPackage,
         knownMainnetHistoricalPackage,
+        knownMainnetJasonHouseDefiningPackage,
+        knownMainnetRevenueDefiningPackage,
       ]
       : []),
     ...configuredLineage,
