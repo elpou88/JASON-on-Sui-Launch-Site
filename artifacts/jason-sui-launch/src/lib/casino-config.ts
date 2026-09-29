@@ -110,12 +110,13 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const payoutClaimEnabled = configuredPayoutClaimEnabled
     ? configuredPayoutClaimEnabled === 'true'
     : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
-  // This stays opt-in on other networks. The v12 mainnet package has both
-  // claimable entrypoints and a successful wallet-facing dev-inspect.
+  // Keep the one-transaction claimable rail disabled on mainnet. It is the
+  // exact entrypoint family that was previously emitted by the retired v10
+  // browser flow; mainnet must use commit/reveal plus a separate claim.
   const configuredClaimablePlayEnabled = readId(env, 'VITE_JASON_CASINO_CLAIMABLE_PLAY_ENABLED').toLowerCase();
-  const claimablePlayEnabled = configuredClaimablePlayEnabled
-    ? configuredClaimablePlayEnabled === 'true'
-    : network === 'mainnet' && packageId.toLowerCase() === MAINNET_CASINO_PACKAGE_ID;
+  const claimablePlayEnabled = network === 'mainnet'
+    ? false
+    : configuredClaimablePlayEnabled === 'true';
   // Keep an explicit false override available for emergency shutdowns. The
   // verified v12 mainnet package enables the live fair-odds rail by default.
   const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
