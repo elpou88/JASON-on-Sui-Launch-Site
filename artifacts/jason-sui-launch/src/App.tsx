@@ -20,7 +20,7 @@ import JasonBetting from '@/components/JasonBetting';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
+import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 
 const queryClient = new QueryClient();
 
@@ -1065,6 +1065,7 @@ function Nav() {
         <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
              {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
              <a href={labsUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-jasons-labs">Labs</a>
+             <Link href="/admin" className="nav-link mono text-[10px]" data-testid="link-nav-admin">Admin</Link>
         </nav>
          <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_nav')} className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
            Open investor brief <ArrowUpRight size={14} />
@@ -1078,6 +1079,7 @@ function Nav() {
           <div className="flex flex-col gap-5">
              {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
               <a href={labsUrl} onClick={closeMenu} className="nav-link mono text-xs text-[#ddff3f]" data-testid="link-mobile-jasons-labs">Labs</a>
+              <Link href="/admin" onClick={closeMenu} className="nav-link mono text-xs" data-testid="link-mobile-admin">Admin</Link>
              <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="lime-button flex w-fit items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
           </div>
         </nav>
@@ -3054,7 +3056,7 @@ function AdminPage() {
             <span className="mono text-[10px]">Jason City / private dispatch desk</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a href={homeUrl} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]"><ArrowLeft size={12} /> View site</a>
+            <Link href="/" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]"><ArrowLeft size={12} /> View site</Link>
             <button type="button" onClick={() => void logout()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-admin-logout"><LogOut size={12} /> Log out</button>
           </div>
         </div>

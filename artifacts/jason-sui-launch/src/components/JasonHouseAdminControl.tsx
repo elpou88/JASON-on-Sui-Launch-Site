@@ -18,11 +18,20 @@ import { normalizeSuiAddress } from '@/lib/sui-coin-discovery';
 
 const JASON_DECIMALS = 6;
 const ADMIN_GAS_BUDGET = 100_000_000;
+const JASON_HOUSE_OPERATOR_CONFIG = {
+  network: 'mainnet' as const,
+  packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+  originalPackageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+  packageLineage: [STANDALONE_MAINNET_CASINO_PACKAGE_ID],
+  jasonHouseId: '0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86',
+  revenueConfigId: '0x4870bd514c4c171237889d4f2d727794063b09280aae0ed677b1a2f14be7641c',
+};
 
 type HouseSnapshot = {
   house: ValidatedHouse;
   reserveMist: bigint;
   adminCapIds: string[];
+  adminCapError: string;
 };
 
 function isAdminCapType(type: string | undefined, packageLineage: string[]) {
@@ -55,38 +64,64 @@ export function JasonHouseAdminControl() {
   const connection = useWalletConnection();
   const currentNetwork = useCurrentNetwork();
   const account = connection.account;
-  const config = useMemo(() => loadCasinoConfig(), []);
+  const releaseConfig = useMemo(() => loadCasinoConfig(), []);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [connectNonce, setConnectNonce] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [house, setHouse] = useState<ValidatedHouse | null>(null);
   const [adminCapIds, setAdminCapIds] = useState<string[]>([]);
+  const [adminCapScan, setAdminCapScan] = useState<'idle' | 'checking' | 'checked' | 'failed'>('idle');
+  const [adminCapError, setAdminCapError] = useState('');
   const [selectedAdminCapId, setSelectedAdminCapId] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [transactionDigest, setTransactionDigest] = useState('');
   const busyRef = useRef(false);
+  const walletModalRef = useRef<HTMLElement | null>(null);
 
   const configurationError = useMemo(() => {
-    if (
-      config.network !== 'mainnet'
-      || !config.standaloneMainnet
-      || config.packageId.toLowerCase() !== STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase()
-      || !config.jasonEnabled
-    ) {
-      return config.error || 'The standalone mainnet JASON casino configuration is incomplete.';
+    if (releaseConfig.network !== 'mainnet') {
+      return 'The JASON House operator control is restricted to Sui mainnet.';
     }
     if (
-      !config.commitRevealEnabled
-      || !config.payoutClaimEnabled
-      || !config.fairOddsEnabled
-      || !config.newGamesEnabled
-      || config.claimablePlayEnabled
+      !releaseConfig.commitRevealEnabled
+      || !releaseConfig.payoutClaimEnabled
+      || !releaseConfig.fairOddsEnabled
+      || !releaseConfig.newGamesEnabled
+      || releaseConfig.claimablePlayEnabled
     ) {
       return 'Unpausing is blocked until mainnet uses commit/reveal, separate payout claims, fair odds, enabled games, and the disabled one-transaction claimable rail.';
     }
     return '';
-  }, [config]);
+  }, [releaseConfig]);
+
+  useEffect(() => {
+    const modal = walletModalRef.current;
+    if (!modal) return;
+    const handleClosed = () => setConnectOpen(false);
+    modal.addEventListener('closed', handleClosed);
+    return () => modal.removeEventListener('closed', handleClosed);
+  }, [connectNonce]);
+
+  useEffect(() => {
+    if (account?.address) setConnectOpen(false);
+  }, [account?.address]);
+
+  const openWalletPicker = () => {
+    setConnectNonce((current) => current + 1);
+    setConnectOpen(true);
+  };
+
+  const changeWallet = async () => {
+    try {
+      await dAppKit.disconnectWallet();
+    } catch (disconnectError) {
+      console.warn('Wallet disconnect was not acknowledged by the wallet extension.', disconnectError);
+    } finally {
+      openWalletPicker();
+    }
+  };
 
   const discoverAdminCaps = useCallback(async (client: ReturnType<typeof dAppKit.getClient>, owner: string) => {
     const found: string[] = [];
@@ -99,7 +134,7 @@ export function JasonHouseAdminControl() {
         include: { json: true },
       });
       for (const object of page.objects) {
-        if (isAdminCapType(object.type, config.packageLineage)) found.push(object.objectId);
+        if (isAdminCapType(object.type, JASON_HOUSE_OPERATOR_CONFIG.packageLineage)) found.push(object.objectId);
       }
       cursor = page.hasNextPage ? page.cursor : null;
       if (page.hasNextPage && !cursor) {
@@ -107,47 +142,54 @@ export function JasonHouseAdminControl() {
       }
     } while (cursor);
     return found;
-  }, [config.packageLineage, dAppKit]);
+  }, [dAppKit]);
 
   const inspectHouse = useCallback(async (): Promise<HouseSnapshot> => {
     if (configurationError) throw new Error(configurationError);
-    if (!config.jasonHouseId || !config.revenueConfigId) {
-      throw new Error('The JASON House and RevenueConfig IDs are required before an operator action can be prepared.');
-    }
 
     const client = dAppKit.getClient('mainnet');
     const [packageResponse, houseResponse, revenueResponse] = await Promise.all([
-      client.getObject({ objectId: config.packageId }),
-      client.getObject({ objectId: config.jasonHouseId, include: { json: true } }),
-      client.getObject({ objectId: config.revenueConfigId, include: { json: true } }),
+      client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.packageId }),
+      client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId, include: { json: true } }),
+      client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.revenueConfigId, include: { json: true } }),
     ]);
     if (packageResponse.object.type !== 'package') {
       throw new Error('The configured casino package is not a published Move package.');
     }
-    if (!expectedStructType(config, 'JasonHouse')(houseResponse.object.type)) {
+    if (!expectedStructType(JASON_HOUSE_OPERATOR_CONFIG, 'JasonHouse')(houseResponse.object.type)) {
       throw new Error(`The configured JASON House has an unexpected type: ${houseResponse.object.type}.`);
     }
-    if (!expectedStructType(config, 'RevenueConfig')(revenueResponse.object.type)) {
+    if (!expectedStructType(JASON_HOUSE_OPERATOR_CONFIG, 'RevenueConfig')(revenueResponse.object.type)) {
       throw new Error(`The configured RevenueConfig has an unexpected type: ${revenueResponse.object.type}.`);
     }
     parseRevenueConfig(revenueResponse.object.json);
     const currentHouse = parseHouseObject(houseResponse.object.json);
     const reserveMist = requiredLiquidityMist(currentHouse.maxBet, currentHouse.maxPayoutBps);
-    const foundAdminCaps = account?.address
-      ? await discoverAdminCaps(client, account.address)
-      : [];
+    let foundAdminCaps: string[] = [];
+    let foundAdminCapError = '';
+    if (account?.address) {
+      try {
+        foundAdminCaps = await discoverAdminCaps(client, account.address);
+      } catch (capError) {
+        foundAdminCapError = capError instanceof Error ? capError.message : 'Could not verify AdminCap ownership for this wallet.';
+      }
+    }
 
-    return { house: currentHouse, reserveMist, adminCapIds: foundAdminCaps };
-  }, [account?.address, config, configurationError, discoverAdminCaps, dAppKit]);
+    return { house: currentHouse, reserveMist, adminCapIds: foundAdminCaps, adminCapError: foundAdminCapError };
+  }, [account?.address, configurationError, discoverAdminCaps, dAppKit]);
 
   const refreshStatus = useCallback(async () => {
     setLoading(true);
     setError('');
     setNotice('');
+    setAdminCapScan(account?.address ? 'checking' : 'idle');
+    setAdminCapError('');
     try {
       const snapshot = await inspectHouse();
       setHouse(snapshot.house);
       setAdminCapIds(snapshot.adminCapIds);
+      setAdminCapError(snapshot.adminCapError);
+      setAdminCapScan(account?.address ? (snapshot.adminCapError ? 'failed' : 'checked') : 'idle');
       setSelectedAdminCapId((current) => (
         snapshot.adminCapIds.includes(current) ? current : snapshot.adminCapIds[0] || ''
       ));
@@ -155,11 +197,13 @@ export function JasonHouseAdminControl() {
       setHouse(null);
       setAdminCapIds([]);
       setSelectedAdminCapId('');
+      setAdminCapError(refreshError instanceof Error ? refreshError.message : 'Could not verify the live JASON House.');
+      setAdminCapScan(account?.address ? 'failed' : 'idle');
       setError(refreshError instanceof Error ? refreshError.message : 'Could not verify the live JASON House.');
     } finally {
       setLoading(false);
     }
-  }, [inspectHouse]);
+  }, [account?.address, inspectHouse]);
 
   useEffect(() => {
     void refreshStatus();
@@ -168,7 +212,7 @@ export function JasonHouseAdminControl() {
   const unpauseHouse = async () => {
     if (busyRef.current) return;
     if (!account?.address) {
-      setConnectOpen(true);
+      openWalletPicker();
       setError('Connect the wallet that owns the casino AdminCap before continuing.');
       return;
     }
@@ -191,12 +235,12 @@ export function JasonHouseAdminControl() {
       }
       const adminCapId = selectedAdminCapId || initial.adminCapIds[0];
       if (!adminCapId || !initial.adminCapIds.includes(adminCapId)) {
-        throw new Error('The connected wallet does not own a matching casino AdminCap. Connect the authorized account and refresh.');
+        throw new Error(initial.adminCapError || 'No casino AdminCap for the verified mainnet package was found in this wallet.');
       }
 
       const approved = window.confirm(
         `Unpause the JASON House on Sui mainnet?\n\n`
-        + `House: ${config.jasonHouseId}\n`
+        + `House: ${JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId}\n`
         + `Vault: ${formatJason(initial.house.vaultMist)}\n`
         + `Required reserve: ${formatJason(initial.reserveMist)}\n`
         + `Max bet: ${formatJason(initial.house.maxBet)}\n`
@@ -213,7 +257,7 @@ export function JasonHouseAdminControl() {
         throw new Error(`The vault is now below the required reserve (${formatJason(latest.reserveMist)}). No transaction was created.`);
       }
       if (!latest.adminCapIds.includes(adminCapId)) {
-        throw new Error('The selected AdminCap is no longer owned by the connected wallet. No transaction was created.');
+        throw new Error(latest.adminCapError || 'The selected AdminCap is no longer owned by the connected wallet. No transaction was created.');
       }
 
       const transaction = new Transaction();
@@ -221,25 +265,28 @@ export function JasonHouseAdminControl() {
       transaction.setGasBudget(ADMIN_GAS_BUDGET);
       transaction.moveCall({
         target: buildCasinoTarget(
-          { network: 'mainnet', packageId: config.packageId },
+          { network: 'mainnet', packageId: JASON_HOUSE_OPERATOR_CONFIG.packageId },
           'casino',
           'set_jason_paused',
         ),
         arguments: [
-          transaction.object(config.jasonHouseId),
+          transaction.object(JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId),
           transaction.pure.bool(false),
           transaction.object(adminCapId),
         ],
       });
 
-      const result = await dAppKit.signAndExecuteTransaction({ transaction });
+      const client = dAppKit.getClient('mainnet');
+      const resolvedBytes = await transaction.build({ client });
+      const resolvedTransaction = Transaction.from(resolvedBytes);
+      const transactionJson = await resolvedTransaction.toJSON();
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: transactionJson });
       if ('FailedTransaction' in result) {
         throw new Error(result.FailedTransaction?.status.error?.message || 'The wallet-rejected or failed unpause transaction was not applied.');
       }
       const digest = result.Transaction.digest;
       setTransactionDigest(digest);
 
-      const client = dAppKit.getClient('mainnet');
       const confirmation = await client.waitForTransaction({ digest, include: { events: true } });
       if (!('Transaction' in confirmation) || !confirmation.Transaction) {
         throw new Error(`Transaction ${digest} did not return a final on-chain result.`);
@@ -254,8 +301,8 @@ export function JasonHouseAdminControl() {
 
       let verifiedHouse: ValidatedHouse | null = null;
       for (let attempt = 0; attempt < 8; attempt += 1) {
-        const updated = await client.getObject({ objectId: config.jasonHouseId, include: { json: true } });
-        if (!expectedStructType(config, 'JasonHouse')(updated.object.type)) {
+        const updated = await client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId, include: { json: true } });
+        if (!expectedStructType(JASON_HOUSE_OPERATOR_CONFIG, 'JasonHouse')(updated.object.type)) {
           throw new Error('The live JASON House type changed while verifying the unpause.');
         }
         const parsed = parseHouseObject(updated.object.json);
@@ -323,7 +370,7 @@ export function JasonHouseAdminControl() {
           <p className="mt-2 text-sm font-semibold text-[#f5efd9]">
             {loading && !house ? 'Reading mainnet…' : house ? (house.paused ? 'PAUSED' : 'ACTIVE') : 'STATUS UNAVAILABLE'}
           </p>
-          <p className="mt-2 break-all text-[10px] leading-relaxed text-[#73878b]">{config.jasonHouseId || 'JASON House ID is not configured'}</p>
+          <p className="mt-2 break-all text-[10px] leading-relaxed text-[#73878b]">{JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId}</p>
           {house && (
             <div className="mt-4 space-y-1 text-xs text-[#a8b2d0]">
               <p>Vault: <strong className="text-[#f5efd9]">{formatJason(house.vaultMist)}</strong></p>
@@ -338,10 +385,19 @@ export function JasonHouseAdminControl() {
           {account?.address ? (
             <>
               <p className="mt-2 break-all text-xs text-[#f5efd9]">{account.address}</p>
+              <p className="mt-2 text-[10px] leading-relaxed text-[#73878b]">
+                Your connection stays active when you move between pages in this app. After a full reload, reconnect for safety.
+              </p>
               <p className={`mt-2 text-[10px] ${currentNetwork === 'mainnet' ? 'text-[#ddff3f]' : 'text-[#ffb6a8]'}`}>
                 Wallet network: {currentNetwork || 'unknown'}
               </p>
-              {adminCapIds.length > 0 ? (
+              {adminCapScan === 'checking' ? (
+                <p className="mt-3 text-[10px] leading-relaxed text-[#73878b]">Checking this wallet for the verified package AdminCap…</p>
+              ) : adminCapScan === 'failed' ? (
+                <p className="mt-3 text-[10px] leading-relaxed text-[#ffb6a8]">
+                  AdminCap ownership could not be verified. {adminCapError}
+                </p>
+              ) : adminCapIds.length > 0 ? (
                 <label className="mono mt-4 block text-[8px] text-[#73878b]" htmlFor="admin-jason-cap">
                   Owned casino AdminCap
                   <select
@@ -354,11 +410,11 @@ export function JasonHouseAdminControl() {
                     {adminCapIds.map((id) => <option key={id} value={id}>{shortenId(id)}</option>)}
                   </select>
                 </label>
-              ) : (
+              ) : adminCapScan === 'checked' ? (
                 <p className="mt-3 text-[10px] leading-relaxed text-[#ffb6a8]">
-                  No AdminCap for this package was found in the connected wallet. Connect the authorized account, then refresh.
+                  No AdminCap for the verified mainnet package was found in this wallet. Change wallet or refresh after selecting the authorized account.
                 </p>
-              )}
+              ) : null}
             </>
           ) : (
             <p className="mt-2 text-xs leading-relaxed text-[#9eadaf]">Connect the account that owns the casino AdminCap. Only that capability can authorize this Move call.</p>
@@ -367,7 +423,7 @@ export function JasonHouseAdminControl() {
             {!account?.address ? (
               <button
                 type="button"
-                onClick={() => setConnectOpen(true)}
+                onClick={openWalletPicker}
                 className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]"
                 data-testid="button-admin-connect-wallet"
               >
@@ -383,7 +439,22 @@ export function JasonHouseAdminControl() {
                 <WalletCards size={12} /> Switch to mainnet
               </button>
             ) : null}
-            <ConnectModal open={connectOpen && !account?.address} />
+            {account?.address && (
+              <button
+                type="button"
+                onClick={() => void changeWallet()}
+                disabled={submitting}
+                className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] disabled:opacity-40"
+                data-testid="button-admin-change-wallet"
+              >
+                <WalletCards size={12} /> Change wallet
+              </button>
+            )}
+            <ConnectModal
+              key={connectNonce}
+              ref={(element) => { walletModalRef.current = element; }}
+              open={connectOpen && !account?.address}
+            />
             <button
               type="button"
               onClick={() => void unpauseHouse()}

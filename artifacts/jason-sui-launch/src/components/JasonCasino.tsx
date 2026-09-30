@@ -18,6 +18,7 @@ import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { Transaction, type TransactionArgument } from '@mysten/sui/transactions';
+import { Link } from 'wouter';
 import { getReadClient, getWalletReadClient } from '@/lib/dapp-kit';
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
@@ -4099,7 +4100,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><span><b>$JASON</b><small>CASINO / SUI</small></span></a>
-         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a></nav>
+         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/admin">Admin</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -4247,6 +4248,7 @@ export default function JasonCasino() {
              <a href="#tables">Games</a>
              <a href="#leaderboard">Leaderboard</a>
              <a href="#jason-blackjack-lobby">Live tables</a>
+             <Link href="/admin">Admin</Link>
            </nav>
           <div className="relative flex items-center gap-3">
              <div className="casino-wallet-summary hidden sm:block">
