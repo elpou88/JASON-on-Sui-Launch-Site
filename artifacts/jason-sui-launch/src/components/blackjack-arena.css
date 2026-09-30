@@ -375,6 +375,43 @@
   letter-spacing: .12em;
 }
 
+.bj-deal-placeholder {
+  animation: bj-card-arrive .42s cubic-bezier(.2, .85, .25, 1.1) both;
+  animation-delay: calc(var(--card-order, 0) * 90ms);
+}
+
+@keyframes bj-card-arrive {
+  from { opacity: 0; transform: translateY(-.9rem) rotate(-8deg) scale(.86); }
+  to { opacity: 1; transform: translateY(0) rotate(calc((var(--card-order, 0) - 1) * 2deg)) scale(1); }
+}
+
+.bj-verified-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  margin-left: 0;
+  padding: .45rem .2rem;
+  text-align: center;
+  animation: bj-card-arrive .42s ease both;
+}
+
+.bj-verified-total-label,
+.bj-verified-total small {
+  color: #493d53;
+  font-family: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .34rem;
+  letter-spacing: .06em;
+  line-height: 1.2;
+}
+
+.bj-verified-total strong {
+  color: #18131d;
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
 .bj-dealer-note,
 .bj-turn-flag,
 .bj-seat-state,

@@ -8,6 +8,8 @@ export type BlackjackArenaProps = {
   phase: BlackjackArenaPhase;
   playerCards?: number[];
   dealerCards?: number[];
+  resultPlayerTotal?: number;
+  resultDealerTotal?: number;
   isSubmitting?: boolean;
   onHit?: () => void;
   onStand?: () => void;
@@ -86,6 +88,45 @@ function Card({ rank, index, hidden = false, compact = false }: CardProps) {
   );
 }
 
+function DealingCards({ side }: { side: 'player' | 'dealer' }) {
+  return (
+    <div className="bj-hand" aria-label={`${side} cards being dealt`}>
+      {[0, 1].map((index) => (
+        <div
+          key={index}
+          className="bj-card bj-deal-placeholder"
+          style={{ '--card-order': index } as CSSProperties}
+          role="img"
+          aria-label={`${side} card ${index + 1} being dealt`}
+          data-testid={`dealing-${side}-card-${index + 1}`}
+        >
+          <div className="bj-card-back">
+            <span>J</span>
+            <small>DEALING</small>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function VerifiedTotalCard({ side, total }: { side: 'player' | 'dealer'; total: number }) {
+  return (
+    <div className="bj-hand">
+      <div
+        className="bj-card bj-verified-total"
+        role="img"
+        aria-label={`${side} verified total ${total}`}
+        data-testid={`verified-total-${side}`}
+      >
+        <span className="bj-verified-total-label">{side.toUpperCase()} TOTAL</span>
+        <strong>{total}</strong>
+        <small>ON-CHAIN VERIFIED</small>
+      </div>
+    </div>
+  );
+}
+
 function Hand({
   cards,
   hiddenHole = false,
@@ -115,6 +156,8 @@ export function BlackjackArenaDemo({
   phase,
   playerCards = [],
   dealerCards = [],
+  resultPlayerTotal,
+  resultDealerTotal,
   isSubmitting = false,
   onHit,
   onStand,
@@ -135,8 +178,10 @@ export function BlackjackArenaDemo({
   const isSettled = activePhase === 'settled';
   const isBusy = demoMode ? false : isSubmitting;
   const visibleDealerCards = isActive ? activeDealerCards.slice(0, 1) : activeDealerCards;
-  const playerTotal = activePlayerCards.length ? handTotal(activePlayerCards) : null;
-  const dealerTotal = !isActive && activeDealerCards.length ? handTotal(activeDealerCards) : null;
+  const playerHandTotal = activePlayerCards.length ? handTotal(activePlayerCards) : null;
+  const dealerHandTotal = !isActive && activeDealerCards.length ? handTotal(activeDealerCards) : null;
+  const playerTotal = playerHandTotal ?? (isSettled ? resultPlayerTotal ?? null : null);
+  const dealerTotal = dealerHandTotal ?? (isSettled ? resultDealerTotal ?? null : null);
 
   const phaseCopy = useMemo(() => {
     if (isActive) return { eyebrow: 'LIVE HAND', title: 'YOUR MOVE', detail: 'Action window is open' };
@@ -255,8 +300,16 @@ export function BlackjackArenaDemo({
                 {dealerTotal === null ? '—' : `TOTAL ${dealerTotal}`}
               </span>
             </div>
-            <Hand cards={visibleDealerCards} hiddenHole={isActive} />
-            <span className="bj-dealer-note">{isActive ? 'HOLE CARD HELD' : activeDealerCards.length ? 'HAND REVEALED' : 'WAITING FOR DEAL'}</span>
+            {activeDealerCards.length ? (
+              <Hand cards={visibleDealerCards} hiddenHole={isActive} />
+            ) : activePhase === 'opening' ? (
+              <DealingCards side="dealer" />
+            ) : dealerTotal !== null ? (
+              <VerifiedTotalCard side="dealer" total={dealerTotal} />
+            ) : (
+              <div className="bj-hand" aria-label="Dealer hand waiting for deal" />
+            )}
+            <span className="bj-dealer-note">{isActive ? 'HOLE CARD HELD' : activeDealerCards.length ? 'HAND REVEALED' : dealerTotal !== null ? 'ON-CHAIN TOTAL VERIFIED' : 'WAITING FOR DEAL'}</span>
           </div>
 
           <div className="bj-table-center">
@@ -275,7 +328,15 @@ export function BlackjackArenaDemo({
               </div>
               <span className="bj-score" data-testid="text-player-total">{playerTotal === null ? '—' : `TOTAL ${playerTotal}`}</span>
             </div>
-            {activePlayerCards.length ? <Hand cards={activePlayerCards} /> : <div className="bj-empty-hand">PLACE A BET TO DEAL</div>}
+            {activePlayerCards.length ? (
+              <Hand cards={activePlayerCards} />
+            ) : activePhase === 'opening' ? (
+              <DealingCards side="player" />
+            ) : playerTotal !== null ? (
+              <VerifiedTotalCard side="player" total={playerTotal} />
+            ) : (
+              <div className="bj-empty-hand">PLACE A BET TO DEAL</div>
+            )}
             <span className="bj-turn-flag">{isActive ? 'YOUR TURN' : isSettled ? 'ROUND CLOSED' : 'READY'}</span>
           </div>
 

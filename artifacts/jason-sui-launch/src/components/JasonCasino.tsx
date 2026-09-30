@@ -354,7 +354,7 @@ function arcadeOutcomeLabel(game: GameId, outcome: number, target: number) {
   if (game === 'coinflip') return outcome === 0 ? 'HEADS' : 'TAILS';
   if (game === 'rps') return ['ROCK', 'PAPER', 'SCISSORS'][outcome] || `THROW ${outcome}`;
   if (game === 'limbo') return `SIGNAL ${outcome}/100 · ${outcome <= target ? 'CLEARED' : 'MISSED'}`;
-  if (game === 'mines') return `SEED ${outcome}/100 · ${expectedArcadeWin(game, target, outcome) ? 'SAFE BOX' : 'MINE'}`;
+  if (game === 'mines') return `BOX ${target + 1} · ${expectedArcadeWin(game, target, outcome) ? 'SAFE BOX' : 'MINE'}`;
   if (game === 'keno') return `NUMBER ${outcome}`;
   if (game === 'hilo') return `CARD ${['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][outcome - 1] || outcome}`;
   if (game === 'range') {
@@ -389,7 +389,7 @@ function arcadeResultExplanation(
   if (game === 'coinflip') return `You called ${selected}. The chain returned ${outcomeLabel}; ${result}`;
   if (game === 'rps') return `You threw ${selected}. The house resolved ${outcomeLabel}; ${result}`;
   if (game === 'limbo') return `Your signal threshold was ${target}% and the chain signal was ${outcome}/100 (${outcome <= target ? 'cleared' : 'missed'}). Gross return: ${grossReturnMultiplierLabel(payout, stake)}; ${result}`;
-  if (game === 'mines') return `You selected ${selected}. The on-chain seed was ${outcome}/100 and resolved your box as ${expectedArcadeWin(game, target, outcome) ? 'safe' : 'a mine'}; ${result}`;
+  if (game === 'mines') return `You selected ${selected}. The confirmed on-chain result for that box was ${expectedArcadeWin(game, target, outcome) ? 'safe' : 'a mine'}; ${result}`;
   if (game === 'keno') return `You picked number ${selected}. The house drew ${outcome}; ${outcome === choice ? 'your number hit' : 'your number missed'} and ${result.toLowerCase()}`;
   if (game === 'hilo') return `You called ${selected}. The house card was ${outcomeLabel}; ${result}`;
   if (game === 'range') {
@@ -3605,6 +3605,8 @@ export default function JasonCasino() {
         phase={blackjackPhase}
         playerCards={blackjackSession?.playerCards}
         dealerCards={blackjackSession?.dealerCards}
+        resultPlayerTotal={blackjackOutcome === null ? undefined : Math.floor(blackjackOutcome / 100)}
+        resultDealerTotal={blackjackOutcome === null ? undefined : blackjackOutcome % 100}
         isSubmitting={isSubmitting}
         demoMode={!casinoConfig.enabled || !casinoConfig.network}
         onHit={() => void (blackjackSession ? submitBlackjackAction('hit') : submitRound())}
@@ -3938,11 +3940,11 @@ export default function JasonCasino() {
           </div>}
 
            {activeGame === 'mines' && <div className="modern-mines-scene">
-             <div className="modern-mines-board" aria-label="Mines selectable 100-box board">
+             <div className="modern-mines-board" aria-label="Mines 100-box selection board. Unselected boxes stay concealed after the result.">
                 {Array.from({ length: 100 }, (_, index) => {
                   const selected = arcadeChoice === index;
-                  const mine = minesBoxIsMine(index, outcome);
-                  const revealed = outcome !== null;
+                  const revealed = selected && outcome !== null;
+                  const mine = revealed && minesBoxIsMine(index, outcome);
                   return <button
                     key={index}
                     type="button"
@@ -3959,10 +3961,10 @@ export default function JasonCasino() {
                })}
              </div>
              <div className="modern-mines-readout">
-               <small>FIXED BOARD / {minesFixedMineCount} MINES / {100 - minesFixedMineCount} SAFE</small>
+               <small>100 BOXES / {minesFixedMineCount}% MINE ODDS</small>
                <strong>{choices[arcadeChoice]}</strong>
-               <b>{outcome === null ? 'CHOOSE A BOX' : `${expectedArcadeWin(activeGame, selectedChoice, outcome) ? 'SAFE BOX' : 'MINE HIT'} / SEED ${outcome}/99`}</b>
-               <span>Select one box before signing. The chain generates the board seed and verifies whether your selected box is safe. Safe return: 1.26× gross.</span>
+               <b>{outcome === null ? 'CHOOSE A BOX' : `${expectedArcadeWin(activeGame, selectedChoice, outcome) ? 'SAFE BOX' : 'MINE HIT'} / VERIFIED`}</b>
+               <span>Select one box before signing. The chain generates the result after your move and verifies only that box. Other boxes stay concealed. Safe return: 1.26× gross.</span>
              </div>
            </div>}
 
