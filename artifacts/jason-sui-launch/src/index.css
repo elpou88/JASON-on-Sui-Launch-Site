@@ -14264,6 +14264,14 @@ mysten-dapp-kit-connect-modal {
 .modern-wager-head h3 { margin: .7rem 0 1.4rem; font: 3.6rem/.8 'Bebas Neue', sans-serif; text-transform: uppercase; }
 .modern-wager-head > div { display: flex; justify-content: space-between; padding: .75rem 0; border-top: 1px solid var(--modern-line); border-bottom: 1px solid var(--modern-line); }
 .modern-wager-head > div span:first-child { color: var(--modern-mint); }
+.modern-approval-guide { display: grid; gap: .45rem; margin-top: 1.1rem; padding: .9rem; border: 1px solid rgba(246, 215, 119, .38); border-left: 3px solid var(--modern-yellow); background: rgba(246, 215, 119, .07); }
+.modern-approval-guide-label { color: var(--modern-yellow); font: .48rem/1 'Space Mono', monospace; letter-spacing: .14em; }
+.modern-approval-guide strong { color: var(--modern-copy); font-size: .72rem; line-height: 1.35; }
+.modern-approval-guide p { margin: 0; color: var(--modern-muted); font-size: .62rem; line-height: 1.55; }
+.modern-approval-guide.is-reveal { border-color: rgba(119, 232, 196, .6); border-left-color: var(--modern-mint); background: rgba(119, 232, 196, .08); }
+.modern-approval-guide.is-reveal .modern-approval-guide-label { color: var(--modern-mint); }
+.modern-approval-guide.is-payout { border-color: rgba(243, 74, 167, .55); border-left-color: var(--modern-pink); background: rgba(243, 74, 167, .07); }
+.modern-approval-guide.is-payout .modern-approval-guide-label { color: var(--modern-pink); }
 .modern-table-note,
 .modern-action-note { margin: 1.5rem 0; padding: 1rem; border: 1px solid rgba(246, 215, 119, .35); color: var(--modern-yellow); font-size: .72rem; line-height: 1.5; }
 .modern-table-note button { display: inline-flex; align-items: center; gap: .4rem; margin-top: .7rem; border: 0; background: transparent; color: var(--modern-copy); font: .55rem/1 'Space Mono', monospace; text-transform: uppercase; }

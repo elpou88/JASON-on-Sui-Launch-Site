@@ -1880,6 +1880,7 @@ export default function JasonCasino() {
   const [stake, setStake] = useState(casinoConfig.jasonEnabled ? '1' : '0.01');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitPhase, setSubmitPhase] = useState<'idle' | 'preparing' | 'wallet' | 'confirming' | 'revealing' | 'claiming'>('idle');
+  const [walletApprovalStep, setWalletApprovalStep] = useState<'round' | 'reveal' | 'payout' | null>(null);
   const [notice, setNotice] = useState(
     casinoConfig.error
       || (casinoWalletPreviewPlayPaused
@@ -2990,6 +2991,7 @@ export default function JasonCasino() {
     submittingRef.current = true;
     setIsSubmitting(true);
     setSubmitPhase('claiming');
+    setWalletApprovalStep('payout');
     const claimAssetLabel = payoutClaim.asset === 'jason' ? 'JASON' : 'SUI';
     const claimDecimals = payoutClaim.asset === 'jason' ? 6 : 9;
     setNotice(`Preparing the separate ${formatTokenAmount(payoutClaim.amount, claimDecimals, 6)} ${claimAssetLabel} payout claim.`);
@@ -3036,6 +3038,7 @@ export default function JasonCasino() {
       submittingRef.current = false;
       setIsSubmitting(false);
       setSubmitPhase('idle');
+      setWalletApprovalStep(null);
     }
   };
 
@@ -3152,6 +3155,7 @@ export default function JasonCasino() {
     submittingRef.current = true;
     setIsSubmitting(true);
     setSubmitPhase('preparing');
+    setWalletApprovalStep('round');
     if (activeGame === 'jackpot') startSlotSpin();
     if (activeGame === 'dice') setDiceOutcome(null);
     if (activeGame === 'blackjack') {
@@ -3251,6 +3255,7 @@ export default function JasonCasino() {
         if (!/^0x[0-9a-f]+$/i.test(commitmentId)) {
           throw new Error(`Commit transaction ${digest} confirmed without a valid RoundCommitment object. Do not submit another wager until it is reviewed.`);
         }
+        setWalletApprovalStep('reveal');
         setNotice(`Stake locked in commitment ${commitmentId.slice(0, 10)}… Sign the separate reveal transaction to settle it.`);
         setSubmitPhase('revealing');
         const revealTx = new Transaction();
@@ -3555,6 +3560,7 @@ export default function JasonCasino() {
       submittingRef.current = false;
       setIsSubmitting(false);
       setSubmitPhase('idle');
+      setWalletApprovalStep(null);
     }
   };
 
@@ -4150,6 +4156,40 @@ export default function JasonCasino() {
           <div className="casino-modern-stage">{renderModernGameStage()}</div>
           <aside className="casino-modern-wager">
             <div className="modern-wager-head"><span className="modern-eyebrow">WAGER CONTROL</span><h3>Set your stake.</h3><div><span>{assetLabel}</span><span>{activeOption.risk}</span></div></div>
+           {activeGame !== 'poker' && !(activeGame === 'blackjack' && (blackjackSession || (assetIsJason && jasonTableV2Enabled))) && (
+             <div
+               className={`modern-approval-guide ${walletApprovalStep ? `is-${walletApprovalStep}` : ''}`}
+               role="status"
+               aria-live="polite"
+               data-testid="wallet-approval-guide"
+             >
+               <span className="modern-approval-guide-label">WALLET APPROVALS</span>
+               <strong>
+                 {walletApprovalStep === 'reveal'
+                   ? 'First approval confirmed — wait for the reveal request'
+                   : walletApprovalStep === 'payout'
+                     ? 'Round verified — approve the payout claim'
+                     : walletApprovalStep === 'round'
+                       ? 'Approve the round transaction in your wallet'
+                       : casinoConfig.claimablePlayEnabled
+                         ? 'One approval settles this round'
+                         : 'This round uses two wallet approvals'}
+               </strong>
+               <p>
+                 {walletApprovalStep === 'reveal'
+                   ? 'Keep this page open. When the follow-up wallet request appears, review it and approve the reveal to settle this round.'
+                   : walletApprovalStep === 'payout'
+                     ? 'The result is already verified. Review and approve this separate claim to transfer the payout to your wallet.'
+                     : walletApprovalStep === 'round'
+                       ? casinoConfig.claimablePlayEnabled
+                         ? 'Keep this page open while the round is verified. A win may require a separate payout-claim approval.'
+                         : 'This first approval locks the stake. Keep this page open; after it confirms, wait for and review the reveal approval.'
+                       : casinoConfig.claimablePlayEnabled
+                         ? 'Approve the round once, then keep this page open until its result is verified. A win may require a separate payout claim.'
+                         : 'First approve the stake lock. Then keep this page open and wait for the follow-up reveal request. A win may require a separate payout claim.'}
+               </p>
+             </div>
+           )}
              {plinkoCapMismatch && <p className="modern-cap-warning" role="alert">PLINKO PAUSED: the live House cap is {houseStatus?.maxPayoutBps.toString()} bps, below the advertised 5.00× edge bin. Wagering stays locked until the authorized House limit is raised; no winning result will be silently capped.</p>}
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled && <div className="modern-table-note">Stake control is on the live table.<button type="button" onClick={openJasonLobbyControls}>Jump to table <ArrowLeft size={14} className="rotate-180" /></button></div>}
             {!(activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) && <>
