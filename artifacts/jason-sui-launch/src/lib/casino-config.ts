@@ -48,6 +48,14 @@ export type ValidatedHouse = {
 
 const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
 const defaultJasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
+const verifiedMainnetDeployment = {
+  packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+  houseId: '0x2b699747b029164c9391bd2fa03b4db3d8205a8e5faefc7fad1e7c5c9f523fc2',
+  jasonHouseId: '0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86',
+  revenueConfigId: '0x4870bd514c4c171237889d4f2d727794063b09280aae0ed677b1a2f14be7641c',
+  originalPackageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+};
+
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
 }
@@ -72,38 +80,46 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     ? env.VITE_JASON_CASINO_NETWORK.trim().toLowerCase()
     : 'mainnet';
   const network = networks.has(rawNetwork as CasinoNetwork) ? rawNetwork as CasinoNetwork : null;
+  const useVerifiedMainnetDefaults = rawNetwork === 'mainnet';
   const jasonCoinType = readId(env, 'VITE_JASON_COIN_TYPE') || defaultJasonCoinType;
-  const configuredPackageId = readId(env, 'VITE_JASON_CASINO_PACKAGE_ID');
-  const standaloneMainnet = readId(env, 'VITE_JASON_CASINO_STANDALONE_MAINNET').toLowerCase() === 'true';
-  // Keep the published package identity available in local previews, while
-  // still requiring the deployment-specific House and RevenueConfig IDs
-  // before any wallet flow can become enabled.
+  const configuredPackageId = readId(env, 'VITE_JASON_CASINO_PACKAGE_ID')
+    || (useVerifiedMainnetDefaults ? verifiedMainnetDeployment.packageId : '');
+  const configuredStandaloneMainnet = readId(env, 'VITE_JASON_CASINO_STANDALONE_MAINNET');
+  const standaloneMainnet = configuredStandaloneMainnet
+    ? configuredStandaloneMainnet.toLowerCase() === 'true'
+    : useVerifiedMainnetDefaults;
+  // Railway compiles VITE_* values into the bundle and may omit unset build
+  // args. The verified standalone deployment is the safe public fallback;
+  // explicit values still override it and are validated below.
   const packageId = configuredPackageId || (
     rawNetwork === 'mainnet' ? STANDALONE_MAINNET_CASINO_PACKAGE_ID : ''
   );
   const mainnetPackageMismatch = network === 'mainnet'
     && (!standaloneMainnet || !isStandaloneMainnetCasinoPackageId(packageId));
-  const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID');
-  const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID');
+  const houseId = readId(env, 'VITE_JASON_CASINO_HOUSE_ID')
+    || (useVerifiedMainnetDefaults ? verifiedMainnetDeployment.houseId : '');
+  const jasonHouseId = readId(env, 'VITE_JASON_CASINO_JASON_HOUSE_ID')
+    || (useVerifiedMainnetDefaults ? verifiedMainnetDeployment.jasonHouseId : '');
   const jasonTableId = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_ID');
   const jasonTableV2Id = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ID');
   const configuredV2Enabled = readId(env, 'VITE_JASON_CASINO_JASON_TABLE_V2_ENABLED').toLowerCase();
   const jasonTableV2Enabled = configuredV2Enabled
     ? configuredV2Enabled === 'true'
     : false;
-  const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID');
+  const revenueConfigId = readId(env, 'VITE_JASON_CASINO_REVENUE_CONFIG_ID')
+    || (useVerifiedMainnetDefaults ? verifiedMainnetDeployment.revenueConfigId : '');
   const configuredNewGamesEnabled = readId(env, 'VITE_JASON_CASINO_NEW_GAMES_ENABLED').toLowerCase();
   const newGamesEnabled = configuredNewGamesEnabled
     ? configuredNewGamesEnabled === 'true'
-    : false;
+    : useVerifiedMainnetDefaults;
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
   const commitRevealEnabled = configuredCommitRevealEnabled
     ? configuredCommitRevealEnabled === 'true'
-    : false;
+    : useVerifiedMainnetDefaults;
   const configuredPayoutClaimEnabled = readId(env, 'VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED').toLowerCase();
   const payoutClaimEnabled = configuredPayoutClaimEnabled
     ? configuredPayoutClaimEnabled === 'true'
-    : false;
+    : useVerifiedMainnetDefaults;
   // Keep the one-transaction claimable rail disabled on mainnet. Mainnet uses
   // commit/reveal plus a separate claim so the wallet never previews a
   // direct random payout.
@@ -116,9 +132,10 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
   const fairOddsEnabled = configuredFairOddsEnabled
     ? configuredFairOddsEnabled === 'true'
-    : false;
+    : useVerifiedMainnetDefaults;
   const configuredOriginalPackage = readId(env, 'VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID');
-  const originalPackageId = configuredOriginalPackage || packageId;
+  const originalPackageId = configuredOriginalPackage
+    || (useVerifiedMainnetDefaults ? verifiedMainnetDeployment.originalPackageId : packageId);
   const configuredLineage = readLineage(env, 'VITE_JASON_CASINO_PACKAGE_LINEAGE');
   const packageLineage = uniqueIds([
     packageId,
