@@ -42,6 +42,22 @@ export type SlotLastResult = {
   winningLines: number[];
   bonusTriggered: boolean;
   bonusSteps: SlotBonusStep[];
+  token?: SlotToken;
+  basePayout?: string;
+  bonusPayout?: string;
+  totalPayout?: string;
+};
+
+export type SlotPendingRound = {
+  id: string;
+  round: string;
+  gameId: SlotGameId;
+  stake: string;
+  token: SlotToken;
+  committedAt?: string | null;
+  expiresAt?: string | null;
+  revealAvailable: boolean;
+  expireAvailable: boolean;
 };
 
 export type SlotArcadeViewProps = {
@@ -58,14 +74,22 @@ export type SlotArcadeViewProps = {
   statusMessage: string | null;
   errorMessage: string | null;
   lastResult: SlotLastResult | null;
-  claim: { id: string; amount: string } | null;
+  claim: { id: string; amount: string; token?: SlotToken } | null;
   claimBusy: boolean;
+  pendingRound?: SlotPendingRound | null;
+  networkReady?: boolean;
+  requiredNetwork?: string | null;
+  walletActionBusy?: boolean;
   onSelectGame: (gameId: SlotGameId) => void;
   onSelectToken: (token: SlotToken) => void;
   onStakeChange: (value: string) => void;
   onSpin: () => void;
   onClaim: () => void;
   onClearResult: () => void;
+  onRevealRound?: () => void;
+  onExpireRound?: () => void;
+  onConnectWallet?: () => void;
+  onSwitchNetwork?: () => void;
 };
 
 const GAMES: Array<{
@@ -73,6 +97,7 @@ const GAMES: Array<{
   title: string;
   subtitle: string;
   feature: string;
+  tagline: string;
   icon: typeof Flame;
   accent: string;
 }> = [
@@ -81,6 +106,7 @@ const GAMES: Array<{
     title: "Neon Afterburn",
     subtitle: "01 / IGNITION",
     feature: "Expanding-wild free spins",
+    tagline: "BURN BRIGHT",
     icon: Flame,
     accent: "#ff5b8d",
   },
@@ -89,6 +115,7 @@ const GAMES: Array<{
     title: "Tidal Vault",
     subtitle: "02 / DEEP CURRENT",
     feature: "Three treasure-vault picks",
+    tagline: "DIVE DEEP",
     icon: Waves,
     accent: "#63d9dc",
   },
@@ -97,6 +124,7 @@ const GAMES: Array<{
     title: "Sunforge Reels",
     subtitle: "03 / SOLAR FLARE",
     feature: "Expanded-reel bonus spins",
+    tagline: "FORGE YOUR FATE",
     icon: Sun,
     accent: "#ffc66b",
   },
@@ -105,6 +133,7 @@ const GAMES: Array<{
     title: "Chronodrift",
     subtitle: "04 / TIME SLIP",
     feature: "Three multiplier-step free spins",
+    tagline: "BEND THE MOMENT",
     icon: Orbit,
     accent: "#a99aff",
   },
@@ -113,6 +142,7 @@ const GAMES: Array<{
     title: "Jadefire Fortune",
     subtitle: "05 / GREEN EMBER",
     feature: "Free-spin chain with retriggers",
+    tagline: "FOLLOW THE EMBER",
     icon: Sparkles,
     accent: "#b5db79",
   },
@@ -230,29 +260,44 @@ export function SlotArcadeView({
   lastResult,
   claim,
   claimBusy,
+  pendingRound = null,
+  networkReady = true,
+  requiredNetwork = null,
+  walletActionBusy = false,
   onSelectGame,
   onSelectToken,
   onStakeChange,
   onSpin,
   onClaim,
   onClearResult,
+  onRevealRound,
+  onExpireRound,
+  onConnectWallet,
+  onSwitchNetwork,
 }: SlotArcadeViewProps) {
   const selectedGame = GAMES.find((game) => game.id === gameId) ?? GAMES[0];
   const GameIcon = selectedGame.icon;
-  const locked = !enabled || housePaused || !walletAddress || isBusy;
+  const wrongNetwork = networkReady === false;
+  const locked = !enabled || housePaused || !walletAddress || wrongNetwork || isBusy;
   const lockReason = !enabled
     ? "Slots are not configured"
     : housePaused
       ? "House is paused"
       : !walletAddress
         ? "Connect a wallet in the casino shell"
+        : wrongNetwork
+          ? `Switch to ${requiredNetwork || "the required network"}`
         : null;
   const resultMatchesGame = lastResult?.gameId === gameId;
-  const canClaim = Boolean(claim && enabled && !housePaused && walletAddress && !claimBusy);
+  const resultToken = lastResult?.token ?? token;
+  const claimToken = claim?.token ?? token;
+  const pendingMatchesGame = pendingRound?.gameId === gameId;
+  const actionBusy = walletActionBusy || isBusy;
+  const canClaim = Boolean(claim && enabled && !housePaused && walletAddress && !wrongNetwork && !claimBusy && !actionBusy);
   const style = { "--slot-accent": selectedGame.accent } as CSSProperties;
 
   return (
-    <main className="slot-arcade" style={style}>
+    <main className={`slot-arcade slot-world-${gameId}`} style={style} data-game={gameId}>
       <header className="slot-topbar">
         <div className="slot-brand">
           <span className="slot-brand-mark" aria-hidden="true">J</span>
@@ -262,9 +307,11 @@ export function SlotArcadeView({
           </div>
         </div>
         <div className="slot-topbar-right">
-          <span className={`slot-network ${network ? "" : "is-unset"}`}>
+          <span className={`slot-network ${network ? "" : "is-unset"} ${wrongNetwork ? "is-warning" : ""}`}>
             <i />
-            {network || "NETWORK UNSET"}
+            {networkReady === false
+              ? `SWITCH NETWORK${requiredNetwork ? ` · ${requiredNetwork}` : ""}`
+              : network || "NETWORK UNSET"}
           </span>
           <div className="slot-wallet-state">
             <span className="slot-wallet-icon"><ShieldCheck size={15} /></span>
@@ -273,15 +320,25 @@ export function SlotArcadeView({
               <strong>{formatAddress(walletAddress) ?? "Connect in casino shell"}</strong>
             </div>
           </div>
+          {!walletAddress && onConnectWallet && (
+            <button className="slot-header-action" type="button" onClick={onConnectWallet} disabled={actionBusy}>
+              Connect wallet <ArrowUpRight size={14} />
+            </button>
+          )}
+          {wrongNetwork && onSwitchNetwork && (
+            <button className="slot-header-action slot-header-action--network" type="button" onClick={onSwitchNetwork} disabled={actionBusy}>
+              Switch network <ArrowUpRight size={14} />
+            </button>
+          )}
         </div>
       </header>
 
       <div className="slot-content">
         <section className="slot-intro">
           <div>
-            <span className="slot-kicker"><span /> FIVE NEW WORLDS · ONE VERIFIED SPIN</span>
-            <h1>Spin into<br /><em>the unknown.</em></h1>
-            <p>Five original reels. Every outcome confirmed on Sui.</p>
+            <span className="slot-kicker"><span /> JASON ORIGINALS · SUI-SETTLED PLAY</span>
+            <h1>{selectedGame.title}<br /><em>{selectedGame.tagline}</em></h1>
+            <p>Five original reel worlds. Every displayed result comes from a confirmed chain event.</p>
           </div>
           <div className="slot-intro-stamp" aria-label="Every result is on-chain verified">
             <span>JASON / SUI</span>
@@ -306,7 +363,7 @@ export function SlotArcadeView({
                   type="button"
                   aria-pressed={gameId === game.id}
                   onClick={() => onSelectGame(game.id)}
-                  disabled={isBusy}
+                  disabled={actionBusy}
                 >
                   <span className="slot-game-index">0{index + 1}</span>
                   <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
@@ -331,6 +388,14 @@ export function SlotArcadeView({
             <div className="slot-machine-scene">
               <div className="slot-scene-orbit slot-scene-orbit-a" />
               <div className="slot-scene-orbit slot-scene-orbit-b" />
+              <div className="slot-world-art" aria-hidden="true">
+                <span className="slot-world-sigil"><GameIcon size={30} /></span>
+                <span className="slot-world-spark slot-world-spark-a" />
+                <span className="slot-world-spark slot-world-spark-b" />
+                <span className="slot-world-spark slot-world-spark-c" />
+                <span className="slot-world-wordmark">{selectedGame.title}</span>
+                <span className="slot-world-submark">{selectedGame.subtitle}</span>
+              </div>
               <div className="slot-scene-topline">
                 <span>JASON ORIGINAL / 5 × 3</span>
                 <span><i /> {enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}</span>
@@ -360,10 +425,11 @@ export function SlotArcadeView({
                 )}
                 <div className="slot-machine-foot">
                   <span>REEL 01—05</span>
-                  <span>SYMBOL CODES ARE EVENT DATA</span>
+                  <span>{selectedGame.feature.toUpperCase()}</span>
                   <span>ROW 01—03</span>
                 </div>
               </div>
+              <div className="slot-cabinet-plinth"><span>JASON</span><b>FORTUNE FAVOURS THE VERIFIED</b><span>№ 01</span></div>
               <div className="slot-scene-reflection" />
               {!enabled && (
                 <div className="slot-config-overlay">
@@ -391,6 +457,47 @@ export function SlotArcadeView({
             {statusMessage && <div className="slot-feedback slot-feedback--status" role="status">{statusMessage}</div>}
             {errorMessage && <div className="slot-feedback slot-feedback--error" role="alert">{errorMessage}</div>}
 
+            {pendingMatchesGame && pendingRound && (
+              <section className="slot-pending-round" aria-labelledby="slot-pending-title">
+                <div className="slot-pending-seal"><Clock3 size={21} /></div>
+                <div className="slot-pending-copy">
+                  <span className="slot-eyebrow">COMMITTED · AWAITING REVEAL</span>
+                  <h3 id="slot-pending-title">Your round is in motion</h3>
+                  <p>Only the committed round can be revealed or expired. No reel result is shown until its event is confirmed.</p>
+                </div>
+                <div className="slot-pending-data">
+                  <Meta label="Round">{pendingRound.round}</Meta>
+                  <Meta label="Commit reference">{pendingRound.id}</Meta>
+                  <Meta label="Committed stake">{pendingRound.stake} {pendingRound.token}</Meta>
+                  {pendingRound.committedAt && <Meta label="Committed at">{pendingRound.committedAt}</Meta>}
+                  {pendingRound.expiresAt && <Meta label="Expires at">{pendingRound.expiresAt}</Meta>}
+                </div>
+                <div className="slot-pending-actions">
+                  {onRevealRound && (
+                    <button type="button" className="slot-reveal-button" onClick={onRevealRound} disabled={!enabled || housePaused || !walletAddress || wrongNetwork || actionBusy || !pendingRound.revealAvailable}>
+                      Reveal committed round <ArrowUpRight size={15} />
+                    </button>
+                  )}
+                  {onExpireRound && (
+                    <button type="button" className="slot-expire-button" onClick={onExpireRound} disabled={!enabled || housePaused || !walletAddress || wrongNetwork || actionBusy || !pendingRound.expireAvailable}>
+                      Expire committed round
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+            {pendingRound && !pendingMatchesGame && (
+              <div className="slot-other-result slot-other-pending" role="status">
+                <Clock3 size={15} />
+                <span>
+                  A committed round is waiting in {GAMES.find((game) => game.id === pendingRound.gameId)?.title ?? "another game"}.
+                </span>
+                <button type="button" onClick={() => onSelectGame(pendingRound.gameId)} disabled={actionBusy}>
+                  View round
+                </button>
+              </div>
+            )}
+
             {resultMatchesGame && lastResult && (
               <section className="slot-result" aria-labelledby="slot-result-title">
                 <div className="slot-result-heading">
@@ -398,8 +505,8 @@ export function SlotArcadeView({
                     {lastResult.won ? <Sparkles size={16} /> : <Check size={16} />}
                   </span>
                   <div>
-                    <span className="slot-eyebrow">CONFIRMED ON SUI · BASE GAME</span>
-                    <h3 id="slot-result-title">{lastResult.won ? "Payout confirmed" : "Round settled"}</h3>
+                    <span className="slot-eyebrow">CONFIRMED ON SUI · ROUND {lastResult.round}</span>
+                    <h3 id="slot-result-title">{lastResult.won ? "Win confirmed" : "Round confirmed"}</h3>
                   </div>
                   <button className="slot-text-button" type="button" onClick={onClearResult}>
                     Clear result
@@ -409,10 +516,21 @@ export function SlotArcadeView({
                   <span>TRANSACTION DIGEST</span>
                   <code>{lastResult.digest}</code>
                 </div>
+                {lastResult.won && (
+                  <div className="slot-win-banner">
+                    <div className="slot-win-flare" aria-hidden="true" />
+                    <span>CONFIRMED WIN</span>
+                    <strong>{lastResult.totalPayout ?? lastResult.payout} <small>{resultToken}</small></strong>
+                    <em>{lastResult.totalPayout !== undefined ? "Total payout" : "Reported payout"} · on-chain event</em>
+                  </div>
+                )}
                 <div className="slot-result-values">
-                  <Meta label="Round">{lastResult.round}</Meta>
-                  <Meta label="Base stake">{lastResult.stake} {token}</Meta>
-                  <Meta label="Base payout">{lastResult.payout} {token}</Meta>
+                  <Meta label="Base stake">{lastResult.stake} {resultToken}</Meta>
+                  <Meta label={lastResult.basePayout === undefined ? "Reported payout" : "Base payout"}>
+                    {lastResult.basePayout ?? lastResult.payout} {resultToken}
+                  </Meta>
+                  {lastResult.bonusPayout !== undefined && <Meta label="Bonus payout">{lastResult.bonusPayout} {resultToken}</Meta>}
+                  {lastResult.totalPayout !== undefined && <Meta label="Total payout">{lastResult.totalPayout} {resultToken}</Meta>}
                   <Meta label="Winning lines">
                     {lastResult.winningLines.length ? lastResult.winningLines.join(", ") : "None"}
                   </Meta>
@@ -429,7 +547,7 @@ export function SlotArcadeView({
                     {lastResult.bonusSteps.length > 0 ? (
                       <div className="slot-bonus-list">
                         {lastResult.bonusSteps.map((step, index) => (
-                          <BonusStepCard key={`${index}-${step.kind}`} step={step} index={index} gameId={gameId} token={token} />
+                          <BonusStepCard key={`${index}-${step.kind}`} step={step} index={index} gameId={gameId} token={resultToken} />
                         ))}
                       </div>
                     ) : (
@@ -440,9 +558,14 @@ export function SlotArcadeView({
               </section>
             )}
             {lastResult && !resultMatchesGame && (
-              <div className="slot-other-result" role="status">
-                A confirmed result is available for {GAMES.find((game) => game.id === lastResult.gameId)?.title ?? "another game"}.
-                Select that game to view its event details.
+              <div className="slot-other-result slot-other-pending" role="status">
+                <Check size={15} />
+                <span>
+                  Confirmed result available for {GAMES.find((game) => game.id === lastResult.gameId)?.title ?? "another game"}.
+                </span>
+                <button type="button" onClick={() => onSelectGame(lastResult.gameId)} disabled={actionBusy}>
+                  View result
+                </button>
               </div>
             )}
           </section>
@@ -457,7 +580,7 @@ export function SlotArcadeView({
                 <span>Available balance</span>
                 <strong>{balance === null ? "—" : balance} <small>{token}</small></strong>
               </div>
-              <fieldset className="slot-token-picker" disabled={isBusy}>
+              <fieldset className="slot-token-picker" disabled={actionBusy}>
                 <legend>PLAY WITH</legend>
                 {(["SUI", "JASON"] as const).map((asset) => (
                   <button
@@ -482,7 +605,7 @@ export function SlotArcadeView({
                     value={stake}
                     onChange={(event) => onStakeChange(event.currentTarget.value)}
                     aria-label={`Stake amount in ${token}`}
-                    disabled={!enabled || housePaused || isBusy}
+                    disabled={!enabled || housePaused || wrongNetwork || actionBusy}
                   />
                   <span>{token}</span>
                 </div>
@@ -506,7 +629,7 @@ export function SlotArcadeView({
                 <div className="slot-claim-copy">
                   <span className="slot-eyebrow">READY TO COLLECT</span>
                   <h3 id="slot-claim-title">Confirmed payout</h3>
-                  <strong>{claim.amount} {token}</strong>
+                  <strong>{claim.amount} {claimToken}</strong>
                 </div>
                 <button type="button" onClick={onClaim} disabled={!canClaim}>
                   {claimBusy ? "Claiming…" : "Claim payout"}
