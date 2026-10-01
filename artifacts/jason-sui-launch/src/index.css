@@ -19539,3 +19539,330 @@ mysten-dapp-kit-connect-modal {
     font-size: 1.15rem;
   }
 }
+
+/* Casino room visual pass: retain each room's controls and settlement flow,
+   while giving its stage a distinct piece of existing game artwork. */
+.casino-modern-page .modern-stage-coinflip { --room-art: url('/jason-casino-coinflip.png'); --room-accent: #f6d777; }
+.casino-modern-page .modern-stage-rps { --room-art: url('/jason-casino-rps.png'); --room-accent: #80e3c3; }
+.casino-modern-page .modern-stage-limbo { --room-art: url('/jason-casino-limbo.png'); --room-accent: #b08cff; }
+.casino-modern-page .modern-stage-mines { --room-art: url('/jason-casino-mines.png'); --room-accent: #ff806b; }
+.casino-modern-page .modern-stage-keno { --room-art: url('/jason-casino-keno.png'); --room-accent: #67c7ff; }
+.casino-modern-page .modern-stage-hilo { --room-art: url('/jason-casino-hilo.png'); --room-accent: #ff2dbd; }
+.casino-modern-page .modern-stage-range { --room-art: url('/jason-casino-range.png'); --room-accent: #ddff3f; }
+.casino-modern-page .modern-stage-tower { --room-art: url('/jason-casino-tower.png'); --room-accent: #67c7ff; }
+.casino-modern-page .modern-stage-baccarat { --room-art: url('/jason-casino-baccarat.png'); --room-accent: #80e3c3; }
+.casino-modern-page .modern-stage-crash { --room-art: url('/jason-casino-crash.png'); --room-accent: #ff806b; }
+.casino-modern-page .modern-stage-jackpot { --room-art: url('/jason-casino-jackpot.png'); }
+.casino-modern-page .modern-stage-wheel { --room-art: url('/jason-casino-wheel.png'); }
+.casino-modern-page .modern-stage-dice { --room-art: url('/jason-casino-dice.png'); }
+.casino-modern-page .modern-stage-plinko { --room-art: url('/jason-casino-plinko.png'); }
+
+.casino-modern-page .modern-game-stage {
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 1.15rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 1.4rem 3.5rem rgba(0, 0, 0, .24);
+}
+.casino-modern-page .modern-stage-arcade {
+  background-image:
+    linear-gradient(90deg, rgba(7, 10, 18, .94) 0%, rgba(7, 10, 18, .78) 38%, rgba(7, 10, 18, .42) 100%),
+    linear-gradient(0deg, rgba(7, 10, 18, .42), rgba(7, 10, 18, .06)),
+    var(--room-art);
+  background-size: cover, cover, min(58%, 32rem) auto;
+  background-position: center, center, right 1.5rem center;
+  background-repeat: no-repeat;
+}
+.casino-modern-page .modern-stage-jackpot,
+.casino-modern-page .modern-stage-wheel,
+.casino-modern-page .modern-stage-dice,
+.casino-modern-page .modern-stage-plinko {
+  background-image:
+    linear-gradient(90deg, rgba(7, 10, 18, .94) 0%, rgba(7, 10, 18, .78) 38%, rgba(7, 10, 18, .4) 100%),
+    radial-gradient(circle at 76% 42%, color-mix(in srgb, var(--room-accent, #b08cff) 18%, transparent), transparent 18rem),
+    var(--room-art);
+  background-size: cover, cover, min(58%, 32rem) auto;
+  background-position: center, center, right 1.5rem center;
+  background-repeat: no-repeat;
+}
+.casino-modern-page .modern-stage-copy h2 {
+  text-shadow: 0 .2rem 1.8rem rgba(0, 0, 0, .65);
+}
+.casino-modern-page .modern-stage-copy > p {
+  max-width: 31rem;
+  color: rgba(241, 244, 255, .72);
+  line-height: 1.65;
+}
+.casino-modern-page .modern-stage-arcade .modern-stage-rule {
+  border-color: color-mix(in srgb, var(--room-accent) 45%, transparent);
+  background: rgba(6, 9, 16, .7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  backdrop-filter: blur(8px);
+}
+.casino-modern-page .modern-room-howto {
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: .65rem;
+  background: rgba(7, 10, 17, .68);
+  backdrop-filter: blur(8px);
+}
+.casino-modern-page .modern-stage-arcade .modern-arcade-picker {
+  gap: .55rem;
+  padding: .55rem;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: .85rem;
+  background: rgba(6, 9, 16, .78);
+  box-shadow: 0 .7rem 2rem rgba(0, 0, 0, .2);
+  backdrop-filter: blur(12px);
+}
+.casino-modern-page .modern-stage-arcade .modern-arcade-picker button {
+  min-height: 3rem;
+  padding: .7rem .85rem;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: .55rem;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .015));
+  font-size: .54rem;
+  transition: border-color .2s ease, background .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.casino-modern-page .modern-stage-arcade .modern-arcade-picker button:hover:not(:disabled),
+.casino-modern-page .modern-stage-arcade .modern-arcade-picker button.is-active {
+  border-color: color-mix(in srgb, var(--room-accent) 78%, white 10%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--room-accent) 23%, rgba(7, 8, 13, .95)), rgba(7, 8, 13, .86));
+  box-shadow: 0 0 1.25rem color-mix(in srgb, var(--room-accent) 17%, transparent);
+  transform: translateY(-2px);
+}
+.casino-modern-page .modern-stage-arcade button:focus-visible {
+  outline: 2px solid var(--room-accent);
+  outline-offset: 3px;
+}
+
+/* JASON coin: mascot on the front, custom minted portrait on the reverse. */
+.casino-modern-page .modern-coin {
+  width: 13rem;
+  height: 13rem;
+  border-width: .62rem;
+  background:
+    repeating-conic-gradient(from 0deg, rgba(255, 239, 173, .7) 0deg 3deg, transparent 3deg 6deg),
+    radial-gradient(circle at 32% 22%, #fff6c5, #d7a53c 48%, #573610 100%);
+  box-shadow: 0 0 0 .45rem rgba(246, 215, 119, .09), 0 0 3.5rem rgba(246, 215, 119, .42), inset 0 0 0 3px rgba(255, 255, 255, .42);
+}
+.casino-modern-page .modern-coin-face {
+  width: 8.15rem;
+  height: 8.15rem;
+  overflow: hidden;
+  gap: .08rem;
+  border: 2px solid rgba(83, 48, 8, .62);
+  background: radial-gradient(circle at 35% 22%, #fff4be, #d9aa4e 65%, #9e6a1e);
+  backface-visibility: hidden;
+}
+.casino-modern-page .modern-coin-mascot {
+  width: 5.8rem;
+  height: 5.65rem;
+  flex: 1 1 auto;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 .2rem .2rem rgba(35, 22, 7, .28));
+}
+.casino-modern-page .modern-coin-tails .modern-coin-mascot {
+  width: 6.45rem;
+  height: 6.15rem;
+  margin-top: .1rem;
+}
+.casino-modern-page .modern-coin-face strong {
+  z-index: 1;
+  color: #39250c;
+  font: 700 .55rem/1 'Space Mono', monospace;
+  letter-spacing: .12em;
+}
+.casino-modern-page .modern-coin-face small {
+  z-index: 1;
+  color: rgba(57, 37, 12, .72);
+  font: .34rem/1 'Space Mono', monospace;
+  letter-spacing: .1em;
+}
+.casino-modern-page .modern-coin-face i {
+  position: absolute;
+  inset: .32rem;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.casino-modern-page .modern-coinflip-readout {
+  border: 1px solid rgba(246, 215, 119, .24);
+  border-left: 3px solid var(--room-accent);
+  border-radius: .65rem;
+  box-shadow: 0 .8rem 2rem rgba(0, 0, 0, .25);
+  backdrop-filter: blur(12px);
+}
+.casino-modern-page .modern-coinflip-controls button {
+  min-width: 7rem;
+  min-height: 3rem;
+  border-radius: .65rem;
+}
+
+/* Tower gets clearer floor depth; Keno and High/Low get larger, easier reads. */
+.casino-modern-page .modern-tower-scene {
+  grid-template-columns: minmax(14rem, .95fr) minmax(12rem, .85fr);
+  gap: clamp(1rem, 3vw, 2.4rem);
+}
+.casino-modern-page .modern-tower-stack {
+  gap: .58rem;
+  padding: 2rem 1.4rem;
+}
+.casino-modern-page .modern-tower-stack button {
+  min-height: 4rem;
+  border: 1px solid rgba(103, 199, 255, .34);
+  border-radius: .5rem;
+  background: linear-gradient(105deg, rgba(103, 199, 255, .2), rgba(11, 19, 32, .9) 70%);
+  box-shadow: 0 .5rem 0 rgba(3, 8, 15, .65), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.casino-modern-page .modern-tower-stack button.is-picked {
+  border-color: #9ce2ff;
+  background: linear-gradient(105deg, rgba(103, 199, 255, .38), rgba(9, 22, 37, .96) 74%);
+  box-shadow: 0 0 1.4rem rgba(103, 199, 255, .2), 0 .5rem 0 rgba(3, 8, 15, .65);
+}
+.casino-modern-page .modern-tower-stack button.is-result {
+  border-color: var(--modern-mint);
+  background: linear-gradient(105deg, rgba(128, 227, 195, .28), rgba(9, 22, 27, .94) 74%);
+}
+.casino-modern-page .modern-tower-readout {
+  gap: .8rem;
+  padding: 1.3rem;
+  border: 1px solid rgba(103, 199, 255, .25);
+  border-left: 3px solid var(--room-accent);
+  border-radius: .7rem;
+  background: rgba(6, 12, 22, .82);
+  box-shadow: 0 .8rem 2rem rgba(0, 0, 0, .22);
+  backdrop-filter: blur(10px);
+}
+.casino-modern-page .modern-keno-draw,
+.casino-modern-page .modern-keno-board {
+  border-radius: .8rem;
+  box-shadow: 0 .8rem 2rem rgba(0, 0, 0, .22);
+}
+.casino-modern-page .modern-keno-board button {
+  min-height: 3.7rem;
+  border-radius: .75rem;
+  background: radial-gradient(circle at 35% 24%, rgba(103, 199, 255, .18), rgba(7, 8, 13, .9) 72%);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.casino-modern-page .modern-keno-board button:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.025);
+}
+.casino-modern-page .modern-hilo-scene {
+  gap: clamp(1rem, 3vw, 2.5rem);
+}
+.casino-modern-page .modern-playing-card {
+  width: min(100%, 13rem);
+  min-height: 17rem;
+  justify-self: center;
+  border: 5px solid #f7f8ff;
+  border-radius: .9rem;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 45, 189, .12) 0 .38rem, transparent .38rem .76rem),
+    linear-gradient(145deg, #1a1120, #070a12);
+  color: #f7f8ff;
+  box-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, .42), inset 0 0 0 2px rgba(255, 255, 255, .12);
+  transform: rotate(-4deg);
+  transition: transform .35s ease, background .35s ease, box-shadow .35s ease;
+}
+.casino-modern-page .modern-playing-card.is-revealed {
+  background: linear-gradient(145deg, #fff, #dfe4ef);
+  color: #151724;
+  box-shadow: 0 0 2rem rgba(255, 45, 189, .24), 0 1.2rem 2.4rem rgba(0, 0, 0, .42);
+  transform: rotate(0);
+}
+.casino-modern-page .modern-playing-card strong {
+  font: 700 .58rem/1 'Space Mono', monospace;
+  letter-spacing: .08em;
+}
+.casino-modern-page .modern-playing-card small {
+  font-size: .38rem;
+}
+.casino-modern-page .modern-hilo-call {
+  padding: 1.25rem;
+  border: 1px solid rgba(255, 45, 189, .27);
+  border-left: 3px solid var(--room-accent);
+  border-radius: .7rem;
+  background: rgba(7, 8, 13, .78);
+  box-shadow: 0 .8rem 2rem rgba(0, 0, 0, .24);
+}
+.casino-modern-page .modern-stage-hilo .modern-arcade-picker {
+  display: flex;
+}
+.casino-modern-page .modern-stage-hilo .modern-arcade-picker button {
+  min-width: 8rem;
+  min-height: 3.5rem;
+  flex: 1 1 42%;
+  font-size: .72rem;
+  letter-spacing: .08em;
+}
+
+@media (max-width: 760px) {
+  .casino-modern-page .modern-game-stage {
+    border-radius: .8rem;
+  }
+  .casino-modern-page .modern-stage-arcade {
+    background-image:
+      linear-gradient(180deg, rgba(7, 10, 18, .92) 0%, rgba(7, 10, 18, .72) 50%, rgba(7, 10, 18, .9) 100%),
+      var(--room-art);
+    background-size: cover, min(82%, 19rem) auto;
+    background-position: center, right center;
+  }
+  .casino-modern-page .modern-stage-jackpot,
+  .casino-modern-page .modern-stage-wheel,
+  .casino-modern-page .modern-stage-dice,
+  .casino-modern-page .modern-stage-plinko {
+    background-image:
+      linear-gradient(180deg, rgba(7, 10, 18, .92) 0%, rgba(7, 10, 18, .72) 50%, rgba(7, 10, 18, .9) 100%),
+      var(--room-art);
+    background-size: cover, min(82%, 19rem) auto;
+    background-position: center, right center;
+  }
+  .casino-modern-page .modern-coin {
+    width: 10rem;
+    height: 10rem;
+  }
+  .casino-modern-page .modern-coin-face {
+    width: 6.4rem;
+    height: 6.4rem;
+  }
+  .casino-modern-page .modern-coin-mascot {
+    width: 4.7rem;
+    height: 4.4rem;
+  }
+  .casino-modern-page .modern-coin-tails .modern-coin-mascot {
+    width: 5.2rem;
+    height: 4.9rem;
+  }
+  .casino-modern-page .modern-coinflip-readout {
+    right: 2%;
+    bottom: 21%;
+    min-width: 7rem;
+    padding: .55rem;
+  }
+  .casino-modern-page .modern-tower-scene {
+    grid-template-columns: 1fr;
+    gap: .7rem;
+  }
+  .casino-modern-page .modern-tower-stack {
+    min-height: 15rem;
+  }
+  .casino-modern-page .modern-tower-stack button {
+    min-height: 3.5rem;
+  }
+  .casino-modern-page .modern-keno-board {
+    gap: .35rem;
+  }
+  .casino-modern-page .modern-keno-board button {
+    min-height: 2.8rem;
+    padding: .35rem;
+  }
+  .casino-modern-page .modern-playing-card {
+    min-height: 11rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-modern-page .modern-coin.is-flipping,
+  .casino-modern-page .modern-stage-arcade.is-in-flight .modern-limbo-target i,
+  .casino-modern-page .modern-stage-arcade.is-in-flight .modern-tower-lift {
+    animation-duration: 2.4s;
+  }
+}
