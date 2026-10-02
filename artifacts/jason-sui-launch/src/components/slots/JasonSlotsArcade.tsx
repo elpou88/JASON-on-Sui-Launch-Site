@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConnectModal } from "@mysten/dapp-kit-react/ui";
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from "@mysten/dapp-kit-react";
+import type { SuiClientTypes } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { Link } from "wouter";
 import { loadCasinoConfig } from "@/lib/casino-config";
@@ -189,11 +190,11 @@ async function loadOwnedSlots(network: NonNullable<typeof slotsConfig.network>, 
   let cursor: string | null = null;
 
   do {
-    const page = await client.listOwnedObjects({
+    const page: SuiClientTypes.ListOwnedObjectsResponse<{ json: true }> = await client.listOwnedObjects({
       owner,
       limit: 50,
       cursor,
-      include: { json: true },
+      include: { json: true } as const,
     });
     for (const owned of page.objects) {
       const type = normalizeType(owned.type);

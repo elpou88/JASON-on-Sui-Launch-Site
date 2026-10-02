@@ -92,6 +92,8 @@ export type SlotArcadeViewProps = {
   networkReady?: boolean;
   requiredNetwork?: string | null;
   walletActionBusy?: boolean;
+  actionLockReason?: string | null;
+  walletStateError?: boolean;
   onSelectGame: (gameId: SlotGameId) => void;
   onSelectToken: (token: SlotToken) => void;
   onStakeChange: (value: string) => void;
@@ -102,6 +104,7 @@ export type SlotArcadeViewProps = {
   onExpireRound?: () => void;
   onConnectWallet?: () => void;
   onSwitchNetwork?: () => void;
+  onRefreshWalletState?: () => void;
 };
 
 const GAMES: Array<{
@@ -323,6 +326,8 @@ export function SlotArcadeView({
   networkReady = true,
   requiredNetwork = null,
   walletActionBusy = false,
+  actionLockReason = null,
+  walletStateError = false,
   onSelectGame,
   onSelectToken,
   onStakeChange,
@@ -333,11 +338,12 @@ export function SlotArcadeView({
   onExpireRound,
   onConnectWallet,
   onSwitchNetwork,
+  onRefreshWalletState,
 }: SlotArcadeViewProps) {
   const selectedGame = GAMES.find((game) => game.id === gameId) ?? GAMES[0];
   const GameIcon = selectedGame.icon;
   const wrongNetwork = networkReady === false;
-  const locked = !enabled || housePaused || !walletAddress || wrongNetwork || isBusy;
+  const locked = !enabled || housePaused || !walletAddress || wrongNetwork || isBusy || Boolean(actionLockReason);
   const lockReason = !enabled
     ? "Slots are not configured"
     : housePaused
@@ -346,7 +352,7 @@ export function SlotArcadeView({
         ? "Connect a wallet in the casino shell"
         : wrongNetwork
           ? `Switch to ${requiredNetwork || "the required network"}`
-        : null;
+        : actionLockReason;
   const resultMatchesGame = lastResult?.gameId === gameId;
   const resultToken = lastResult?.token ?? token;
   const claimToken = claim?.token ?? token;
@@ -681,6 +687,16 @@ export function SlotArcadeView({
                 {!locked && <ArrowUpRight size={17} />}
               </button>
               {lockReason && <p className="slot-control-lock"><LockKeyhole size={13} /> {lockReason}</p>}
+              {walletStateError && onRefreshWalletState && (
+                <button
+                  className="slot-wallet-refresh"
+                  type="button"
+                  onClick={onRefreshWalletState}
+                  disabled={actionBusy}
+                >
+                  Recheck wallet rounds
+                </button>
+              )}
               {isBusy && busyLabel && <p className="slot-busy-label"><span />{busyLabel}</p>}
             </section>
 
