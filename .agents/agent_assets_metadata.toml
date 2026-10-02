@@ -56,3 +56,73 @@ mtime_ms = 1789303628336
 storage_uri = "gcs://replit-rams-assets-archer/rams/assets/repl:619fee9d-927c-4827-8c96-879e987d229c/31826f56-ea8b-4dcc-8134-2538131f0f1b/65512871-6f0f-47f8-9a35-1a1e4580e33c"
 storage_version_token = "1789304438967567"
 content_type = "image/png"
+
+[[outputs]]
+id = "5R3lod1uYjP_snSGYCXJZ"
+uri = "file://artifacts/jason-sui-launch/attached_assets/generated_images/jason-slots-bonus-afterburn.jpg"
+type = "image"
+title = "Neon Afterburn bonus scene"
+description = "Generated phoenix scene for the confirmed Neon Afterburn bonus reveal."
+logical_id = "5c65c037-86a5-4557-96e5-54b51e58df2d"
+content_hash = "sha256:0bb2eeabf91d1c98cbe2fbcfb2107f246c252f8ef2196d9c446697fa53386899"
+size = 200428
+mtime_ms = 1790970390336
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:6d1d1bad-2fc6-4511-8be3-5477d3ac4c89/5c65c037-86a5-4557-96e5-54b51e58df2d/450876b8-c58a-4646-90b8-d054230801ed"
+storage_version_token = "1790970633547813"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "1gJMV7CtJVVEokApXZt_s"
+uri = "file://artifacts/jason-sui-launch/attached_assets/generated_images/jason-slots-bonus-tidal-vault.jpg"
+type = "image"
+title = "Tidal Vault bonus scene"
+description = "Generated underwater treasure-chest scene for the confirmed Tidal Vault bonus reveal."
+logical_id = "debc8487-906e-47bb-9c70-ee923f96e010"
+content_hash = "sha256:b2e59acb5f54c500472675e236697cdf115dd407fa10811cbac82261084d06e9"
+size = 177114
+mtime_ms = 1790970388933
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:6d1d1bad-2fc6-4511-8be3-5477d3ac4c89/debc8487-906e-47bb-9c70-ee923f96e010/53c96dd6-fb41-4396-9470-b9074021384b"
+storage_version_token = "1790970634558778"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "DZml6ay6lPr6cbz6B6AW1"
+uri = "file://artifacts/jason-sui-launch/attached_assets/generated_images/jason-slots-bonus-sunforge.jpg"
+type = "image"
+title = "Sunforge bonus scene"
+description = "Generated solar-forge scene for the confirmed Sunforge bonus reveal."
+logical_id = "bcabe433-d121-4772-ba2b-6113e4cdc612"
+content_hash = "sha256:a7e86e9be47557bb22480f3748092b39d4a989a9d9a85746de1c0fc4dc1e637c"
+size = 204541
+mtime_ms = 1790970391649
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:6d1d1bad-2fc6-4511-8be3-5477d3ac4c89/bcabe433-d121-4772-ba2b-6113e4cdc612/a190d618-d0eb-4a70-a4e6-4375654ccc94"
+storage_version_token = "1790970635219946"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "s74CeYDbGbnJTOCZocOvC"
+uri = "file://artifacts/jason-sui-launch/attached_assets/generated_images/jason-slots-bonus-chronodrift.jpg"
+type = "image"
+title = "Chronodrift bonus scene"
+description = "Generated time-rift scene for the confirmed Chronodrift bonus reveal."
+logical_id = "399717ab-74ef-4056-9276-0b19ce74ab25"
+content_hash = "sha256:af4a1b18906a3f027be59f56efa600287459c966a24936c49499b225fc533411"
+size = 230312
+mtime_ms = 1790970391728
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:6d1d1bad-2fc6-4511-8be3-5477d3ac4c89/399717ab-74ef-4056-9276-0b19ce74ab25/950cd55e-f143-46d9-9e44-5cbbe1f7dc94"
+storage_version_token = "1790970635953975"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "YiJNdwLkaB3AYofnU_ByO"
+uri = "file://artifacts/jason-sui-launch/attached_assets/generated_images/jason-slots-bonus-jadefire.jpg"
+type = "image"
+title = "Jadefire bonus scene"
+description = "Generated jade-dragon scene for the confirmed Jadefire bonus reveal."
+logical_id = "5b0402cc-9784-43f8-adcd-945e0f876637"
+content_hash = "sha256:419cfe45ea0ac8f033717f0164c5fe6910f91061d7a06742028b45ec961375c9"
+size = 194939
+mtime_ms = 1790970389460
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:6d1d1bad-2fc6-4511-8be3-5477d3ac4c89/5b0402cc-9784-43f8-adcd-945e0f876637/1ad9b0da-d703-4f49-bec0-4409ff360cdf"
+storage_version_token = "1790970636822578"
+content_type = "image/jpeg"
