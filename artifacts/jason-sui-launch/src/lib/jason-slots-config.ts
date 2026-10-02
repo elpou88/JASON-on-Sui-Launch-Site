@@ -29,6 +29,7 @@ export function loadJasonSlotsConfig(
   const jasonHouseId = readEnv(env, "VITE_JASON_SLOTS_JASON_HOUSE_ID");
   const enabledFlag = readEnv(env, "VITE_JASON_SLOTS_ENABLED").toLowerCase() === "true";
   const idsValid =
+    casino.jasonEnabled &&
     isSuiId(packageId) &&
     isSuiId(suiHouseId) &&
     isSuiId(jasonHouseId) &&

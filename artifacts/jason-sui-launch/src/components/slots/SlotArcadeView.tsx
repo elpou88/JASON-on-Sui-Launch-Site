@@ -11,6 +11,17 @@ import {
   Waves,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { Link } from "wouter";
+import afterburnWorld from "@assets/generated_images/jason-slots-afterburn-world.webp";
+import tidalVaultWorld from "@assets/generated_images/jason-slots-tidal-vault-world.webp";
+import sunforgeWorld from "@assets/generated_images/jason-slots-sunforge-world.webp";
+import chronodriftWorld from "@assets/generated_images/jason-slots-chronodrift-world.webp";
+import jadefireWorld from "@assets/generated_images/jason-slots-jadefire-world.webp";
+import afterburnSymbols from "@assets/generated_images/jason-slots-afterburn-symbol-atlas.webp";
+import tidalVaultSymbols from "@assets/generated_images/jason-slots-tidal-vault-symbol-atlas.webp";
+import sunforgeSymbols from "@assets/generated_images/jason-slots-sunforge-symbol-atlas.webp";
+import chronodriftSymbols from "@assets/generated_images/jason-slots-chronodrift-symbol-atlas.webp";
+import jadefireSymbols from "@assets/generated_images/jason-slots-jadefire-symbol-atlas.webp";
 import "./slot-arcade.css";
 
 export type SlotGameId =
@@ -56,6 +67,7 @@ export type SlotPendingRound = {
   token: SlotToken;
   committedAt?: string | null;
   expiresAt?: string | null;
+  expireAtEpochMs?: number;
   revealAvailable: boolean;
   expireAvailable: boolean;
 };
@@ -148,6 +160,21 @@ const GAMES: Array<{
   },
 ];
 
+const WORLD_ART: Record<SlotGameId, string> = {
+  afterburn: afterburnWorld,
+  "tidal-vault": tidalVaultWorld,
+  sunforge: sunforgeWorld,
+  chronodrift: chronodriftWorld,
+  "jadefire-fortune": jadefireWorld,
+};
+const SYMBOL_ART: Record<SlotGameId, string> = {
+  afterburn: afterburnSymbols,
+  "tidal-vault": tidalVaultSymbols,
+  sunforge: sunforgeSymbols,
+  chronodrift: chronodriftSymbols,
+  "jadefire-fortune": jadefireSymbols,
+};
+
 function formatAddress(address: string | null) {
   if (!address) return null;
   if (address.length <= 14) return address;
@@ -175,11 +202,16 @@ function SymbolGrid({
           className={`slot-symbol ${value === undefined ? "slot-symbol--empty" : ""}`}
           key={`${index}-${value ?? "blank"}`}
         >
-          <span className="slot-symbol-mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
+          {value !== undefined && value >= 0 && value <= 7 && (
+            <span
+              className="slot-symbol-art"
+              aria-hidden="true"
+              style={{
+                backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                backgroundPosition: `${(value % 4) * (100 / 3)}% ${value >= 4 ? "100%" : "0%"}`,
+              }}
+            />
+          )}
           <span className="slot-symbol-code">
             {value === undefined ? "—" : String(value)}
           </span>
@@ -293,13 +325,14 @@ export function SlotArcadeView({
   const claimToken = claim?.token ?? token;
   const pendingMatchesGame = pendingRound?.gameId === gameId;
   const actionBusy = walletActionBusy || isBusy;
-  const canClaim = Boolean(claim && enabled && !housePaused && walletAddress && !wrongNetwork && !claimBusy && !actionBusy);
+  const canClaim = Boolean(claim && enabled && walletAddress && !wrongNetwork && !claimBusy && !actionBusy);
   const style = { "--slot-accent": selectedGame.accent } as CSSProperties;
 
   return (
     <main className={`slot-arcade slot-world-${gameId}`} style={style} data-game={gameId}>
       <header className="slot-topbar">
         <div className="slot-brand">
+          <Link href="/casino" className="slot-casino-link" aria-label="Back to casino">← CASINO</Link>
           <span className="slot-brand-mark" aria-hidden="true">J</span>
           <div>
             <strong>JASON</strong>
@@ -386,6 +419,7 @@ export function SlotArcadeView({
             </div>
 
             <div className="slot-machine-scene">
+              <img className="slot-scene-background" src={WORLD_ART[gameId]} alt="" aria-hidden="true" />
               <div className="slot-scene-orbit slot-scene-orbit-a" />
               <div className="slot-scene-orbit slot-scene-orbit-b" />
               <div className="slot-world-art" aria-hidden="true">
@@ -451,7 +485,7 @@ export function SlotArcadeView({
             )}
             {housePaused && enabled && (
               <div className="slot-paused-note" role="status">
-                <Clock3 size={16} /> The house is paused. Spins and claims are temporarily locked.
+                <Clock3 size={16} /> The house is paused. New spins are locked; confirmed payouts and committed rounds remain available.
               </div>
             )}
             {statusMessage && <div className="slot-feedback slot-feedback--status" role="status">{statusMessage}</div>}
@@ -474,12 +508,12 @@ export function SlotArcadeView({
                 </div>
                 <div className="slot-pending-actions">
                   {onRevealRound && (
-                    <button type="button" className="slot-reveal-button" onClick={onRevealRound} disabled={!enabled || housePaused || !walletAddress || wrongNetwork || actionBusy || !pendingRound.revealAvailable}>
+                    <button type="button" className="slot-reveal-button" onClick={onRevealRound} disabled={!enabled || !walletAddress || wrongNetwork || actionBusy || !pendingRound.revealAvailable}>
                       Reveal committed round <ArrowUpRight size={15} />
                     </button>
                   )}
                   {onExpireRound && (
-                    <button type="button" className="slot-expire-button" onClick={onExpireRound} disabled={!enabled || housePaused || !walletAddress || wrongNetwork || actionBusy || !pendingRound.expireAvailable}>
+                    <button type="button" className="slot-expire-button" onClick={onExpireRound} disabled={!enabled || !walletAddress || wrongNetwork || actionBusy || !pendingRound.expireAvailable}>
                       Expire committed round
                     </button>
                   )}

@@ -1,0 +1,818 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ConnectModal } from "@mysten/dapp-kit-react/ui";
+import { useCurrentNetwork, useDAppKit, useWalletConnection } from "@mysten/dapp-kit-react";
+import { Transaction } from "@mysten/sui/transactions";
+import { Link } from "wouter";
+import { loadCasinoConfig } from "@/lib/casino-config";
+import { loadJasonSlotsConfig } from "@/lib/jason-slots-config";
+import { getReadClient, getWalletReadClient } from "@/lib/dapp-kit";
+import { readFungibleBalance } from "@/lib/sui-coin-discovery";
+import SlotArcadeView, {
+  type SlotGameId,
+  type SlotLastResult,
+  type SlotPendingRound,
+  type SlotToken,
+} from "@/components/slots/SlotArcadeView";
+
+const slotsConfig = loadJasonSlotsConfig();
+const casinoConfig = loadCasinoConfig();
+const SUI_TYPE = "0x2::sui::SUI";
+const GAS_BUDGET = 50_000_000n;
+const GAME_IDS: SlotGameId[] = [
+  "afterburn",
+  "tidal-vault",
+  "sunforge",
+  "chronodrift",
+  "jadefire-fortune",
+];
+const TOKEN_DECIMALS: Record<SlotToken, number> = { SUI: 9, JASON: 6 };
+
+type SlotHouseState = {
+  paused: boolean;
+  minBet: bigint;
+  maxBet: bigint;
+  round: bigint;
+  vault: bigint;
+  lockedReserve: bigint;
+};
+
+type SlotClaim = { id: string; amount: bigint; token: SlotToken };
+type OwnedSlotState = { pending: SlotPendingRound[]; claims: SlotClaim[] };
+type EventRecord = { eventType?: string; json?: unknown };
+
+function coinTypeFor(token: SlotToken) {
+  return token === "SUI" ? SUI_TYPE : slotsConfig.jasonCoinType;
+}
+
+function houseIdFor(token: SlotToken) {
+  return token === "SUI" ? slotsConfig.suiHouseId : slotsConfig.jasonHouseId;
+}
+
+function normalizeType(value: string) {
+  return value
+    .replace(/0x([0-9a-f]{1,64})/gi, (_match, address: string) => `0x${address.padStart(64, "0")}`)
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object") return {};
+  const object = value as Record<string, unknown>;
+  if (object.fields && typeof object.fields === "object") {
+    return object.fields as Record<string, unknown>;
+  }
+  return object;
+}
+
+function scalar(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "bigint") {
+    return String(value);
+  }
+  if (value && typeof value === "object") {
+    const object = record(value);
+    if (object.value !== undefined) return scalar(object.value);
+    if (object.bytes !== undefined) return scalar(object.bytes);
+    if (object.id !== undefined) return scalar(object.id);
+  }
+  return "";
+}
+
+function bigintField(value: unknown, label: string) {
+  const text = scalar(value);
+  if (!/^\d+$/.test(text)) throw new Error(`The confirmed ${label} field is invalid.`);
+  return BigInt(text);
+}
+
+function numberField(value: unknown, label: string) {
+  const parsed = Number(scalar(value));
+  if (!Number.isSafeInteger(parsed)) throw new Error(`The confirmed ${label} field is invalid.`);
+  return parsed;
+}
+
+function addressField(value: unknown) {
+  const text = scalar(value);
+  if (!/^0x[0-9a-f]{1,64}$/i.test(text)) return "";
+  return `0x${text.slice(2).padStart(64, "0").toLowerCase()}`;
+}
+
+function boolField(value: unknown) {
+  return value === true || scalar(value).toLowerCase() === "true";
+}
+
+function vectorField(value: unknown, label: string): unknown[] {
+  if (Array.isArray(value)) return value;
+  const object = record(value);
+  if (Array.isArray(object.contents)) return object.contents;
+  if (Array.isArray(object.value)) return object.value;
+  throw new Error(`The confirmed ${label} vector is invalid.`);
+}
+
+function parseUnits(value: string, decimals: number): bigint | null {
+  const match = value.trim().match(/^(\d+)(?:\.(\d*))?$/);
+  if (!match || (match[2] ?? "").length > decimals) return null;
+  const fraction = (match[2] ?? "").padEnd(decimals, "0");
+  return BigInt(match[1]) * 10n ** BigInt(decimals) + BigInt(fraction || "0");
+}
+
+function formatUnits(value: bigint, decimals: number, maxDecimals = 5) {
+  const scale = 10n ** BigInt(decimals);
+  const whole = value / scale;
+  const fraction = (value % scale).toString().padStart(decimals, "0").slice(0, maxDecimals).replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
+function normalizeGameCode(value: unknown): SlotGameId {
+  const code = numberField(value, "game");
+  const game = GAME_IDS[code];
+  if (!game) throw new Error("The confirmed event contains an unknown slot game.");
+  return game;
+}
+
+function eventData(event: EventRecord | undefined) {
+  if (!event) return null;
+  const raw = event.json;
+  if (typeof raw === "string") {
+    try {
+      return record(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  }
+  return record(raw);
+}
+
+function findEvent(events: EventRecord[] | undefined, suffix: string) {
+  return events?.find((event) => event.eventType?.endsWith(`::${suffix}`));
+}
+
+function asU8Vector(value: unknown, label: string) {
+  const values = vectorField(value, label).map((item) => numberField(item, label));
+  if (values.some((item) => item < 0 || item > 255)) {
+    throw new Error(`The confirmed ${label} vector contains an invalid value.`);
+  }
+  return values;
+}
+
+function assertGrid(values: number[], label: string) {
+  if (values.length !== 15 || values.some((value) => value > 7)) {
+    throw new Error(`The confirmed ${label} grid is invalid.`);
+  }
+}
+
+function formatPending(objectId: string, fields: Record<string, unknown>, token: SlotToken): SlotPendingRound {
+  const gameId = normalizeGameCode(fields.game);
+  const deadlineMs = bigintField(fields.reveal_deadline_ms, "reveal deadline");
+  const now = Date.now();
+  return {
+    id: objectId,
+    round: "Pending",
+    gameId,
+    stake: formatUnits(bigintField(fields.wager, "wager"), TOKEN_DECIMALS[token]),
+    token,
+    expiresAt: new Date(Number(deadlineMs)).toLocaleString(),
+    expireAtEpochMs: Number(deadlineMs),
+    revealAvailable: BigInt(now) <= deadlineMs,
+    expireAvailable: BigInt(now) > deadlineMs + 10_000n,
+  };
+}
+
+async function loadOwnedSlots(network: NonNullable<typeof slotsConfig.network>, owner: string): Promise<OwnedSlotState> {
+  const client = getWalletReadClient(network);
+  const pending: SlotPendingRound[] = [];
+  const claims: SlotClaim[] = [];
+  let cursor: string | null = null;
+
+  do {
+    const page = await client.listOwnedObjects({
+      owner,
+      limit: 50,
+      cursor,
+      include: { json: true },
+    });
+    for (const owned of page.objects) {
+      const type = normalizeType(owned.type);
+      const fields = record(owned.json);
+      for (const token of ["SUI", "JASON"] as const) {
+        const pendingType = normalizeType(`${slotsConfig.packageId}::slots::SlotCommitment<${coinTypeFor(token)}>`);
+        const payoutType = normalizeType(`${slotsConfig.packageId}::slots::SlotPayout<${coinTypeFor(token)}>`);
+        if (type === pendingType) {
+          pending.push(formatPending(owned.objectId, fields, token));
+        } else if (type === payoutType) {
+          claims.push({
+            id: owned.objectId,
+            amount: bigintField(fields.amount, "payout"),
+            token,
+          });
+        }
+      }
+    }
+    cursor = page.hasNextPage ? page.cursor : null;
+    if (page.hasNextPage && !cursor) {
+      throw new Error("The wallet returned an incomplete owned-object page.");
+    }
+  } while (cursor);
+
+  pending.sort((left, right) => Number(left.expiresAt ? Date.parse(left.expiresAt) : 0) - Number(right.expiresAt ? Date.parse(right.expiresAt) : 0));
+  claims.sort((left, right) => left.id.localeCompare(right.id));
+  return { pending, claims };
+}
+
+async function readSlotHouse(
+  network: NonNullable<typeof slotsConfig.network>,
+  token: SlotToken,
+): Promise<SlotHouseState> {
+  const response = await getReadClient(network).getObject({
+    objectId: houseIdFor(token),
+    include: { json: true },
+  });
+  const object = (response as unknown as {
+    object?: { type?: string; json?: unknown };
+  }).object;
+  if (!object?.type || !object.json) throw new Error(`${token} slot house type and fields were not returned by the Sui read service.`);
+  const expectedType = normalizeType(`${slotsConfig.packageId}::slots::SlotHouse<${coinTypeFor(token)}>`);
+  if (object.type && normalizeType(object.type) !== expectedType) {
+    throw new Error(`${token} house ID is not a SlotHouse from the new slots package.`);
+  }
+  const fields = record(object.json);
+  const vault = bigintField(record(fields.vault).value, "house reserve");
+  const lockedReserve = bigintField(fields.locked_reserve, "locked reserve");
+  if (vault < lockedReserve) throw new Error(`${token} house reserves do not cover outstanding commitments.`);
+  return {
+    paused: boolField(fields.paused),
+    minBet: bigintField(fields.min_bet, "minimum wager"),
+    maxBet: bigintField(fields.max_bet, "maximum wager"),
+    round: bigintField(fields.round, "round"),
+    vault,
+    lockedReserve,
+  };
+}
+
+function validateSlotResult(
+  events: EventRecord[] | undefined,
+  expectedPlayer: string,
+  expectedGame: SlotGameId,
+  expectedStake: bigint,
+  token: SlotToken,
+  digest: string,
+) {
+  const roundEvent = findEvent(events, "SlotRoundEvent");
+  const data = eventData(roundEvent);
+  if (!data) throw new Error("Confirmed reveal is missing its SlotRoundEvent; no result was displayed.");
+
+  const player = addressField(data.player);
+  const gameId = normalizeGameCode(data.game);
+  const stake = bigintField(data.stake, "stake");
+  const basePayout = bigintField(data.base_payout, "base payout");
+  const bonusPayout = bigintField(data.bonus_payout, "bonus payout");
+  const payout = bigintField(data.payout, "total payout");
+  const fee = bigintField(data.fee, "fee");
+  const round = bigintField(data.round, "round");
+  const won = boolField(data.won);
+  const bonusKind = numberField(data.bonus_kind, "bonus type");
+  const reels = asU8Vector(data.reels, "reels");
+  assertGrid(reels, "base-game");
+  const winningLines = asU8Vector(data.winning_lines, "winning lines");
+  const bonusGrids = vectorField(data.bonus_grids, "bonus grids").map((grid, index) =>
+    asU8Vector(grid, `bonus grid ${index + 1}`),
+  );
+  const bonusLines = vectorField(data.bonus_lines, "bonus lines").map((lines, index) =>
+    asU8Vector(lines, `bonus lines ${index + 1}`),
+  );
+  const bonusPayouts = vectorField(data.bonus_payouts, "bonus payouts").map((amount) =>
+    bigintField(amount, "bonus payout"),
+  );
+  const bonusMultipliers = asU8Vector(data.bonus_multipliers, "bonus multipliers");
+  const expandedReels = asU8Vector(data.expanded_reels, "expanded reels");
+  const prizeCodes = asU8Vector(data.bonus_prize_codes, "bonus prize codes");
+
+  if (
+    player !== addressField(expectedPlayer) ||
+    gameId !== expectedGame ||
+    stake !== expectedStake ||
+    round < 1n ||
+    payout !== basePayout + bonusPayout ||
+    fee !== (stake * 250n) / 10_000n ||
+    won !== (payout > 0n) ||
+    winningLines.some((line) => line > 9) ||
+    [bonusGrids.length, bonusLines.length, bonusPayouts.length, bonusMultipliers.length, expandedReels.length, prizeCodes.length]
+      .some((length) => length !== bonusGrids.length)
+  ) {
+    throw new Error("The confirmed slot event does not match the committed player, game, wager, or payout fields.");
+  }
+
+  const gameCode = GAME_IDS.indexOf(gameId);
+  if ((bonusKind === 0) !== (bonusPayouts.length === 0) || (bonusKind !== 0 && bonusKind !== gameCode + 1)) {
+    throw new Error("The confirmed bonus type does not match the selected game.");
+  }
+  for (let index = 0; index < bonusGrids.length; index += 1) {
+    if (gameId === "tidal-vault") {
+      if (bonusGrids[index].length !== 0 || prizeCodes[index] > 7) {
+        throw new Error("The confirmed Tidal Vault prize data is invalid.");
+      }
+    } else {
+      assertGrid(bonusGrids[index], `bonus ${index + 1}`);
+      if (bonusMultipliers[index] < 1 || (expandedReels[index] !== 255 && expandedReels[index] > 4)) {
+        throw new Error("The confirmed bonus multiplier or expanded reel is invalid.");
+      }
+    }
+  }
+  const payoutEvent = findEvent(events, "SlotPayoutCreatedEvent");
+  let payoutObject: { id: string; amount: string } | null = null;
+  if (payout > 0n) {
+    const payoutData = eventData(payoutEvent);
+    if (
+      !payoutData ||
+      addressField(payoutData.player) !== player ||
+      bigintField(payoutData.amount, "payout object amount") !== payout ||
+      bigintField(payoutData.round, "payout round") !== round ||
+      !/^0x[0-9a-f]{1,64}$/i.test(scalar(payoutData.payout_id))
+    ) {
+      throw new Error("The confirmed win is missing a matching owned payout object; no win was displayed.");
+    }
+    payoutObject = { id: scalar(payoutData.payout_id), amount: formatUnits(payout, TOKEN_DECIMALS[token]) };
+  } else if (payoutEvent) {
+    throw new Error("The confirmed no-payout round unexpectedly created a payout object.");
+  }
+
+  const bonusTriggered = bonusKind !== 0;
+  const bonusSteps = bonusPayouts.map((amount, index) => ({
+    kind: gameId === "tidal-vault" ? "vault-pick" as const : "free-spin" as const,
+    grid: bonusGrids[index],
+    payout: formatUnits(amount, TOKEN_DECIMALS[token]),
+    multiplier: bonusMultipliers[index],
+    expandedReel: expandedReels[index] === 255 ? null : expandedReels[index],
+    prizeCode: prizeCodes[index] === 255 ? null : prizeCodes[index],
+  }));
+  const result: SlotLastResult = {
+    digest,
+    round: round.toString(),
+    gameId,
+    token,
+    stake: formatUnits(stake, TOKEN_DECIMALS[token]),
+    basePayout: formatUnits(basePayout, TOKEN_DECIMALS[token]),
+    bonusPayout: formatUnits(bonusPayout, TOKEN_DECIMALS[token]),
+    payout: formatUnits(payout, TOKEN_DECIMALS[token]),
+    totalPayout: formatUnits(payout, TOKEN_DECIMALS[token]),
+    won,
+    grid: reels,
+    winningLines,
+    bonusTriggered,
+    bonusSteps,
+  };
+  return { result, payoutObject };
+}
+
+function errorText(error: unknown) {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+export default function JasonSlotsArcade() {
+  const dAppKit = useDAppKit();
+  const connection = useWalletConnection();
+  const currentNetwork = useCurrentNetwork();
+  const account = connection.account;
+  const walletAddress = account?.address ?? null;
+  const [gameId, setGameId] = useState<SlotGameId>("afterburn");
+  const [token, setToken] = useState<SlotToken>(() => casinoConfig.jasonEnabled ? "JASON" : "SUI");
+  const [stake, setStake] = useState(() => casinoConfig.jasonEnabled ? "1" : "0.01");
+  const [balances, setBalances] = useState<Record<SlotToken, bigint | null>>({ SUI: null, JASON: null });
+  const [houses, setHouses] = useState<Record<SlotToken, SlotHouseState | null>>({ SUI: null, JASON: null });
+  const [houseError, setHouseError] = useState<string | null>(null);
+  const [pendingRounds, setPendingRounds] = useState<SlotPendingRound[]>([]);
+  const [pendingScanReady, setPendingScanReady] = useState(!walletAddress);
+  const [pendingScanError, setPendingScanError] = useState<string | null>(null);
+  const [claims, setClaims] = useState<SlotClaim[]>([]);
+  const [lastResult, setLastResult] = useState<SlotLastResult | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [walletPickerOpen, setWalletPickerOpen] = useState(false);
+  const [walletModalNonce, setWalletModalNonce] = useState(0);
+  const submittingRef = useRef(false);
+
+  const networkReady = Boolean(slotsConfig.network && currentNetwork === slotsConfig.network);
+  const houseReady = Boolean(houses.SUI && houses.JASON);
+  const selectedHouse = houses[token];
+  const enabled = slotsConfig.enabled && houseReady;
+  const housePaused = !selectedHouse || selectedHouse.paused;
+  const selectedBalance = balances[token];
+  const claim = claims[0]
+    ? {
+        id: claims[0].id,
+        amount: formatUnits(claims[0].amount, TOKEN_DECIMALS[claims[0].token]),
+        token: claims[0].token,
+      }
+    : null;
+
+  const refreshOwned = useCallback(async () => {
+    if (!walletAddress || !slotsConfig.network || !slotsConfig.enabled) {
+      setPendingRounds([]);
+      setClaims([]);
+      setPendingScanReady(true);
+      setPendingScanError(null);
+      return;
+    }
+    setPendingScanReady(false);
+    setPendingScanError(null);
+    try {
+      const owned = await loadOwnedSlots(slotsConfig.network, walletAddress);
+      setPendingRounds(owned.pending);
+      setClaims(owned.claims);
+      setPendingScanReady(true);
+    } catch (error) {
+      setPendingScanReady(false);
+      const message = `Could not verify pending rounds and payout objects: ${errorText(error)}`;
+      setPendingScanError(message);
+      setErrorMessage(message);
+    }
+  }, [walletAddress]);
+
+  const refreshBalances = useCallback(async () => {
+    if (!walletAddress || !slotsConfig.network) {
+      setBalances({ SUI: null, JASON: null });
+      return;
+    }
+    try {
+      const client = getWalletReadClient(slotsConfig.network);
+      const [sui, jason] = await Promise.all([
+        readFungibleBalance(client, walletAddress, SUI_TYPE),
+        readFungibleBalance(client, walletAddress, slotsConfig.jasonCoinType),
+      ]);
+      setBalances({ SUI: sui, JASON: jason });
+    } catch (error) {
+      setErrorMessage(`Wallet balance could not be refreshed: ${errorText(error)}`);
+    }
+  }, [walletAddress]);
+
+  useEffect(() => {
+    let active = true;
+    if (!slotsConfig.enabled || !slotsConfig.network) {
+      setHouses({ SUI: null, JASON: null });
+      setHouseError(slotsConfig.error);
+      return;
+    }
+    setHouseError(null);
+    Promise.all([
+      readSlotHouse(slotsConfig.network, "SUI"),
+      readSlotHouse(slotsConfig.network, "JASON"),
+    ]).then(([sui, jason]) => {
+      if (active) setHouses({ SUI: sui, JASON: jason });
+    }).catch((error) => {
+      if (active) {
+        setHouses({ SUI: null, JASON: null });
+        setHouseError(errorText(error));
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    void refreshBalances();
+    void refreshOwned();
+  }, [refreshBalances, refreshOwned]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setPendingRounds((current) => current.map((round) => {
+        if (!round.expireAtEpochMs) return round;
+        return {
+          ...round,
+          revealAvailable: now <= round.expireAtEpochMs,
+          expireAvailable: now > round.expireAtEpochMs + 10_000,
+        };
+      }));
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const changeGame = (next: SlotGameId) => {
+    setGameId(next);
+  };
+
+  const signAndConfirm = async (tx: Transaction, client: ReturnType<typeof getWalletReadClient>) => {
+    const resolved = Transaction.from(await tx.build({ client }));
+    const submitted = await dAppKit.signAndExecuteTransaction({
+      transaction: await resolved.toJSON(),
+    });
+    if ("FailedTransaction" in submitted) {
+      throw new Error(submitted.FailedTransaction?.status.error?.message || "The wallet transaction failed.");
+    }
+    const digest = submitted.Transaction.digest;
+    const confirmation = await dAppKit.getClient(slotsConfig.network!).waitForTransaction({
+      digest,
+      include: { events: true },
+    });
+    if (!("Transaction" in confirmation) || !confirmation.Transaction) {
+      throw new Error(`Transaction ${digest} was submitted, but its confirmed result could not be read.`);
+    }
+    return { digest, events: confirmation.Transaction.events as EventRecord[] | undefined };
+  };
+
+  const revealPendingRound = async (round: SlotPendingRound) => {
+    if (!account || !slotsConfig.enabled || !slotsConfig.network) throw new Error("Connect a wallet and configure the new slots package first.");
+    if (currentNetwork !== slotsConfig.network) {
+      dAppKit.switchNetwork(slotsConfig.network);
+      throw new Error(`Switch the wallet to ${slotsConfig.network} before revealing this round.`);
+    }
+    if (!round.revealAvailable) throw new Error("This commitment is past its reveal deadline and can no longer be revealed.");
+    const coinType = coinTypeFor(round.token);
+    const tx = new Transaction();
+    tx.setSender(account.address);
+    tx.setGasBudget(GAS_BUDGET);
+    tx.moveCall({
+      target: `${slotsConfig.packageId}::slots::reveal_slot_spin`,
+      typeArguments: [coinType],
+      arguments: [
+        tx.object(round.id),
+        tx.object(houseIdFor(round.token)),
+        tx.object("0x8"),
+        tx.object("0x6"),
+      ],
+    });
+    const { digest, events } = await signAndConfirm(tx, getWalletReadClient(slotsConfig.network));
+    const { result, payoutObject } = validateSlotResult(
+      events,
+      account.address,
+      round.gameId,
+      parseUnits(round.stake, TOKEN_DECIMALS[round.token]) ?? 0n,
+      round.token,
+      digest,
+    );
+    setLastResult(result);
+    if (payoutObject) {
+      setClaims((current) => [
+        { id: payoutObject.id, amount: parseUnits(payoutObject.amount, TOKEN_DECIMALS[round.token]) ?? 0n, token: round.token },
+        ...current.filter((item) => item.id !== payoutObject.id),
+      ]);
+    }
+    setPendingRounds((current) => current.filter((item) => item.id !== round.id));
+    setStatusMessage(result.won
+      ? `Round ${result.round} confirmed. The payout is available in a separate claim object.`
+      : `Round ${result.round} confirmed. No payout was created.`);
+    setErrorMessage(null);
+    await refreshBalances();
+  };
+
+  const spin = async () => {
+    if (submittingRef.current) return;
+    if (!slotsConfig.enabled || !slotsConfig.network || !enabled) {
+      setErrorMessage(houseError || slotsConfig.error || "The separate slots package and both houses must be configured.");
+      return;
+    }
+    if (!account) {
+      setWalletPickerOpen(true);
+      return;
+    }
+    if (!networkReady) {
+      dAppKit.switchNetwork(slotsConfig.network);
+      setErrorMessage(`Switch the connected wallet to ${slotsConfig.network} before playing.`);
+      return;
+    }
+    if (!pendingScanReady) {
+      setErrorMessage("Wait until this wallet's pending rounds and payout objects have been checked.");
+      return;
+    }
+    if (pendingRounds.length > 0) {
+      setErrorMessage("Settle the wallet's existing committed round before starting another spin.");
+      return;
+    }
+    const selected = houses[token];
+    if (!selected || selected.paused) {
+      setErrorMessage(`${token} slot house is paused or unavailable.`);
+      return;
+    }
+    const amount = parseUnits(stake, TOKEN_DECIMALS[token]);
+    if (amount === null || amount <= 0n) {
+      setErrorMessage(`Enter a positive ${token} amount with no more than ${TOKEN_DECIMALS[token]} decimal places.`);
+      return;
+    }
+    if (amount < selected.minBet || amount > selected.maxBet) {
+      setErrorMessage(`The ${token} house accepts stakes from ${formatUnits(selected.minBet, TOKEN_DECIMALS[token])} to ${formatUnits(selected.maxBet, TOKEN_DECIMALS[token])}.`);
+      return;
+    }
+    const fee = amount * 250n / 10_000n;
+    const reserve = amount * 2_500n / 100n + fee;
+    if (selected.vault - selected.lockedReserve < reserve) {
+      setErrorMessage(`The ${token} slot house does not have enough uncommitted reserve for this maximum-payout wager.`);
+      return;
+    }
+    submittingRef.current = true;
+    setIsBusy(true);
+    setErrorMessage(null);
+    setStatusMessage("Preparing the stake-lock transaction. A separate wallet approval is required to reveal the result.");
+    try {
+      const client = getWalletReadClient(slotsConfig.network);
+      const [balance, gasBalance] = await Promise.all([
+        readFungibleBalance(client, account.address, coinTypeFor(token)),
+        readFungibleBalance(client, account.address, SUI_TYPE),
+      ]);
+      if (balance < amount) throw new Error(`Wallet balance is below the requested ${token} stake.`);
+      if (gasBalance < GAS_BUDGET || (token === "SUI" && gasBalance - amount < GAS_BUDGET)) {
+        throw new Error("Keep at least 0.05 SUI available for transaction gas in addition to a SUI wager.");
+      }
+
+      const commitTx = new Transaction();
+      commitTx.setSender(account.address);
+      commitTx.setGasBudget(GAS_BUDGET);
+      const wager = token === "SUI"
+        ? commitTx.splitCoins(commitTx.gas, [amount])[0]
+        : commitTx.coin({ balance: amount, type: coinTypeFor(token) });
+      commitTx.moveCall({
+        target: `${slotsConfig.packageId}::slots::commit_slot_spin`,
+        typeArguments: [coinTypeFor(token)],
+        arguments: [
+          commitTx.object(houseIdFor(token)),
+          commitTx.pure.u8(GAME_IDS.indexOf(gameId)),
+          wager,
+          commitTx.object("0x6"),
+        ],
+      });
+      const { digest: commitDigest, events } = await signAndConfirm(commitTx, client);
+      const committedData = eventData(findEvent(events, "SlotRoundCommittedEvent"));
+      if (
+        !committedData ||
+        addressField(committedData.player) !== addressField(account.address) ||
+        normalizeGameCode(committedData.game) !== gameId ||
+        bigintField(committedData.stake, "committed stake") !== amount
+      ) {
+        await refreshOwned();
+        throw new Error(`Commit ${commitDigest} confirmed, but its commitment event could not be validated. Do not submit another wager until the pending object is reviewed.`);
+      }
+      const commitmentId = scalar(committedData.commitment_id);
+      if (!/^0x[0-9a-f]{1,64}$/i.test(commitmentId)) {
+        await refreshOwned();
+        throw new Error(`Commit ${commitDigest} confirmed without a valid commitment ID. Do not submit another wager until the wallet's objects are checked.`);
+      }
+      const pending: SlotPendingRound = {
+        id: commitmentId,
+        round: "Pending",
+        gameId,
+        stake: formatUnits(amount, TOKEN_DECIMALS[token]),
+        token,
+        expiresAt: new Date(Number(bigintField(committedData.reveal_deadline_ms, "reveal deadline"))).toLocaleString(),
+        expireAtEpochMs: Number(bigintField(committedData.reveal_deadline_ms, "reveal deadline")),
+        revealAvailable: true,
+        expireAvailable: false,
+      };
+      setPendingRounds((current) => [pending, ...current.filter((item) => item.id !== commitmentId)]);
+      setStatusMessage("Stake lock confirmed. Approve the reveal transaction to resolve this committed round.");
+      await revealPendingRound(pending);
+    } catch (error) {
+      setErrorMessage(errorText(error));
+      if (errorText(error).includes("Commit ") || pendingRounds.length > 0) {
+        await refreshOwned();
+      }
+    } finally {
+      submittingRef.current = false;
+      setIsBusy(false);
+    }
+  };
+
+  const resolvePending = async (round: SlotPendingRound) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsBusy(true);
+    setErrorMessage(null);
+    try {
+      await revealPendingRound(round);
+    } catch (error) {
+      setErrorMessage(errorText(error));
+      await refreshOwned();
+    } finally {
+      submittingRef.current = false;
+      setIsBusy(false);
+    }
+  };
+
+  const expirePending = async (round: SlotPendingRound) => {
+    if (submittingRef.current || !round.expireAvailable) return;
+    const confirmed = window.confirm(
+      "This commitment can no longer be revealed. Settling it records the stake as a loss and pays the 2.5% contract fee. Continue?",
+    );
+    if (!confirmed || !account || !slotsConfig.network) return;
+    submittingRef.current = true;
+    setIsBusy(true);
+    setErrorMessage(null);
+    try {
+      const tx = new Transaction();
+      tx.setSender(account.address);
+      tx.setGasBudget(GAS_BUDGET);
+      tx.moveCall({
+        target: `${slotsConfig.packageId}::slots::expire_slot_spin`,
+        typeArguments: [coinTypeFor(round.token)],
+        arguments: [
+          tx.object(round.id),
+          tx.object(houseIdFor(round.token)),
+          tx.object("0x6"),
+        ],
+      });
+      const { events } = await signAndConfirm(tx, getWalletReadClient(slotsConfig.network));
+      const expired = eventData(findEvent(events, "SlotRoundExpiredEvent"));
+      if (!expired || scalar(expired.commitment_id).toLowerCase() !== round.id.toLowerCase()) {
+        throw new Error("The transaction confirmed without a matching expired-round event.");
+      }
+      setPendingRounds((current) => current.filter((item) => item.id !== round.id));
+      setStatusMessage("The expired round was settled as a loss, as described before wallet approval.");
+      await refreshBalances();
+    } catch (error) {
+      setErrorMessage(errorText(error));
+    } finally {
+      submittingRef.current = false;
+      setIsBusy(false);
+    }
+  };
+
+  const claimPayout = async () => {
+    const item = claims[0];
+    if (!item || !account || !slotsConfig.network || !slotsConfig.enabled || !networkReady) return;
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsBusy(true);
+    setErrorMessage(null);
+    try {
+      const tx = new Transaction();
+      tx.setSender(account.address);
+      tx.setGasBudget(GAS_BUDGET);
+      tx.moveCall({
+        target: `${slotsConfig.packageId}::slots::claim_slot_payout`,
+        typeArguments: [coinTypeFor(item.token)],
+        arguments: [tx.object(item.id)],
+      });
+      await signAndConfirm(tx, getWalletReadClient(slotsConfig.network));
+      setClaims((current) => current.filter((claimItem) => claimItem.id !== item.id));
+      setStatusMessage(`${formatUnits(item.amount, TOKEN_DECIMALS[item.token])} ${item.token} payout claimed to the connected wallet.`);
+      await refreshBalances();
+    } catch (error) {
+      setErrorMessage(errorText(error));
+      await refreshOwned();
+    } finally {
+      submittingRef.current = false;
+      setIsBusy(false);
+    }
+  };
+
+  const balanceLabel = selectedBalance === null ? null : formatUnits(selectedBalance, TOKEN_DECIMALS[token]);
+  const spinLockReason = !pendingScanReady
+    ? pendingScanError ? "Wallet state could not be verified" : "Checking this wallet for pending rounds"
+    : pendingRounds.length > 0
+      ? "Finish the already committed round"
+      : houseError
+        ? "House configuration could not be verified"
+        : null;
+  const activePending = pendingRounds[0] ?? null;
+  const pendingForGame = activePending?.gameId === gameId ? activePending : null;
+  const networkLabel = currentNetwork ? String(currentNetwork).toUpperCase() : null;
+
+  const openWalletPicker = () => {
+    setWalletModalNonce((value) => value + 1);
+    setWalletPickerOpen(true);
+  };
+
+  return (
+    <>
+      <div className="slot-return-link"><Link href="/casino">← Casino</Link></div>
+      <SlotArcadeView
+        gameId={gameId}
+        token={token}
+        stake={stake}
+        balance={balanceLabel}
+        walletAddress={walletAddress}
+        network={networkLabel}
+        enabled={enabled}
+        housePaused={housePaused}
+        isBusy={isBusy}
+        busyLabel={activePending ? "Committed round awaiting action…" : "Confirming on Sui…"}
+        statusMessage={statusMessage || (houseError ? `House verification unavailable: ${houseError}` : null)}
+        errorMessage={errorMessage}
+        lastResult={lastResult}
+        claim={claim}
+        claimBusy={isBusy}
+        pendingRound={pendingForGame}
+        networkReady={networkReady}
+        requiredNetwork={slotsConfig.network}
+        walletActionBusy={isBusy}
+        actionLockReason={spinLockReason}
+        walletStateError={Boolean(pendingScanError)}
+        onSelectGame={changeGame}
+        onSelectToken={(next) => {
+          setToken(next);
+          setStake(next === "SUI" ? "0.01" : "1");
+        }}
+        onStakeChange={setStake}
+        onSpin={() => void spin()}
+        onClaim={() => void claimPayout()}
+        onClearResult={() => setLastResult(null)}
+        onRevealRound={pendingForGame ? () => void resolvePending(pendingForGame) : undefined}
+        onExpireRound={pendingForGame ? () => void expirePending(pendingForGame) : undefined}
+        onConnectWallet={openWalletPicker}
+        onSwitchNetwork={() => {
+          if (slotsConfig.network) dAppKit.switchNetwork(slotsConfig.network);
+        }}
+        onRefreshWalletState={() => void Promise.all([refreshOwned(), refreshBalances()])}
+      />
+      <ConnectModal key={walletModalNonce} open={walletPickerOpen && !account} />
+    </>
+  );
+}

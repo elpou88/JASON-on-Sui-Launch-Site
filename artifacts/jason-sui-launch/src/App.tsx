@@ -16,6 +16,7 @@ import nftVoidRunner from '@/assets/nft-characters/nft-void-runner.jpg';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import JasonCasino from '@/components/JasonCasino';
+import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
 import JasonBetting from '@/components/JasonBetting';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -4199,6 +4200,7 @@ function Router() {
         <Route path="/nft" component={NftUtilityPage} />
         <Route path="/missions" component={MissionHQ} />
         <Route path="/labs" component={JasonsLabs} />
+        <Route path="/casino/slots" component={JasonSlotsArcade} />
         <Route path="/casino" component={JasonCasino} />
         <Route path="/betting" component={JasonBetting} />
         <Route path="/admin" component={AdminPage} />
