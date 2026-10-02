@@ -388,10 +388,31 @@ function BonusReveal({
           <code>{digest}</code>
         </div>
       </div>
+      <section className="slot-bonus-reveal-rounds" aria-labelledby="slot-bonus-reveal-rounds-title">
+        <div className="slot-bonus-reveal-rounds-head">
+          <span>CONFIRMED EVENT DATA</span>
+          <h4 id="slot-bonus-reveal-rounds-title">{gameId === "tidal-vault" ? "Vault prize reveals" : "Bonus spin results"}</h4>
+        </div>
+        {bonusSteps.length > 0 ? (
+          <div className="slot-bonus-reveal-rounds-grid">
+            {bonusSteps.map((step, index) => (
+              <BonusStepCard
+                key={`${step.kind}-${index}`}
+                step={step}
+                index={index}
+                gameId={gameId}
+                token={token}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="slot-no-bonus-data">No individual bonus-round results were included in this confirmed event.</p>
+        )}
+      </section>
       <div className="slot-bonus-reveal-footer">
-        <span>Scene art is a reveal treatment. Confirmed result data remains below.</span>
+        <span>Spin grids and payouts above come from the confirmed event.</span>
         <button type="button" onClick={onContinue}>
-          Continue to confirmed result <ArrowUpRight size={15} aria-hidden="true" />
+          Continue to full result details <ArrowUpRight size={15} aria-hidden="true" />
         </button>
       </div>
     </section>

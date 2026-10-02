@@ -685,6 +685,58 @@
   color: rgba(248,247,243,.84);
   font: .56rem/1.45 'Space Mono', monospace;
 }
+.slot-bonus-reveal-rounds {
+  border-top: 1px solid color-mix(in srgb, var(--reveal-glow) 30%, var(--sa-line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--reveal-glow) 5%, #0b1018), #0b1018 55%);
+  padding: .9rem;
+}
+.slot-bonus-reveal-rounds-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .7rem;
+  margin-bottom: .6rem;
+}
+.slot-bonus-reveal-rounds-head > span {
+  color: color-mix(in srgb, var(--reveal-glow) 75%, white);
+  font: .43rem 'Space Mono', monospace;
+  letter-spacing: .1em;
+}
+.slot-bonus-reveal-rounds-head > strong {
+  color: var(--sa-copy);
+  font: 400 1.2rem/.9 'Bebas Neue', sans-serif;
+  letter-spacing: .04em;
+}
+.slot-bonus-reveal-rounds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: .48rem;
+}
+.slot-bonus-reveal-rounds-grid .slot-bonus-step {
+  grid-template-columns: minmax(105px, .7fr) minmax(0, 1fr);
+  align-items: center;
+  gap: .45rem;
+  border-color: color-mix(in srgb, var(--reveal-glow) 24%, var(--sa-line));
+  background: rgba(4,7,12,.56);
+  padding: .45rem;
+}
+.slot-bonus-reveal-rounds-grid .slot-bonus-step-head {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: .3rem;
+}
+.slot-bonus-reveal-rounds-grid .slot-step-data {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem;
+}
+.slot-bonus-reveal-rounds-grid .slot-step-data span {
+  display: flex;
+}
+.slot-bonus-reveal-rounds .slot-no-bonus-data {
+  margin: 0;
+  color: var(--sa-muted);
+  font-size: .62rem;
+}
 .slot-bonus-reveal-footer {
   display: flex;
   justify-content: space-between;
@@ -742,6 +794,9 @@
   .slot-bonus-reveal-copy { width: 100%; padding-top: 5rem; }
   .slot-bonus-reveal-proof { top: .65rem; right: .65rem; left: .65rem; min-width: 0; grid-template-columns: 1fr 1fr; }
   .slot-bonus-reveal-proof span:last-child { grid-column: 1 / -1; }
+  .slot-bonus-reveal-rounds { padding: .7rem; }
+  .slot-bonus-reveal-rounds-head { align-items: flex-start; flex-direction: column; gap: .22rem; }
+  .slot-bonus-reveal-rounds-grid .slot-bonus-step { grid-template-columns: minmax(100px, .7fr) minmax(0, 1fr); }
   .slot-bonus-reveal-footer { align-items: stretch; flex-direction: column; }
   .slot-bonus-reveal-footer button { width: 100%; }
 }
