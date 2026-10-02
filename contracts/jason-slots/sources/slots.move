@@ -47,6 +47,7 @@ const E_INVALID_GAME: u64 = 5;
 const E_INVALID_PLAYER: u64 = 6;
 const E_REVEAL_EXPIRED: u64 = 7;
 const E_ZERO_ADDRESS: u64 = 8;
+const E_INVALID_HOUSE: u64 = 9;
 
 /// The new slot package has its own operator capability and two independent
 /// typed houses. No existing casino object or vault is mutated by this package.
@@ -69,6 +70,7 @@ public struct SlotHouse<phantom T> has key {
 /// Stake is irrevocably escrowed before the separate random reveal.
 public struct SlotCommitment<phantom T> has key {
     id: UID,
+    house_id: object::ID,
     player: address,
     stake: Balance<T>,
     wager: u64,
@@ -117,6 +119,7 @@ public struct SlotHouseWithdrawalEvent has copy, drop {
 
 public struct SlotRoundCommittedEvent has copy, drop {
     commitment_id: object::ID,
+    house_id: object::ID,
     player: address,
     game: u8,
     stake: u64,
@@ -328,8 +331,10 @@ public entry fun commit_slot_spin<T>(
     house.locked_reserve = house.locked_reserve + reserve;
 
     let player = tx_context::sender(ctx);
+    let house_id = object::uid_to_inner(&house.id);
     let commitment = SlotCommitment<T> {
         id: object::new(ctx),
+        house_id,
         player,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -340,6 +345,7 @@ public entry fun commit_slot_spin<T>(
     let commitment_id = object::uid_to_inner(&commitment.id);
     event::emit(SlotRoundCommittedEvent {
         commitment_id,
+        house_id,
         player,
         game,
         stake: amount,
@@ -363,6 +369,7 @@ public entry fun reveal_slot_spin<T>(
 
     let SlotCommitment {
         id,
+        house_id,
         player,
         stake,
         wager,
@@ -370,7 +377,7 @@ public entry fun reveal_slot_spin<T>(
         reserve,
         reveal_deadline_ms: _,
     } = commitment;
-    let commitment_id = object::uid_to_inner(&id);
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
 
     let mut generator = random::new_generator(randomness, ctx);
     let reels = draw_grid(&mut generator);
@@ -450,6 +457,7 @@ public entry fun expire_slot_spin<T>(
     assert!(clock::timestamp_ms(clock) > commitment.reveal_deadline_ms, E_REVEAL_EXPIRED);
     let SlotCommitment {
         id,
+        house_id,
         player,
         stake,
         wager,
@@ -457,6 +465,7 @@ public entry fun expire_slot_spin<T>(
         reserve,
         reveal_deadline_ms: _,
     } = commitment;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let commitment_id = object::uid_to_inner(&id);
     assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     house.locked_reserve = house.locked_reserve - reserve;
@@ -594,15 +603,15 @@ fun grid_payout(
     let mut wins = vector::empty<u8>();
     let mut line = 0;
     while (line < PAYLINE_COUNT) {
-        let mut copy = *grid;
+        let mut working_grid = *grid;
         if (expanded_reel < 5) {
             let mut row = 0;
             while (row < 3) {
-                *vector::borrow_mut(&mut copy, (expanded_reel * 3 + row) as u64) = SYMBOL_WILD;
+                *vector::borrow_mut(&mut working_grid, (expanded_reel * 3 + row) as u64) = SYMBOL_WILD;
                 row = row + 1;
             };
         };
-        let line_amount = line_payout(&copy, stake, multiplier_x100, line);
+        let line_amount = line_payout(&working_grid, stake, multiplier_x100, line);
         if (line_amount > 0) {
             vector::push_back(&mut wins, line);
             total = total + line_amount;
@@ -655,7 +664,7 @@ fun resolve_bonus(
         let mut pick = 0;
         let mut paid = 0;
         while (pick < 3) {
-            let code = random::generate_u8_in_range(generator, 0, 8);
+            let code = random::generate_u8_in_range(generator, 0, 7);
             let reward_x100 = if (code < 2) {
                 0
             } else if (code < 4) {
@@ -694,7 +703,7 @@ fun resolve_bonus(
         while (round < current_rounds && round < MAX_BONUS_SPINS) {
             let mut bonus_grid = draw_grid(generator);
             let expanded = if (game == GAME_AFTERBURN || game == GAME_SUNFORGE || game == GAME_JADEFIRE) {
-                random::generate_u8_in_range(generator, 0, 5)
+                random::generate_u8_in_range(generator, 0, 4)
             } else {
                 255
             };
@@ -758,4 +767,146 @@ fun payout_schedule_and_hard_cap_are_explicit() {
 fun tidal_pick_schedule_is_bounded_by_stake() {
     assert!(10 < 20 && 20 < 30 && 30 < 50, 107);
     assert!(50 <= MAX_PAYOUT_X100, 108);
+}
+
+#[test_only]
+fun assert_free_spin_bonus(
+    grids: &vector<vector<u8>>,
+    lines: &vector<vector<u8>>,
+    payouts: &vector<u64>,
+    multipliers: &vector<u8>,
+    expanded_reels: &vector<u8>,
+    prize_codes: &vector<u8>,
+    expected_steps: u64,
+    increasing_multiplier: bool,
+    payout_cap: u64,
+) {
+    assert!(vector::length(grids) == expected_steps, 109);
+    assert!(
+        vector::length(lines) == expected_steps
+            && vector::length(payouts) == expected_steps
+            && vector::length(multipliers) == expected_steps
+            && vector::length(expanded_reels) == expected_steps
+            && vector::length(prize_codes) == expected_steps,
+        110,
+    );
+    let mut index = 0;
+    let mut total = 0;
+    while (index < expected_steps) {
+        assert!(vector::length(vector::borrow(grids, index)) == BASE_SPIN_COUNT as u64, 111);
+        assert!(*vector::borrow(multipliers, index) == if (increasing_multiplier) { (index + 1) as u8 } else { 1 }, 112);
+        let expanded = *vector::borrow(expanded_reels, index);
+        if (increasing_multiplier) {
+            assert!(expanded == 255, 113);
+        } else {
+            assert!(expanded < 5, 114);
+        };
+        assert!(*vector::borrow(prize_codes, index) == 255, 115);
+        total = total + *vector::borrow(payouts, index);
+        index = index + 1;
+    };
+    assert!(total <= payout_cap, 116);
+}
+
+#[test]
+fun all_five_games_have_their_bonus_path() {
+    let reels = vector[
+        0u8, SYMBOL_SCATTER, 1,
+        0, SYMBOL_SCATTER, 1,
+        0, SYMBOL_SCATTER, 1,
+        2, 3, 4,
+        2, 3, 4,
+    ];
+    let wager = 1_000_000;
+    let payout_cap = wager * MAX_PAYOUT_X100 / 100;
+
+    let mut afterburn_rng = random::new_generator_for_testing();
+    let (afterburn_kind, afterburn_grids, afterburn_lines, afterburn_payouts, afterburn_multipliers, afterburn_expanded, afterburn_codes) =
+        resolve_bonus(&mut afterburn_rng, GAME_AFTERBURN, &reels, wager, payout_cap);
+    assert!(afterburn_kind == GAME_AFTERBURN + 1, 117);
+    assert_free_spin_bonus(
+        &afterburn_grids, &afterburn_lines, &afterburn_payouts, &afterburn_multipliers,
+        &afterburn_expanded, &afterburn_codes, 4, false, payout_cap,
+    );
+
+    let mut tidal_rng = random::new_generator_for_testing();
+    let (tidal_kind, tidal_grids, tidal_lines, tidal_payouts, tidal_multipliers, tidal_expanded, tidal_codes) =
+        resolve_bonus(&mut tidal_rng, GAME_TIDAL_VAULT, &reels, wager, payout_cap);
+    assert!(tidal_kind == GAME_TIDAL_VAULT + 1, 118);
+    assert!(
+        vector::length(&tidal_grids) == 3
+            && vector::length(&tidal_lines) == 3
+            && vector::length(&tidal_payouts) == 3
+            && vector::length(&tidal_multipliers) == 3
+            && vector::length(&tidal_expanded) == 3
+            && vector::length(&tidal_codes) == 3,
+        119,
+    );
+    let mut pick = 0;
+    let mut tidal_total = 0;
+    while (pick < 3) {
+        assert!(vector::length(vector::borrow(&tidal_grids, pick)) == 0, 120);
+        assert!(vector::length(vector::borrow(&tidal_lines, pick)) == 0, 121);
+        assert!(*vector::borrow(&tidal_multipliers, pick) == 0, 122);
+        assert!(*vector::borrow(&tidal_expanded, pick) == 255, 123);
+        assert!(*vector::borrow(&tidal_codes, pick) < 8, 124);
+        tidal_total = tidal_total + *vector::borrow(&tidal_payouts, pick);
+        pick = pick + 1;
+    };
+    assert!(tidal_total <= payout_cap, 125);
+
+    let mut sunforge_rng = random::new_generator_for_testing();
+    let (sunforge_kind, sunforge_grids, sunforge_lines, sunforge_payouts, sunforge_multipliers, sunforge_expanded, sunforge_codes) =
+        resolve_bonus(&mut sunforge_rng, GAME_SUNFORGE, &reels, wager, payout_cap);
+    assert!(sunforge_kind == GAME_SUNFORGE + 1, 126);
+    assert_free_spin_bonus(
+        &sunforge_grids, &sunforge_lines, &sunforge_payouts, &sunforge_multipliers,
+        &sunforge_expanded, &sunforge_codes, 4, false, payout_cap,
+    );
+
+    let mut chronodrift_rng = random::new_generator_for_testing();
+    let (chronodrift_kind, chronodrift_grids, chronodrift_lines, chronodrift_payouts, chronodrift_multipliers, chronodrift_expanded, chronodrift_codes) =
+        resolve_bonus(&mut chronodrift_rng, GAME_CHRONODRIFT, &reels, wager, payout_cap);
+    assert!(chronodrift_kind == GAME_CHRONODRIFT + 1, 127);
+    assert_free_spin_bonus(
+        &chronodrift_grids, &chronodrift_lines, &chronodrift_payouts, &chronodrift_multipliers,
+        &chronodrift_expanded, &chronodrift_codes, 3, true, payout_cap,
+    );
+
+    let mut jadefire_rng = random::new_generator_for_testing();
+    let (jadefire_kind, jadefire_grids, jadefire_lines, jadefire_payouts, jadefire_multipliers, jadefire_expanded, jadefire_codes) =
+        resolve_bonus(&mut jadefire_rng, GAME_JADEFIRE, &reels, wager, payout_cap);
+    assert!(jadefire_kind == GAME_JADEFIRE + 1, 128);
+    assert!(
+        vector::length(&jadefire_grids) >= 4 && vector::length(&jadefire_grids) <= MAX_BONUS_SPINS as u64,
+        129,
+    );
+    assert_free_spin_bonus(
+        &jadefire_grids, &jadefire_lines, &jadefire_payouts, &jadefire_multipliers,
+        &jadefire_expanded, &jadefire_codes, vector::length(&jadefire_grids), false, payout_cap,
+    );
+}
+
+#[test]
+fun fewer_than_three_scatters_do_not_start_a_bonus() {
+    let reels = vector[
+        0u8, SYMBOL_SCATTER, 1,
+        0, SYMBOL_SCATTER, 1,
+        0, 2, 1,
+        2, 3, 4,
+        2, 3, 4,
+    ];
+    let mut generator = random::new_generator_for_testing();
+    let (bonus_kind, grids, lines, payouts, multipliers, expanded_reels, prize_codes) =
+        resolve_bonus(&mut generator, GAME_JADEFIRE, &reels, 1_000_000, 25_000_000);
+    assert!(bonus_kind == 0, 130);
+    assert!(
+        vector::length(&grids) == 0
+            && vector::length(&lines) == 0
+            && vector::length(&payouts) == 0
+            && vector::length(&multipliers) == 0
+            && vector::length(&expanded_reels) == 0
+            && vector::length(&prize_codes) == 0,
+        131,
+    );
 }

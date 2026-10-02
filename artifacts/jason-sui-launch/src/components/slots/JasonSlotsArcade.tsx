@@ -664,6 +664,7 @@ export default function JasonSlotsArcade() {
       if (
         !committedData ||
         addressField(committedData.player) !== addressField(account.address) ||
+        addressField(committedData.house_id) !== addressField(houseIdFor(token)) ||
         normalizeGameCode(committedData.game) !== gameId ||
         bigintField(committedData.stake, "committed stake") !== amount
       ) {
