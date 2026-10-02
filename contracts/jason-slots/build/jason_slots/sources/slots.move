@@ -633,6 +633,10 @@ fun scatter_count(grid: &vector<u8>): u8 {
     count
 }
 
+fun should_retrigger_jadefire(game: u8, round: u8, bonus_grid: &vector<u8>): bool {
+    game == GAME_JADEFIRE && round < 6 && scatter_count(bonus_grid) >= 3
+}
+
 fun resolve_bonus(
     generator: &mut RandomGenerator,
     game: u8,
@@ -731,7 +735,7 @@ fun resolve_bonus(
             vector::push_back(&mut expanded_reels, expanded);
             vector::push_back(&mut prize_codes, 255);
 
-            if (game == GAME_JADEFIRE && round < 6 && scatter_count(&bonus_grid) >= 3) {
+            if (should_retrigger_jadefire(game, round, &bonus_grid)) {
                 current_rounds = min_u8(current_rounds + 1, MAX_BONUS_SPINS);
             };
             round = round + 1;
@@ -771,6 +775,8 @@ fun tidal_pick_schedule_is_bounded_by_stake() {
 
 #[test_only]
 fun assert_free_spin_bonus(
+    game: u8,
+    wager: u64,
     grids: &vector<vector<u8>>,
     lines: &vector<vector<u8>>,
     payouts: &vector<u64>,
@@ -778,7 +784,6 @@ fun assert_free_spin_bonus(
     expanded_reels: &vector<u8>,
     prize_codes: &vector<u8>,
     expected_steps: u64,
-    increasing_multiplier: bool,
     payout_cap: u64,
 ) {
     assert!(vector::length(grids) == expected_steps, 109);
@@ -794,14 +799,43 @@ fun assert_free_spin_bonus(
     let mut total = 0;
     while (index < expected_steps) {
         assert!(vector::length(vector::borrow(grids, index)) == BASE_SPIN_COUNT as u64, 111);
-        assert!(*vector::borrow(multipliers, index) == if (increasing_multiplier) { (index + 1) as u8 } else { 1 }, 112);
+        let expected_multiplier = if (game == GAME_CHRONODRIFT) { (index + 1) as u8 } else { 1 };
+        assert!(*vector::borrow(multipliers, index) == expected_multiplier, 112);
         let expanded = *vector::borrow(expanded_reels, index);
-        if (increasing_multiplier) {
+        if (game == GAME_CHRONODRIFT) {
             assert!(expanded == 255, 113);
         } else {
             assert!(expanded < 5, 114);
         };
         assert!(*vector::borrow(prize_codes, index) == 255, 115);
+        let virtual_stake_percent = if (game == GAME_CHRONODRIFT) {
+            20
+        } else if (game == GAME_JADEFIRE) {
+            15
+        } else {
+            25
+        };
+        let virtual_stake = wager * virtual_stake_percent / 100;
+        let (raw_payout, expected_lines) = grid_payout(
+            vector::borrow(grids, index),
+            virtual_stake,
+            (expected_multiplier as u64) * 100,
+            expanded,
+        );
+        let actual_lines = vector::borrow(lines, index);
+        assert!(vector::length(actual_lines) == vector::length(&expected_lines), 132);
+        let mut line_index = 0;
+        while (line_index < vector::length(&expected_lines)) {
+            assert!(
+                *vector::borrow(actual_lines, line_index) == *vector::borrow(&expected_lines, line_index),
+                133,
+            );
+            line_index = line_index + 1;
+        };
+        assert!(
+            *vector::borrow(payouts, index) == min_u64(raw_payout, payout_cap - total),
+            134,
+        );
         total = total + *vector::borrow(payouts, index);
         index = index + 1;
     };
@@ -825,8 +859,9 @@ fun all_five_games_have_their_bonus_path() {
         resolve_bonus(&mut afterburn_rng, GAME_AFTERBURN, &reels, wager, payout_cap);
     assert!(afterburn_kind == GAME_AFTERBURN + 1, 117);
     assert_free_spin_bonus(
+        GAME_AFTERBURN, wager,
         &afterburn_grids, &afterburn_lines, &afterburn_payouts, &afterburn_multipliers,
-        &afterburn_expanded, &afterburn_codes, 4, false, payout_cap,
+        &afterburn_expanded, &afterburn_codes, 4, payout_cap,
     );
 
     let mut tidal_rng = random::new_generator_for_testing();
@@ -849,7 +884,20 @@ fun all_five_games_have_their_bonus_path() {
         assert!(vector::length(vector::borrow(&tidal_lines, pick)) == 0, 121);
         assert!(*vector::borrow(&tidal_multipliers, pick) == 0, 122);
         assert!(*vector::borrow(&tidal_expanded, pick) == 255, 123);
-        assert!(*vector::borrow(&tidal_codes, pick) < 8, 124);
+        let code = *vector::borrow(&tidal_codes, pick);
+        assert!(code < 8, 124);
+        let reward_x100 = if (code < 2) {
+            0
+        } else if (code < 4) {
+            10
+        } else if (code < 6) {
+            20
+        } else if (code == 6) {
+            30
+        } else {
+            50
+        };
+        assert!(*vector::borrow(&tidal_payouts, pick) == wager * reward_x100 / 100, 135);
         tidal_total = tidal_total + *vector::borrow(&tidal_payouts, pick);
         pick = pick + 1;
     };
@@ -860,8 +908,9 @@ fun all_five_games_have_their_bonus_path() {
         resolve_bonus(&mut sunforge_rng, GAME_SUNFORGE, &reels, wager, payout_cap);
     assert!(sunforge_kind == GAME_SUNFORGE + 1, 126);
     assert_free_spin_bonus(
+        GAME_SUNFORGE, wager,
         &sunforge_grids, &sunforge_lines, &sunforge_payouts, &sunforge_multipliers,
-        &sunforge_expanded, &sunforge_codes, 4, false, payout_cap,
+        &sunforge_expanded, &sunforge_codes, 4, payout_cap,
     );
 
     let mut chronodrift_rng = random::new_generator_for_testing();
@@ -869,8 +918,9 @@ fun all_five_games_have_their_bonus_path() {
         resolve_bonus(&mut chronodrift_rng, GAME_CHRONODRIFT, &reels, wager, payout_cap);
     assert!(chronodrift_kind == GAME_CHRONODRIFT + 1, 127);
     assert_free_spin_bonus(
+        GAME_CHRONODRIFT, wager,
         &chronodrift_grids, &chronodrift_lines, &chronodrift_payouts, &chronodrift_multipliers,
-        &chronodrift_expanded, &chronodrift_codes, 3, true, payout_cap,
+        &chronodrift_expanded, &chronodrift_codes, 3, payout_cap,
     );
 
     let mut jadefire_rng = random::new_generator_for_testing();
@@ -882,9 +932,26 @@ fun all_five_games_have_their_bonus_path() {
         129,
     );
     assert_free_spin_bonus(
+        GAME_JADEFIRE, wager,
         &jadefire_grids, &jadefire_lines, &jadefire_payouts, &jadefire_multipliers,
-        &jadefire_expanded, &jadefire_codes, vector::length(&jadefire_grids), false, payout_cap,
+        &jadefire_expanded, &jadefire_codes, vector::length(&jadefire_grids), payout_cap,
     );
+}
+
+#[test]
+fun jadefire_retrigger_window_is_limited_to_six_steps() {
+    let reels = vector[
+        0u8, SYMBOL_SCATTER, 1,
+        0, SYMBOL_SCATTER, 1,
+        0, SYMBOL_SCATTER, 1,
+        2, 3, 4,
+        2, 3, 4,
+    ];
+    assert!(should_retrigger_jadefire(GAME_JADEFIRE, 0, &reels), 136);
+    assert!(should_retrigger_jadefire(GAME_JADEFIRE, 5, &reels), 137);
+    assert!(!should_retrigger_jadefire(GAME_JADEFIRE, 6, &reels), 138);
+    assert!(!should_retrigger_jadefire(GAME_AFTERBURN, 0, &reels), 139);
+    assert!(min_u8(9 + 1, MAX_BONUS_SPINS) == MAX_BONUS_SPINS, 140);
 }
 
 #[test]

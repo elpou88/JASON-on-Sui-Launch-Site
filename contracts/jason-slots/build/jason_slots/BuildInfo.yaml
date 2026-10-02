@@ -2,7 +2,7 @@
 compiled_package_info:
   package_name: jason_slots
   build_flags:
-    test_mode: true
+    test_mode: false
     generate_docs: false
     save_disassembly: false
     install_dir: ~
@@ -19,8 +19,8 @@ compiled_package_info:
       lint: false
     modes: []
     force_lock_file: false
-    root_as_zero: false
-    environment: testnet
+    root_as_zero: true
+    environment: mainnet
     set_unpublished_deps_to_zero: false
     pubfile_path: ~
 dependencies:
