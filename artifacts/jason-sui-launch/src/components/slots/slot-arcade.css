@@ -262,6 +262,7 @@
 .slot-symbol-mark i:nth-child(2) { height: 26px; }
 .slot-symbol-code { position: absolute; bottom: 6px; right: 8px; color: #e8edf0; font: 700 .82rem 'Space Mono', monospace; text-shadow: 0 1px 8px color-mix(in srgb, var(--slot-accent) 55%, transparent); }
 .slot-symbol--result { border-color: color-mix(in srgb, var(--slot-accent) 44%, transparent); background-color: #202632; }
+.slot-symbol--expanded-wild { border-color: color-mix(in srgb, var(--slot-accent) 76%, white); background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--slot-accent) 35%, transparent), transparent 72%), linear-gradient(145deg, #273343, #151d27); box-shadow: inset 0 0 14px color-mix(in srgb, var(--slot-accent) 20%, transparent); }
 .slot-symbol--empty { opacity: .24; }
 .slot-symbol--empty .slot-symbol-mark { opacity: .22; }
 .slot-symbol-art {
@@ -350,12 +351,18 @@
 .slot-bonus-step-head .slot-eyebrow { font-size: .42rem; }
 .slot-bonus-step-head strong { font-size: .65rem; }
 .slot-step-multiplier { color: var(--sa-gold); font: .78rem 'Space Mono', monospace; }
+.slot-vault-pick { display: flex; min-height: 78px; align-items: center; gap: .65rem; border: 1px solid color-mix(in srgb, var(--slot-accent) 35%, var(--sa-line)); background: radial-gradient(ellipse at 18% 50%, color-mix(in srgb, var(--slot-accent) 14%, transparent), transparent 72%), rgba(255,255,255,.018); padding: .6rem; }
+.slot-vault-pick-mark { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid color-mix(in srgb, var(--slot-accent) 42%, var(--sa-line)); border-radius: 50%; color: var(--slot-accent); }
+.slot-vault-pick-copy { display: grid; gap: .3rem; min-width: 0; }
+.slot-vault-pick-copy > span { color: var(--sa-muted); font: .43rem 'Space Mono', monospace; letter-spacing: .06em; }
+.slot-vault-pick-copy strong { color: var(--sa-copy); font: 600 .76rem 'Space Mono', monospace; }
 .slot-bonus-step .slot-reel-grid { min-height: 78px; grid-template-rows: repeat(3, 23px); gap: 2px; padding: 2px; }
 .slot-bonus-step .slot-symbol { min-height: 23px; }
 .slot-bonus-step .slot-symbol-mark { width: 12px; height: 12px; gap: 1px; }
 .slot-bonus-step .slot-symbol-mark i { width: 3px; height: 8px; }
 .slot-bonus-step .slot-symbol-mark i:nth-child(2) { height: 11px; }
 .slot-bonus-step .slot-symbol-code { right: 2px; bottom: 1px; font-size: .42rem; }
+.slot-bonus-step .slot-symbol--expanded-wild .slot-symbol-code { right: 1px; bottom: 1px; font-size: .34rem; letter-spacing: -.03em; }
 .slot-bonus-step .slot-symbol-art { width: 12px; height: 16px; }
 .slot-bonus-step .slot-symbol::before { inset: 2px; }
 .slot-step-data { display: grid; gap: .28rem; color: var(--sa-muted); font-size: .56rem; }

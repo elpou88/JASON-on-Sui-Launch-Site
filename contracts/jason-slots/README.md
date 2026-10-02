@@ -12,7 +12,7 @@ game IDs:
 | ID | Game | On-chain bonus |
 | --- | --- | --- |
 | `0` | Neon Afterburn | Four free spins; each expands a randomly chosen reel to wilds. |
-| `1` | Tidal Vault | Three protocol-random treasure picks. |
+| `1` | Tidal Vault | Three protocol-random treasure reveals. |
 | `2` | Sunforge Reels | Four free spins; each expands a randomly chosen reel to wilds. |
 | `3` | Chronodrift | Three free spins at increasing 1x, 2x, and 3x feature multipliers. |
 | `4` | Jadefire Fortune | Four free spins, with up to six scatter retriggers (ten spins maximum). |

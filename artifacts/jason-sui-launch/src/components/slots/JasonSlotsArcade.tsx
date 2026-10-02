@@ -159,6 +159,12 @@ function assertGrid(values: number[], label: string) {
   }
 }
 
+function expectedBonusStepCount(gameId: SlotGameId, count: number) {
+  if (gameId === "jadefire-fortune") return count >= 4 && count <= 10;
+  const expected = gameId === "tidal-vault" || gameId === "chronodrift" ? 3 : 4;
+  return count === expected;
+}
+
 function formatPending(objectId: string, fields: Record<string, unknown>, token: SlotToken): SlotPendingRound {
   const gameId = normalizeGameCode(fields.game);
   const deadlineMs = bigintField(fields.reveal_deadline_ms, "reveal deadline");
@@ -284,6 +290,9 @@ function validateSlotResult(
   const bonusMultipliers = asU8Vector(data.bonus_multipliers, "bonus multipliers");
   const expandedReels = asU8Vector(data.expanded_reels, "expanded reels");
   const prizeCodes = asU8Vector(data.bonus_prize_codes, "bonus prize codes");
+  const bonusPayoutTotal = bonusPayouts.reduce((total, amount) => total + amount, 0n);
+  const bonusTriggered = bonusKind !== 0;
+  const gameCode = GAME_IDS.indexOf(gameId);
 
   if (
     player !== addressField(expectedPlayer) ||
@@ -291,6 +300,9 @@ function validateSlotResult(
     stake !== expectedStake ||
     round < 1n ||
     payout !== basePayout + bonusPayout ||
+    bonusPayoutTotal !== bonusPayout ||
+    basePayout > stake * 25n ||
+    bonusPayout > stake * 25n - basePayout ||
     fee !== (stake * 250n) / 10_000n ||
     won !== (payout > 0n) ||
     winningLines.some((line) => line > 9) ||
@@ -300,18 +312,36 @@ function validateSlotResult(
     throw new Error("The confirmed slot event does not match the committed player, game, wager, or payout fields.");
   }
 
-  const gameCode = GAME_IDS.indexOf(gameId);
-  if ((bonusKind === 0) !== (bonusPayouts.length === 0) || (bonusKind !== 0 && bonusKind !== gameCode + 1)) {
+  if (
+    (bonusTriggered && bonusKind !== gameCode + 1) ||
+    (!bonusTriggered && bonusGrids.length !== 0) ||
+    (bonusTriggered && !expectedBonusStepCount(gameId, bonusGrids.length))
+  ) {
     throw new Error("The confirmed bonus type does not match the selected game.");
   }
   for (let index = 0; index < bonusGrids.length; index += 1) {
     if (gameId === "tidal-vault") {
-      if (bonusGrids[index].length !== 0 || prizeCodes[index] > 7) {
+      if (
+        bonusGrids[index].length !== 0 ||
+        bonusLines[index].length !== 0 ||
+        bonusMultipliers[index] !== 0 ||
+        expandedReels[index] !== 255 ||
+        prizeCodes[index] > 7
+      ) {
         throw new Error("The confirmed Tidal Vault prize data is invalid.");
       }
     } else {
       assertGrid(bonusGrids[index], `bonus ${index + 1}`);
-      if (bonusMultipliers[index] < 1 || (expandedReels[index] !== 255 && expandedReels[index] > 4)) {
+      const expectedMultiplier = gameId === "chronodrift" ? index + 1 : 1;
+      const expandsReel = gameId !== "chronodrift";
+      if (
+        bonusLines[index].some((line) => line > 9) ||
+        bonusMultipliers[index] !== expectedMultiplier ||
+        (expandsReel
+          ? expandedReels[index] > 4
+          : expandedReels[index] !== 255) ||
+        prizeCodes[index] !== 255
+      ) {
         throw new Error("The confirmed bonus multiplier or expanded reel is invalid.");
       }
     }
@@ -334,7 +364,6 @@ function validateSlotResult(
     throw new Error("The confirmed no-payout round unexpectedly created a payout object.");
   }
 
-  const bonusTriggered = bonusKind !== 0;
   const bonusSteps = bonusPayouts.map((amount, index) => ({
     kind: gameId === "tidal-vault" ? "vault-pick" as const : "free-spin" as const,
     grid: bonusGrids[index],

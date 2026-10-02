@@ -126,7 +126,7 @@ const GAMES: Array<{
     id: "tidal-vault",
     title: "Tidal Vault",
     subtitle: "02 / DEEP CURRENT",
-    feature: "Three treasure-vault picks",
+    feature: "Three protocol-random treasure reveals",
     tagline: "DIVE DEEP",
     icon: Waves,
     accent: "#63d9dc",
@@ -175,6 +175,21 @@ const SYMBOL_ART: Record<SlotGameId, string> = {
   "jadefire-fortune": jadefireSymbols,
 };
 
+const TIDAL_VAULT_PRIZE_LABELS = [
+  "Empty chest",
+  "Empty chest",
+  "0.10× stake",
+  "0.10× stake",
+  "0.20× stake",
+  "0.20× stake",
+  "0.30× stake",
+  "0.50× stake",
+] as const;
+
+function tidalVaultPrizeLabel(prizeCode: number | null) {
+  return prizeCode === null ? "Unknown prize" : TIDAL_VAULT_PRIZE_LABELS[prizeCode] ?? "Unknown prize";
+}
+
 function formatAddress(address: string | null) {
   if (!address) return null;
   if (address.length <= 14) return address;
@@ -185,38 +200,44 @@ function SymbolGrid({
   values,
   gameId,
   label,
+  expandedReel = null,
 }: {
   values: number[];
   gameId: SlotGameId;
   label: string;
+  expandedReel?: number | null;
 }) {
   const safeValues = Array.from({ length: 15 }, (_, i) => values[i]);
   return (
     <div
       className={`slot-reel-grid slot-reel-grid--${gameId}`}
       role="img"
-      aria-label={`${label}, 5 reels by 3 rows`}
+      aria-label={`${label}, 5 reels by 3 rows${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
     >
-      {safeValues.map((value, index) => (
-        <div
-          className={`slot-symbol ${value === undefined ? "slot-symbol--empty" : ""}`}
-          key={`${index}-${value ?? "blank"}`}
-        >
-          {value !== undefined && value >= 0 && value <= 7 && (
-            <span
-              className="slot-symbol-art"
-              aria-hidden="true"
-              style={{
-                backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
-                backgroundPosition: `${(value % 4) * (100 / 3)}% ${value >= 4 ? "100%" : "0%"}`,
-              }}
-            />
-          )}
-          <span className="slot-symbol-code">
-            {value === undefined ? "—" : String(value)}
-          </span>
-        </div>
-      ))}
+      {safeValues.map((value, index) => {
+        const isExpandedWild = expandedReel === Math.floor(index / 3);
+        const displayValue = isExpandedWild ? 6 : value;
+        return (
+          <div
+            className={`slot-symbol ${value === undefined ? "slot-symbol--empty" : ""} ${isExpandedWild ? "slot-symbol--expanded-wild" : ""}`}
+            key={`${index}-${displayValue ?? "blank"}`}
+          >
+            {displayValue !== undefined && displayValue >= 0 && displayValue <= 7 && (
+              <span
+                className="slot-symbol-art"
+                aria-hidden="true"
+                style={{
+                  backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                  backgroundPosition: `${(displayValue % 4) * (100 / 3)}% ${displayValue >= 4 ? "100%" : "0%"}`,
+                }}
+              />
+            )}
+            <span className="slot-symbol-code">
+              {value === undefined ? "—" : isExpandedWild ? "WILD" : String(value)}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -243,32 +264,38 @@ function BonusStepCard({
 }) {
   const isVault = step.kind === "vault-pick";
   return (
-    <article className="slot-bonus-step">
+    <article className={`slot-bonus-step ${isVault ? "slot-bonus-step--vault" : ""}`}>
       <div className="slot-bonus-step-head">
         <span className="slot-step-number">{String(index + 1).padStart(2, "0")}</span>
         <div>
-          <span className="slot-eyebrow">{isVault ? "VAULT PICK" : "FREE SPIN"}</span>
-          <strong>{isVault ? "Treasure reveal" : "Bonus reel result"}</strong>
+          <span className="slot-eyebrow">{isVault ? "VAULT REVEAL" : "FREE SPIN"}</span>
+          <strong>{isVault ? "Treasure reward" : "Bonus reel result"}</strong>
         </div>
-        <span className="slot-step-multiplier">×{step.multiplier}</span>
+        {!isVault && <span className="slot-step-multiplier">×{step.multiplier}</span>}
       </div>
-      <SymbolGrid
-        values={step.grid}
-        gameId={gameId}
-        label={`${isVault ? "Vault pick" : "Free spin"} ${index + 1}`}
-      />
+      {isVault ? (
+        <div className="slot-vault-pick" role="img" aria-label={`Vault reward: ${tidalVaultPrizeLabel(step.prizeCode)}`}>
+          <span className="slot-vault-pick-mark"><Waves size={18} aria-hidden="true" /></span>
+          <span className="slot-vault-pick-copy">
+            <span>PROTOCOL-RANDOM PRIZE</span>
+            <strong>{tidalVaultPrizeLabel(step.prizeCode)}</strong>
+          </span>
+        </div>
+      ) : (
+        <SymbolGrid
+          values={step.grid}
+          gameId={gameId}
+          label={`Free spin ${index + 1}`}
+          expandedReel={step.expandedReel}
+        />
+      )}
       <div className="slot-step-data">
         <span>
           Step payout <b>{step.payout} {token}</b>
         </span>
         {step.expandedReel !== null && (
           <span>
-            Expanded reel <b>{step.expandedReel}</b>
-          </span>
-        )}
-        {step.prizeCode !== null && (
-          <span>
-            Prize code <b>{step.prizeCode}</b>
+            Wild reel <b>{step.expandedReel + 1}</b>
           </span>
         )}
       </div>
