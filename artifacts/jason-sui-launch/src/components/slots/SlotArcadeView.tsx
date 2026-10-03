@@ -241,12 +241,16 @@ function SymbolGrid({
   label,
   expandedReel = null,
   winningLines = [],
+  spinning = false,
+  status = null,
 }: {
   values: number[];
   gameId: SlotGameId;
   label: string;
   expandedReel?: number | null;
   winningLines?: number[];
+  spinning?: boolean;
+  status?: string | null;
 }) {
   const safeValues = Array.from({ length: 15 }, (_, displayIndex) => {
     const reel = displayIndex % 5;
@@ -261,76 +265,75 @@ function SymbolGrid({
   });
   return (
     <div
-      className={`slot-reel-grid slot-reel-grid--${gameId}`}
-      role="img"
-      aria-label={`${label}, 5 reels by 3 rows${winningLines.length ? `, winning paylines ${formatPaylineLabels(winningLines)}` : ""}${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
+      className={`slot-reel-grid slot-reel-grid--${gameId}${spinning ? " slot-reel-grid--spinning" : ""}`}
+      role={spinning ? "status" : "img"}
+      aria-label={spinning
+        ? `${status ?? "Reels spinning"}. No result is shown.`
+        : `${label}, 5 reels by 3 rows${winningLines.length ? `, winning paylines ${formatPaylineLabels(winningLines)}` : ""}${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
     >
-      {safeValues.map((value, index) => {
-        const reel = index % 5;
-        const sourceIndex = reel * 3 + Math.floor(index / 5);
-        const isExpandedWild = expandedReel === reel;
-        const displayValue = isExpandedWild ? 6 : value;
-        return (
-          <div
-            className={`slot-symbol ${value === undefined ? "slot-symbol--empty" : ""} ${isExpandedWild ? "slot-symbol--expanded-wild" : ""} ${winningCells.has(index) ? "slot-symbol--winning" : ""}`}
-            key={`${sourceIndex}-${displayValue ?? "blank"}`}
-            style={{ "--reel-index": reel } as CSSProperties}
-          >
-            {displayValue !== undefined && displayValue >= 0 && displayValue <= 7 && (
-              <span
-                className="slot-symbol-art"
-                aria-hidden="true"
+      {spinning ? (
+        <>
+          {Array.from({ length: 5 }, (_, reel) => (
+            <div
+              className="slot-spinning-reel"
+              key={`reel-${reel}`}
+              aria-hidden="true"
+              style={{ "--reel-column": reel + 1 } as CSSProperties}
+            >
+              <div
+                className="slot-spinning-strip"
                 style={{
-                  backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
-                  backgroundPosition: `${(displayValue % 4) * (100 / 3)}% ${displayValue >= 4 ? "100%" : "0%"}`,
-                }}
-              />
-            )}
-            <span className="slot-symbol-code">
-              {value === undefined ? "—" : isExpandedWild ? "WILD" : String(value)}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function SpinningReels({ gameId, status }: { gameId: SlotGameId; status: string }) {
-  return (
-    <div
-      className={`slot-reel-grid slot-reel-grid--${gameId} slot-reel-grid--awaiting`}
-      role="status"
-      aria-label={`${status}. No result is shown.`}
-    >
-      {Array.from({ length: 5 }, (_, reel) => (
-        <div className="slot-spinning-reel" key={reel} aria-hidden="true">
-          <div
-            className="slot-spinning-strip"
-            style={{
-              "--reel-delay": `${-reel * 0.13}s`,
-              "--reel-duration": `${0.66 + (reel % 3) * 0.09}s`,
-            } as CSSProperties}
-          >
-            {Array.from({ length: 12 }, (_, index) => {
-              const symbol = (index % 6 + reel * 2) % 8;
-              return (
-                <div className="slot-spinning-symbol" key={index}>
-                  <span
-                    className="slot-symbol-art"
-                    style={{
-                      backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
-                      backgroundPosition: `${(symbol % 4) * (100 / 3)}% ${symbol >= 4 ? "100%" : "0%"}`,
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-          <div className="slot-spinning-glass" />
-        </div>
-      ))}
-      <span className="slot-spinning-caption">{status}</span>
+                  "--reel-delay": `${-reel * 0.13}s`,
+                  "--reel-duration": `${0.66 + (reel % 3) * 0.09}s`,
+                } as CSSProperties}
+              >
+                {Array.from({ length: 12 }, (_, index) => {
+                  const symbol = (index % 6 + reel * 2) % 8;
+                  return (
+                    <div className="slot-symbol slot-spinning-symbol" key={index}>
+                      <span
+                        className="slot-symbol-art"
+                        style={{
+                          backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                          backgroundPosition: `${(symbol % 4) * (100 / 3)}% ${symbol >= 4 ? "100%" : "0%"}`,
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="slot-spinning-glass" />
+            </div>
+          ))}
+          <span className="slot-spinning-caption">{status}</span>
+        </>
+      ) : safeValues.map((value, index) => {
+          const reel = index % 5;
+          const sourceIndex = reel * 3 + Math.floor(index / 5);
+          const isExpandedWild = expandedReel === reel;
+          const displayValue = isExpandedWild ? 6 : value;
+          return (
+            <div
+              className={`slot-symbol ${value === undefined ? "slot-symbol--empty" : ""} ${isExpandedWild ? "slot-symbol--expanded-wild" : ""} ${winningCells.has(index) ? "slot-symbol--winning" : ""}`}
+              key={`${sourceIndex}-${displayValue ?? "blank"}`}
+              style={{ "--reel-index": reel } as CSSProperties}
+            >
+              {displayValue !== undefined && displayValue >= 0 && displayValue <= 7 && (
+                <span
+                  className="slot-symbol-art"
+                  aria-hidden="true"
+                  style={{
+                    backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                    backgroundPosition: `${(displayValue % 4) * (100 / 3)}% ${displayValue >= 4 ? "100%" : "0%"}`,
+                  }}
+                />
+              )}
+              <span className="slot-symbol-code">
+                {value === undefined ? "—" : isExpandedWild ? "WILD" : String(value)}
+              </span>
+            </div>
+          );
+        })}
     </div>
   );
 }
@@ -578,7 +581,13 @@ export function SlotArcadeView({
                   <span>VOL. 01</span>
                 </div>
                 {reelsMoving ? (
-                  <SpinningReels gameId={gameId} status={reelStatus} />
+                  <SymbolGrid
+                    values={[]}
+                    gameId={gameId}
+                    label="Slot reels spinning"
+                    spinning
+                    status={reelStatus}
+                  />
                 ) : resultMatchesGame ? (
                   <SymbolGrid
                     values={lastResult.grid}
