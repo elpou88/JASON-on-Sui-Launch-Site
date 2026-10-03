@@ -254,6 +254,68 @@ async function readSlotHouse(
   };
 }
 
+function pause(milliseconds: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+async function waitForSlotCommitment(
+  network: NonNullable<typeof slotsConfig.network>,
+  round: SlotPendingRound,
+  player: string,
+) {
+  const client = getWalletReadClient(network);
+  const expectedType = normalizeType(
+    `${slotsConfig.packageId}::slots::SlotCommitment<${coinTypeFor(round.token)}>`,
+  );
+  const expectedStake = parseUnits(round.stake, TOKEN_DECIMALS[round.token]);
+  let lastReadError = "";
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      const response = await client.getObject({
+        objectId: round.id,
+        include: { json: true },
+      });
+      const object = (response as unknown as {
+        object?: { type?: string; json?: unknown };
+      }).object;
+
+      if (object?.type && object.json) {
+        if (normalizeType(object.type) !== expectedType) {
+          throw new Error("The committed object is not a SlotCommitment for this slots package.");
+        }
+        const fields = record(object.json);
+        if (
+          addressField(fields.player) !== addressField(player) ||
+          addressField(fields.house_id) !== addressField(houseIdFor(round.token)) ||
+          numberField(fields.game, "game") !== GAME_IDS.indexOf(round.gameId) ||
+          expectedStake === null ||
+          bigintField(fields.wager, "wager") !== expectedStake
+        ) {
+          throw new Error("The confirmed commitment does not match this player's wager. The round was left pending for safety.");
+        }
+        return;
+      }
+      lastReadError = "The commitment has not appeared in the Sui read service yet.";
+    } catch (error) {
+      const message = errorText(error);
+      if (
+        message.includes("not a SlotCommitment") ||
+        message.includes("does not match this player's wager")
+      ) {
+        throw error;
+      }
+      lastReadError = message;
+    }
+
+    if (attempt < 7) await pause(250 * (attempt + 1));
+  }
+
+  throw new Error(
+    `The stake is confirmed, but its commitment is not visible to the Sui read service yet. It remains pending; wait a few seconds, then use “Reveal committed round”. ${lastReadError}`,
+  );
+}
+
 function validateSlotResult(
   events: EventRecord[] | undefined,
   expectedPlayer: string,
@@ -415,6 +477,7 @@ export default function JasonSlotsArcade() {
   const [claims, setClaims] = useState<SlotClaim[]>([]);
   const [lastResult, setLastResult] = useState<SlotLastResult | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [isReelSpinning, setIsReelSpinning] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [walletPickerOpen, setWalletPickerOpen] = useState(false);
@@ -547,6 +610,8 @@ export default function JasonSlotsArcade() {
       throw new Error(`Switch the wallet to ${slotsConfig.network} before revealing this round.`);
     }
     if (!round.revealAvailable) throw new Error("This commitment is past its reveal deadline and can no longer be revealed.");
+    const client = getWalletReadClient(slotsConfig.network);
+    await waitForSlotCommitment(slotsConfig.network, round, account.address);
     const coinType = coinTypeFor(round.token);
     const tx = new Transaction();
     tx.setSender(account.address);
@@ -561,7 +626,7 @@ export default function JasonSlotsArcade() {
         tx.object("0x6"),
       ],
     });
-    const { digest, events } = await signAndConfirm(tx, getWalletReadClient(slotsConfig.network));
+    const { digest, events } = await signAndConfirm(tx, client);
     const { result, payoutObject } = validateSlotResult(
       events,
       account.address,
@@ -630,8 +695,10 @@ export default function JasonSlotsArcade() {
     }
     submittingRef.current = true;
     setIsBusy(true);
+    setIsReelSpinning(true);
     setErrorMessage(null);
     setStatusMessage("Preparing the stake-lock transaction. A separate wallet approval is required to reveal the result.");
+    let committedRound: SlotPendingRound | null = null;
     try {
       const client = getWalletReadClient(slotsConfig.network);
       const [balance, gasBalance] = await Promise.all([
@@ -687,17 +754,24 @@ export default function JasonSlotsArcade() {
         revealAvailable: true,
         expireAvailable: false,
       };
+      committedRound = pending;
       setPendingRounds((current) => [pending, ...current.filter((item) => item.id !== commitmentId)]);
-      setStatusMessage("Stake lock confirmed. Approve the reveal transaction to resolve this committed round.");
+      setStatusMessage("Stake confirmed. Reels are spinning; approve the reveal to show the verified result.");
       await revealPendingRound(pending);
     } catch (error) {
       setErrorMessage(errorText(error));
-      if (errorText(error).includes("Commit ") || pendingRounds.length > 0) {
+      if (committedRound) {
+        const knownRound = committedRound;
+        setPendingRounds((current) => [knownRound, ...current.filter((item) => item.id !== knownRound.id)]);
+        setPendingScanReady(true);
+        setPendingScanError(null);
+      } else if (errorText(error).includes("Commit ") || pendingRounds.length > 0) {
         await refreshOwned();
       }
     } finally {
       submittingRef.current = false;
       setIsBusy(false);
+      setIsReelSpinning(false);
     }
   };
 
@@ -705,6 +779,7 @@ export default function JasonSlotsArcade() {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsBusy(true);
+    setIsReelSpinning(true);
     setErrorMessage(null);
     try {
       await revealPendingRound(round);
@@ -714,6 +789,7 @@ export default function JasonSlotsArcade() {
     } finally {
       submittingRef.current = false;
       setIsBusy(false);
+      setIsReelSpinning(false);
     }
   };
 
@@ -814,6 +890,7 @@ export default function JasonSlotsArcade() {
         enabled={enabled}
         housePaused={housePaused}
         isBusy={isBusy}
+        isReelSpinning={isReelSpinning}
         busyLabel={activePending ? "Committed round awaiting action…" : "Confirming on Sui…"}
         statusMessage={statusMessage || (houseError ? `House verification unavailable: ${houseError}` : null)}
         errorMessage={errorMessage}

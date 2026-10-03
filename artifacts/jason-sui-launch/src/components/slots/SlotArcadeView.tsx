@@ -88,6 +88,7 @@ export type SlotArcadeViewProps = {
   enabled: boolean;
   housePaused: boolean;
   isBusy: boolean;
+  isReelSpinning: boolean;
   busyLabel: string | null;
   statusMessage: string | null;
   errorMessage: string | null;
@@ -297,6 +298,42 @@ function SymbolGrid({
   );
 }
 
+function SpinningReels({ gameId }: { gameId: SlotGameId }) {
+  return (
+    <div
+      className={`slot-reel-grid slot-reel-grid--${gameId} slot-reel-grid--spinning`}
+      role="status"
+      aria-label="Five 3D reels spinning while the on-chain result is being confirmed. No result is shown yet."
+    >
+      {Array.from({ length: 5 }, (_, reel) => (
+        <div className="slot-spinning-reel" key={reel} aria-hidden="true">
+          <div
+            className="slot-spinning-cylinder"
+            style={{ "--reel-delay": `${reel * 0.1}s` } as CSSProperties}
+          >
+            {Array.from({ length: 8 }, (_, face) => {
+              const value = (reel + face * 3) % 8;
+              return (
+                <span
+                  className="slot-spinning-symbol"
+                  key={face}
+                  style={{
+                    "--reel-face": face,
+                    backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                    backgroundPosition: `${(value % 4) * (100 / 3)}% ${value >= 4 ? "100%" : "0%"}`,
+                  } as CSSProperties}
+                />
+              );
+            })}
+          </div>
+          <div className="slot-spinning-glass" />
+        </div>
+      ))}
+      <span className="slot-spinning-caption" aria-hidden="true">AWAITING VERIFIED REVEAL</span>
+    </div>
+  );
+}
+
 function Meta({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="slot-meta">
@@ -441,6 +478,7 @@ export function SlotArcadeView({
   enabled,
   housePaused,
   isBusy,
+  isReelSpinning,
   busyLabel,
   statusMessage,
   errorMessage,
@@ -489,6 +527,7 @@ export function SlotArcadeView({
   const resultToken = lastResult?.token ?? token;
   const claimToken = claim?.token ?? token;
   const pendingMatchesGame = pendingRound?.gameId === gameId;
+  const reelsMoving = isReelSpinning || Boolean(pendingMatchesGame && pendingRound?.revealAvailable);
   const actionBusy = walletActionBusy || isBusy;
   const canClaim = Boolean(claim && enabled && walletAddress && !wrongNetwork && !claimBusy && !actionBusy);
   const style = { "--slot-accent": selectedGame.accent } as CSSProperties;
@@ -597,7 +636,7 @@ export function SlotArcadeView({
               </div>
               <div className="slot-scene-topline">
                 <span>JASON ORIGINAL / 5 × 3</span>
-                <span><i /> {enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}</span>
+                <span><i /> {reelsMoving ? "REELS SPINNING · AWAITING REVEAL" : enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}</span>
               </div>
               <div className="slot-machine-bezel">
                 <div className="slot-machine-brandline">
@@ -605,7 +644,9 @@ export function SlotArcadeView({
                   <span className="slot-bezel-center">SUI • VERIFIED PLAY</span>
                   <span>VOL. 01</span>
                 </div>
-                {resultMatchesGame ? (
+                {reelsMoving ? (
+                  <SpinningReels gameId={gameId} />
+                ) : resultMatchesGame ? (
                   <SymbolGrid
                     values={lastResult.grid}
                     gameId={gameId}
