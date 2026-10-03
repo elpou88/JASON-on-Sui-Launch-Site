@@ -15,6 +15,7 @@ import nftStarlet9 from '@/assets/nft-characters/nft-starlet-9.jpg';
 import nftVoidRunner from '@/assets/nft-characters/nft-void-runner.jpg';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
+import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
 import JasonCasino from '@/components/JasonCasino';
 import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
 import JasonBetting from '@/components/JasonBetting';
@@ -3062,6 +3063,7 @@ function AdminPage() {
           </div>
         </div>
         <JasonHouseAdminControl />
+        <JasonSlotsHouseAdminControl />
         <div className="mt-10 grid gap-8 lg:grid-cols-[.86fr_1.14fr] lg:items-start">
           <section>
             <p className="mono text-[10px] text-[#ff2dbd]">{editingId ? 'Edit dispatch' : 'New dispatch'}</p>
