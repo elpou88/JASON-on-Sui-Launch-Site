@@ -23,11 +23,6 @@ import tidalVaultSymbols from "@assets/generated_images/jason-slots-tidal-vault-
 import sunforgeSymbols from "@assets/generated_images/jason-slots-sunforge-symbol-atlas.webp";
 import chronodriftSymbols from "@assets/generated_images/jason-slots-chronodrift-symbol-atlas.webp";
 import jadefireSymbols from "@assets/generated_images/jason-slots-jadefire-symbol-atlas.webp";
-import afterburnBonus from "../../../attached_assets/generated_images/jason-slots-bonus-afterburn.jpg";
-import tidalVaultBonus from "../../../attached_assets/generated_images/jason-slots-bonus-tidal-vault.jpg";
-import sunforgeBonus from "../../../attached_assets/generated_images/jason-slots-bonus-sunforge.jpg";
-import chronodriftBonus from "../../../attached_assets/generated_images/jason-slots-bonus-chronodrift.jpg";
-import jadefireBonus from "../../../attached_assets/generated_images/jason-slots-bonus-jadefire.jpg";
 import "./slot-arcade.css";
 
 export type SlotGameId =
@@ -188,40 +183,6 @@ const SYMBOL_ART: Record<SlotGameId, string> = {
   sunforge: sunforgeSymbols,
   chronodrift: chronodriftSymbols,
   "jadefire-fortune": jadefireSymbols,
-};
-const BONUS_ART: Record<SlotGameId, string> = {
-  afterburn: afterburnBonus,
-  "tidal-vault": tidalVaultBonus,
-  sunforge: sunforgeBonus,
-  chronodrift: chronodriftBonus,
-  "jadefire-fortune": jadefireBonus,
-};
-const BONUS_SCENE_COPY: Record<SlotGameId, { title: string; description: string; artLabel: string }> = {
-  afterburn: {
-    title: "The phoenix ascends",
-    description: "A new flame breaks across the Neon Afterburn skyline.",
-    artLabel: "An ember phoenix rising above a crimson neon city",
-  },
-  "tidal-vault": {
-    title: "The vault opens",
-    description: "Turquoise light spills from the deep-sea treasure chamber.",
-    artLabel: "An open golden treasure chest glowing inside an underwater vault",
-  },
-  sunforge: {
-    title: "The forge ignites",
-    description: "Molten rings turn around the heart of the Sunforge.",
-    artLabel: "A blazing sun at the center of a radiant molten-ring forge",
-  },
-  chronodrift: {
-    title: "Time fractures",
-    description: "An hourglass hangs inside a violet rift of warped stars.",
-    artLabel: "A luminous hourglass in a violet clockwork time-rift",
-  },
-  "jadefire-fortune": {
-    title: "The garden stirs",
-    description: "A jade dragon circles the lantern above a lotus-lit garden.",
-    artLabel: "A vivid jade dragon circling a glowing lantern in a palace garden",
-  },
 };
 
 const PAYLINE_ROWS = [
@@ -438,79 +399,6 @@ function BonusStepCard({
   );
 }
 
-function BonusReveal({
-  gameId,
-  digest,
-  token,
-  bonusPayout,
-  bonusSteps,
-  onContinue,
-}: {
-  gameId: SlotGameId;
-  digest: string;
-  token: SlotToken;
-  bonusPayout: string | undefined;
-  bonusSteps: SlotBonusStep[];
-  onContinue: () => void;
-}) {
-  const scene = BONUS_SCENE_COPY[gameId];
-  const gameTitle = GAMES.find((game) => game.id === gameId)?.title ?? gameId;
-  const bonusStepLabel = gameId === "tidal-vault" ? "REVEALS" : "FREE SPINS";
-  return (
-    <section
-      className={`slot-bonus-reveal slot-bonus-reveal--${gameId}`}
-      aria-labelledby="slot-bonus-reveal-title"
-      aria-describedby="slot-bonus-reveal-description"
-    >
-      <div className="slot-bonus-reveal-art">
-        <img src={BONUS_ART[gameId]} alt={scene.artLabel} />
-        <span className="slot-bonus-reveal-vignette" aria-hidden="true" />
-        <div className="slot-bonus-reveal-copy">
-          <span className="slot-bonus-reveal-kicker"><i /> SUI EVENT CONFIRMED · BONUS TRIGGERED</span>
-          <h3 id="slot-bonus-reveal-title">{scene.title}</h3>
-          <p id="slot-bonus-reveal-description">{scene.description}</p>
-        </div>
-        <div className="slot-bonus-reveal-proof" aria-label="Confirmed bonus event details">
-          <span>GAME <b>{gameTitle}</b></span>
-          <span>BONUS <b>{bonusPayout === undefined ? "Not provided" : `${bonusPayout} ${token}`}</b></span>
-          <span>{bonusStepLabel} <b>{bonusSteps.length}</b></span>
-        </div>
-        <div className="slot-bonus-reveal-digest">
-          <span>VALIDATED TRANSACTION DIGEST</span>
-          <code>{digest}</code>
-        </div>
-      </div>
-      <section className="slot-bonus-reveal-rounds" aria-labelledby="slot-bonus-reveal-rounds-title">
-        <div className="slot-bonus-reveal-rounds-head">
-          <span>CONFIRMED EVENT DATA</span>
-          <h4 id="slot-bonus-reveal-rounds-title">{gameId === "tidal-vault" ? "Vault prize reveals" : "Bonus spin results"}</h4>
-        </div>
-        {bonusSteps.length > 0 ? (
-          <div className="slot-bonus-reveal-rounds-grid">
-            {bonusSteps.map((step, index) => (
-              <BonusStepCard
-                key={`${step.kind}-${index}`}
-                step={step}
-                index={index}
-                gameId={gameId}
-                token={token}
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="slot-no-bonus-data">No individual bonus-round results were included in this confirmed event.</p>
-        )}
-      </section>
-      <div className="slot-bonus-reveal-footer">
-        <span>Spin grids and payouts above come from the confirmed event.</span>
-        <button type="button" onClick={onContinue}>
-          Continue to full result details <ArrowUpRight size={15} aria-hidden="true" />
-        </button>
-      </div>
-    </section>
-  );
-}
-
 export function SlotArcadeView({
   gameId,
   token,
@@ -546,7 +434,6 @@ export function SlotArcadeView({
   onSwitchNetwork,
   onRefreshWalletState,
 }: SlotArcadeViewProps) {
-  const [dismissedBonusKey, setDismissedBonusKey] = useState<string | null>(null);
   const selectedGame = GAMES.find((game) => game.id === gameId) ?? GAMES[0];
   const GameIcon = selectedGame.icon;
   const wrongNetwork = networkReady === false;
@@ -562,15 +449,9 @@ export function SlotArcadeView({
         : actionLockReason;
   const pendingMatchesGame = pendingRound?.gameId === gameId;
   const resultMatchesGame = lastResult?.gameId === gameId && !pendingMatchesGame;
-  const bonusResultKey = lastResult ? `${lastResult.digest}:${lastResult.gameId}` : "";
-  const showBonusReveal = Boolean(
-    resultMatchesGame &&
-    lastResult?.bonusTriggered &&
-    dismissedBonusKey !== bonusResultKey,
-  );
   const resultToken = lastResult?.token ?? token;
   const claimToken = claim?.token ?? token;
-  const reelsMoving = isReelSpinning || pendingMatchesGame;
+  const reelsMoving = isReelSpinning && !resultMatchesGame;
   const reelStatus = pendingMatchesGame
     ? isReelSpinning
       ? "REVEAL IN PROGRESS · NO RESULT SHOWN"
@@ -684,7 +565,13 @@ export function SlotArcadeView({
               </div>
               <div className="slot-scene-topline">
                 <span>JASON ORIGINAL / 5 × 3</span>
-                <span><i /> {reelsMoving ? reelStatus : enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}</span>
+                <span>
+                  <i /> {reelsMoving || pendingMatchesGame
+                    ? reelStatus
+                    : resultMatchesGame
+                      ? "RESULT CONFIRMED"
+                      : enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}
+                </span>
               </div>
               <div className="slot-machine-bezel">
                 <div className="slot-machine-brandline">
@@ -704,7 +591,9 @@ export function SlotArcadeView({
                   />
                 ) : (
                   <div className="slot-idle-grid">
-                    <span className="slot-idle-label">REEL ARRAY / AWAITING CONFIRMED RESULT</span>
+                    <span className="slot-idle-label">
+                      {pendingMatchesGame ? "RESULT LOCKED / AWAITING REVEAL" : "REEL ARRAY / AWAITING CONFIRMED RESULT"}
+                    </span>
                     <div className="slot-idle-cells" aria-hidden="true">
                       {Array.from({ length: 15 }, (_, i) => (
                         <span key={i}>
@@ -718,7 +607,9 @@ export function SlotArcadeView({
                         </span>
                       ))}
                     </div>
-                    <span className="slot-idle-bottom">SYMBOLS APPEAR AFTER ON-CHAIN CONFIRMATION</span>
+                    <span className="slot-idle-bottom">
+                      {pendingMatchesGame ? "NO OUTCOME SHOWN UNTIL REVEAL CONFIRMS" : "SYMBOLS APPEAR AFTER ON-CHAIN CONFIRMATION"}
+                    </span>
                   </div>
                 )}
                 <div className="slot-machine-foot">
@@ -802,16 +693,6 @@ export function SlotArcadeView({
 
             {resultMatchesGame && lastResult && (
               <>
-              {showBonusReveal && (
-                <BonusReveal
-                  gameId={lastResult.gameId}
-                  digest={lastResult.digest}
-                  token={resultToken}
-                  bonusPayout={lastResult.bonusPayout}
-                  bonusSteps={lastResult.bonusSteps}
-                  onContinue={() => setDismissedBonusKey(bonusResultKey)}
-                />
-              )}
               <section className="slot-result" aria-labelledby="slot-result-title">
                 <div className="slot-result-heading">
                   <span className={`slot-result-check ${lastResult.netChange.startsWith("+") ? "is-win" : ""}`}>
@@ -858,14 +739,14 @@ export function SlotArcadeView({
                   </div>
                 )}
                 {lastResult.bonusTriggered && (
-                  <div className="slot-bonus">
-                    <div className="slot-bonus-heading">
+                  <details className="slot-bonus">
+                    <summary className="slot-bonus-heading">
                       <div>
-                        <span className="slot-eyebrow">BONUS EVENT SEQUENCE</span>
-                        <h4>Bonus rounds</h4>
+                        <span className="slot-eyebrow">BONUS TRIGGERED · CONFIRMED EVENT DATA</span>
+                        <h4>{gameId === "tidal-vault" ? "Vault reveals" : "Bonus rounds"}</h4>
                       </div>
                       <span>{String(lastResult.bonusSteps.length).padStart(2, "0")} EVENTS</span>
-                    </div>
+                    </summary>
                     {lastResult.bonusSteps.length > 0 ? (
                       <div className="slot-bonus-list">
                         {lastResult.bonusSteps.map((step, index) => (
@@ -875,7 +756,7 @@ export function SlotArcadeView({
                     ) : (
                       <p className="slot-no-bonus-data">Bonus was triggered; no bonus-step events were included in this result.</p>
                     )}
-                  </div>
+                  </details>
                 )}
               </section>
               <details className="slot-result-proof">

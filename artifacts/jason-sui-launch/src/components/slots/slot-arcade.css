@@ -1337,7 +1337,16 @@
   border-top-color: rgba(231,218,189,.2);
   padding-top: 1rem;
 }
-.slot-bonus-heading h4 { font-size: 1.65rem; }
+.slot-bonus > summary { list-style: none; cursor: pointer; }
+.slot-bonus > summary::-webkit-details-marker { display: none; }
+.slot-bonus > summary::after {
+  content: "+";
+  margin-left: auto;
+  color: var(--world-b);
+  font: 700 .9rem 'Space Mono', monospace;
+}
+.slot-bonus[open] > summary::after { content: "−"; }
+.slot-bonus-heading h4 { font-size: 1.12rem; }
 .slot-bonus-heading > span { border: 1px solid color-mix(in srgb, var(--world-a) 34%, transparent); background: color-mix(in srgb, var(--world-a) 9%, transparent); padding: .35rem .5rem; color: var(--world-b); }
 .slot-bonus-step {
   border-color: rgba(232,217,183,.16);
@@ -1589,11 +1598,13 @@
 .slot-symbol--winning::before { border-color: color-mix(in srgb, var(--world-b) 76%, white); }
 .slot-symbol--winning .slot-symbol-art { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--world-b) 78%, transparent)); }
 .slot-reel-grid--revealing .slot-symbol {
-  animation: slot-reel-stop .42s cubic-bezier(.2,.8,.2,1) backwards;
-  animation-delay: calc(var(--reel-index, 0) * 75ms);
+  animation: slot-reel-stop .58s cubic-bezier(.16,.72,.18,1) backwards;
+  animation-delay: calc(var(--reel-index, 0) * 90ms);
+  will-change: transform, filter, opacity;
 }
 @keyframes slot-reel-stop {
-  from { transform: translateY(-13px) scale(.94); filter: blur(2px); opacity: .42; }
+  from { transform: translateY(-34px) scale(.9); filter: blur(3px); opacity: .2; }
+  70% { transform: translateY(5px) scale(1.02); filter: none; opacity: 1; }
   to { transform: translateY(0) scale(1); filter: none; opacity: 1; }
 }
 .slot-return-summary {
