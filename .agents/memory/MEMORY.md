@@ -31,3 +31,4 @@
 - [Live v11 casino safety boundary](casino-v11-safety-boundary.md) — Mainnet casino targets are forced to v11; direct-payout Poker stays locked until its published settlement is claim-safe.
 - [JASON slots RTP funding gate](jason-slots-rtp-gate.md) — The user confirmed the schedule correction lowered RTP; internal estimates still need independent review before funding or unpausing.
 - [JASON slots mainnet deployment](jason-slots-mainnet.md) — The standalone package and both houses exist on mainnet despite missing local Published.toml; verify live state before acting.
+- [Slot result presentation](slot-result-presentation.md) — Show confirmed reels/paylines on the machine and explain gross payout, stake, fee, net result, and claim together.

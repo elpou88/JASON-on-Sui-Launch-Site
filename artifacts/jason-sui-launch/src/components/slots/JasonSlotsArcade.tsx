@@ -501,21 +501,33 @@ function validateSlotResult(
   const bonusSteps = bonusPayouts.map((amount, index) => ({
     kind: gameId === "tidal-vault" ? "vault-pick" as const : "free-spin" as const,
     grid: bonusGrids[index],
+    winningLines: bonusLines[index],
     payout: formatUnits(amount, TOKEN_DECIMALS[token]),
     multiplier: bonusMultipliers[index],
     expandedReel: expandedReels[index] === 255 ? null : expandedReels[index],
     prizeCode: prizeCodes[index] === 255 ? null : prizeCodes[index],
   }));
+  const netChange = payout - stake - fee;
+  const netOutcome = netChange > 0n
+    ? "Net win" as const
+    : netChange === 0n
+      ? "Break even" as const
+      : payout > 0n
+        ? "Partial return" as const
+        : "No payout" as const;
   const result: SlotLastResult = {
     digest,
     round: round.toString(),
     gameId,
     token,
     stake: formatUnits(stake, TOKEN_DECIMALS[token]),
+    fee: formatUnits(fee, TOKEN_DECIMALS[token]),
     basePayout: formatUnits(basePayout, TOKEN_DECIMALS[token]),
     bonusPayout: formatUnits(bonusPayout, TOKEN_DECIMALS[token]),
     payout: formatUnits(payout, TOKEN_DECIMALS[token]),
     totalPayout: formatUnits(payout, TOKEN_DECIMALS[token]),
+    netChange: `${netChange > 0n ? "+" : netChange < 0n ? "-" : ""}${formatUnits(netChange < 0n ? -netChange : netChange, TOKEN_DECIMALS[token])}`,
+    netOutcome,
     won,
     grid: reels,
     winningLines,
@@ -731,7 +743,7 @@ export default function JasonSlotsArcade() {
     }
     setPendingRounds((current) => current.filter((item) => item.id !== round.id));
     setStatusMessage(result.won
-      ? `Round ${result.round} confirmed. The payout is available in a separate claim object.`
+      ? `Round ${result.round} confirmed. Review the gross payout and net balance change below.`
       : `Round ${result.round} confirmed. No payout was created.`);
     setErrorMessage(null);
     await refreshBalances();

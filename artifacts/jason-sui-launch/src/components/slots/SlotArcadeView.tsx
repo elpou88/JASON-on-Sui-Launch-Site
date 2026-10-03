@@ -42,6 +42,7 @@ export type SlotToken = "SUI" | "JASON";
 export type SlotBonusStep = {
   kind: "free-spin" | "vault-pick";
   grid: number[];
+  winningLines: number[];
   payout: string;
   multiplier: number;
   expandedReel: number | null;
@@ -53,7 +54,10 @@ export type SlotLastResult = {
   round: string;
   gameId: SlotGameId;
   stake: string;
+  fee: string;
   payout: string;
+  netChange: string;
+  netOutcome: "Net win" | "Break even" | "Partial return" | "No payout";
   won: boolean;
   grid: number[];
   winningLines: number[];
@@ -220,6 +224,23 @@ const BONUS_SCENE_COPY: Record<SlotGameId, { title: string; description: string;
   },
 };
 
+const PAYLINE_ROWS = [
+  [1, 1, 1, 1, 1],
+  [0, 0, 0, 0, 0],
+  [2, 2, 2, 2, 2],
+  [0, 0, 1, 0, 0],
+  [2, 2, 1, 2, 2],
+  [0, 1, 1, 1, 0],
+  [2, 1, 1, 1, 2],
+  [1, 0, 0, 0, 1],
+  [1, 2, 2, 2, 1],
+  [0, 1, 0, 1, 0],
+] as const;
+
+function formatPaylineLabels(lines: number[]) {
+  return lines.map((line) => String(line + 1).padStart(2, "0")).join(", ");
+}
+
 const TIDAL_VAULT_PRIZE_LABELS = [
   "Empty chest",
   "Empty chest",
@@ -258,26 +279,43 @@ function SymbolGrid({
   gameId,
   label,
   expandedReel = null,
+  winningLines = [],
+  revealing = false,
 }: {
   values: number[];
   gameId: SlotGameId;
   label: string;
   expandedReel?: number | null;
+  winningLines?: number[];
+  revealing?: boolean;
 }) {
-  const safeValues = Array.from({ length: 15 }, (_, i) => values[i]);
+  const safeValues = Array.from({ length: 15 }, (_, displayIndex) => {
+    const reel = displayIndex % 5;
+    const row = Math.floor(displayIndex / 5);
+    return values[reel * 3 + row];
+  });
+  const winningCells = new Set<number>();
+  winningLines.forEach((line) => {
+    const rows = PAYLINE_ROWS[line];
+    if (!rows) return;
+    rows.forEach((row, reel) => winningCells.add(row * 5 + reel));
+  });
   return (
     <div
-      className={`slot-reel-grid slot-reel-grid--${gameId}`}
+      className={`slot-reel-grid slot-reel-grid--${gameId} ${revealing ? "slot-reel-grid--revealing" : ""}`}
       role="img"
-      aria-label={`${label}, 5 reels by 3 rows${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
+      aria-label={`${label}, 5 reels by 3 rows${winningLines.length ? `, winning paylines ${formatPaylineLabels(winningLines)}` : ""}${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
     >
       {safeValues.map((value, index) => {
-        const isExpandedWild = expandedReel === Math.floor(index / 3);
+        const reel = index % 5;
+        const sourceIndex = reel * 3 + Math.floor(index / 5);
+        const isExpandedWild = expandedReel === reel;
         const displayValue = isExpandedWild ? 6 : value;
         return (
           <div
-            className={`slot-symbol ${value === undefined ? "slot-symbol--empty" : ""} ${isExpandedWild ? "slot-symbol--expanded-wild" : ""}`}
-            key={`${index}-${displayValue ?? "blank"}`}
+            className={`slot-symbol ${value === undefined ? "slot-symbol--empty" : ""} ${isExpandedWild ? "slot-symbol--expanded-wild" : ""} ${winningCells.has(index) ? "slot-symbol--winning" : ""}`}
+            key={`${sourceIndex}-${displayValue ?? "blank"}`}
+            style={{ "--reel-index": reel } as CSSProperties}
           >
             {displayValue !== undefined && displayValue >= 0 && displayValue <= 7 && (
               <span
@@ -383,6 +421,7 @@ function BonusStepCard({
           gameId={gameId}
           label={`Free spin ${index + 1}`}
           expandedReel={step.expandedReel}
+          winningLines={step.winningLines}
         />
       )}
       <div className="slot-step-data">
@@ -660,6 +699,8 @@ export function SlotArcadeView({
                     values={lastResult.grid}
                     gameId={gameId}
                     label="Confirmed base-game result"
+                    winningLines={lastResult.winningLines}
+                    revealing
                   />
                 ) : (
                   <div className="slot-idle-grid">
@@ -682,7 +723,11 @@ export function SlotArcadeView({
                 )}
                 <div className="slot-machine-foot">
                   <span>REEL 01—05</span>
-                  <span>{selectedGame.feature.toUpperCase()}</span>
+                  <span>
+                    {resultMatchesGame && lastResult?.winningLines.length
+                      ? `WINNING LINES ${formatPaylineLabels(lastResult.winningLines)}`
+                      : selectedGame.feature.toUpperCase()}
+                  </span>
                   <span>ROW 01—03</span>
                 </div>
               </div>
@@ -769,40 +814,49 @@ export function SlotArcadeView({
               )}
               <section className="slot-result" aria-labelledby="slot-result-title">
                 <div className="slot-result-heading">
-                  <span className={`slot-result-check ${lastResult.won ? "is-win" : ""}`}>
-                    {lastResult.won ? <Sparkles size={16} /> : <Check size={16} />}
+                  <span className={`slot-result-check ${lastResult.netChange.startsWith("+") ? "is-win" : ""}`}>
+                    {lastResult.netChange.startsWith("+") ? <Sparkles size={16} /> : <Check size={16} />}
                   </span>
                   <div>
                     <span className="slot-eyebrow">CONFIRMED ON SUI · ROUND {lastResult.round}</span>
-                    <h3 id="slot-result-title">{lastResult.won ? "Win confirmed" : "Round confirmed"}</h3>
+                    <h3 id="slot-result-title">{lastResult.netOutcome}</h3>
                   </div>
                   <button className="slot-text-button" type="button" onClick={onClearResult}>
                     Clear result
                   </button>
                 </div>
-                <div className="slot-result-digest">
-                  <span>TRANSACTION DIGEST</span>
-                  <code>{lastResult.digest}</code>
+                <div className="slot-return-summary">
+                  <div>
+                    <span className="slot-eyebrow">NET GAME RESULT</span>
+                    <strong className={lastResult.netChange.startsWith("+") ? "is-positive" : lastResult.netChange.startsWith("-") ? "is-negative" : ""}>
+                      {lastResult.netChange} {resultToken}
+                    </strong>
+                  </div>
+                  <span>After stake + 2.5% contract fee · excludes Sui gas</span>
                 </div>
-                {lastResult.won && (
-                  <div className="slot-win-banner">
-                    <div className="slot-win-flare" aria-hidden="true" />
-                    <span>CONFIRMED WIN</span>
-                    <strong>{lastResult.totalPayout ?? lastResult.payout} <small>{resultToken}</small></strong>
-                    <em>{lastResult.totalPayout !== undefined ? "Total payout" : "Reported payout"} · on-chain event</em>
+                <div className="slot-result-values">
+                  <Meta label="Stake">{lastResult.stake} {resultToken}</Meta>
+                  <Meta label="Gross payout">
+                    {lastResult.totalPayout ?? lastResult.payout} {resultToken}
+                  </Meta>
+                  <Meta label="Contract fee">{lastResult.fee} {resultToken}</Meta>
+                  {lastResult.bonusPayout !== undefined && <Meta label="Bonus payout">{lastResult.bonusPayout} {resultToken}</Meta>}
+                  <Meta label="Winning lines">
+                    {lastResult.winningLines.length ? formatPaylineLabels(lastResult.winningLines) : "None"}
+                  </Meta>
+                </div>
+                {claim && resultMatchesGame && (
+                  <div className="slot-inline-claim">
+                    <div>
+                      <span className="slot-eyebrow">GROSS PAYOUT · READY TO CLAIM</span>
+                      <strong>{claim.amount} {claimToken}</strong>
+                    </div>
+                    <button type="button" onClick={onClaim} disabled={!canClaim}>
+                      {claimBusy ? "Claiming…" : "Claim payout"}
+                      {!claimBusy && <ArrowUpRight size={15} />}
+                    </button>
                   </div>
                 )}
-                <div className="slot-result-values">
-                  <Meta label="Base stake">{lastResult.stake} {resultToken}</Meta>
-                  <Meta label={lastResult.basePayout === undefined ? "Reported payout" : "Base payout"}>
-                    {lastResult.basePayout ?? lastResult.payout} {resultToken}
-                  </Meta>
-                  {lastResult.bonusPayout !== undefined && <Meta label="Bonus payout">{lastResult.bonusPayout} {resultToken}</Meta>}
-                  {lastResult.totalPayout !== undefined && <Meta label="Total payout">{lastResult.totalPayout} {resultToken}</Meta>}
-                  <Meta label="Winning lines">
-                    {lastResult.winningLines.length ? lastResult.winningLines.join(", ") : "None"}
-                  </Meta>
-                </div>
                 {lastResult.bonusTriggered && (
                   <div className="slot-bonus">
                     <div className="slot-bonus-heading">
@@ -824,6 +878,10 @@ export function SlotArcadeView({
                   </div>
                 )}
               </section>
+              <details className="slot-result-proof">
+                <summary>ON-CHAIN PROOF · TRANSACTION DIGEST</summary>
+                <code>{lastResult.digest}</code>
+              </details>
               </>
             )}
             {lastResult && !resultMatchesGame && (
@@ -902,7 +960,7 @@ export function SlotArcadeView({
               {isBusy && busyLabel && <p className="slot-busy-label"><span />{busyLabel}</p>}
             </section>
 
-            {claim && (
+            {claim && !resultMatchesGame && (
               <section className="slot-claim-panel" aria-labelledby="slot-claim-title">
                 <div className="slot-claim-icon"><Sparkles size={17} /></div>
                 <div className="slot-claim-copy">
