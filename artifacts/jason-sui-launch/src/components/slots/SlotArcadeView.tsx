@@ -307,11 +307,28 @@ function SpinningReels({ gameId, status }: { gameId: SlotGameId; status: string 
       aria-label={`${status}. No result is shown.`}
     >
       {Array.from({ length: 5 }, (_, reel) => (
-        <div className="slot-spinning-reel slot-awaiting-reel" key={reel} aria-hidden="true">
-          <div className="slot-awaiting-symbols">
-            <i>?</i>
-            <i className="is-current">?</i>
-            <i>?</i>
+        <div className="slot-spinning-reel" key={reel} aria-hidden="true">
+          <div
+            className="slot-spinning-strip"
+            style={{
+              "--reel-delay": `${-reel * 0.13}s`,
+              "--reel-duration": `${0.66 + (reel % 3) * 0.09}s`,
+            } as CSSProperties}
+          >
+            {Array.from({ length: 12 }, (_, index) => {
+              const symbol = (index % 6 + reel * 2) % 8;
+              return (
+                <div className="slot-spinning-symbol" key={index}>
+                  <span
+                    className="slot-symbol-art"
+                    style={{
+                      backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                      backgroundPosition: `${(symbol % 4) * (100 / 3)}% ${symbol >= 4 ? "100%" : "0%"}`,
+                    }}
+                  />
+                </div>
+              );
+            })}
           </div>
           <div className="slot-spinning-glass" />
         </div>
@@ -649,7 +666,15 @@ export function SlotArcadeView({
                     <span className="slot-idle-label">REEL ARRAY / AWAITING CONFIRMED RESULT</span>
                     <div className="slot-idle-cells" aria-hidden="true">
                       {Array.from({ length: 15 }, (_, i) => (
-                        <span key={i}><i /><i /><i /></span>
+                        <span key={i}>
+                          <i
+                            className="slot-idle-symbol-art"
+                            style={{
+                              backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                              backgroundPosition: `${(i % 4) * (100 / 3)}% ${i % 8 >= 4 ? "100%" : "0%"}`,
+                            }}
+                          />
+                        </span>
                       ))}
                     </div>
                     <span className="slot-idle-bottom">SYMBOLS APPEAR AFTER ON-CHAIN CONFIRMATION</span>

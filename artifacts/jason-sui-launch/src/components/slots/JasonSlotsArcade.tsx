@@ -123,6 +123,12 @@ function vectorField(value: unknown, label: string): unknown[] {
         } catch {
           // Keep trying supported wrapper shapes before rejecting the vector.
         }
+      } else if (/^(?:[a-z0-9+/]{4})*(?:[a-z0-9+/]{2}==|[a-z0-9+/]{3}=)?$/i.test(text)) {
+        try {
+          candidates.push(Array.from(atob(text), (character) => character.charCodeAt(0)));
+        } catch {
+          // Malformed base64 is rejected below rather than treated as an outcome.
+        }
       }
       continue;
     }
@@ -131,17 +137,8 @@ function vectorField(value: unknown, label: string): unknown[] {
       const nested = object[key];
       if (Array.isArray(nested) || ArrayBuffer.isView(nested)) {
         candidates.push(nested);
-      } else if (key === "bytes" && typeof nested === "string") {
-        const encoded = nested.trim();
-        try {
-          if (/^0x(?:[0-9a-f]{2})*$/i.test(encoded)) {
-            candidates.push(encoded.slice(2).match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) ?? []);
-          } else if (/^(?:[a-z0-9+/]{4})*(?:[a-z0-9+/]{2}==|[a-z0-9+/]{3}=)?$/i.test(encoded)) {
-            candidates.push(Array.from(atob(encoded), (character) => character.charCodeAt(0)));
-          }
-        } catch {
-          // A malformed byte wrapper is rejected below rather than displayed.
-        }
+      } else if (typeof nested === "string") {
+        candidates.push(nested);
       } else if (nested && typeof nested === "object") {
         candidates.push(nested);
       }

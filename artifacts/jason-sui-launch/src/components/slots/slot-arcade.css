@@ -1512,8 +1512,10 @@
 }
 .slot-reel-grid--awaiting {
   position: relative;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
   min-height: 330px;
+  gap: 5px;
   overflow: hidden;
   background:
     radial-gradient(ellipse at center, color-mix(in srgb, var(--world-a) 18%, #080a0f), #080a0f 74%);
@@ -1527,37 +1529,29 @@
   background: linear-gradient(180deg, #0b0e15, #252531 48%, #0b0e15);
   box-shadow: inset 0 0 20px rgba(0,0,0,.76), 0 0 15px color-mix(in srgb, var(--world-a) 11%, transparent);
 }
-.slot-awaiting-reel {
-  perspective: none;
-  transform: none;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 32%, rgba(255,255,255,.025) 33%, transparent 34%),
-    linear-gradient(180deg, #0b0e15, #181b25 50%, #0b0e15);
-}
-.slot-awaiting-symbols {
+.slot-spinning-strip {
+  position: absolute;
+  inset: 0 0 auto;
   display: grid;
-  width: 100%;
-  height: 100%;
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 6px;
+  height: 400%;
+  grid-template-rows: repeat(12, minmax(0, 1fr));
+  animation: slot-reel-scroll var(--reel-duration, .72s) linear infinite;
+  animation-delay: var(--reel-delay, 0s);
+  will-change: transform;
 }
-.slot-awaiting-symbols i {
-  display: grid;
+.slot-spinning-symbol {
+  position: relative;
   min-height: 0;
-  place-items: center;
-  border-block: 1px solid color-mix(in srgb, var(--world-b) 18%, transparent);
-  color: color-mix(in srgb, var(--world-b) 48%, #777);
-  font: 400 clamp(1.4rem, 3vw, 2.7rem)/1 'Bebas Neue', sans-serif;
-  font-style: normal;
-  opacity: .34;
-  text-shadow: 0 0 16px color-mix(in srgb, var(--world-a) 35%, transparent);
+  border-block: 1px solid color-mix(in srgb, var(--world-b) 24%, transparent);
+  background:
+    radial-gradient(circle at center, color-mix(in srgb, var(--world-a) 15%, transparent), transparent 68%),
+    linear-gradient(145deg, #262934, #11151c);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.11), inset 0 -8px 15px rgba(0,0,0,.32);
 }
-.slot-awaiting-symbols i.is-current {
-  border-color: color-mix(in srgb, var(--world-b) 38%, transparent);
-  color: color-mix(in srgb, var(--world-b) 82%, white);
-  background: color-mix(in srgb, var(--world-a) 7%, transparent);
-  opacity: .7;
+.slot-spinning-symbol .slot-symbol-art {
+  width: 75%;
+  height: 82%;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .72)) blur(.45px);
 }
 .slot-spinning-glass {
   position: absolute;
@@ -1565,7 +1559,7 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(0,0,0,.72), transparent 26% 74%, rgba(0,0,0,.72)),
+    linear-gradient(180deg, rgba(0,0,0,.52), transparent 17% 83%, rgba(0,0,0,.52)),
     linear-gradient(90deg, rgba(0,0,0,.2), transparent 42% 58%, rgba(0,0,0,.2));
   box-shadow: inset 0 0 24px rgba(0,0,0,.48);
 }
@@ -1579,6 +1573,10 @@
   letter-spacing: .09em;
   text-shadow: 0 1px 5px #000;
   animation: slot-caption-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes slot-reel-scroll {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
 }
 @keyframes slot-caption-pulse {
   from { opacity: .62; }
@@ -1598,5 +1596,19 @@
   .slot-spinning-caption { top: .35rem; right: .4rem; font-size: .36rem; max-width: calc(100% - .8rem); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .slot-spinning-strip { animation: none; }
   .slot-spinning-caption { animation: none; }
+}
+
+.slot-idle-cells .slot-idle-symbol-art {
+  position: absolute;
+  display: block;
+  width: 62%;
+  height: 68%;
+  transform: none;
+  border: 0;
+  background-repeat: no-repeat;
+  background-size: 400% 200%;
+  filter: blur(2px) brightness(.5) saturate(.78);
+  opacity: .78;
 }
