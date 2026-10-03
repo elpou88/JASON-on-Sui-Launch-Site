@@ -2,6 +2,19 @@
 
 The Railway deployment uses the root `railway.json`, `Dockerfile`, and `railway-server.mjs` as one service. It serves the built Jason site and its `/api/news` endpoint from the same process.
 
+## Mainnet slots
+
+Slots use a separate deployed package and separate SUI and JASON houses. Add these public build variables to the same Railway website service and production environment:
+
+```text
+VITE_JASON_SLOTS_ENABLED=true
+VITE_JASON_SLOTS_PACKAGE_ID=0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd
+VITE_JASON_SLOTS_SUI_HOUSE_ID=0xc3df0ca2239da0c1e7c853d60e79ecf8e9d8c13daaeaa5b02185753c4d7bbe0e
+VITE_JASON_SLOTS_JASON_HOUSE_ID=0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716
+```
+
+`VITE_JASON_SLOTS_ENABLED` must be the literal value `true`; values such as `1` do not enable the feature. These `VITE_` values are compiled into the browser bundle, so redeploy the website service after changing them. The root Dockerfile declares each as a build argument. A runtime-only restart cannot update an already-built bundle.
+
 ## Required variable for the live X feed
 
 ## Persistent app data
