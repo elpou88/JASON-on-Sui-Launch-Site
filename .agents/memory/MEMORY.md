@@ -29,3 +29,4 @@
 - [Sui address-balance withdrawal tooling](sui-address-balance-withdrawal.md) — A pinned CLI may lag current PTB withdrawal syntax; use the SDK to convert same-address balance into spendable gas.
 - [Sui approved transaction bytes](sui-approved-transaction-bytes.md) — Preserve and sign the exact serialized bytes from the approved dry run; rebuilding can change transaction and object IDs.
 - [Live v11 casino safety boundary](casino-v11-safety-boundary.md) — Mainnet casino targets are forced to v11; direct-payout Poker stays locked until its published settlement is claim-safe.
+- [JASON slots RTP funding gate](jason-slots-rtp-gate.md) — Preliminary estimates flag player-positive returns in three games; do not fund or unpause until payout schedules are independently reviewed.

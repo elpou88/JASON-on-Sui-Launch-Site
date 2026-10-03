@@ -241,7 +241,7 @@ async function readSlotHouse(
     throw new Error(`${token} house ID is not a SlotHouse from the new slots package.`);
   }
   const fields = record(object.json);
-  const vault = bigintField(record(fields.vault).value, "house reserve");
+  const vault = bigintField(fields.vault, "house reserve");
   const lockedReserve = bigintField(fields.locked_reserve, "locked reserve");
   if (vault < lockedReserve) throw new Error(`${token} house reserves do not cover outstanding commitments.`);
   return {
