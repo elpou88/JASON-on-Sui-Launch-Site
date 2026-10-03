@@ -241,14 +241,12 @@ function SymbolGrid({
   label,
   expandedReel = null,
   winningLines = [],
-  revealing = false,
 }: {
   values: number[];
   gameId: SlotGameId;
   label: string;
   expandedReel?: number | null;
   winningLines?: number[];
-  revealing?: boolean;
 }) {
   const safeValues = Array.from({ length: 15 }, (_, displayIndex) => {
     const reel = displayIndex % 5;
@@ -263,7 +261,7 @@ function SymbolGrid({
   });
   return (
     <div
-      className={`slot-reel-grid slot-reel-grid--${gameId} ${revealing ? "slot-reel-grid--revealing" : ""}`}
+      className={`slot-reel-grid slot-reel-grid--${gameId}`}
       role="img"
       aria-label={`${label}, 5 reels by 3 rows${winningLines.length ? `, winning paylines ${formatPaylineLabels(winningLines)}` : ""}${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
     >
@@ -587,7 +585,6 @@ export function SlotArcadeView({
                     gameId={gameId}
                     label="Confirmed base-game result"
                     winningLines={lastResult.winningLines}
-                    revealing
                   />
                 ) : (
                   <div className="slot-idle-grid">
