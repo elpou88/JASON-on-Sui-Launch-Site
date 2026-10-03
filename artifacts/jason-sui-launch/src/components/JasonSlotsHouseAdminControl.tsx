@@ -41,6 +41,7 @@ type AdminSnapshot = {
   house: SlotHouseSnapshot;
   ownsAdminCap: boolean;
   jasonBalanceMist: bigint | null;
+  suiAddressBalanceMist: bigint | null;
   spendableSuiMist: bigint | null;
 };
 
@@ -223,17 +224,30 @@ export function JasonSlotsHouseAdminControl() {
         house,
         ownsAdminCap: false,
         jasonBalanceMist: null,
+        suiAddressBalanceMist: null,
         spendableSuiMist: null,
       };
     }
 
     const ownsAdminCap = await discoverAdminCap(client, account.address);
-    const [jasonBalanceMist, gasCoins] = await Promise.all([
+    const [jasonBalanceMist, suiBalance] = await Promise.all([
       readFungibleBalance(client, account.address, SLOTS_MAINNET.jasonCoinType),
-      listAllFungibleCoins(client, account.address, SUI_COIN_TYPE, 'gas SUI'),
+      client.getBalance({
+        owner: normalizeSuiAddress(account.address),
+        coinType: canonicalMoveType(SUI_COIN_TYPE),
+      }),
     ]);
-    const spendableSuiMist = gasCoins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
-    return { house, ownsAdminCap, jasonBalanceMist, spendableSuiMist };
+    const suiAddressBalanceMist = BigInt(suiBalance.balance.addressBalance ?? '0');
+    const totalSuiBalanceMist = BigInt(suiBalance.balance.balance);
+    const reportedCoinBalanceMist = BigInt(
+      suiBalance.balance.coinBalance ?? (totalSuiBalanceMist - suiAddressBalanceMist).toString(),
+    );
+    let spendableSuiMist = 0n;
+    if (suiAddressBalanceMist < BigInt(GAS_BUDGET) && reportedCoinBalanceMist >= BigInt(GAS_BUDGET)) {
+      const gasCoins = await listAllFungibleCoins(client, account.address, SUI_COIN_TYPE, 'gas SUI');
+      spendableSuiMist = gasCoins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
+    }
+    return { house, ownsAdminCap, jasonBalanceMist, suiAddressBalanceMist, spendableSuiMist };
   }, [account?.address, dAppKit, discoverAdminCap, isExpectedWallet]);
 
   const refreshStatus = useCallback(async () => {
@@ -291,8 +305,11 @@ export function JasonSlotsHouseAdminControl() {
       if ((initial.jasonBalanceMist ?? 0n) < DEPOSIT_MIST) {
         throw new Error(`Wallet dev needs ${formatJason(DEPOSIT_MIST)} plus gas. Its spendable JASON balance is below that amount.`);
       }
-      if ((initial.spendableSuiMist ?? 0n) < BigInt(GAS_BUDGET)) {
-        throw new Error('Wallet dev needs at least 0.1 SUI in spendable Coin<SUI> objects for gas. No transaction was created.');
+      if (
+        (initial.suiAddressBalanceMist ?? 0n) < BigInt(GAS_BUDGET)
+        && (initial.spendableSuiMist ?? 0n) < BigInt(GAS_BUDGET)
+      ) {
+        throw new Error('Wallet dev needs at least 0.1 SUI in its address balance or spendable Coin<SUI> objects for gas. No transaction was created.');
       }
       if (DEPOSIT_MIST < REQUIRED_RESERVE_MIST) {
         throw new Error('The selected deposit does not cover the live max-bet reserve. No transaction was created.');
@@ -302,6 +319,8 @@ export function JasonSlotsHouseAdminControl() {
       const transaction = new Transaction();
       transaction.setSender(account.address);
       transaction.setGasBudget(GAS_BUDGET);
+      // Let the SDK pay from the SUI address balance when it can, or fall back
+      // to owned Coin<SUI> objects when the address balance is too small.
       const funds = transaction.coin({
         balance: DEPOSIT_MIST,
         type: canonicalMoveType(SLOTS_MAINNET.jasonCoinType),
@@ -352,6 +371,7 @@ export function JasonSlotsHouseAdminControl() {
         + `Max bet: ${formatJason(initial.house.maxBetMist)}\n`
         + `Required reserve for one max bet: ${formatJason(REQUIRED_RESERVE_MIST)}\n`
         + `Current vault: ${formatJason(initial.house.vaultMist)}\n\n`
+        + `Gas budget: up to ${formatSui(BigInt(GAS_BUDGET))} from the wallet's SUI balance.\n`
         + `The wallet will show the transaction for your final review and signature. The deposit and unpause are atomic.`,
       );
       if (!approved) return;
@@ -424,7 +444,11 @@ export function JasonSlotsHouseAdminControl() {
   );
   const capOwned = Boolean(snapshot?.ownsAdminCap);
   const balanceReady = Boolean((snapshot?.jasonBalanceMist ?? 0n) >= DEPOSIT_MIST);
-  const gasReady = Boolean((snapshot?.spendableSuiMist ?? 0n) >= BigInt(GAS_BUDGET));
+  const gasAvailableFromAddressBalance = Boolean(
+    (snapshot?.suiAddressBalanceMist ?? 0n) >= BigInt(GAS_BUDGET),
+  );
+  const gasAvailableFromCoins = Boolean((snapshot?.spendableSuiMist ?? 0n) >= BigInt(GAS_BUDGET));
+  const gasReady = gasAvailableFromAddressBalance || gasAvailableFromCoins;
   const canSubmit = Boolean(
     house
     && house.paused
@@ -500,7 +524,16 @@ export function JasonSlotsHouseAdminControl() {
                     <p>JASON balance: {formatJason(snapshot.jasonBalanceMist)}</p>
                   )}
                   {snapshot?.spendableSuiMist !== null && snapshot?.spendableSuiMist !== undefined && (
-                    <p>Spendable SUI gas coins: {formatSui(snapshot.spendableSuiMist)} (0.1 SUI minimum)</p>
+                    <>
+                      <p>SUI address balance: {formatSui(snapshot.suiAddressBalanceMist ?? 0n)}</p>
+                      <p className={gasReady ? 'text-[#ddff3f]' : 'text-[#ffb6a8]'}>
+                        {gasAvailableFromAddressBalance
+                          ? 'Gas ready: paid from the SUI address balance'
+                          : gasAvailableFromCoins
+                            ? `Gas ready: ${formatSui(snapshot.spendableSuiMist)} in spendable SUI coins`
+                            : `Gas unavailable: need ${formatSui(BigInt(GAS_BUDGET))} in address balance or spendable coins`}
+                      </p>
+                    </>
                   )}
                 </div>
               )}
