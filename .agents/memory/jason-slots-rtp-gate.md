@@ -1,12 +1,10 @@
 ---
 name: JASON slots RTP funding gate
-description: Preliminary return estimates for the published five-game slots schedule and the production funding condition.
+description: The user's confirmation of the corrected slot RTP and the independent review required before production funding.
 ---
 
-Do not fund or unpause the initial JASON slots schedule until its payout math is corrected and independently reviewed. A separate 1,000,000-spin-per-game simulation estimated payout RTP at Afterburn 114.431%, Tidal Vault 83.109%, Sunforge 114.523%, Chronodrift 90.602%, and Jadefire 104.627%. With the 2.5% vault fee, estimated house margins were -16.931%, +14.391%, -17.023%, +6.898%, and -7.127%, respectively. Approximate 95% intervals were about ±0.3 percentage points.
+The user confirmed that the latest schedule change lowered RTP. The in-repo exact enumeration now reports sub-100% uncapped RTP for all five games, but it is an internal calculation, not an independent audit. Do not fund or unpause either house until independent review verifies the Move payout behavior.
 
-Treat these as warning estimates, not a formal audit: they came from a separate Monte Carlo mirror and still need exact expected-value verification against the published Move rules and independent review.
+**Why:** Earlier estimates flagged player-positive returns, and the user confirmed the schedule correction addressed that issue; the contract still requires independent review before production funding.
 
-**Why:** The contract README requires expected-return review before production funding, and the preliminary estimates show player-positive games.
-
-**How to apply:** Before funding or unpausing either house, correct affected schedules, produce reproducible analysis that includes bonus behavior, caps, and fees, obtain independent review, then get approval for the exact onchain transaction bytes.
+**How to apply:** Before funding or unpausing either house, obtain independent review of the exact payout and bonus rules, account for caps and fees, verify reserves, then get approval for the exact onchain transaction bytes.
