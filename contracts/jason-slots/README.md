@@ -11,11 +11,11 @@ game IDs:
 
 | ID | Game | On-chain bonus |
 | --- | --- | --- |
-| `0` | Neon Afterburn | Four free spins; each expands a randomly chosen reel to wilds. |
-| `1` | Tidal Vault | Three protocol-random treasure reveals. |
-| `2` | Sunforge Reels | Four free spins; each expands a randomly chosen reel to wilds. |
-| `3` | Chronodrift | Three free spins at increasing 1x, 2x, and 3x feature multipliers. |
-| `4` | Jadefire Fortune | Four free spins, with up to six scatter retriggers (ten spins maximum). |
+| `0` | Neon Afterburn | Four expanding-wild free spins, each paid from an 11% virtual stake. |
+| `1` | Tidal Vault | Three protocol-random treasure reveals using the prize schedule below. |
+| `2` | Sunforge Reels | Four expanding-wild free spins, each paid from an 11% virtual stake. |
+| `3` | Chronodrift | Three free spins at increasing 1x, 2x, and 3x multipliers, paid from a 20% virtual stake. |
+| `4` | Jadefire Fortune | Free spins paid from a 9% virtual stake, with up to six scatter retriggers (ten spins maximum). |
 
 Every reveal resolves the base 5x3 grid and any bonus sequence inside Move using
 Sui protocol randomness. `SlotRoundEvent` contains the base grid, winning
@@ -24,12 +24,22 @@ The browser must display only this confirmed event. A win produces an owned
 `SlotPayout<T>` object; `claim_slot_payout` transfers it in a separate approval.
 The UI must validate the event and payout object before showing a win.
 
-The initial line schedule is 0.18x / 0.60x / 3.00x for 3 / 4 / 5 matching
-symbols on a fixed set of ten paylines. The immutable round payout ceiling is
-25x the stake; bonus prizes are trimmed to that cap so the displayed steps add
-up exactly to the confirmed payout. A 2.5% fee is sent to the same fixed
-revenue address used by the main casino. The initial expected-return estimate
-must be independently reviewed before production funding.
+The line schedule is 0.18x / 0.60x / 3.00x for 3 / 4 / 5 matching symbols on
+each of ten paylines. Tidal Vault's three equally likely prize codes pay
+`0x, 0x, 0.20x, 0.20x, 0.30x, 0.30x, 0.50x, 0.80x` of the wager. Bonus
+"virtual stakes" are payout bases only; they are not additional player charges.
+The immutable round payout ceiling is 25x the wager, and bonus prizes are
+trimmed to that cap. A 2.5% fee is sent to the same fixed revenue address used
+by the main casino.
+
+`scripts/rtp-analysis.mjs` independently enumerates the exact expected
+uncapped payout from the symbol probabilities and bonus rules. The uncapped
+RTP is a conservative upper bound because the on-chain 25x cap can only lower
+player payouts. Its current estimates are 90.53% for Afterburn, 90.58% for
+Tidal Vault, 90.53% for Sunforge, 90.53% for Chronodrift, and 91.27% for
+Jadefire. After the 2.5% fee, those bounds imply at least a 6.23% house margin
+for every game. This internal calculation is not a third-party audit; obtain
+independent sign-off before production funding.
 
 ## Reserve and timeout protections
 

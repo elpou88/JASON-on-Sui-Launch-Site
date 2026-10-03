@@ -230,7 +230,19 @@ const TIDAL_VAULT_PRIZE_LABELS = [
 ] as const;
 
 function tidalVaultPrizeLabel(prizeCode: number | null) {
-  return prizeCode === null ? "Unknown prize" : TIDAL_VAULT_PRIZE_LABELS[prizeCode] ?? "Unknown prize";
+  if (prizeCode === null) return "Unknown prize";
+  if (prizeCode < 2) {
+    return TIDAL_VAULT_PRIZE_LABELS[prizeCode] ?? "Unknown prize";
+  }
+  const revisedRewardLabels = [
+    "0.20× stake",
+    "0.20× stake",
+    "0.30× stake",
+    "0.30× stake",
+    "0.50× stake",
+    "0.80× stake",
+  ] as const;
+  return revisedRewardLabels[prizeCode - 2] ?? "Unknown prize";
 }
 
 function formatAddress(address: string | null) {
