@@ -1510,14 +1510,11 @@
 @media (prefers-reduced-motion: reduce) {
   .slot-win-flare { animation: none; }
 }
-.slot-reel-grid--spinning {
-  --reel-face-size: 88px;
-  --reel-radius: 106px;
+.slot-reel-grid--awaiting {
   position: relative;
   grid-template-rows: minmax(0, 1fr);
   min-height: 330px;
   overflow: hidden;
-  perspective: 1100px;
   background:
     radial-gradient(ellipse at center, color-mix(in srgb, var(--world-a) 18%, #080a0f), #080a0f 74%);
 }
@@ -1529,31 +1526,38 @@
   border: 1px solid color-mix(in srgb, var(--world-b) 42%, rgba(255,255,255,.12));
   background: linear-gradient(180deg, #0b0e15, #252531 48%, #0b0e15);
   box-shadow: inset 0 0 20px rgba(0,0,0,.76), 0 0 15px color-mix(in srgb, var(--world-a) 11%, transparent);
-  perspective: 820px;
-  transform-style: preserve-3d;
 }
-.slot-spinning-cylinder {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  animation: slot-cylinder-roll .58s linear infinite;
-  animation-delay: calc(var(--reel-delay) * -1);
+.slot-awaiting-reel {
+  perspective: none;
+  transform: none;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 32%, rgba(255,255,255,.025) 33%, transparent 34%),
+    linear-gradient(180deg, #0b0e15, #181b25 50%, #0b0e15);
 }
-.slot-spinning-symbol {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  display: block;
+.slot-awaiting-symbols {
+  display: grid;
   width: 100%;
-  height: var(--reel-face-size);
-  margin-top: calc(var(--reel-face-size) * -.5);
-  border-block: 1px solid color-mix(in srgb, var(--world-b) 26%, transparent);
-  background-color: #151823;
-  background-repeat: no-repeat;
-  background-size: 400% 200%;
-  box-shadow: inset 0 0 18px rgba(0,0,0,.5), 0 0 10px color-mix(in srgb, var(--world-a) 16%, transparent);
-  backface-visibility: hidden;
-  transform: rotateX(calc(var(--reel-face) * 45deg)) translateZ(var(--reel-radius));
+  height: 100%;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 6px;
+}
+.slot-awaiting-symbols i {
+  display: grid;
+  min-height: 0;
+  place-items: center;
+  border-block: 1px solid color-mix(in srgb, var(--world-b) 18%, transparent);
+  color: color-mix(in srgb, var(--world-b) 48%, #777);
+  font: 400 clamp(1.4rem, 3vw, 2.7rem)/1 'Bebas Neue', sans-serif;
+  font-style: normal;
+  opacity: .34;
+  text-shadow: 0 0 16px color-mix(in srgb, var(--world-a) 35%, transparent);
+}
+.slot-awaiting-symbols i.is-current {
+  border-color: color-mix(in srgb, var(--world-b) 38%, transparent);
+  color: color-mix(in srgb, var(--world-b) 82%, white);
+  background: color-mix(in srgb, var(--world-a) 7%, transparent);
+  opacity: .7;
 }
 .slot-spinning-glass {
   position: absolute;
@@ -1576,33 +1580,23 @@
   text-shadow: 0 1px 5px #000;
   animation: slot-caption-pulse 1s ease-in-out infinite alternate;
 }
-@keyframes slot-cylinder-roll {
-  from { transform: rotateX(0deg); }
-  to { transform: rotateX(360deg); }
-}
 @keyframes slot-caption-pulse {
   from { opacity: .62; }
   to { opacity: 1; }
 }
 @media (max-width: 1000px) {
-  .slot-reel-grid--spinning {
-    --reel-face-size: 76px;
-    --reel-radius: 92px;
+  .slot-reel-grid--awaiting {
     min-height: 285px;
   }
 }
 @media (max-width: 520px) {
-  .slot-reel-grid--spinning {
-    --reel-face-size: 60px;
-    --reel-radius: 72px;
+  .slot-reel-grid--awaiting {
     min-height: 222px;
     gap: 3px;
     padding: 3px;
   }
-  .slot-spinning-caption { top: .35rem; right: .4rem; font-size: .36rem; }
+  .slot-spinning-caption { top: .35rem; right: .4rem; font-size: .36rem; max-width: calc(100% - .8rem); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .slot-spinning-cylinder,
   .slot-spinning-caption { animation: none; }
-  .slot-spinning-cylinder { transform: rotateX(22.5deg); }
 }

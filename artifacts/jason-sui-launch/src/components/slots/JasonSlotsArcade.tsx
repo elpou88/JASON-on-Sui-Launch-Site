@@ -39,7 +39,14 @@ type SlotHouseState = {
 
 type SlotClaim = { id: string; amount: bigint; token: SlotToken };
 type OwnedSlotState = { pending: SlotPendingRound[]; claims: SlotClaim[] };
-type EventRecord = { eventType?: string; json?: unknown };
+type EventRecord = {
+  eventType?: string;
+  json?: unknown;
+  parsedJson?: unknown;
+  eventJson?: unknown;
+  parsed?: unknown;
+};
+type SlotObjectRef = { objectId: string; version: string; digest: string };
 
 function coinTypeFor(token: SlotToken) {
   return token === "SUI" ? SUI_TYPE : slotsConfig.jasonCoinType;
@@ -101,10 +108,45 @@ function boolField(value: unknown) {
 }
 
 function vectorField(value: unknown, label: string): unknown[] {
-  if (Array.isArray(value)) return value;
-  const object = record(value);
-  if (Array.isArray(object.contents)) return object.contents;
-  if (Array.isArray(object.value)) return object.value;
+  const candidates = [value];
+  for (let depth = 0; depth < 5 && candidates.length; depth += 1) {
+    const candidate = candidates.shift();
+    if (Array.isArray(candidate)) return candidate;
+    if (ArrayBuffer.isView(candidate) && !(candidate instanceof DataView)) {
+      return Array.from(candidate as unknown as ArrayLike<unknown>);
+    }
+    if (typeof candidate === "string") {
+      const text = candidate.trim();
+      if (text.startsWith("[") || text.startsWith("{")) {
+        try {
+          candidates.push(JSON.parse(text));
+        } catch {
+          // Keep trying supported wrapper shapes before rejecting the vector.
+        }
+      }
+      continue;
+    }
+    const object = record(candidate);
+    for (const key of ["contents", "value", "bytes"]) {
+      const nested = object[key];
+      if (Array.isArray(nested) || ArrayBuffer.isView(nested)) {
+        candidates.push(nested);
+      } else if (key === "bytes" && typeof nested === "string") {
+        const encoded = nested.trim();
+        try {
+          if (/^0x(?:[0-9a-f]{2})*$/i.test(encoded)) {
+            candidates.push(encoded.slice(2).match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) ?? []);
+          } else if (/^(?:[a-z0-9+/]{4})*(?:[a-z0-9+/]{2}==|[a-z0-9+/]{3}=)?$/i.test(encoded)) {
+            candidates.push(Array.from(atob(encoded), (character) => character.charCodeAt(0)));
+          }
+        } catch {
+          // A malformed byte wrapper is rejected below rather than displayed.
+        }
+      } else if (nested && typeof nested === "object") {
+        candidates.push(nested);
+      }
+    }
+  }
   throw new Error(`The confirmed ${label} vector is invalid.`);
 }
 
@@ -131,7 +173,7 @@ function normalizeGameCode(value: unknown): SlotGameId {
 
 function eventData(event: EventRecord | undefined) {
   if (!event) return null;
-  const raw = event.json;
+  const raw = event.json ?? event.parsedJson ?? event.eventJson ?? event.parsed;
   if (typeof raw === "string") {
     try {
       return record(JSON.parse(raw));
@@ -183,6 +225,24 @@ function formatPending(objectId: string, fields: Record<string, unknown>, token:
   };
 }
 
+function createdObjectRef(effects: SuiClientTypes.TransactionEffects | undefined, objectId: string): SlotObjectRef | undefined {
+  const change = effects?.changedObjects.find((item) =>
+    addressField(item.objectId) === addressField(objectId) &&
+    item.idOperation === "Created" &&
+    item.outputState === "ObjectWrite",
+  );
+  if (!change?.outputVersion || !change.outputDigest) return undefined;
+  return { objectId: change.objectId, version: change.outputVersion, digest: change.outputDigest };
+}
+
+function commitmentWasDeleted(effects: SuiClientTypes.TransactionEffects | undefined, objectId: string) {
+  return Boolean(effects?.changedObjects.some((item) =>
+    addressField(item.objectId) === addressField(objectId) &&
+    item.idOperation === "Deleted" &&
+    item.outputState === "DoesNotExist",
+  ));
+}
+
 async function loadOwnedSlots(network: NonNullable<typeof slotsConfig.network>, owner: string): Promise<OwnedSlotState> {
   const client = getWalletReadClient(network);
   const pending: SlotPendingRound[] = [];
@@ -203,7 +263,16 @@ async function loadOwnedSlots(network: NonNullable<typeof slotsConfig.network>, 
         const pendingType = normalizeType(`${slotsConfig.packageId}::slots::SlotCommitment<${coinTypeFor(token)}>`);
         const payoutType = normalizeType(`${slotsConfig.packageId}::slots::SlotPayout<${coinTypeFor(token)}>`);
         if (type === pendingType) {
-          pending.push(formatPending(owned.objectId, fields, token));
+          if (
+            addressField(fields.player) !== addressField(owner) ||
+            addressField(fields.house_id) !== addressField(houseIdFor(token))
+          ) {
+            throw new Error("A wallet-owned slot commitment does not match its owner or configured house.");
+          }
+          pending.push({
+            ...formatPending(owned.objectId, fields, token),
+            objectRef: { objectId: owned.objectId, version: owned.version, digest: owned.digest },
+          });
         } else if (type === payoutType) {
           claims.push({
             id: owned.objectId,
@@ -262,7 +331,7 @@ async function waitForSlotCommitment(
   network: NonNullable<typeof slotsConfig.network>,
   round: SlotPendingRound,
   player: string,
-) {
+): Promise<SlotObjectRef> {
   const client = getWalletReadClient(network);
   const expectedType = normalizeType(
     `${slotsConfig.packageId}::slots::SlotCommitment<${coinTypeFor(round.token)}>`,
@@ -277,7 +346,7 @@ async function waitForSlotCommitment(
         include: { json: true },
       });
       const object = (response as unknown as {
-        object?: { type?: string; json?: unknown };
+        object?: { objectId?: string; version?: string; digest?: string; type?: string; json?: unknown };
       }).object;
 
       if (object?.type && object.json) {
@@ -286,6 +355,7 @@ async function waitForSlotCommitment(
         }
         const fields = record(object.json);
         if (
+          addressField(object.objectId) !== addressField(round.id) ||
           addressField(fields.player) !== addressField(player) ||
           addressField(fields.house_id) !== addressField(houseIdFor(round.token)) ||
           numberField(fields.game, "game") !== GAME_IDS.indexOf(round.gameId) ||
@@ -294,7 +364,11 @@ async function waitForSlotCommitment(
         ) {
           throw new Error("The confirmed commitment does not match this player's wager. The round was left pending for safety.");
         }
-        return;
+        if (!object.version || !object.digest) {
+          lastReadError = "The commitment is visible, but its exact version and digest are not available yet.";
+        } else {
+          return { objectId: object.objectId!, version: object.version, digest: object.digest };
+        }
       }
       lastReadError = "The commitment has not appeared in the Sui read service yet.";
     } catch (error) {
@@ -595,15 +669,20 @@ export default function JasonSlotsArcade() {
     const digest = submitted.Transaction.digest;
     const confirmation = await dAppKit.getClient(slotsConfig.network!).waitForTransaction({
       digest,
-      include: { events: true },
+      include: { events: true, effects: true },
     });
     if (!("Transaction" in confirmation) || !confirmation.Transaction) {
       throw new Error(`Transaction ${digest} was submitted, but its confirmed result could not be read.`);
     }
-    return { digest, events: confirmation.Transaction.events as EventRecord[] | undefined };
+    return {
+      digest,
+      events: confirmation.Transaction.events as EventRecord[] | undefined,
+      effects: confirmation.Transaction.effects,
+    };
   };
 
   const revealPendingRound = async (round: SlotPendingRound) => {
+    setLastResult((current) => current?.gameId === round.gameId ? null : current);
     if (!account || !slotsConfig.enabled || !slotsConfig.network) throw new Error("Connect a wallet and configure the new slots package first.");
     if (currentNetwork !== slotsConfig.network) {
       dAppKit.switchNetwork(slotsConfig.network);
@@ -611,7 +690,7 @@ export default function JasonSlotsArcade() {
     }
     if (!round.revealAvailable) throw new Error("This commitment is past its reveal deadline and can no longer be revealed.");
     const client = getWalletReadClient(slotsConfig.network);
-    await waitForSlotCommitment(slotsConfig.network, round, account.address);
+    const commitmentRef = round.objectRef ?? await waitForSlotCommitment(slotsConfig.network, round, account.address);
     const coinType = coinTypeFor(round.token);
     const tx = new Transaction();
     tx.setSender(account.address);
@@ -620,21 +699,32 @@ export default function JasonSlotsArcade() {
       target: `${slotsConfig.packageId}::slots::reveal_slot_spin`,
       typeArguments: [coinType],
       arguments: [
-        tx.object(round.id),
+        tx.objectRef(commitmentRef),
         tx.object(houseIdFor(round.token)),
         tx.object("0x8"),
         tx.object("0x6"),
       ],
     });
-    const { digest, events } = await signAndConfirm(tx, client);
-    const { result, payoutObject } = validateSlotResult(
-      events,
-      account.address,
-      round.gameId,
-      parseUnits(round.stake, TOKEN_DECIMALS[round.token]) ?? 0n,
-      round.token,
-      digest,
-    );
+    const { digest, events, effects } = await signAndConfirm(tx, client);
+    let validated: ReturnType<typeof validateSlotResult>;
+    try {
+      validated = validateSlotResult(
+        events,
+        account.address,
+        round.gameId,
+        parseUnits(round.stake, TOKEN_DECIMALS[round.token]) ?? 0n,
+        round.token,
+        digest,
+      );
+    } catch (error) {
+      if (!commitmentWasDeleted(effects, round.id)) throw error;
+      await Promise.all([refreshOwned(), refreshBalances()]);
+      setPendingRounds((current) => current.filter((item) => item.id !== round.id));
+      setStatusMessage(`Round reveal ${digest} is confirmed and the commitment is closed. Its result event could not be decoded safely, so no reels or win/loss are shown.`);
+      setErrorMessage(errorText(error));
+      return;
+    }
+    const { result, payoutObject } = validated;
     setLastResult(result);
     if (payoutObject) {
       setClaims((current) => [
@@ -696,6 +786,7 @@ export default function JasonSlotsArcade() {
     submittingRef.current = true;
     setIsBusy(true);
     setIsReelSpinning(true);
+    setLastResult(null);
     setErrorMessage(null);
     setStatusMessage("Preparing the stake-lock transaction. A separate wallet approval is required to reveal the result.");
     let committedRound: SlotPendingRound | null = null;
@@ -726,7 +817,7 @@ export default function JasonSlotsArcade() {
           commitTx.object("0x6"),
         ],
       });
-      const { digest: commitDigest, events } = await signAndConfirm(commitTx, client);
+      const { digest: commitDigest, events, effects } = await signAndConfirm(commitTx, client);
       const committedData = eventData(findEvent(events, "SlotRoundCommittedEvent"));
       if (
         !committedData ||
@@ -745,6 +836,7 @@ export default function JasonSlotsArcade() {
       }
       const pending: SlotPendingRound = {
         id: commitmentId,
+        objectRef: createdObjectRef(effects, commitmentId),
         round: "Pending",
         gameId,
         stake: formatUnits(amount, TOKEN_DECIMALS[token]),
@@ -756,7 +848,7 @@ export default function JasonSlotsArcade() {
       };
       committedRound = pending;
       setPendingRounds((current) => [pending, ...current.filter((item) => item.id !== commitmentId)]);
-      setStatusMessage("Stake confirmed. Reels are spinning; approve the reveal to show the verified result.");
+      setStatusMessage("Stake confirmed. The result is locked; approve the reveal to show the verified result.");
       await revealPendingRound(pending);
     } catch (error) {
       setErrorMessage(errorText(error));

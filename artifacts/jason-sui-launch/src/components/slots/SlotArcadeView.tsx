@@ -67,6 +67,7 @@ export type SlotLastResult = {
 
 export type SlotPendingRound = {
   id: string;
+  objectRef?: { objectId: string; version: string; digest: string };
   round: string;
   gameId: SlotGameId;
   stake: string;
@@ -298,38 +299,24 @@ function SymbolGrid({
   );
 }
 
-function SpinningReels({ gameId }: { gameId: SlotGameId }) {
+function SpinningReels({ gameId, status }: { gameId: SlotGameId; status: string }) {
   return (
     <div
-      className={`slot-reel-grid slot-reel-grid--${gameId} slot-reel-grid--spinning`}
+      className={`slot-reel-grid slot-reel-grid--${gameId} slot-reel-grid--awaiting`}
       role="status"
-      aria-label="Five 3D reels spinning while the on-chain result is being confirmed. No result is shown yet."
+      aria-label={`${status}. No result is shown.`}
     >
       {Array.from({ length: 5 }, (_, reel) => (
-        <div className="slot-spinning-reel" key={reel} aria-hidden="true">
-          <div
-            className="slot-spinning-cylinder"
-            style={{ "--reel-delay": `${reel * 0.1}s` } as CSSProperties}
-          >
-            {Array.from({ length: 8 }, (_, face) => {
-              const value = (reel + face * 3) % 8;
-              return (
-                <span
-                  className="slot-spinning-symbol"
-                  key={face}
-                  style={{
-                    "--reel-face": face,
-                    backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
-                    backgroundPosition: `${(value % 4) * (100 / 3)}% ${value >= 4 ? "100%" : "0%"}`,
-                  } as CSSProperties}
-                />
-              );
-            })}
+        <div className="slot-spinning-reel slot-awaiting-reel" key={reel} aria-hidden="true">
+          <div className="slot-awaiting-symbols">
+            <i>?</i>
+            <i className="is-current">?</i>
+            <i>?</i>
           </div>
           <div className="slot-spinning-glass" />
         </div>
       ))}
-      <span className="slot-spinning-caption" aria-hidden="true">AWAITING VERIFIED REVEAL</span>
+      <span className="slot-spinning-caption">{status}</span>
     </div>
   );
 }
@@ -517,7 +504,8 @@ export function SlotArcadeView({
         : wrongNetwork
           ? `Switch to ${requiredNetwork || "the required network"}`
         : actionLockReason;
-  const resultMatchesGame = lastResult?.gameId === gameId;
+  const pendingMatchesGame = pendingRound?.gameId === gameId;
+  const resultMatchesGame = lastResult?.gameId === gameId && !pendingMatchesGame;
   const bonusResultKey = lastResult ? `${lastResult.digest}:${lastResult.gameId}` : "";
   const showBonusReveal = Boolean(
     resultMatchesGame &&
@@ -526,8 +514,12 @@ export function SlotArcadeView({
   );
   const resultToken = lastResult?.token ?? token;
   const claimToken = claim?.token ?? token;
-  const pendingMatchesGame = pendingRound?.gameId === gameId;
-  const reelsMoving = isReelSpinning || Boolean(pendingMatchesGame && pendingRound?.revealAvailable);
+  const reelsMoving = isReelSpinning || pendingMatchesGame;
+  const reelStatus = pendingMatchesGame
+    ? isReelSpinning
+      ? "REVEAL IN PROGRESS · NO RESULT SHOWN"
+      : pendingRound?.revealAvailable ? "RESULT LOCKED · RETRY REVEAL" : "RESULT LOCKED · EXPIRED"
+    : "CONFIRMING ON SUI · NO RESULT SHOWN";
   const actionBusy = walletActionBusy || isBusy;
   const canClaim = Boolean(claim && enabled && walletAddress && !wrongNetwork && !claimBusy && !actionBusy);
   const style = { "--slot-accent": selectedGame.accent } as CSSProperties;
@@ -636,7 +628,7 @@ export function SlotArcadeView({
               </div>
               <div className="slot-scene-topline">
                 <span>JASON ORIGINAL / 5 × 3</span>
-                <span><i /> {reelsMoving ? "REELS SPINNING · AWAITING REVEAL" : enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}</span>
+                <span><i /> {reelsMoving ? reelStatus : enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}</span>
               </div>
               <div className="slot-machine-bezel">
                 <div className="slot-machine-brandline">
@@ -645,7 +637,7 @@ export function SlotArcadeView({
                   <span>VOL. 01</span>
                 </div>
                 {reelsMoving ? (
-                  <SpinningReels gameId={gameId} />
+                  <SpinningReels gameId={gameId} status={reelStatus} />
                 ) : resultMatchesGame ? (
                   <SymbolGrid
                     values={lastResult.grid}
@@ -702,8 +694,8 @@ export function SlotArcadeView({
                 <div className="slot-pending-seal"><Clock3 size={21} /></div>
                 <div className="slot-pending-copy">
                   <span className="slot-eyebrow">COMMITTED · AWAITING REVEAL</span>
-                  <h3 id="slot-pending-title">Your round is in motion</h3>
-                  <p>Only the committed round can be revealed or expired. No reel result is shown until its event is confirmed.</p>
+                  <h3 id="slot-pending-title">Your result is locked</h3>
+                  <p>The stake is committed. Only a confirmed on-chain reveal can produce a result; these placeholders are not reel outcomes.</p>
                 </div>
                 <div className="slot-pending-data">
                   <Meta label="Round">{pendingRound.round}</Meta>
