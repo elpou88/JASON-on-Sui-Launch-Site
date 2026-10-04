@@ -184,6 +184,13 @@ const SYMBOL_ART: Record<SlotGameId, string> = {
   "jadefire-fortune": jadefireSymbols,
 };
 
+const SYMBOL_COLUMN_POSITIONS = ["1.5%", "33.8%", "66.2%", "98.5%"] as const;
+const SYMBOL_ROW_POSITIONS = ["4%", "96%"] as const;
+
+function symbolBackgroundPosition(symbol: number) {
+  return `${SYMBOL_COLUMN_POSITIONS[symbol % 4]} ${SYMBOL_ROW_POSITIONS[symbol >= 4 ? 1 : 0]}`;
+}
+
 const PAYLINE_ROWS = [
   [1, 1, 1, 1, 1],
   [0, 0, 0, 0, 0],
@@ -281,13 +288,13 @@ function SlotReelColumn({
                   aria-hidden="true"
                   style={{
                     backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
-                    backgroundPosition: `${(displaySymbol % 4) * (100 / 3)}% ${displaySymbol >= 4 ? "100%" : "0%"}`,
+                    backgroundPosition: symbolBackgroundPosition(displaySymbol),
                   }}
                 />
               )}
-              {isOutcomeCell && (
+              {isOutcomeCell && expandedWild && (
                 <span className="slot-symbol-code">
-                  {expandedWild ? "WILD" : symbol === undefined ? "—" : String(symbol)}
+                  WILD
                 </span>
               )}
             </div>
@@ -619,7 +626,7 @@ export function SlotArcadeView({
                             className="slot-idle-symbol-art"
                             style={{
                               backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
-                              backgroundPosition: `${(i % 4) * (100 / 3)}% ${i % 8 >= 4 ? "100%" : "0%"}`,
+                              backgroundPosition: symbolBackgroundPosition((i % 4) + (i % 8 >= 4 ? 4 : 0)),
                             }}
                           />
                         </span>
