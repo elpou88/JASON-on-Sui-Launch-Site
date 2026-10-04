@@ -1505,9 +1505,16 @@
   display: grid;
   height: 800%;
   grid-template-rows: repeat(24, minmax(0, 1fr));
+  animation: none;
+  will-change: transform;
+}
+.slot-spinning-strip--active {
   animation: slot-reel-scroll var(--reel-duration, .72s) linear infinite;
   animation-delay: var(--reel-delay, 0s);
-  will-change: transform;
+}
+.slot-spinning-strip--landed {
+  animation: slot-reel-land .82s cubic-bezier(.12,.72,.19,1) both;
+  animation-delay: var(--reel-stop-delay, 0ms);
 }
 .slot-spinning-symbol {
   min-height: 0 !important;
@@ -1546,6 +1553,10 @@
 @keyframes slot-reel-scroll {
   from { transform: translateY(0); }
   to { transform: translateY(-50%); }
+}
+@keyframes slot-reel-land {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(-75%); }
 }
 @keyframes slot-caption-pulse {
   from { opacity: .62; }
