@@ -4273,6 +4273,7 @@ export default function JasonCasino() {
           </div>
           <p>Five distinct worlds, one verified spin at a time. Select a room to open its reels.</p>
         </div>
+        <div className="casino-slot-collection-rule" aria-hidden="true"><span /></div>
         <div className="casino-slot-room-grid">
           {slotRooms.map((room) => (
             <Link
@@ -4283,11 +4284,21 @@ export default function JasonCasino() {
               aria-label={`${room.title}: ${room.feature}. Open slot room.`}
             >
               <span className="casino-slot-room-top"><small>{room.subtitle}</small><span aria-hidden="true"><ArrowLeft size={13} className="rotate-180" /></span></span>
+              <span className="casino-slot-room-art" aria-hidden="true">
+                <span className="casino-slot-room-art-orbit" />
+                <span className="casino-slot-room-art-slice" />
+                <span className="casino-slot-room-art-index">{room.subtitle.slice(0, 2)}</span>
+              </span>
               <span className="casino-slot-room-title">{room.title}</span>
               <span className="casino-slot-room-feature">{room.feature}</span>
               <span className="casino-slot-room-tagline">{room.tagline}</span>
             </Link>
           ))}
+        </div>
+        <div className="casino-slot-collection-footer" aria-hidden="true">
+          <span>SELECT YOUR ROOM</span>
+          <span className="casino-slot-collection-footer-mark" />
+          <span>JASON / SUI</span>
         </div>
       </section>
        <section id="games" className="casino-modern-games">

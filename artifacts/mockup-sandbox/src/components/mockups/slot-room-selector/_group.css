@@ -1,0 +1,217 @@
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap");
+
+.casino-modern-page {
+  --modern-bg: #07080d;
+  --modern-line: rgba(245, 240, 228, .13);
+  --modern-copy: #f4f0e7;
+  --modern-muted: #97989e;
+  --modern-pink: #f34aa7;
+  --modern-mint: #80e3c3;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 72% 15%, rgba(243, 74, 167, .13), transparent 28rem),
+    radial-gradient(circle at 15% 42%, rgba(83, 167, 255, .08), transparent 30rem),
+    var(--modern-bg);
+  color: var(--modern-copy);
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.casino-modern-page *,
+.casino-modern-page *::before,
+.casino-modern-page *::after {
+  box-sizing: border-box;
+}
+
+.casino-modern-page .casino-slot-collection {
+  padding: 4.5rem 8vw 4.8rem;
+  border-bottom: 1px solid var(--modern-line);
+  background:
+    radial-gradient(ellipse at 84% 8%, rgba(243, 74, 167, .08), transparent 32rem),
+    linear-gradient(180deg, rgba(18, 20, 29, .88), rgba(7, 8, 13, .96));
+}
+
+.casino-modern-page .casino-slot-collection-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.casino-modern-page .casino-slot-collection-heading h2 {
+  margin: .8rem 0 0;
+  color: var(--modern-copy);
+  font: clamp(3.2rem, 5.8vw, 5.2rem)/.8 'Bebas Neue', sans-serif;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+
+.casino-modern-page .casino-slot-collection-heading h2 em {
+  color: var(--modern-pink);
+  font-style: normal;
+}
+
+.casino-modern-page .casino-slot-collection-heading p {
+  max-width: 24rem;
+  margin: 0 0 .15rem;
+  color: var(--modern-muted);
+  font-size: .8rem;
+  line-height: 1.7;
+  text-align: right;
+}
+
+.casino-modern-page .modern-eyebrow {
+  color: var(--modern-pink);
+  font: .55rem/1.3 'Space Mono', monospace;
+  letter-spacing: .13em;
+}
+
+.casino-modern-page .casino-slot-room-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .65rem;
+  max-width: 1240px;
+  margin: 2rem auto 0;
+}
+
+.casino-modern-page .casino-slot-room {
+  --slot-room-accent: var(--modern-mint);
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 13.2rem;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 1rem 1rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--slot-room-accent) 30%, var(--modern-line));
+  background:
+    radial-gradient(ellipse at 82% 42%, color-mix(in srgb, var(--slot-room-accent) 20%, transparent), transparent 58%),
+    linear-gradient(145deg, #171a24 0%, #0d0f16 74%);
+  color: var(--modern-copy);
+  text-decoration: none;
+  isolation: isolate;
+  transition: transform .22s ease, border-color .22s ease;
+}
+
+.casino-modern-page .casino-slot-room::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--slot-room-accent);
+  content: "";
+  opacity: .82;
+}
+
+.casino-modern-page .casino-slot-room:hover {
+  transform: translateY(-4px);
+  border-color: var(--slot-room-accent);
+}
+
+.casino-modern-page .casino-slot-room:focus-visible {
+  outline: 2px solid var(--slot-room-accent);
+  outline-offset: 4px;
+}
+
+.casino-modern-page .casino-slot-room-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  color: var(--slot-room-accent);
+  font: .48rem/1.3 'Space Mono', monospace;
+  letter-spacing: .1em;
+}
+
+.casino-modern-page .casino-slot-room-top small {
+  font: inherit;
+}
+
+.casino-modern-page .casino-slot-room-top > span {
+  display: grid;
+  width: 1.6rem;
+  height: 1.6rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--slot-room-accent) 48%, transparent);
+  font: .8rem/1 'Space Mono', monospace;
+  transition: transform .22s ease;
+}
+
+.casino-modern-page .casino-slot-room:hover .casino-slot-room-top > span {
+  transform: translate(2px, -2px);
+}
+
+.casino-modern-page .casino-slot-room-title {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  padding-top: 2rem;
+  font: clamp(1.45rem, 2vw, 2rem)/.92 'Bebas Neue', sans-serif;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+
+.casino-modern-page .casino-slot-room-feature {
+  position: relative;
+  z-index: 1;
+  min-height: 2.4em;
+  margin-top: .55rem;
+  color: #c2c1c4;
+  font-size: .65rem;
+  line-height: 1.45;
+}
+
+.casino-modern-page .casino-slot-room-tagline {
+  position: relative;
+  z-index: 1;
+  margin-top: .85rem;
+  color: var(--slot-room-accent);
+  font: .46rem/1 'Space Mono', monospace;
+  letter-spacing: .13em;
+}
+
+@media (max-width: 1100px) {
+  .casino-modern-page .casino-slot-room-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .casino-modern-page .casino-slot-collection {
+    padding: 3.5rem 1rem;
+  }
+
+  .casino-modern-page .casino-slot-collection-heading {
+    display: grid;
+    gap: 1.2rem;
+  }
+
+  .casino-modern-page .casino-slot-collection-heading h2 {
+    font-size: clamp(3.4rem, 16vw, 5rem);
+  }
+
+  .casino-modern-page .casino-slot-collection-heading p {
+    max-width: 26rem;
+    text-align: left;
+  }
+
+  .casino-modern-page .casino-slot-room-grid {
+    grid-template-columns: 1fr;
+    gap: .55rem;
+    margin-top: 1.5rem;
+  }
+
+  .casino-modern-page .casino-slot-room {
+    min-height: 10.25rem;
+    padding: .9rem 1rem;
+  }
+
+  .casino-modern-page .casino-slot-room-title {
+    padding-top: 1.2rem;
+    font-size: 1.8rem;
+  }
+
+  .casino-modern-page .casino-slot-room-feature {
+    min-height: auto;
+  }
+}
