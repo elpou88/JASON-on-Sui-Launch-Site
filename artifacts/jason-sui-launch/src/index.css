@@ -20000,67 +20000,34 @@ mysten-dapp-kit-connect-modal {
   transform: translate(2px, -2px);
   background: color-mix(in srgb, var(--slot-room-accent) 13%, transparent);
 }
-.casino-modern-page .casino-slot-room-art {
+.casino-modern-page .casino-slot-room-artwork {
   position: absolute;
-  top: 2.4rem;
-  right: .4rem;
-  width: 6.25rem;
-  height: 6.25rem;
-  color: var(--slot-room-accent);
-  opacity: .8;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
 }
-.casino-modern-page .casino-slot-room-art::before,
-.casino-modern-page .casino-slot-room-art::after,
-.casino-modern-page .casino-slot-room-art-orbit,
-.casino-modern-page .casino-slot-room-art-slice {
-  position: absolute;
+.casino-modern-page .casino-slot-room-artwork img {
   display: block;
-  border: 1px solid currentColor;
-  content: "";
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 38%;
+  opacity: .82;
+  filter: saturate(.94) contrast(1.04);
+  transition: transform .55s ease, opacity .3s ease;
 }
-.casino-modern-page .casino-slot-room-art::before {
-  top: .45rem;
-  right: .45rem;
-  width: 4.95rem;
-  height: 4.95rem;
-  border-radius: 50%;
-  opacity: .5;
-}
-.casino-modern-page .casino-slot-room-art::after {
-  top: 1.4rem;
-  right: 1.4rem;
-  width: 3.05rem;
-  height: 3.05rem;
-  border-radius: 50%;
-  opacity: .7;
-}
-.casino-modern-page .casino-slot-room-art-orbit {
-  top: .12rem;
-  right: 1.95rem;
-  width: 2.35rem;
-  height: 5.65rem;
-  border-radius: 50%;
-  transform: rotate(47deg);
-  opacity: .53;
-}
-.casino-modern-page .casino-slot-room-art-slice {
-  top: 2.93rem;
-  right: .1rem;
-  width: 5.85rem;
-  height: 1px;
-  border: 0;
-  background: currentColor;
-  transform: rotate(-34deg);
-  transform-origin: right center;
-  opacity: .58;
-}
-.casino-modern-page .casino-slot-room-art-index {
+.casino-modern-page .casino-slot-room-artwork > span {
   position: absolute;
-  top: 2.22rem;
-  right: 2.42rem;
-  font: .55rem/1 'Space Mono', monospace;
-  letter-spacing: -.08em;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(7, 8, 14, .66), rgba(7, 8, 14, .19) 72%, rgba(7, 8, 14, .04)),
+    linear-gradient(0deg, rgba(7, 8, 14, .98), rgba(7, 8, 14, .62) 35%, rgba(7, 8, 14, .08) 100%),
+    linear-gradient(145deg, color-mix(in srgb, var(--slot-room-accent) 15%, transparent), transparent 62%);
+}
+.casino-modern-page .casino-slot-room:hover .casino-slot-room-artwork img {
+  transform: scale(1.055);
+  opacity: .96;
 }
 .casino-modern-page .casino-slot-room-title {
   position: relative;
@@ -20123,7 +20090,7 @@ mysten-dapp-kit-connect-modal {
     margin-top: .8rem;
   }
   .casino-modern-page .casino-slot-room { min-height: 13rem; padding: .8rem .75rem .9rem; }
-  .casino-modern-page .casino-slot-room-art { top: 1.9rem; right: .5rem; transform: scale(.78); transform-origin: top right; }
+  .casino-modern-page .casino-slot-room-artwork img { object-position: 64% 34%; }
   .casino-modern-page .casino-slot-room-title { max-width: 80%; padding-top: 4.5rem; font-size: 1.8rem; }
   .casino-modern-page .casino-slot-room-feature { min-height: 2.8em; }
   .casino-modern-page .casino-slot-collection-footer { margin-top: .9rem; }
@@ -20138,7 +20105,8 @@ mysten-dapp-kit-connect-modal {
 @media (prefers-reduced-motion: reduce) {
   .casino-modern-page .casino-slot-room,
   .casino-modern-page .casino-slot-room::before,
-  .casino-modern-page .casino-slot-room-top > span {
+  .casino-modern-page .casino-slot-room-top > span,
+  .casino-modern-page .casino-slot-room-artwork img {
     transition: none;
   }
 }

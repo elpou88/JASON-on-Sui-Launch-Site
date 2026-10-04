@@ -19,6 +19,11 @@ import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import type { SuiClientTypes } from '@mysten/sui/client';
 import { Transaction, type TransactionArgument } from '@mysten/sui/transactions';
 import { Link } from 'wouter';
+import slotRoomAfterburnArt from '@/assets/slot-rooms/afterburn.jpg';
+import slotRoomChronodriftArt from '@/assets/slot-rooms/chronodrift.jpg';
+import slotRoomJadefireArt from '@/assets/slot-rooms/jadefire.jpg';
+import slotRoomSunforgeArt from '@/assets/slot-rooms/sunforge.jpg';
+import slotRoomTidalVaultArt from '@/assets/slot-rooms/tidal-vault.jpg';
 import { getReadClient, getWalletReadClient } from '@/lib/dapp-kit';
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
@@ -304,11 +309,11 @@ const arcadeChoiceOptions: Record<string, string[]> = {
 };
 
 const slotRooms = [
-  { id: 'afterburn', title: 'Neon Afterburn', subtitle: '01 / IGNITION', feature: 'Expanding-wild free spins', tagline: 'BURN BRIGHT', accent: '#ff5b8d' },
-  { id: 'tidal-vault', title: 'Tidal Vault', subtitle: '02 / DEEP CURRENT', feature: 'Three protocol-random treasure reveals', tagline: 'DIVE DEEP', accent: '#63d9dc' },
-  { id: 'sunforge', title: 'Sunforge Reels', subtitle: '03 / SOLAR FLARE', feature: 'Expanded-reel bonus spins', tagline: 'FORGE YOUR FATE', accent: '#ffc66b' },
-  { id: 'chronodrift', title: 'Chronodrift', subtitle: '04 / TIME SLIP', feature: 'Three multiplier-step free spins', tagline: 'BEND THE MOMENT', accent: '#a99aff' },
-  { id: 'jadefire-fortune', title: 'Jadefire Fortune', subtitle: '05 / GREEN EMBER', feature: 'Free-spin chain with retriggers', tagline: 'FOLLOW THE EMBER', accent: '#b5db79' },
+  { id: 'afterburn', title: 'Neon Afterburn', subtitle: '01 / IGNITION', feature: 'Expanding-wild free spins', tagline: 'BURN BRIGHT', accent: '#ff5b8d', artwork: slotRoomAfterburnArt },
+  { id: 'tidal-vault', title: 'Tidal Vault', subtitle: '02 / DEEP CURRENT', feature: 'Three protocol-random treasure reveals', tagline: 'DIVE DEEP', accent: '#63d9dc', artwork: slotRoomTidalVaultArt },
+  { id: 'sunforge', title: 'Sunforge Reels', subtitle: '03 / SOLAR FLARE', feature: 'Expanded-reel bonus spins', tagline: 'FORGE YOUR FATE', accent: '#ffc66b', artwork: slotRoomSunforgeArt },
+  { id: 'chronodrift', title: 'Chronodrift', subtitle: '04 / TIME SLIP', feature: 'Three multiplier-step free spins', tagline: 'BEND THE MOMENT', accent: '#a99aff', artwork: slotRoomChronodriftArt },
+  { id: 'jadefire-fortune', title: 'Jadefire Fortune', subtitle: '05 / GREEN EMBER', feature: 'Free-spin chain with retriggers', tagline: 'FOLLOW THE EMBER', accent: '#b5db79', artwork: slotRoomJadefireArt },
 ] as const;
 
 function arcadeChoiceValue(game: GameId, choice: number) {
@@ -4284,10 +4289,9 @@ export default function JasonCasino() {
               aria-label={`${room.title}: ${room.feature}. Open slot room.`}
             >
               <span className="casino-slot-room-top"><small>{room.subtitle}</small><span aria-hidden="true"><ArrowLeft size={13} className="rotate-180" /></span></span>
-              <span className="casino-slot-room-art" aria-hidden="true">
-                <span className="casino-slot-room-art-orbit" />
-                <span className="casino-slot-room-art-slice" />
-                <span className="casino-slot-room-art-index">{room.subtitle.slice(0, 2)}</span>
+              <span className="casino-slot-room-artwork" aria-hidden="true">
+                <img src={room.artwork} alt="" draggable="false" />
+                <span />
               </span>
               <span className="casino-slot-room-title">{room.title}</span>
               <span className="casino-slot-room-feature">{room.feature}</span>
