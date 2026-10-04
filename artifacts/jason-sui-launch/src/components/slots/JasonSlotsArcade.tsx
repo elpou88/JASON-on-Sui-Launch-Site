@@ -5,7 +5,7 @@ import type { SuiClientTypes } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { Link } from "wouter";
 import { loadCasinoConfig } from "@/lib/casino-config";
-import { loadJasonSlotsConfig } from "@/lib/jason-slots-config";
+import { JASON_SLOTS_MAX_BET_MIST, loadJasonSlotsConfig } from "@/lib/jason-slots-config";
 import { getReadClient, getWalletReadClient } from "@/lib/dapp-kit";
 import { readFungibleBalance } from "@/lib/sui-coin-discovery";
 import SlotArcadeView, {
@@ -572,6 +572,17 @@ export default function JasonSlotsArcade() {
   const selectedHouse = houses[token];
   const enabled = slotsConfig.enabled && houseReady;
   const housePaused = !selectedHouse || selectedHouse.paused;
+  const jasonLiveCapExceeded = Boolean(
+    houses.JASON && houses.JASON.maxBet > JASON_SLOTS_MAX_BET_MIST,
+  );
+  const maximumStake = token === "JASON"
+    ? "2,500"
+    : selectedHouse
+      ? formatUnits(selectedHouse.maxBet, TOKEN_DECIMALS[token])
+      : null;
+  const liveMaximumStake = selectedHouse
+    ? formatUnits(selectedHouse.maxBet, TOKEN_DECIMALS[token])
+    : null;
   const selectedBalance = balances[token];
   const claim = claims[0]
     ? {
@@ -777,13 +788,22 @@ export default function JasonSlotsArcade() {
       setErrorMessage(`${token} slot house is paused or unavailable.`);
       return;
     }
+    if (token === "JASON" && selected.maxBet > JASON_SLOTS_MAX_BET_MIST) {
+      setErrorMessage(
+        `JASON spins are locked because the live house still allows ${formatUnits(selected.maxBet, TOKEN_DECIMALS.JASON)} JASON. An admin must lower its on-chain limit to 2,500 JASON or less first.`,
+      );
+      return;
+    }
     const amount = parseUnits(stake, TOKEN_DECIMALS[token]);
     if (amount === null || amount <= 0n) {
       setErrorMessage(`Enter a positive ${token} amount with no more than ${TOKEN_DECIMALS[token]} decimal places.`);
       return;
     }
-    if (amount < selected.minBet || amount > selected.maxBet) {
-      setErrorMessage(`The ${token} house accepts stakes from ${formatUnits(selected.minBet, TOKEN_DECIMALS[token])} to ${formatUnits(selected.maxBet, TOKEN_DECIMALS[token])}.`);
+    const effectiveMaxBet = token === "JASON" && selected.maxBet > JASON_SLOTS_MAX_BET_MIST
+      ? JASON_SLOTS_MAX_BET_MIST
+      : selected.maxBet;
+    if (amount < selected.minBet || amount > effectiveMaxBet) {
+      setErrorMessage(`The ${token} house accepts stakes from ${formatUnits(selected.minBet, TOKEN_DECIMALS[token])} to ${formatUnits(effectiveMaxBet, TOKEN_DECIMALS[token])}${token === "JASON" ? " JASON per spin" : " SUI"}.`);
       return;
     }
     const fee = amount * 250n / 10_000n;
@@ -968,6 +988,8 @@ export default function JasonSlotsArcade() {
       ? "Finish the already committed round"
       : houseError
         ? "House configuration could not be verified"
+        : token === "JASON" && jasonLiveCapExceeded
+          ? "JASON spins are locked until the live house limit is lowered to 2,500 JASON"
         : null;
   const activePending = pendingRounds[0] ?? null;
   const pendingForGame = activePending?.gameId === gameId ? activePending : null;
@@ -990,6 +1012,9 @@ export default function JasonSlotsArcade() {
         network={networkLabel}
         enabled={enabled}
         housePaused={housePaused}
+        maximumStake={maximumStake}
+        liveMaximumStake={liveMaximumStake}
+        jasonLiveCapExceeded={jasonLiveCapExceeded}
         isBusy={isBusy}
         isReelSpinning={isReelSpinning}
         busyLabel={activePending ? "Committed round awaiting action…" : "Confirming on Sui…"}

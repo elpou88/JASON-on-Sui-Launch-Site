@@ -10,6 +10,7 @@ import {
   normalizeSuiAddress,
   readFungibleBalance,
 } from '@/lib/sui-coin-discovery';
+import { JASON_SLOTS_MAX_BET_MIST } from '@/lib/jason-slots-config';
 
 const SLOTS_MAINNET = {
   packageId: '0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd',
@@ -22,8 +23,8 @@ const SLOTS_MAINNET = {
 const JASON_DECIMALS = 6;
 const JASON_SCALE = 10n ** BigInt(JASON_DECIMALS);
 const DEPOSIT_MIST = 250_250n * JASON_SCALE;
-const MAX_BET_MIST = 10_000n * JASON_SCALE;
-const REQUIRED_RESERVE_MIST = MAX_BET_MIST * 25n + (MAX_BET_MIST * 250n) / 10_000n;
+const MAX_BET_MIST = JASON_SLOTS_MAX_BET_MIST;
+const REQUIRED_RESERVE_MIST = MAX_BET_MIST * 2_500n / 100n + (MAX_BET_MIST * 250n) / 10_000n;
 const GAS_BUDGET = 100_000_000;
 const SUI_COIN_TYPE = '0x2::sui::SUI';
 const EXPECTED_HOUSE_TYPE = `${SLOTS_MAINNET.packageId}::slots::SlotHouse<${SLOTS_MAINNET.jasonCoinType}>`;
@@ -268,6 +269,131 @@ export function JasonSlotsHouseAdminControl() {
     void refreshStatus();
   }, [refreshStatus]);
 
+  const setLiveMaxBet = async () => {
+    if (busyRef.current) return;
+    if (!account?.address) {
+      openWalletPicker();
+      setError('Connect the wallet that owns the slots AdminCap.');
+      return;
+    }
+    if (!isExpectedWallet) {
+      setError(`This operation is restricted to the AdminCap owner ${SLOTS_MAINNET.adminOwner}.`);
+      return;
+    }
+    if (currentNetwork !== 'mainnet') {
+      dAppKit.switchNetwork('mainnet');
+      setNotice('Switch the connected wallet to mainnet, then refresh status. No transaction was created.');
+      return;
+    }
+
+    busyRef.current = true;
+    setSubmitting(true);
+    setError('');
+    setNotice('');
+    setTransactionDigest('');
+    try {
+      const initial = await inspectHouse();
+      if (!initial.ownsAdminCap) {
+        throw new Error('This wallet does not own the verified slots AdminCap. No transaction was created.');
+      }
+      if (initial.house.minBetMist > MAX_BET_MIST) {
+        throw new Error('The live minimum bet is above 2,500 JASON, so the requested maximum cannot be set.');
+      }
+      if (initial.house.maxBetMist === MAX_BET_MIST) {
+        setSnapshot(initial);
+        setNotice('The live JASON slots maximum is already 2,500 JASON per spin.');
+        return;
+      }
+
+      const client = dAppKit.getClient('mainnet');
+      const transaction = new Transaction();
+      transaction.setSender(account.address);
+      transaction.setGasBudget(GAS_BUDGET);
+      transaction.moveCall({
+        target: `${SLOTS_MAINNET.packageId}::slots::set_jason_limits`,
+        arguments: [
+          transaction.object(SLOTS_MAINNET.jasonHouseId),
+          transaction.object(SLOTS_MAINNET.adminCapId),
+          transaction.pure.u64(initial.house.minBetMist),
+          transaction.pure.u64(MAX_BET_MIST),
+        ],
+      });
+
+      const resolvedBytes = await transaction.build({ client });
+      const simulation = await client.simulateTransaction({
+        transaction: resolvedBytes,
+        include: { effects: true },
+      });
+      if ('FailedTransaction' in simulation) {
+        throw new Error(simulation.FailedTransaction?.status.error?.message || 'The exact max-bet update failed mainnet simulation.');
+      }
+      if (!('Transaction' in simulation) || !simulation.Transaction) {
+        throw new Error('Mainnet simulation returned no transaction result. No wallet approval was requested.');
+      }
+      const simulationEffects = simulation.Transaction.effects as unknown as {
+        status?: { success?: boolean; error?: string };
+      };
+      if (!simulationEffects.status?.success) {
+        throw new Error(simulationEffects.status?.error || 'The exact max-bet update did not pass mainnet simulation.');
+      }
+
+      const transactionJson = await Transaction.from(resolvedBytes).toJSON();
+      const approved = window.confirm(
+        `Set the JASON slots max bet to 2,500 JASON per spin on Sui mainnet?\n\n`
+        + `House: ${SLOTS_MAINNET.jasonHouseId}\n`
+        + `Current max: ${formatJason(initial.house.maxBetMist)}\n`
+        + `New max: ${formatJason(MAX_BET_MIST)}\n`
+        + `Minimum bet: ${formatJason(initial.house.minBetMist)}\n`
+        + `Vault: ${formatJason(initial.house.vaultMist)}\n`
+        + `Locked reserve: ${formatJason(initial.house.lockedReserveMist)}\n\n`
+        + `This changes the on-chain limit for new spins across all five slot games. Existing committed rounds keep their reserved funds. The transaction will be simulated and shown in the wallet for final review and signature.`,
+      );
+      if (!approved) return;
+
+      setNotice('Simulation passed. Waiting for the AdminCap wallet to approve the exact limit update.');
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: transactionJson });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'The wallet-rejected or failed max-bet update was not applied.');
+      }
+      const digest = result.Transaction.digest;
+      setTransactionDigest(digest);
+
+      const confirmation = await client.waitForTransaction({ digest, include: { events: true } });
+      if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+        throw new Error(`Transaction ${digest} did not return a final on-chain result. Check it before retrying.`);
+      }
+      const limitsEvent = confirmation.Transaction.events?.find((event) => event.eventType.endsWith('::SlotHouseLimitsEvent'));
+      const limitsData = eventRecord(limitsEvent?.json);
+      if (
+        !limitsEvent
+        || String(limitsData.house_id || '').toLowerCase() !== SLOTS_MAINNET.jasonHouseId.toLowerCase()
+        || BigInt(String(limitsData.max_bet ?? '-1')) !== MAX_BET_MIST
+      ) {
+        throw new Error(`Transaction ${digest} finalized without the expected 2,500 JASON limit event. Verify mainnet state before retrying.`);
+      }
+
+      let verifiedSnapshot: AdminSnapshot | null = null;
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const updated = await inspectHouse();
+        if (updated.house.maxBetMist === MAX_BET_MIST) {
+          verifiedSnapshot = updated;
+          break;
+        }
+        await wait(900);
+      }
+      if (!verifiedSnapshot) {
+        throw new Error(`The limit update is confirmed in ${digest}, but the live house read has not caught up. Refresh status before playing.`);
+      }
+      setSnapshot(verifiedSnapshot);
+      setNotice(`Confirmed: the live JASON slots maximum is now ${formatJason(MAX_BET_MIST)} per spin across all five games.`);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'The JASON slots limit update failed.');
+    } finally {
+      busyRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
   const prepareDepositAndUnpause = async () => {
     if (busyRef.current) return;
     if (!account?.address) {
@@ -297,7 +423,7 @@ export function JasonSlotsHouseAdminControl() {
         throw new Error('The house changed from its verified empty state. Refresh and review before depositing; no transaction was created.');
       }
       if (initial.house.maxBetMist !== MAX_BET_MIST) {
-        throw new Error(`The live max bet changed from 10,000 JASON (${formatJason(MAX_BET_MIST)}). No transaction was created.`);
+        throw new Error(`Set the live max bet to 2,500 JASON first. No deposit or unpause transaction was created.`);
       }
       if (!initial.ownsAdminCap) {
         throw new Error('This wallet does not own the verified slots AdminCap. No transaction was created.');
@@ -443,6 +569,16 @@ export function JasonSlotsHouseAdminControl() {
     && house.vaultMist >= house.lockedReserveMist + REQUIRED_RESERVE_MIST,
   );
   const capOwned = Boolean(snapshot?.ownsAdminCap);
+  const canSetMaxBet = Boolean(
+    house
+    && house.maxBetMist !== MAX_BET_MIST
+    && house.minBetMist <= MAX_BET_MIST
+    && isExpectedWallet
+    && capOwned
+    && currentNetwork === 'mainnet'
+    && !loading
+    && !submitting,
+  );
   const balanceReady = Boolean((snapshot?.jasonBalanceMist ?? 0n) >= DEPOSIT_MIST);
   const gasAvailableFromAddressBalance = Boolean(
     (snapshot?.suiAddressBalanceMist ?? 0n) >= BigInt(GAS_BUDGET),
@@ -471,7 +607,7 @@ export function JasonSlotsHouseAdminControl() {
           <p className="mono text-[9px] text-[#ddff3f]">Mainnet slots treasury control</p>
           <h2 className="display mt-2 text-4xl leading-[.9] text-[#f5efd9] sm:text-5xl">JASON SLOTS HOUSE</h2>
           <p className="mt-3 max-w-2xl text-xs leading-relaxed text-[#9eadaf]">
-            Deposit 250,250 JASON and unpause in one simulated, wallet-approved transaction. The browser never holds an admin key.
+            The five slot games share a 2,500 JASON per-spin on-chain cap. Set the live limit with a separate simulated, wallet-approved transaction; the browser never holds an admin key.
           </p>
         </div>
         <button
@@ -498,9 +634,13 @@ export function JasonSlotsHouseAdminControl() {
               <p>Vault: <strong className="text-[#f5efd9]">{formatJason(house.vaultMist)}</strong></p>
               <p>Locked reserve: {formatJason(house.lockedReserveMist)}</p>
               <p>Max bet: {formatJason(house.maxBetMist)} · Min bet: {formatJason(house.minBetMist)}</p>
+              <p>Target maximum across all five games: <strong className="text-[#ddff3f]">{formatJason(MAX_BET_MIST)} per spin</strong></p>
               <p>Required reserve for one max bet: <strong className={reserveCovered ? 'text-[#ddff3f]' : 'text-[#f5efd9]'}>{formatJason(REQUIRED_RESERVE_MIST)}</strong></p>
+              {house.maxBetMist !== MAX_BET_MIST && (
+                <p className="text-[#ffb6a8]">Live limit does not match the 2,500 JASON cap. JASON spins remain locked until updated on-chain.</p>
+              )}
               {house.vaultMist === 0n && (
-                <p>After funding: {formatJason(DEPOSIT_MIST)} vault; one 10,000 JASON max wager is fully reserved.</p>
+                <p>After funding: {formatJason(DEPOSIT_MIST)} vault; one 2,500 JASON max wager is fully reserved.</p>
               )}
             </div>
           )}
@@ -579,6 +719,16 @@ export function JasonSlotsHouseAdminControl() {
             />
             <button
               type="button"
+              onClick={() => void setLiveMaxBet()}
+              disabled={!canSetMaxBet}
+              className="outline-button inline-flex items-center gap-2 px-4 py-2.5 text-[9px] font-bold uppercase tracking-[.12em] disabled:cursor-not-allowed disabled:opacity-40"
+              data-testid="button-admin-set-jason-slots-max-bet"
+            >
+              <ShieldCheck size={13} />
+              {submitting ? 'Awaiting wallet / confirming' : 'Set max bet to 2,500'}
+            </button>
+            <button
+              type="button"
               onClick={() => void prepareDepositAndUnpause()}
               disabled={!canSubmit}
               className="lime-button inline-flex items-center gap-2 px-4 py-2.5 text-[9px] font-bold uppercase tracking-[.12em] disabled:cursor-not-allowed disabled:opacity-40"
@@ -605,7 +755,7 @@ export function JasonSlotsHouseAdminControl() {
         </a>
       )}
       <p className="mono mt-5 text-[8px] leading-relaxed text-[#536b70]">
-        Safety checks: mainnet package and house type · exact 250,250 JASON input · zeroed paused house · matching max bet · AdminCap ownership · simulation · wallet signature
+        Safety checks: mainnet package and house type · exact requested JASON max bet · AdminCap ownership · simulation · wallet signature. Funding and unpausing remain a separate, explicit transaction.
       </p>
     </section>
   );

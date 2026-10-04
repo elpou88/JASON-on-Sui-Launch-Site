@@ -10,6 +10,8 @@ export type JasonSlotsConfig = {
   error: string | null;
 };
 
+export const JASON_SLOTS_MAX_BET_MIST = 2_500_000_000n;
+
 const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env || {};
 
 function readEnv(env: Record<string, unknown>, name: string) {

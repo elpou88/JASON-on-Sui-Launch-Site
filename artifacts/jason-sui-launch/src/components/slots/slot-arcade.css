@@ -405,6 +405,9 @@
 .slot-stake-input-wrap input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; padding: .68rem .72rem; color: var(--sa-copy); font: 700 1.15rem 'Space Mono', monospace !important; }
 .slot-stake-input-wrap input:focus-visible { outline: 0; }
 .slot-stake-input-wrap > span { padding-right: .7rem; color: var(--sa-teal); font: .55rem 'Space Mono', monospace; }
+.slot-stake-limit { display: flex; flex-direction: column; gap: .28rem; margin: .42rem 0 0; color: var(--sa-teal); font: .48rem 'Space Mono', monospace; letter-spacing: .07em; }
+.slot-stake-limit small { color: var(--sa-muted); font: inherit; letter-spacing: 0; }
+.slot-limit-warning { margin: .55rem 0 0; border-left: 2px solid #ffb06e; background: rgba(255,176,110,.08); padding: .5rem .6rem; color: #ffd0a7; font-size: .58rem; line-height: 1.5; }
 .slot-wager-info { display: flex; justify-content: space-between; gap: .4rem; margin: .65rem 0 .85rem; color: var(--sa-muted); font-size: .53rem; }
 .slot-wager-info span { display: inline-flex; align-items: center; gap: .3rem; }
 .slot-wager-info span:first-child svg { color: var(--sa-teal); }

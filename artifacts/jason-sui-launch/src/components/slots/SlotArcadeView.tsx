@@ -89,6 +89,9 @@ export type SlotArcadeViewProps = {
   network: string | null;
   enabled: boolean;
   housePaused: boolean;
+  maximumStake: string | null;
+  liveMaximumStake: string | null;
+  jasonLiveCapExceeded: boolean;
   isBusy: boolean;
   isReelSpinning: boolean;
   busyLabel: string | null;
@@ -862,6 +865,9 @@ export function SlotArcadeView({
   network,
   enabled,
   housePaused,
+  maximumStake,
+  liveMaximumStake,
+  jasonLiveCapExceeded,
   isBusy,
   isReelSpinning,
   busyLabel,
@@ -1300,6 +1306,17 @@ export function SlotArcadeView({
                   <span>{token}</span>
                 </div>
               </label>
+              <p className="slot-stake-limit" data-testid="slot-stake-limit">
+                MAX BET / {maximumStake ?? "—"} {token} PER SPIN
+                {token === "JASON" && liveMaximumStake && (
+                  <small>LIVE HOUSE LIMIT / {liveMaximumStake} JASON</small>
+                )}
+              </p>
+              {token === "JASON" && jasonLiveCapExceeded && (
+                <p className="slot-limit-warning" role="alert" data-testid="slot-live-cap-warning">
+                  JASON spins are locked because the live house still allows more than 2,500 JASON. An admin must lower the on-chain limit before play.
+                </p>
+              )}
               <div className="slot-wager-info">
                 <span><ShieldCheck size={13} /> Outcome verified on-chain</span>
                 <span>5 reels <i /> 3 rows</span>
