@@ -1314,7 +1314,7 @@ export function SlotArcadeView({
               </p>
               {token === "JASON" && jasonLiveCapExceeded && (
                 <p className="slot-limit-warning" role="alert" data-testid="slot-live-cap-warning">
-                  JASON spins are locked because the live house still allows more than 2,500 JASON. An admin must lower the on-chain limit before play.
+                  JASON spins are locked because the live house maximum exceeds the shared ceiling of 2,500 JASON. The live configured maximum may be lower; an admin must lower the on-chain limit before play.
                 </p>
               )}
               <div className="slot-wager-info">

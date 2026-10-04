@@ -548,7 +548,10 @@ export default function JasonSlotsArcade() {
   const currentNetwork = useCurrentNetwork();
   const account = connection.account;
   const walletAddress = account?.address ?? null;
-  const [gameId, setGameId] = useState<SlotGameId>("afterburn");
+  const [gameId, setGameId] = useState<SlotGameId>(() => {
+    const requested = new URLSearchParams(window.location.search).get("game");
+    return GAME_IDS.includes(requested as SlotGameId) ? requested as SlotGameId : "afterburn";
+  });
   const [token, setToken] = useState<SlotToken>(() => casinoConfig.jasonEnabled ? "JASON" : "SUI");
   const [stake, setStake] = useState(() => casinoConfig.jasonEnabled ? "1" : "0.01");
   const [balances, setBalances] = useState<Record<SlotToken, bigint | null>>({ SUI: null, JASON: null });
@@ -795,7 +798,7 @@ export default function JasonSlotsArcade() {
     }
     if (token === "JASON" && selected.maxBet > JASON_SLOTS_MAX_BET_MIST) {
       setErrorMessage(
-        `JASON spins are locked because the live house still allows ${formatUnits(selected.maxBet, TOKEN_DECIMALS.JASON)} JASON. An admin must lower its on-chain limit to 2,500 JASON or less first.`,
+        `JASON spins are locked because the live house maximum exceeds the shared ceiling of 2,500 JASON. The live configured maximum may be lower; an admin must lower the on-chain limit before play.`,
       );
       return;
     }
@@ -994,7 +997,7 @@ export default function JasonSlotsArcade() {
       : houseError
         ? "House configuration could not be verified"
         : token === "JASON" && jasonLiveCapExceeded
-          ? "JASON spins are locked until the live house limit is lowered to 2,500 JASON"
+          ? "JASON spins are locked until the live house maximum is lowered to the shared ceiling of 2,500 JASON. The live configured maximum may be lower."
         : null;
   const activePending = pendingRounds[0] ?? null;
   const pendingForGame = activePending?.gameId === gameId ? activePending : null;

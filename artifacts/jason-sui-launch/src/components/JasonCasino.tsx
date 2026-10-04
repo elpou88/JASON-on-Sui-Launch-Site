@@ -303,6 +303,14 @@ const arcadeChoiceOptions: Record<string, string[]> = {
   baccarat: ['PLAYER', 'BANKER'],
 };
 
+const slotRooms = [
+  { id: 'afterburn', title: 'Neon Afterburn', subtitle: '01 / IGNITION', feature: 'Expanding-wild free spins', tagline: 'BURN BRIGHT', accent: '#ff5b8d' },
+  { id: 'tidal-vault', title: 'Tidal Vault', subtitle: '02 / DEEP CURRENT', feature: 'Three protocol-random treasure reveals', tagline: 'DIVE DEEP', accent: '#63d9dc' },
+  { id: 'sunforge', title: 'Sunforge Reels', subtitle: '03 / SOLAR FLARE', feature: 'Expanded-reel bonus spins', tagline: 'FORGE YOUR FATE', accent: '#ffc66b' },
+  { id: 'chronodrift', title: 'Chronodrift', subtitle: '04 / TIME SLIP', feature: 'Three multiplier-step free spins', tagline: 'BEND THE MOMENT', accent: '#a99aff' },
+  { id: 'jadefire-fortune', title: 'Jadefire Fortune', subtitle: '05 / GREEN EMBER', feature: 'Free-spin chain with retriggers', tagline: 'FOLLOW THE EMBER', accent: '#b5db79' },
+] as const;
+
 function arcadeChoiceValue(game: GameId, choice: number) {
   if (game === 'limbo') return [2, 5, 10, 20, 50][choice] ?? 2;
   if (game === 'range') return [5, 10, 20, 30, 40, 50][choice] ?? 5;
@@ -4248,7 +4256,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><span><b>$JASON</b><small>CASINO / SUI</small></span></a>
-         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/admin">Admin</Link></nav>
+         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/admin">Admin</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -4257,11 +4265,36 @@ export default function JasonCasino() {
          <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><div className="modern-hero-emblem"><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><i /></div><span className="modern-hero-tag">THE HOUSE<br /><b>IS ONLINE</b></span></div>
         <div className="casino-modern-hero-stats"><span><small>NETWORK</small><b>{casinoConfig.network || 'OFFLINE'}</b></span><span><small>ROUND</small><b>{houseStatus?.round.toString() || '—'}</b></span><span><small>VAULT</small><b>{houseStatus ? `${formatTokenAmount(houseStatus.vaultMist, assetDecimals, 2)} ${assetLabel}` : '—'}</b></span></div>
       </section>
+      <section id="slot-rooms" className="casino-slot-collection" aria-labelledby="casino-slot-collection-title">
+        <div className="casino-slot-collection-heading">
+          <div>
+            <span className="modern-eyebrow">JASON ORIGINALS / FIVE REEL WORLDS</span>
+            <h2 id="casino-slot-collection-title">Choose your<br /><em>slot room.</em></h2>
+          </div>
+          <p>Five distinct worlds, one verified spin at a time. Select a room to open its reels.</p>
+        </div>
+        <div className="casino-slot-room-grid">
+          {slotRooms.map((room) => (
+            <Link
+              key={room.id}
+              href={`/casino/slots?game=${room.id}`}
+              className="casino-slot-room"
+              style={{ '--slot-room-accent': room.accent } as CSSProperties}
+              aria-label={`${room.title}: ${room.feature}. Open slot room.`}
+            >
+              <span className="casino-slot-room-top"><small>{room.subtitle}</small><span aria-hidden="true"><ArrowLeft size={13} className="rotate-180" /></span></span>
+              <span className="casino-slot-room-title">{room.title}</span>
+              <span className="casino-slot-room-feature">{room.feature}</span>
+              <span className="casino-slot-room-tagline">{room.tagline}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
        <section id="games" className="casino-modern-games">
          <div className="casino-modern-section-heading">
            <div>
-             <span className="modern-eyebrow">DISCOVER THE FLOOR</span>
-             <h2>Find your<br /><em>game.</em></h2>
+             <span className="modern-eyebrow">THE CASINO FLOOR</span>
+             <h2>Find your<br /><em>table.</em></h2>
            </div>
            <div className="casino-modern-section-copy">
              <p>Pick a room, set your stake, and let the House deal the next verified move.</p>
@@ -4272,16 +4305,6 @@ export default function JasonCasino() {
                <span>HIGH VOLATILITY</span>
              </div>
            </div>
-         </div>
-         <div className="casino-modern-feature-strip">
-           <a href="#floor" className="casino-modern-feature casino-modern-feature-neon">
-             <span className="casino-modern-feature-copy"><small>FEATURED ROOM / 01</small><strong>Hit the<br /><em>Jackpot.</em></strong><b>TRIPLE 7 PAYS 5X <ArrowLeft size={13} className="rotate-180" /></b></span>
-             <span className="casino-modern-feature-art casino-modern-feature-art-jackpot" aria-hidden="true"><b>777</b><i /></span>
-           </a>
-           <a href="#floor" className="casino-modern-feature casino-modern-feature-table">
-             <span className="casino-modern-feature-copy"><small>LIVE TABLE / 06</small><strong>Read the<br /><em>room.</em></strong><b>NO-LIMIT POKER <ArrowLeft size={13} className="rotate-180" /></b></span>
-             <span className="casino-modern-feature-art casino-modern-feature-art-poker" aria-hidden="true"><b>A</b><b>♠</b><b>K</b><i /></span>
-           </a>
          </div>
          <div className="casino-modern-game-toolbar">
            <span><b>{availableGameOptions.length}</b> ROOMS AVAILABLE</span>
