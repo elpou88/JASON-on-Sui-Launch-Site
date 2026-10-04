@@ -539,11 +539,20 @@ function VaultBonusReveal({
             <span className="slot-vault-chest-floor" />
             <span className="slot-vault-chest-glow" />
             <span className="slot-vault-chest-cavity" />
-            <span className="slot-vault-chest-lid"><i /></span>
-            <span className="slot-vault-chest-body">
-              <i className="slot-vault-chest-band" />
+            <span className="slot-vault-chest-lid">
+              <i className="slot-vault-chest-lid-rim" />
+              <span className="slot-vault-lid-strap slot-vault-lid-strap--left" />
+              <span className="slot-vault-lid-strap slot-vault-lid-strap--center" />
+              <span className="slot-vault-lid-strap slot-vault-lid-strap--right" />
             </span>
-            <span className="slot-vault-chest-lock"><Waves size={18} /></span>
+            <span className="slot-vault-chest-body">
+              <span className="slot-vault-body-strap slot-vault-body-strap--left" />
+              <span className="slot-vault-body-strap slot-vault-body-strap--center" />
+              <span className="slot-vault-body-strap slot-vault-body-strap--right" />
+            </span>
+            <span className="slot-vault-chest-hinge slot-vault-chest-hinge--left" />
+            <span className="slot-vault-chest-hinge slot-vault-chest-hinge--right" />
+            <span className="slot-vault-chest-lock"><LockKeyhole size={18} /></span>
             {phase === "opened" && (
               <span className="slot-vault-chest-sparkle"><Sparkles size={22} /></span>
             )}
