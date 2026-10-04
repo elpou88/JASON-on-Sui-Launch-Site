@@ -134,9 +134,9 @@ The browser validates all three objects through the same network client before e
 
 ## Blackjack V2 ABI and release sequence
 
-The mainnet v12 package exposes `create_jason_blackjack_table_v2` and the other V2 entrypoints. The safe one-shot Blackjack path is `play_jason_round_claimable` with game code `3`; use the V2 table flow only after the live ABI also exposes claim-object settlement for shared-table wins.
+The configured standalone mainnet package exposes the V1 solo-session entrypoints `open_blackjack` / `open_jason_blackjack`, `hit_blackjack` / `hit_jason_blackjack`, and `stand_blackjack` / `stand_jason_blackjack`; its live GraphQL ABI was verified to expose these as public entry functions. Solo Hit/Stand therefore does not require a package upgrade. The session settlement path must still be checked for separate claim-object payouts and wallet-preview behavior before mainnet signing is unpaused.
 
-V2 is a separate shared object and does not migrate or rewrite a V1 table. Publish the additive package upgrade only after Move build/tests and a funded testnet rehearsal. Then create or configure the V2 table:
+V2 is a separate shared-table interface and does not replace the V1 solo session. Use the V2 table flow only when its live ABI and settlement behavior have been verified. Create or configure the V2 table:
 
 ```sh
 # The create entrypoint takes the shared Clock object and emits

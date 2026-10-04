@@ -97,7 +97,8 @@ through Sui GraphQL or the current gRPC client:
   payout cap
 - the package exposes `commit_jason_round`, `reveal_jason_round`,
   `expire_jason_round`, `claim_jason_payout`, `play_jason_round_claimable`,
-  and every game code needed by the UI
+  `open_jason_blackjack`, `hit_jason_blackjack`, `stand_jason_blackjack`,
+  `forfeit_jason_blackjack`, and every game code needed by the UI
 - all relevant payout and revenue events are present in the published ABI
 
 Do not proceed if any object type resolves to the old package lineage.

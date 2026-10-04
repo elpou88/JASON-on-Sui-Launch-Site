@@ -73,6 +73,7 @@ type ArcadeReveal = {
 };
 type BlackjackSessionView = {
   id: string;
+  player: string;
   wager: bigint;
   playerCards: number[];
   dealerCards: number[];
@@ -178,7 +179,7 @@ const allGameOptions: Array<{ id: GameId; label: string; kicker: string; descrip
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Every payout is disclosed before signing.', icon: Gamepad2, risk: '6.04% edge', art: 'jason-casino-jackpot.png' },
   { id: 'wheel', label: 'Roulette Wheel', kicker: '02 / fortune wheel', description: 'Pick a stake, spin the signal, and let the on-chain outcome decide the payout.', icon: RefreshCw, risk: '5% edge', art: 'jason-casino-wheel.png' },
   { id: 'dice', label: 'High / Low', kicker: '03 / dice run', description: 'Set the line, choose your side, and roll against secure Sui randomness.', icon: Dices, risk: 'Your odds', art: 'jason-casino-dice.png' },
-  { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Deal one complete hand with secure randomness and verify the player and dealer totals on-chain.', icon: Spade, risk: '5% baseline edge', art: 'jason-casino-blackjack.png' },
+  { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Deal a hand on-chain, then choose Hit to draw again or Stand to settle against the dealer.', icon: Spade, risk: '5% baseline edge', art: 'jason-casino-blackjack.png' },
   { id: 'plinko', label: 'Plinko', kicker: '05 / risk board', description: 'Choose a volatility lane, release the ball, and verify the landing bin on-chain.', icon: CircleDot, risk: 'Volatility', art: 'jason-casino-plinko.png' },
   { id: 'poker', label: 'Poker', kicker: '06 / no-limit arena', description: 'Open or join a shared table, fund your seat, and settle every turn through the published PokerTable contract.', icon: Spade, risk: 'Shared table', art: 'jason-casino-poker.png' },
   { id: 'coinflip', label: 'Coinflip', kicker: '07 / binary signal', description: 'Call heads or tails, then verify the coin result from the upgraded JASON package.', icon: CircleDot, risk: '5% edge', art: 'jason-casino-coinflip.png' },
@@ -206,7 +207,7 @@ const modernRoomRules: Partial<Record<GameId, string>> = {
   jackpot: 'RULE / 1,000 equal reel results · published RTP 93.96% · house edge 6.04%',
   wheel: 'RULE / 12 equal slots · five slots pay 1.50x, one pays 3.90x · RTP 95%',
   dice: 'RULE / UNDER wins on roll ≤ line · ABOVE wins on roll > line',
-  blackjack: 'RULE / two cards each · natural returns 2.30x · other win returns 1.85x · baseline RTP ≈95%',
+  blackjack: 'TURN-BASED / Hit draws one card · Stand reveals the dealer and settles the hand · natural returns 2.30x',
   plinko: 'RULE / eight binary bounces · one of nine bins · payout follows the selected risk lane',
    coinflip: 'RULE / 50% hit chance · matching side returns 1.90x gross · RTP 95%',
    rps: 'RULE / 1/3 push, 1/3 loss, 1/3 win · win returns 1.85x · RTP 95%',
@@ -678,13 +679,15 @@ function blackjackExpectedFee(stake: bigint, result: number) {
 
 function parseBlackjackSession(id: string, json: Record<string, unknown> | null | undefined): BlackjackSessionView {
   if (!json || typeof json !== 'object') throw new Error('Blackjack session content is unavailable.');
+  const player = String(moveScalar(json.player) ?? '');
   const playerCards = parseCardVector(json.player_cards);
   const dealerCards = parseCardVector(json.dealer_cards);
   const status = Number(json.status);
   const wager = parseEventBigInt(json.wager);
+  if (!/^0x[0-9a-f]{1,64}$/i.test(player)) throw new Error('Blackjack session player is malformed.');
   if (!Number.isInteger(status) || ![0, 1, 2].includes(status)) throw new Error('Blackjack session status is malformed.');
   if (wager === null || wager <= 0n) throw new Error('Blackjack session wager is malformed.');
-  return { id, wager, playerCards, dealerCards, playerTotal: blackjackHandTotal(playerCards), dealerTotal: blackjackHandTotal(dealerCards), status };
+  return { id, player, wager, playerCards, dealerCards, playerTotal: blackjackHandTotal(playerCards), dealerTotal: blackjackHandTotal(dealerCards), status };
 }
 
 function parseTableUint(value: unknown, field: string) {
@@ -913,7 +916,7 @@ function BlackjackStage({
            ? 'Every hit and the final stand are separate signed Move transactions. The House card stays hidden in the UI until settlement.'
           : phase === 'settled'
              ? 'Final player and dealer totals verified from the confirmed PlayEvent.'
-             : 'One signed wager deals the complete hand. No result is settled in the browser.'}
+             : 'Open a verified hand on-chain, then use Hit or Stand to finish the session. No result is settled in the browser.'}
       </p>
     </div>
   );
@@ -1902,6 +1905,8 @@ export default function JasonCasino() {
   const [diceOutcome, setDiceOutcome] = useState<number | null>(null);
   const [arcadeChoice, setArcadeChoice] = useState(0);
   const [blackjackSession, setBlackjackSession] = useState<BlackjackSessionView | null>(null);
+  const [blackjackPendingDigest, setBlackjackPendingDigest] = useState<string | null>(null);
+  const [blackjackSessionRecoveryId, setBlackjackSessionRecoveryId] = useState<string | null>(null);
   const [blackjackOutcome, setBlackjackOutcome] = useState<number | null>(null);
   const [blackjackPhase, setBlackjackPhase] = useState<'ready' | 'opening' | 'active' | 'settled'>('ready');
   const [jasonTableId, setJasonTableId] = useState(casinoConfig.jasonTableV2Id);
@@ -2370,7 +2375,15 @@ export default function JasonCasino() {
     if (!object.type?.endsWith(`::casino::${expectedName}`)) {
       throw new Error(`The wallet session object type did not match ${expectedName}.`);
     }
-    return parseBlackjackSession(sessionId, object.json);
+    const session = parseBlackjackSession(sessionId, object.json);
+    if (account?.address && !sameSuiAddress(session.player, account.address)) {
+      throw new Error('This Blackjack hand belongs to a different wallet. Reconnect the wallet that opened it.');
+    }
+    const owner = object.owner as { AddressOwner?: unknown } | null | undefined;
+    if (owner?.AddressOwner && account?.address && !sameSuiAddress(String(owner.AddressOwner), account.address)) {
+      throw new Error('The connected wallet does not own this Blackjack session.');
+    }
+    return session;
   };
 
   const waitForBlackjackSession = async (
@@ -2392,6 +2405,37 @@ export default function JasonCasino() {
       : new Error('The confirmed Blackjack session could not be read from the network.');
   };
 
+  const retryConfirmedBlackjackSession = async () => {
+    if (!account || !casinoConfig.network || !blackjackSessionRecoveryId) {
+      setNotice('The confirmed hand cannot be reloaded until its wallet and network are available.');
+      return;
+    }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setSubmitPhase('preparing');
+    try {
+      const session = await waitForBlackjackSession(
+        dAppKit.getClient(casinoConfig.network),
+        blackjackSessionRecoveryId,
+      );
+      if (session.status !== 0) {
+        throw new Error('The hand is no longer active. Check the confirmed transaction before taking another action.');
+      }
+      setBlackjackSession(session);
+      setBlackjackPhase('active');
+      setBlackjackPendingDigest(null);
+      setBlackjackSessionRecoveryId(null);
+      setNotice(`Confirmed Blackjack hand reloaded. You have ${session.playerTotal}; choose Hit or Stand.`);
+    } catch (error) {
+      setNotice(`The confirmed Blackjack hand is still unavailable. Do not open another hand yet. ${formatError(error)}`);
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+      setSubmitPhase('idle');
+    }
+  };
+
   const submitBlackjackAction = async (action: 'hit' | 'stand' | 'forfeit') => {
     if (casinoRailPaused) {
       setNotice(casinoFairOddsPlayPaused
@@ -2401,6 +2445,10 @@ export default function JasonCasino() {
     }
     if (!account || !blackjackSession) {
       setNotice('Open a Blackjack hand before using a hand action.');
+      return;
+    }
+    if (!sameSuiAddress(blackjackSession.player, account.address)) {
+      setNotice('Reconnect the wallet that opened this Blackjack hand before signing another action.');
       return;
     }
     const network = casinoConfig.network;
@@ -3080,6 +3128,10 @@ export default function JasonCasino() {
       setNotice('Use the shared Blackjack table above to create or join a hand.');
       return;
     }
+    if (activeGame === 'blackjack' && blackjackPendingDigest) {
+      setNotice(`Blackjack deal ${blackjackPendingDigest.slice(0, 10)}… still needs verification. Do not open another hand until it is reconciled.`);
+      return;
+    }
     if (activeGame === 'blackjack' && blackjackSession) {
       setNotice('This Blackjack hand is already open. Use Hit, Stand, or Forfeit on the table.');
       return;
@@ -3172,6 +3224,8 @@ export default function JasonCasino() {
     setArcadeReveal(null);
     setWinCelebrationOpen(false);
     setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(requestedStake, assetDecimals, 6)} ${assetLabel}.`);
+    let pendingOpenDigest: string | null = null;
+    let pendingOpenSessionId: string | null = null;
     try {
       const client = getWalletReadClient(network);
       const freshBalances = await readWalletBalances(client, account.address, activeCoinType);
@@ -3183,6 +3237,98 @@ export default function JasonCasino() {
       }
       if (!assetIsJason && requestedStake + casinoGasBudgetMist > freshBalances.sui) {
         throw new Error(`This SUI wager leaves less than ${formatTokenAmount(casinoGasBudgetMist, 9, 3)} SUI for gas. Choose a smaller stake.`);
+      }
+      if (activeGame === 'blackjack') {
+        const openTx = new Transaction();
+        openTx.setGasBudget(casinoGasBudgetMist);
+        openTx.setSender(account.address);
+        let wager;
+        if (!assetIsJason) {
+          [wager] = openTx.splitCoins(openTx.gas, [requestedStake]);
+        } else {
+          wager = openTx.coin({ balance: requestedStake, type: casinoConfig.jasonCoinType });
+        }
+        openTx.moveCall({
+          target: buildCasinoTarget(
+            casinoConfig,
+            'casino',
+            assetIsJason ? 'open_jason_blackjack' : 'open_blackjack',
+          ),
+          arguments: [
+            openTx.object(activeHouseId),
+            openTx.object(casinoConfig.revenueConfigId),
+            openTx.object('0x8'),
+            wager,
+          ],
+        });
+        const resolvedOpenTx = Transaction.from(await openTx.build({ client }));
+        setSubmitPhase('wallet');
+        setNotice(`Approve opening a ${formatTokenAmount(requestedStake, assetDecimals, 6)} ${assetLabel} Blackjack hand. Hit and Stand are available after the deal confirms.`);
+        const openResult = await dAppKit.signAndExecuteTransaction({
+          transaction: await resolvedOpenTx.toJSON(),
+        });
+        if ('FailedTransaction' in openResult) {
+          throw new Error(openResult.FailedTransaction?.status.error?.message || 'Sui rejected the Blackjack hand.');
+        }
+        const digest = openResult.Transaction.digest;
+        pendingOpenDigest = digest;
+        setBlackjackPendingDigest(digest);
+        setSubmitPhase('confirming');
+        setNotice(`Wallet approved. Confirming the Blackjack deal ${digest.slice(0, 10)}…`);
+        const confirmation = await dAppKit.getClient(network).waitForTransaction({
+          digest,
+          include: { events: true },
+          timeout: casinoTransactionTimeoutMs,
+          pollSchedule: casinoTransactionPollScheduleMs,
+        });
+        if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+          throw new Error(`Blackjack transaction ${digest} did not return a confirmed payload.`);
+        }
+        const openedEvent = confirmation.Transaction.events?.find((event) => event.eventType.endsWith('::BlackjackOpenedEvent'));
+        const openedData = eventJson(openedEvent);
+        const sessionId = openedData?.session_id ? String(moveScalar(openedData.session_id)) : '';
+        const openedPlayer = openedData?.player ? String(moveScalar(openedData.player)) : '';
+        const openedStake = openedData ? parseEventBigInt(openedData.stake) : null;
+        const openedPlayerTotal = openedData ? eventNumber(openedData.player_total) : NaN;
+        const dealerUpCard = openedData ? eventNumber(openedData.dealer_up_card) : NaN;
+        if (
+          !/^0x[0-9a-f]{1,64}$/i.test(sessionId)
+          || !sameSuiAddress(openedPlayer, account.address)
+          || openedStake !== requestedStake
+          || !blackjackTotalIsValid(openedPlayerTotal)
+          || !Number.isInteger(dealerUpCard)
+          || dealerUpCard < 1
+          || dealerUpCard > 13
+        ) {
+          throw new Error(`Blackjack transaction ${digest} did not emit a valid hand for this wallet and stake.`);
+        }
+        pendingOpenSessionId = sessionId;
+        setBlackjackSessionRecoveryId(sessionId);
+        const session = await waitForBlackjackSession(dAppKit.getClient(network), sessionId);
+        if (
+          session.wager !== requestedStake
+          || session.status !== 0
+          || session.playerCards.length !== 2
+          || session.dealerCards.length !== 2
+          || session.playerTotal !== openedPlayerTotal
+          || session.dealerCards[0] !== dealerUpCard
+        ) {
+          throw new Error(`Blackjack transaction ${digest} returned a session that did not match the confirmed deal.`);
+        }
+        setBlackjackSession(session);
+        setBlackjackPhase('active');
+        setBlackjackOutcome(null);
+        setPayoutClaim(null);
+        setWagerConfirmed(false);
+        setBlackjackPendingDigest(null);
+        setBlackjackSessionRecoveryId(null);
+        pendingOpenDigest = null;
+        pendingOpenSessionId = null;
+        setNotice(`Blackjack hand confirmed. You have ${session.playerTotal}; choose Hit or Stand on the table.`);
+        await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]).catch((error) => {
+          console.warn('The confirmed Blackjack hand opened, but a post-deal status refresh failed.', error);
+        });
+        return;
       }
       const oneTransactionPlay = casinoConfig.claimablePlayEnabled;
       const roundTx = new Transaction();
@@ -3304,9 +3450,6 @@ export default function JasonCasino() {
         setNotice(`Wallet approved. Roulette is spinning while the on-chain result settles.`);
       }
       let confirmedOutcome: number | null = null;
-      if (activeGame === 'blackjack') {
-        setNotice(`Blackjack confirmed. The live package dealt the complete hand in one on-chain transaction.`);
-      }
       const playEvent = transaction?.events?.find((event) => event.eventType.endsWith('::PlayEvent'));
       const playData = eventJson(playEvent);
       const eventPlayer = playData?.player ? String(moveScalar(playData.player)) : '';
@@ -3318,7 +3461,6 @@ export default function JasonCasino() {
       const rawWon = playData ? moveScalar(playData.won) : undefined;
       const hasWonFlag = rawWon === true || rawWon === false || rawWon === 'true' || rawWon === 'false';
       const won = eventBoolean(rawWon);
-      const blackjackResult = Number.isInteger(parsedOutcome) ? decodeBlackjackOutcome(parsedOutcome) : null;
       const plinkoResult = Number.isInteger(parsedOutcome) ? decodePlinkoOutcome(parsedOutcome) : null;
        const outcomeInRange = activeGame === 'jackpot'
          ? parsedOutcome >= 0 && parsedOutcome <= 999
@@ -3326,19 +3468,15 @@ export default function JasonCasino() {
            ? parsedOutcome >= 0 && parsedOutcome <= 11
            : activeGame === 'dice'
              ? parsedOutcome >= 1 && parsedOutcome <= 100
-             : activeGame === 'blackjack'
-               ? blackjackResult !== null
-                  && blackjackTotalIsValid(blackjackResult.playerTotal)
-                  && blackjackTotalIsValid(blackjackResult.dealerTotal)
-                : activeGame === 'plinko'
-                  ? plinkoResult !== null
-                    && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
-                    && plinkoResult.bin >= 0 && plinkoResult.bin <= 8
-                 : newGameIds.includes(activeGame)
-                   && (() => {
-                     const [minimum, maximum] = arcadeOutcomeBounds(activeGame);
-                     return parsedOutcome >= minimum && parsedOutcome <= maximum;
-                   })();
+              : activeGame === 'plinko'
+                ? plinkoResult !== null
+                  && plinkoResult.risk === plinkoRiskTargets[plinkoRisk]
+                  && plinkoResult.bin >= 0 && plinkoResult.bin <= 8
+                : newGameIds.includes(activeGame)
+                  && (() => {
+                    const [minimum, maximum] = arcadeOutcomeBounds(activeGame);
+                    return parsedOutcome >= minimum && parsedOutcome <= maximum;
+                  })();
       // The confirmed payout is the source of truth. The wheel artwork is
       // presentation only and must not be allowed to override a settled
       // PlayEvent when the live package's slot table changes.
@@ -3347,14 +3485,7 @@ export default function JasonCasino() {
       const arcadeWinMatches = newGameIds.includes(activeGame) && Number.isInteger(parsedOutcome)
         ? expectedArcadeWin(activeGame, target, parsedOutcome)
         : null;
-       const blackjackComparison = activeGame === 'blackjack' && blackjackResult
-         ? compareBlackjackTotals(blackjackResult.playerTotal, blackjackResult.dealerTotal)
-         : null;
-       const settlementFlagsMatch = activeGame === 'blackjack' && blackjackComparison
-         ? parsedPayout !== null
-            && won === (blackjackComparison !== 'loss')
-           && (blackjackComparison === 'push' ? parsedPayout === requestedStake : blackjackComparison === 'loss' ? parsedPayout === 0n : parsedPayout > 0n)
-        : parsedPayout !== null
+        const settlementFlagsMatch = parsedPayout !== null
           && won === (parsedPayout > 0n)
           && (arcadeWinMatches === null || won === arcadeWinMatches);
        if (
@@ -3389,10 +3520,6 @@ export default function JasonCasino() {
         setPayoutClaim(null);
       }
       confirmedOutcome = parsedOutcome;
-      if (activeGame === 'blackjack') {
-        setBlackjackOutcome(parsedOutcome);
-        setBlackjackPhase('settled');
-      }
       if (activeGame === 'jackpot') {
         const confirmedSlotSymbols = confirmedOutcome === null ? null : String(confirmedOutcome).padStart(3, '0').slice(-3).split('');
         stopSlotSpin(confirmedSlotSymbols || ['?', '?', '?']);
@@ -3525,16 +3652,10 @@ export default function JasonCasino() {
            ? `${wheelResultLabel}; this was a House segment, so no payout was sent.`
            : activeGame === 'dice'
              ? `Dice rolled ${parsedOutcome}, which did not meet the selected line, so no payout was sent.`
-               : activeGame === 'blackjack'
-                 ? blackjackComparison === 'push'
-                   ? `Blackjack push: player and dealer both finished on ${blackjackResult?.playerTotal}; the stake was returned.`
-                   : `Blackjack settled with player ${blackjackResult?.playerTotal} against dealer ${blackjackResult?.dealerTotal}; no payout was sent.`
-                : `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. Gross return: ${grossPayoutLabel} ${assetLabel}; wallet net change: ${netChangeLabel} ${assetLabel}.`;
-       const gameResultLabel = activeGame === 'blackjack'
-           ? `Blackjack settled with player ${blackjackResult?.playerTotal} against dealer ${blackjackResult?.dealerTotal}. `
-           : activeGame === 'plinko'
-             ? `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. `
-             : '';
+              : `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. Gross return: ${grossPayoutLabel} ${assetLabel}; wallet net change: ${netChangeLabel} ${assetLabel}.`;
+        const gameResultLabel = activeGame === 'plinko'
+          ? `Plinko landed in bin ${plinkoResult?.bin} on the ${plinkoRiskLabels[plinkoRisk].toLowerCase()} lane. `
+          : '';
       const claimNotice = parsedPayout > 0n
         ? ` The result was verified first; review the separate ${assetLabel} payout claim before signing it.`
         : '';
@@ -3550,12 +3671,24 @@ export default function JasonCasino() {
         setPlinkoOutcome(null);
         setPlinkoFlightTarget(null);
       }
-      if (activeGame === 'blackjack') {
-        setBlackjackPhase('ready');
-        setBlackjackOutcome(null);
-      }
       setArcadeReveal(null);
-      setNotice(formatError(error));
+      if (activeGame === 'blackjack' && pendingOpenDigest) {
+        setBlackjackPhase('opening');
+        setBlackjackSessionRecoveryId(pendingOpenSessionId);
+        setNotice(
+          `Blackjack deal ${pendingOpenDigest.slice(0, 10)}… may already be confirmed. ${
+            pendingOpenSessionId
+              ? 'Use Reload confirmed hand to recover its session.'
+              : 'Its session event could not be verified.'
+          } Do not open another hand until this transaction is reconciled.`,
+        );
+      } else {
+        if (activeGame === 'blackjack') {
+          setBlackjackPhase('ready');
+          setBlackjackOutcome(null);
+        }
+        setNotice(formatError(error));
+      }
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -3604,8 +3737,13 @@ export default function JasonCasino() {
       onJoinLobby={(id) => { setJasonTableId(id); void submitJasonTableAction('join', undefined, undefined, undefined, id); }}
     />
     : <div className="casino-blackjack-one-shot">
-      {assetIsJason && <div className="mb-4 border border-[#ffdf5d]/35 bg-[#ffdf5d]/[.05] p-3 text-[10px] leading-relaxed text-[#ffdf5d]">
-        Shared Blackjack V2 is not enabled for the currently published package. This live mainnet package uses the verified one-transaction Blackjack path; enable V2 only after the upgraded ABI is published and verified.
+      {casinoRailPaused && casinoConfig.network === 'mainnet' && <div className="mb-4 border border-[#ffdf5d]/35 bg-[#ffdf5d]/[.05] p-3 text-[10px] leading-relaxed text-[#ffdf5d]">
+        Solo Blackjack uses the existing session entrypoints for Deal, Hit, Stand, and Forfeit. Mainnet signing remains paused until the published settlement and separate payout-claim flow pass wallet-preview verification; no package upgrade is needed for Hit/Stand.
+      </div>}
+      {blackjackPendingDigest && !blackjackSession && <div className="mb-4 border border-[#ffdf5d]/35 bg-[#ffdf5d]/[.05] p-3 text-[10px] leading-relaxed text-[#ffdf5d]" role="alert">
+        <p>A Blackjack deal may already be confirmed. Do not open another hand until this transaction is reconciled.</p>
+        {blackjackSessionRecoveryId && <button type="button" disabled={isSubmitting} onClick={() => void retryConfirmedBlackjackSession()} className="mt-2 border border-[#ffdf5d]/40 px-3 py-2 font-bold uppercase tracking-[.1em] disabled:opacity-50">{isSubmitting ? 'Reloading hand…' : 'Reload confirmed hand'}</button>}
+        <a className="ml-3 underline" href={`https://suivision.xyz/txblock/${blackjackPendingDigest}`} target="_blank" rel="noreferrer">Check confirmed transaction</a>
       </div>}
       <BlackjackArenaDemo
         phase={blackjackPhase}
@@ -3613,6 +3751,8 @@ export default function JasonCasino() {
         dealerCards={blackjackSession?.dealerCards}
         resultPlayerTotal={blackjackOutcome === null ? undefined : Math.floor(blackjackOutcome / 100)}
         resultDealerTotal={blackjackOutcome === null ? undefined : blackjackOutcome % 100}
+        stakeLabel={formatTokenAmount(blackjackSession?.wager ?? tokenStake ?? 0n, assetDecimals, 6)}
+        assetLabel={assetLabel}
         isSubmitting={isSubmitting}
         demoMode={!casinoConfig.enabled || !casinoConfig.network}
         onHit={() => void (blackjackSession ? submitBlackjackAction('hit') : submitRound())}
@@ -4193,11 +4333,11 @@ export default function JasonCasino() {
              {plinkoCapMismatch && <p className="modern-cap-warning" role="alert">PLINKO PAUSED: the live House cap is {houseStatus?.maxPayoutBps.toString()} bps, below the advertised 5.00× edge bin. Wagering stays locked until the authorized House limit is raised; no winning result will be silently capped.</p>}
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled && <div className="modern-table-note">Stake control is on the live table.<button type="button" onClick={openJasonLobbyControls}>Jump to table <ArrowLeft size={14} className="rotate-180" /></button></div>}
             {!(activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) && <>
-              <label className="modern-stake-field"><small>AMOUNT / {assetLabel}</small><div><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} /><b>{assetLabel}</b></div></label>
+              <label className="modern-stake-field"><small>AMOUNT / {assetLabel}</small><div><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting || (activeGame === 'blackjack' && !!blackjackSession && blackjackPhase === 'active')} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} /><b>{assetLabel}</b></div></label>
               <div className="modern-stake-limits"><span>MIN {houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals) : '—'}</span><span>MAX {houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals) : '—'}</span></div>
-              <div className="modern-stake-presets">{stakePresets.map((preset) => <button key={preset.value} type="button" disabled={isSubmitting} onClick={() => { setStake(preset.value); setWagerConfirmed(false); }}>{preset.label}</button>)}</div>
+              <div className="modern-stake-presets">{stakePresets.map((preset) => <button key={preset.value} type="button" disabled={isSubmitting || (activeGame === 'blackjack' && !!blackjackSession && blackjackPhase === 'active')} onClick={() => { setStake(preset.value); setWagerConfirmed(false); }}>{preset.label}</button>)}</div>
               {tokenStake !== null && <p className="modern-exact-wager" data-testid="casino-exact-wager"><small>EXACT INPUT</small><strong>{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong></p>}
-              {houseStatus && !activeHousePaused && <label className="modern-confirm"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} /><span>I understand this is a real {assetLabel} wager with a 2.5% fee.</span></label>}
+              {houseStatus && !activeHousePaused && <label className="modern-confirm"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits || (activeGame === 'blackjack' && !!blackjackSession && blackjackPhase === 'active')} onChange={(event) => setWagerConfirmed(event.target.checked)} /><span>I understand this is a real {assetLabel} wager with a 2.5% fee.</span></label>}
             </>}
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (plinkoCapMismatch ? 'Plinko cap review required' : casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>

@@ -10,6 +10,8 @@ export type BlackjackArenaProps = {
   dealerCards?: number[];
   resultPlayerTotal?: number;
   resultDealerTotal?: number;
+  stakeLabel?: string;
+  assetLabel?: string;
   isSubmitting?: boolean;
   onHit?: () => void;
   onStand?: () => void;
@@ -158,6 +160,8 @@ export function BlackjackArenaDemo({
   dealerCards = [],
   resultPlayerTotal,
   resultDealerTotal,
+  stakeLabel = '0.50',
+  assetLabel = 'JASON',
   isSubmitting = false,
   onHit,
   onStand,
@@ -185,10 +189,24 @@ export function BlackjackArenaDemo({
 
   const phaseCopy = useMemo(() => {
     if (isActive) return { eyebrow: 'LIVE HAND', title: 'YOUR MOVE', detail: 'Action window is open' };
-    if (isSettled) return { eyebrow: 'HAND COMPLETE', title: 'ROUND VERIFIED', detail: 'The table is ready for another hand' };
-    if (activePhase === 'opening') return { eyebrow: 'DEALING', title: 'JOINING TABLE', detail: 'Waiting for the house to deal' };
-    return { eyebrow: 'TABLE OPEN', title: 'TAKE YOUR SEAT', detail: 'Start a hand when the table is ready' };
-  }, [activePhase, isActive, isSettled]);
+    if (isSettled) {
+      return {
+        eyebrow: 'HAND COMPLETE',
+        title: 'ROUND VERIFIED',
+        detail: demoMode
+          ? 'Local demo complete. Start another demo hand.'
+          : 'The hand settled on-chain. Start a new hand when you are ready.',
+      };
+    }
+    if (activePhase === 'opening') return { eyebrow: 'DEALING', title: 'OPENING HAND', detail: 'Waiting for the confirmed deal' };
+    return {
+      eyebrow: 'READY TO DEAL',
+      title: 'SET YOUR STAKE',
+      detail: demoMode
+        ? 'Start a local demo hand. No wallet transaction will be sent.'
+        : 'Deal two cards, then choose Hit or Stand during your turn.',
+    };
+  }, [activePhase, demoMode, isActive, isSettled]);
 
   const startDemoHand = () => {
     setDemoPlayerCards(demoPlayerStart);
@@ -212,6 +230,10 @@ export function BlackjackArenaDemo({
 
   const hit = () => {
     if (!isActive) return;
+    if (!demoMode) {
+      onHit?.();
+      return;
+    }
     const nextCard = demoDrawPile[drawIndex % demoDrawPile.length];
     setDrawIndex((index) => index + 1);
     const nextPlayerCards = [...demoPlayerCards, nextCard];
@@ -220,23 +242,28 @@ export function BlackjackArenaDemo({
       setDemoPhase('settled');
       settleDemo(nextPlayerCards, demoDealerCards);
     }
-    onHit?.();
   };
 
   const stand = () => {
     if (!isActive) return;
+    if (!demoMode) {
+      onStand?.();
+      return;
+    }
     const nextDealerCards = demoDealerCards.length > 2 ? demoDealerCards : [...demoDealerCards, 5];
     setDemoDealerCards(nextDealerCards);
     setDemoPhase('settled');
     settleDemo(demoPlayerCards, nextDealerCards);
-    onStand?.();
   };
 
   const forfeit = () => {
     if (!isActive) return;
+    if (!demoMode) {
+      onForfeit?.();
+      return;
+    }
     setDemoPhase('settled');
     setDemoSettlement({ label: 'HAND FORFEITED', amount: '0.00', tone: 'loss' });
-    onForfeit?.();
   };
 
   const handleStartOrNew = () => {
@@ -264,8 +291,8 @@ export function BlackjackArenaDemo({
         </div>
         <div className="bj-table-status" data-testid="status-table">
           <span className="bj-live-dot" />
-          <span>TABLE 07 · LIVE</span>
-          <b>{activePhase === 'opening' ? 'DEALING' : isActive ? 'IN PLAY' : 'OPEN'}</b>
+          <span>SOLO HAND · LIVE</span>
+          <b>{activePhase === 'opening' ? 'DEALING' : isActive ? 'IN PLAY' : isSettled ? 'SETTLED' : 'OPEN'}</b>
         </div>
       </header>
 
@@ -280,12 +307,12 @@ export function BlackjackArenaDemo({
           <div className="bj-table-rim" aria-hidden="true" />
           <div className="bj-table-header">
             <div>
-              <span className="bj-kicker">ROUND 1482 · HOUSE EDGE 0.42%</span>
-              <strong>DEALER <span>•</span> JASON</strong>
+              <span className="bj-kicker">ON-CHAIN BLACKJACK SESSION</span>
+              <strong>DEALER <span>•</span> HOUSE</strong>
             </div>
             <div className="bj-table-balance">
               <span className="bj-kicker">YOUR STAKE</span>
-              <strong>0.50 <small>JASON</small></strong>
+              <strong>{stakeLabel} <small>{assetLabel}</small></strong>
             </div>
           </div>
 
@@ -323,7 +350,7 @@ export function BlackjackArenaDemo({
             <div className="bj-seat-label">
               <div className="bj-avatar bj-avatar-you">YOU</div>
               <div>
-                <span className="bj-kicker">SEAT 03 · 0.50 JASON</span>
+                <span className="bj-kicker">YOUR STAKE · {stakeLabel} {assetLabel}</span>
                 <strong>YOUR HAND</strong>
               </div>
               <span className="bj-score" data-testid="text-player-total">{playerTotal === null ? '—' : `TOTAL ${playerTotal}`}</span>
@@ -340,7 +367,7 @@ export function BlackjackArenaDemo({
             <span className="bj-turn-flag">{isActive ? 'YOUR TURN' : isSettled ? 'ROUND CLOSED' : 'READY'}</span>
           </div>
 
-          {seatData.map((seat, index) => (
+          {demoMode && seatData.map((seat, index) => (
             <div className={`bj-seat bj-seat-${index + 1} ${seat.state === 'empty' ? 'is-empty' : ''}`} key={seat.meta} data-testid={`seat-${index + 1}`}>
               <div className="bj-seat-label">
                 <div className="bj-avatar">{seat.state === 'empty' ? '+' : seat.name.slice(0, 2)}</div>
@@ -372,7 +399,17 @@ export function BlackjackArenaDemo({
         <div className="bj-dock-readout">
           <span className="bj-kicker">TABLE SIGNAL</span>
           <strong data-testid="status-hand">{phaseCopy.eyebrow}</strong>
-          <small>{isActive ? 'Choose an action before the timer expires' : 'Private signed table · moves are verified'}</small>
+          <small>
+            {isActive
+              ? 'Choose Hit or Stand while your hand is active.'
+              : isSettled
+                ? demoMode
+                  ? 'Demo result only. No wallet transaction was sent.'
+                  : 'Hand settled on-chain. Start a new hand when you are ready.'
+                : demoMode
+                  ? 'Local Blackjack preview · no wallet transaction.'
+                  : 'Choose your stake to deal. Hit and Stand appear here during your turn.'}
+          </small>
         </div>
         <div className="bj-actions">
           {!isActive ? (
