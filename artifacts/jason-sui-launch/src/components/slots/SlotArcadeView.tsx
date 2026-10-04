@@ -9,9 +9,11 @@ import {
   Sparkles,
   Sun,
   Waves,
+  X,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
+import jasonCharacter from "@/assets/nft-characters/nft-lunar-jason.jpg";
 import afterburnWorld from "@assets/generated_images/jason-slots-afterburn-world.webp";
 import tidalVaultWorld from "@assets/generated_images/jason-slots-tidal-vault-world.webp";
 import sunforgeWorld from "@assets/generated_images/jason-slots-sunforge-world.webp";
@@ -419,6 +421,172 @@ function BonusStepCard({
   );
 }
 
+function VaultBonusReveal({
+  steps,
+  round,
+  token,
+  onClose,
+}: {
+  steps: SlotBonusStep[];
+  round: string;
+  token: SlotToken;
+  onClose: () => void;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [phase, setPhase] = useState<"sealed" | "opening" | "opened">("sealed");
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const activeStep = steps[activeIndex];
+  const remaining = Math.max(0, steps.length - activeIndex - (phase === "opened" ? 1 : 0));
+
+  useEffect(() => {
+    if (phase !== "opening") return;
+    const timer = window.setTimeout(() => setPhase("opened"), 1150);
+    return () => window.clearTimeout(timer);
+  }, [phase, activeIndex]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.querySelector<HTMLButtonElement>("[data-vault-close]")?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, []);
+
+  function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (event.key !== "Tab" || !dialogRef.current) return;
+
+    const buttons = Array.from(dialogRef.current.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+    if (!buttons.length) return;
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (!dialogRef.current.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function advance() {
+    if (activeIndex >= steps.length - 1) {
+      onClose();
+      return;
+    }
+    setActiveIndex((index) => index + 1);
+    setPhase("sealed");
+  }
+
+  if (!activeStep) return null;
+
+  const prizeLabel = tidalVaultPrizeLabel(activeStep.prizeCode);
+  const isEmpty = activeStep.prizeCode !== null && activeStep.prizeCode < 2;
+  const buttonLabel = phase === "opened"
+    ? activeIndex === steps.length - 1 ? "Finish bonus" : "Open next chest"
+    : phase === "opening" ? "Opening chest…" : "Open chest";
+
+  return (
+    <div className="slot-bonus-reveal-backdrop">
+      <div
+        ref={dialogRef}
+        className="slot-bonus-reveal slot-bonus-reveal--tidal-vault"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="slot-vault-reveal-title"
+        onKeyDown={handleDialogKeyDown}
+      >
+        <header className="slot-vault-dialog-header">
+          <div className="slot-vault-dialog-brand">
+            <span className="slot-vault-dialog-mark"><Waves size={16} aria-hidden="true" /></span>
+            <div>
+              <span className="slot-bonus-reveal-kicker"><i /> ROUND {round} · CONFIRMED BONUS</span>
+              <strong id="slot-vault-reveal-title">Tidal Vault</strong>
+            </div>
+          </div>
+          <div className="slot-vault-dialog-progress" aria-live="polite">
+            <span>CHEST {String(activeIndex + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}</span>
+            <strong>{remaining} {remaining === 1 ? "BONUS" : "BONUSES"} LEFT</strong>
+          </div>
+          <button
+            className="slot-vault-close"
+            data-vault-close
+            type="button"
+            onClick={onClose}
+            aria-label={`Close bonus reveal; ${remaining} bonuses left`}
+          >
+            Close now <span>· {remaining} left</span><X size={15} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className={`slot-bonus-reveal-art slot-vault-scene is-${phase}`}>
+          <img className="slot-vault-scene-art" src={tidalVaultWorld} alt="" aria-hidden="true" />
+          <div className="slot-bonus-reveal-vignette" />
+          <div className={`slot-vault-player is-${phase}`} aria-hidden="true">
+            <img src={jasonCharacter} alt="" />
+            <span>YOU · VAULT RUNNER</span>
+          </div>
+          <div className={`slot-vault-chest is-${phase}`} aria-hidden="true">
+            <span className="slot-vault-chest-glow" />
+            <span className="slot-vault-chest-lid"><i /></span>
+            <span className="slot-vault-chest-body">
+              <i className="slot-vault-chest-band" />
+              <i className="slot-vault-chest-lock"><Waves size={18} /></i>
+            </span>
+            {phase === "opened" && (
+              <span className="slot-vault-chest-sparkle"><Sparkles size={22} /></span>
+            )}
+          </div>
+          <div className="slot-vault-scene-copy" aria-live="polite">
+            {phase === "opened" ? (
+              <>
+                <span className="slot-bonus-reveal-kicker"><i /> CONFIRMED ON-CHAIN · CHEST {activeIndex + 1}</span>
+                <h2>{isEmpty ? "EMPTY CHEST" : prizeLabel}</h2>
+                <p>{isEmpty ? "No treasure in this chest. The next confirmed pick is waiting." : "The sealed chest is open. This is the prize confirmed in your round."}</p>
+                <strong className="slot-vault-award">{activeStep.payout} {token}</strong>
+              </>
+            ) : (
+              <>
+                <span className="slot-bonus-reveal-kicker"><i /> TREASURE PICK · {activeIndex + 1} OF {steps.length}</span>
+                <h2>{phase === "opening" ? "UNLOCKING THE VAULT" : "A CHEST IS WAITING"}</h2>
+                <p>{phase === "opening" ? "Your confirmed prize is being revealed…" : "Send your runner to open the next sealed chest and reveal its confirmed prize."}</p>
+              </>
+            )}
+          </div>
+        </div>
+
+        <footer className="slot-vault-dialog-footer">
+          <span>
+            {phase === "opened"
+              ? "Prize and payout match the confirmed Sui event."
+              : `${remaining} ${remaining === 1 ? "bonus pick" : "bonus picks"} remain in this round.`}
+          </span>
+          <button
+            className="slot-vault-action"
+            type="button"
+            onClick={() => phase === "opened" ? advance() : setPhase("opening")}
+            disabled={phase === "opening"}
+          >
+            {buttonLabel}
+            {phase === "opened" ? <ArrowUpRight size={15} aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
 export function SlotArcadeView({
   gameId,
   token,
@@ -472,6 +640,15 @@ export function SlotArcadeView({
   const resultToken = lastResult?.token ?? token;
   const claimToken = claim?.token ?? token;
   const reelsMoving = isReelSpinning && !resultMatchesGame;
+  const vaultBonusSteps = resultMatchesGame && gameId === "tidal-vault" && lastResult?.bonusTriggered
+    ? lastResult.bonusSteps.filter((step) => step.kind === "vault-pick")
+    : [];
+  const [dismissedVaultDigest, setDismissedVaultDigest] = useState<string | null>(null);
+  const showVaultReveal = Boolean(
+    vaultBonusSteps.length > 0
+    && lastResult?.digest
+    && dismissedVaultDigest !== lastResult.digest,
+  );
   const reelStatus = pendingMatchesGame
     ? isReelSpinning
       ? "REVEAL IN PROGRESS · NO RESULT SHOWN"
@@ -895,6 +1072,16 @@ export function SlotArcadeView({
             </section>
           </aside>
         </div>
+
+        {showVaultReveal && lastResult && (
+          <VaultBonusReveal
+            key={lastResult.digest}
+            steps={vaultBonusSteps}
+            round={lastResult.round}
+            token={resultToken}
+            onClose={() => setDismissedVaultDigest(lastResult.digest)}
+          />
+        )}
 
         <footer className="slot-footer">
           <span>JASON SUI ARCADE</span>
