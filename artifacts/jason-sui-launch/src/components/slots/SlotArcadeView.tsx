@@ -20,6 +20,8 @@ import chronodriftWorld from "@assets/generated_images/jason-slots-chronodrift-w
 import jadefireWorld from "@assets/generated_images/jason-slots-jadefire-world.webp";
 import afterburnSymbols from "@assets/generated_images/jason-slots-afterburn-symbol-atlas.webp";
 import tidalVaultSymbols from "@assets/generated_images/jason-slots-tidal-vault-symbol-atlas.webp";
+import tidalVaultChestBase from "@assets/generated_images/tidal-vault-chest-base-cutout.webp";
+import tidalVaultChestLid from "@assets/generated_images/tidal-vault-chest-lid-cutout.webp";
 import sunforgeSymbols from "@assets/generated_images/jason-slots-sunforge-symbol-atlas.webp";
 import chronodriftSymbols from "@assets/generated_images/jason-slots-chronodrift-symbol-atlas.webp";
 import jadefireSymbols from "@assets/generated_images/jason-slots-jadefire-symbol-atlas.webp";
@@ -538,20 +540,11 @@ function VaultBonusReveal({
           <div className={`slot-vault-chest is-${phase}`} aria-hidden="true">
             <span className="slot-vault-chest-floor" />
             <span className="slot-vault-chest-glow" />
+            <img className="slot-vault-chest-body" src={tidalVaultChestBase} alt="" draggable={false} />
             <span className="slot-vault-chest-cavity" />
             <span className="slot-vault-chest-lid">
-              <i className="slot-vault-chest-lid-rim" />
-              <span className="slot-vault-lid-strap slot-vault-lid-strap--left" />
-              <span className="slot-vault-lid-strap slot-vault-lid-strap--center" />
-              <span className="slot-vault-lid-strap slot-vault-lid-strap--right" />
+              <img className="slot-vault-chest-lid-art" src={tidalVaultChestLid} alt="" draggable={false} />
             </span>
-            <span className="slot-vault-chest-body">
-              <span className="slot-vault-body-strap slot-vault-body-strap--left" />
-              <span className="slot-vault-body-strap slot-vault-body-strap--center" />
-              <span className="slot-vault-body-strap slot-vault-body-strap--right" />
-            </span>
-            <span className="slot-vault-chest-hinge slot-vault-chest-hinge--left" />
-            <span className="slot-vault-chest-hinge slot-vault-chest-hinge--right" />
             <span className="slot-vault-chest-lock"><LockKeyhole size={18} /></span>
             {phase === "opened" && (
               <span className="slot-vault-chest-sparkle"><Sparkles size={22} /></span>
