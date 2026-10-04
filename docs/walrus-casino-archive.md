@@ -1,6 +1,6 @@
 # Walrus casino archive format
 
-This is a versioned storage format for the current casino PostgreSQL tables. It does not upload data, change the database, or change any Move contract.
+This is a versioned archive and a manual publisher for selected casino PostgreSQL records. The tool reads existing tables in bounded pages; it does not change casino rows or Move contracts. It never uploads unless `--publish` is supplied.
 
 ## What is archived
 
@@ -23,7 +23,7 @@ Poker is not included: the current single-round ledger explicitly excludes its s
 
 ## Batch layout
 
-Use one JSON batch per network, record type, and UTC calendar month. The serializer sorts records by `recordedAt` and stable record ID, rejects mixed-month batches, and hashes the exact UTF-8 JSON bytes with SHA-256. The returned `contentSha256` is an integrity checksum; it is not the Walrus blob ID.
+Use JSON batches per network, record type, and UTC calendar month. The serializer sorts records by `recordedAt` and stable record ID, rejects mixed-month batches, and hashes the exact UTF-8 JSON bytes with SHA-256. The publisher reads in pages and caps each batch at 250 records. The returned `contentSha256` is an integrity checksum; it is not the Walrus blob ID.
 
 Example shape:
 
@@ -45,16 +45,33 @@ Example shape:
 
 ## Manifest layout
 
-After a publisher uploads a batch, add its returned Walrus blob ID, checksum, byte length, record count, record type, period, and time range to a manifest. Manifests have a monotonically increasing revision; revisions after the first must reference the preceding manifest blob ID. This creates an append-only version chain without pretending Walrus is a mutable SQL database.
+After a publisher uploads a batch, add its returned Walrus blob ID, checksum, byte length, record count, record type, period, and time range to a manifest. Manifests have a monotonically increasing revision; revisions after the first reference the preceding manifest blob ID. This creates a versioned index without pretending Walrus is a mutable SQL database. Walrus blobs can expire or be deletable, depending on the upload options; a manifest chain alone does not make storage permanent.
 
 The manifest's batch list is the lookup index. To support efficient player/game queries at scale, a future reader may need secondary index blobs or an indexer; Walrus itself does not provide SQL-style filtering.
 
 ## Safe migration sequence
 
-1. Read PostgreSQL in bounded pages and map each row with `casinoRoundRowToWalrusRecord` or `casinoChatRowToWalrusRecord`.
-2. Verify every round's transaction digest and fields against Sui. Keep unverified rows visibly marked; do not use a client-submitted history row as payout evidence.
-3. Build batches with `buildWalrusCasinoBatch`, upload them, and record the returned blob IDs with `createWalrusCasinoBatchReference`.
-4. Build and upload a new manifest with `buildWalrusCasinoManifest`; publish the new manifest reference for readers.
-5. Keep PostgreSQL until archived counts and sampled records are checked. Plan for Walrus epoch-based storage renewal before removing the database.
+1. Preview without uploading:
 
-No live records are read or uploaded by the serializer. The `casino_rounds` and `live_chat_messages` tables remain unchanged.
+   ```sh
+   pnpm --filter @workspace/scripts run archive:walrus -- \
+     --network testnet --records rounds
+   ```
+
+   Set `DATABASE_URL` or `RAILWAY_DATABASE_URL` to the app's PostgreSQL database first. Preview mode only runs `SELECT` queries and does not contact Walrus.
+
+2. Uploading rounds requires explicit acknowledgement that these legacy records are not chain-verified. Walrus content is public; mainnet writes may cost real funds:
+
+   ```sh
+   pnpm --filter @workspace/scripts run archive:walrus -- \
+     --network testnet --records rounds --publish --epochs 1 \
+     --confirm-public-upload --allow-unverified-rounds
+   ```
+
+3. Chat is excluded unless `--records chat` or `--records all` is selected, and publishing it additionally requires `--confirm-public-chat`. This exposes message text, callsigns, and any claimed wallet addresses publicly.
+4. Testnet uses Walrus's public test publisher by default and test data may be reset. Mainnet has no public unauthenticated publisher. Configure `WALRUS_PUBLISHER_URL` for a private authenticated publisher and, if needed, `WALRUS_PUBLISHER_TOKEN` as a workspace secret before using `--network mainnet --publish`. Do not pass tokens on the command line.
+5. The tool uploads batches first and a new manifest last. It stores the latest manifest ID and revision in `.walrus-casino-archive-state.json` (gitignored). Back up that pointer, or use `--previous-manifest <blob-id>` when running from a different workspace. A retry reuses identical Walrus content and skips a new manifest when its batch index has not changed.
+6. The `--epochs` value is required for every publish and supports 1–53 epochs. `--permanent` requests permanent blobs and may have different costs. Check current Walrus costs before publishing to Mainnet. Plan for storage renewal when using finite epochs.
+7. Verify every round's transaction digest and fields against Sui before treating it as authoritative. The current publisher only marks rows `not_verified_against_sui`; it does not independently verify transactions. Keep PostgreSQL until archived counts and sampled records are checked.
+
+The serializer itself does not read or upload records. The publisher reads the existing `casino_rounds` and, only when selected, `live_chat_messages` tables; it leaves those tables unchanged.

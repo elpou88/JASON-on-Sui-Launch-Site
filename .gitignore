@@ -29,6 +29,7 @@ node_modules
 
 # misc
 /.sass-cache
+.walrus-casino-archive-state.json
 /connect.lock
 /coverage
 /libpeerconnection.log

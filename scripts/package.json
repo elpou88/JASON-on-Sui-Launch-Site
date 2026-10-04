@@ -8,6 +8,8 @@
     "test:batch": "node ./src/jason-batch-test.mjs",
     "test:casino": "tsx ./src/jason-casino-transaction-tests.ts",
     "test:wallet-discovery": "tsx ./src/sui-wallet-token-discovery.test.mjs",
+    "archive:walrus": "node ./src/archive-casino-to-walrus.mjs",
+    "test:walrus": "node --test ./src/walrus-casino-client.test.mjs ./src/walrus-casino-archive.test.mjs ../walrus-casino-archive.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
