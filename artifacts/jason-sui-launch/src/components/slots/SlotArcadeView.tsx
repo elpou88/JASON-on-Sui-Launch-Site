@@ -10,7 +10,7 @@ import {
   Sun,
   Waves,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "wouter";
 import afterburnWorld from "@assets/generated_images/jason-slots-afterburn-world.webp";
@@ -281,6 +281,16 @@ function SlotReelColumn({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [landing?.phase]);
+
+  useEffect(() => {
+    if (landing?.phase !== "settling") return;
+    const stopTimer = window.setTimeout(() => {
+      setLanding((current) =>
+        current?.phase === "settling" ? { ...current, phase: "stopped" } : current,
+      );
+    }, 1_100 + reelIndex * 140);
+    return () => window.clearTimeout(stopTimer);
+  }, [landing?.phase, reelIndex]);
 
   const isSpinning = landing === null;
   return (
@@ -795,11 +805,12 @@ export function SlotArcadeView({
                 </div>
                 <div className="slot-result-values">
                   <Meta label="Stake">{lastResult.stake} {resultToken}</Meta>
+                  {lastResult.basePayout !== undefined && <Meta label="Base payout">{lastResult.basePayout} {resultToken}</Meta>}
                   <Meta label="Gross payout">
                     {lastResult.totalPayout ?? lastResult.payout} {resultToken}
                   </Meta>
                   <Meta label="Contract fee">{lastResult.fee} {resultToken}</Meta>
-                  {lastResult.bonusPayout !== undefined && <Meta label="Bonus payout">{lastResult.bonusPayout} {resultToken}</Meta>}
+                  {lastResult.bonusTriggered && lastResult.bonusPayout !== undefined && <Meta label="Bonus payout">{lastResult.bonusPayout} {resultToken}</Meta>}
                   <Meta label="Winning lines">
                     {lastResult.winningLines.length ? formatPaylineLabels(lastResult.winningLines) : "None"}
                   </Meta>
@@ -817,14 +828,17 @@ export function SlotArcadeView({
                   </div>
                 )}
                 {lastResult.bonusTriggered && (
-                  <details className="slot-bonus">
+                  <details className="slot-bonus" open key={lastResult.digest}>
                     <summary className="slot-bonus-heading">
                       <div>
-                        <span className="slot-eyebrow">BONUS TRIGGERED · CONFIRMED EVENT DATA</span>
-                        <h4>{gameId === "tidal-vault" ? "Vault reveals" : "Bonus rounds"}</h4>
+                        <span className="slot-eyebrow">BONUS SEQUENCE · CONFIRMED ON-CHAIN</span>
+                        <h4>{gameId === "tidal-vault" ? "Vault picks after the main reels" : "Free spins after the main reels"}</h4>
                       </div>
-                      <span>{String(lastResult.bonusSteps.length).padStart(2, "0")} EVENTS</span>
+                      <span>{String(lastResult.bonusSteps.length).padStart(2, "0")} {gameId === "tidal-vault" ? "PICKS" : "FREE SPINS"}</span>
                     </summary>
+                    <p className="slot-bonus-explanation">
+                      These bonus plays were resolved with this round. Each confirmed reel result and its payout is shown below.
+                    </p>
                     {lastResult.bonusSteps.length > 0 ? (
                       <div className="slot-bonus-list">
                         {lastResult.bonusSteps.map((step, index) => (

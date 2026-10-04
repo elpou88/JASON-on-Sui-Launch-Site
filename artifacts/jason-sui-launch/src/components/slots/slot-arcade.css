@@ -343,6 +343,7 @@
 .slot-bonus-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .6rem; }
 .slot-bonus-heading h4 { margin: .2rem 0 0; font: 400 1.45rem/.9 'Bebas Neue', sans-serif; }
 .slot-bonus-heading > span { color: var(--sa-muted); font: .48rem 'Space Mono', monospace; letter-spacing: .07em; }
+.slot-bonus-explanation { margin: 0 0 .65rem; color: var(--sa-muted); font-size: .68rem; line-height: 1.5; }
 .slot-bonus-list { display: grid; gap: .55rem; }
 .slot-bonus-step { display: grid; grid-template-columns: 155px minmax(155px, 1fr) minmax(170px, .8fr); align-items: center; gap: .65rem; border: 1px solid var(--sa-line); background: rgba(255,255,255,.018); padding: .55rem; }
 .slot-bonus-step-head { display: grid; grid-template-columns: 25px 1fr auto; gap: .4rem; align-items: center; }
@@ -1502,8 +1503,8 @@
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  height: 400%;
-  grid-template-rows: repeat(12, minmax(0, 1fr));
+  height: 800%;
+  grid-template-rows: repeat(24, minmax(0, 1fr));
   animation: slot-reel-scroll var(--reel-duration, .72s) linear infinite;
   animation-delay: var(--reel-delay, 0s);
   will-change: transform;
