@@ -9,41 +9,23 @@ import {
   Sparkles,
   Sun,
   Waves,
+  X,
 } from "lucide-react";
-import { useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
-import afterburnWorld from "@/assets/slots/jason-slots-afterburn-world.webp";
-import tidalVaultWorld from "@/assets/slots/jason-slots-tidal-vault-world.webp";
-import sunforgeWorld from "@/assets/slots/jason-slots-sunforge-world.webp";
-import chronodriftWorld from "@/assets/slots/jason-slots-chronodrift-world.webp";
-import jadefireWorld from "@/assets/slots/jason-slots-jadefire-world.webp";
-import afterburnSymbols from "@/assets/slots/jason-slots-afterburn-symbol-atlas.webp";
-import tidalVaultSymbols from "@/assets/slots/jason-slots-tidal-vault-symbol-atlas.webp";
-import sunforgeSymbols from "@/assets/slots/jason-slots-sunforge-symbol-atlas.webp";
-import chronodriftSymbols from "@/assets/slots/jason-slots-chronodrift-symbol-atlas.webp";
-import jadefireSymbols from "@/assets/slots/jason-slots-jadefire-symbol-atlas.webp";
-import afterburnBonus from "@/assets/slots/jason-slots-bonus-afterburn.jpg";
-import tidalVaultBonus from "@/assets/slots/jason-slots-bonus-tidal-vault.jpg";
-import sunforgeBonus from "@/assets/slots/jason-slots-bonus-sunforge.jpg";
-import chronodriftBonus from "@/assets/slots/jason-slots-bonus-chronodrift.jpg";
-import jadefireBonus from "@/assets/slots/jason-slots-bonus-jadefire.jpg";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Link } from "wouter";
+import afterburnWorld from "@assets/generated_images/jason-slots-afterburn-world.webp";
+import tidalVaultWorld from "@assets/generated_images/jason-slots-tidal-vault-world.webp";
+import sunforgeWorld from "@assets/generated_images/jason-slots-sunforge-world.webp";
+import chronodriftWorld from "@assets/generated_images/jason-slots-chronodrift-world.webp";
+import jadefireWorld from "@assets/generated_images/jason-slots-jadefire-world.webp";
+import afterburnSymbols from "@assets/generated_images/jason-slots-afterburn-symbol-atlas.webp";
+import tidalVaultSymbols from "@assets/generated_images/jason-slots-tidal-vault-symbol-atlas.webp";
+import tidalVaultChestBase from "@assets/generated_images/tidal-vault-chest-base-cutout.webp";
+import tidalVaultChestLid from "@assets/generated_images/tidal-vault-chest-lid-cutout.webp";
+import sunforgeSymbols from "@assets/generated_images/jason-slots-sunforge-symbol-atlas.webp";
+import chronodriftSymbols from "@assets/generated_images/jason-slots-chronodrift-symbol-atlas.webp";
+import jadefireSymbols from "@assets/generated_images/jason-slots-jadefire-symbol-atlas.webp";
 import "./slot-arcade.css";
-
-function Link({
-  href,
-  className,
-  children,
-}: {
-  href: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <a href={href} className={className} onClick={(event) => event.preventDefault()}>
-      {children}
-    </a>
-  );
-}
 
 export type SlotGameId =
   | "afterburn"
@@ -57,6 +39,7 @@ export type SlotToken = "SUI" | "JASON";
 export type SlotBonusStep = {
   kind: "free-spin" | "vault-pick";
   grid: number[];
+  winningLines: number[];
   payout: string;
   multiplier: number;
   expandedReel: number | null;
@@ -68,7 +51,10 @@ export type SlotLastResult = {
   round: string;
   gameId: SlotGameId;
   stake: string;
+  fee: string;
   payout: string;
+  netChange: string;
+  netOutcome: "Net win" | "Break even" | "Partial return" | "No payout";
   won: boolean;
   grid: number[];
   winningLines: number[];
@@ -82,6 +68,7 @@ export type SlotLastResult = {
 
 export type SlotPendingRound = {
   id: string;
+  objectRef?: { objectId: string; version: string; digest: string };
   round: string;
   gameId: SlotGameId;
   stake: string;
@@ -102,7 +89,11 @@ export type SlotArcadeViewProps = {
   network: string | null;
   enabled: boolean;
   housePaused: boolean;
+  maximumStake: string | null;
+  liveMaximumStake: string | null;
+  jasonLiveCapExceeded: boolean;
   isBusy: boolean;
+  isReelSpinning: boolean;
   busyLabel: string | null;
   statusMessage: string | null;
   errorMessage: string | null;
@@ -198,40 +189,38 @@ const SYMBOL_ART: Record<SlotGameId, string> = {
   chronodrift: chronodriftSymbols,
   "jadefire-fortune": jadefireSymbols,
 };
-const BONUS_ART: Record<SlotGameId, string> = {
-  afterburn: afterburnBonus,
-  "tidal-vault": tidalVaultBonus,
-  sunforge: sunforgeBonus,
-  chronodrift: chronodriftBonus,
-  "jadefire-fortune": jadefireBonus,
+
+const SYMBOL_COLUMN_POSITIONS = ["1.5%", "33.8%", "66.2%", "98.5%"] as const;
+const SYMBOL_ROW_POSITIONS = ["4%", "96%"] as const;
+
+function symbolBackgroundPosition(symbol: number) {
+  return `${SYMBOL_COLUMN_POSITIONS[symbol % 4]} ${SYMBOL_ROW_POSITIONS[symbol >= 4 ? 1 : 0]}`;
+}
+
+const PAYLINE_ROWS = [
+  [1, 1, 1, 1, 1],
+  [0, 0, 0, 0, 0],
+  [2, 2, 2, 2, 2],
+  [0, 0, 1, 0, 0],
+  [2, 2, 1, 2, 2],
+  [0, 1, 1, 1, 0],
+  [2, 1, 1, 1, 2],
+  [1, 0, 0, 0, 1],
+  [1, 2, 2, 2, 1],
+  [0, 1, 0, 1, 0],
+] as const;
+
+const SLOT_GAME_BONUS_RULES: Record<SlotGameId, string> = {
+  afterburn: "4 free spins · one random reel expands to WILDs each spin · 11% virtual stake per bonus spin.",
+  "tidal-vault": "3 random picks · each pays 0×, 0.20×, 0.30×, 0.50×, or 0.80× the wager.",
+  sunforge: "4 free spins · one random reel expands to WILDs each spin · 11% virtual stake per bonus spin.",
+  chronodrift: "3 free spins at 1×, 2×, then 3× · 20% virtual stake per bonus spin.",
+  "jadefire-fortune": "4 free spins · an expanding WILD reel · 3+ scatters on either of the first 6 bonus grids add a spin, up to 10 total · 9% virtual stake.",
 };
-const BONUS_SCENE_COPY: Record<SlotGameId, { title: string; description: string; artLabel: string }> = {
-  afterburn: {
-    title: "The phoenix ascends",
-    description: "A new flame breaks across the Neon Afterburn skyline.",
-    artLabel: "An ember phoenix rising above a crimson neon city",
-  },
-  "tidal-vault": {
-    title: "The vault opens",
-    description: "Turquoise light spills from the deep-sea treasure chamber.",
-    artLabel: "An open golden treasure chest glowing inside an underwater vault",
-  },
-  sunforge: {
-    title: "The forge ignites",
-    description: "Molten rings turn around the heart of the Sunforge.",
-    artLabel: "A blazing sun at the center of a radiant molten-ring forge",
-  },
-  chronodrift: {
-    title: "Time fractures",
-    description: "An hourglass hangs inside a violet rift of warped stars.",
-    artLabel: "A luminous hourglass in a violet clockwork time-rift",
-  },
-  "jadefire-fortune": {
-    title: "The garden stirs",
-    description: "A jade dragon circles the lantern above a lotus-lit garden.",
-    artLabel: "A vivid jade dragon circling a glowing lantern in a palace garden",
-  },
-};
+
+function formatPaylineLabels(lines: number[]) {
+  return lines.map((line) => String(line + 1).padStart(2, "0")).join(", ");
+}
 
 const TIDAL_VAULT_PRIZE_LABELS = [
   "Empty chest",
@@ -245,7 +234,19 @@ const TIDAL_VAULT_PRIZE_LABELS = [
 ] as const;
 
 function tidalVaultPrizeLabel(prizeCode: number | null) {
-  return prizeCode === null ? "Unknown prize" : TIDAL_VAULT_PRIZE_LABELS[prizeCode] ?? "Unknown prize";
+  if (prizeCode === null) return "Unknown prize";
+  if (prizeCode < 2) {
+    return TIDAL_VAULT_PRIZE_LABELS[prizeCode] ?? "Unknown prize";
+  }
+  const revisedRewardLabels = [
+    "0.20× stake",
+    "0.20× stake",
+    "0.30× stake",
+    "0.30× stake",
+    "0.50× stake",
+    "0.80× stake",
+  ] as const;
+  return revisedRewardLabels[prizeCode - 2] ?? "Unknown prize";
 }
 
 function formatAddress(address: string | null) {
@@ -254,48 +255,123 @@ function formatAddress(address: string | null) {
   return `${address.slice(0, 7)}…${address.slice(-5)}`;
 }
 
+function SlotReelColumn({
+  gameId,
+  reelIndex,
+  resultSymbols,
+  winningRows,
+  expandedWild,
+  fastStop,
+}: {
+  gameId: SlotGameId;
+  reelIndex: number;
+  resultSymbols: Array<number | undefined> | null;
+  winningRows: Set<number>;
+  expandedWild: boolean;
+  fastStop: boolean;
+}) {
+  const hasResult = resultSymbols !== null;
+  return (
+    <div
+      className="slot-spinning-reel"
+      aria-hidden={!hasResult}
+      style={{ "--reel-column": reelIndex + 1 } as CSSProperties}
+    >
+      <div
+        className={`slot-spinning-strip ${hasResult ? "slot-spinning-strip--landed" : "slot-spinning-strip--active"}`}
+        style={{
+          "--reel-delay": `${-reelIndex * 0.13}s`,
+          "--reel-duration": `${0.66 + (reelIndex % 3) * 0.09}s`,
+          "--reel-stop-delay": `${reelIndex * (fastStop ? 42 : 110)}ms`,
+          transform: hasResult ? "translate3d(0, -75%, 0)" : undefined,
+        } as CSSProperties}
+      >
+        {Array.from({ length: 24 }, (_, index) => {
+          const isOutcomeCell = hasResult && index >= 18 && index < 21;
+          const symbol = isOutcomeCell
+            ? resultSymbols[index - 18]
+            : (index % 6 + reelIndex * 2) % 8;
+          const displaySymbol = expandedWild && hasResult ? 6 : symbol;
+          const resultRow = index - 18;
+          return (
+            <div
+              className={`slot-symbol slot-spinning-symbol${isOutcomeCell ? " slot-symbol--result" : ""}${isOutcomeCell && winningRows.has(resultRow) ? " slot-symbol--winning" : ""}${isOutcomeCell && expandedWild ? " slot-symbol--expanded-wild" : ""}`}
+              key={index}
+            >
+              {displaySymbol !== undefined && displaySymbol >= 0 && displaySymbol <= 7 && (
+                <span
+                  className="slot-symbol-art"
+                  aria-hidden="true"
+                  style={{
+                    backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                    backgroundPosition: symbolBackgroundPosition(displaySymbol),
+                  }}
+                />
+              )}
+              {isOutcomeCell && expandedWild && (
+                <span className="slot-symbol-code">
+                  WILD
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="slot-spinning-glass" />
+    </div>
+  );
+}
+
 function SymbolGrid({
   values,
   gameId,
   label,
   expandedReel = null,
+  winningLines = [],
+  spinning = false,
+  status = null,
+  fastStop = false,
 }: {
   values: number[];
   gameId: SlotGameId;
   label: string;
   expandedReel?: number | null;
+  winningLines?: number[];
+  spinning?: boolean;
+  status?: string | null;
+  fastStop?: boolean;
 }) {
-  const safeValues = Array.from({ length: 15 }, (_, i) => values[i]);
+  const resultAvailable = !spinning && values.length >= 15;
+  const winningRowsByReel = Array.from({ length: 5 }, (_, reel) => {
+    const rows = new Set<number>();
+    winningLines.forEach((line) => {
+      const row = PAYLINE_ROWS[line]?.[reel];
+      if (row !== undefined) rows.add(row);
+    });
+    return rows;
+  });
   return (
     <div
-      className={`slot-reel-grid slot-reel-grid--${gameId}`}
-      role="img"
-      aria-label={`${label}, 5 reels by 3 rows${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
+      className={`slot-reel-grid${spinning ? " slot-reel-grid--spinning" : ""} slot-reel-grid--${gameId}`}
+      role={spinning ? "status" : "img"}
+      aria-label={spinning
+        ? `${status ?? "Reels spinning"}. No result is shown.`
+        : `${label}, 5 reels by 3 rows${winningLines.length ? `, winning paylines ${formatPaylineLabels(winningLines)}` : ""}${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
     >
-      {safeValues.map((value, index) => {
-        const isExpandedWild = expandedReel === Math.floor(index / 3);
-        const displayValue = isExpandedWild ? 6 : value;
-        return (
-          <div
-            className={`slot-symbol ${value === undefined ? "slot-symbol--empty" : ""} ${isExpandedWild ? "slot-symbol--expanded-wild" : ""}`}
-            key={`${index}-${displayValue ?? "blank"}`}
-          >
-            {displayValue !== undefined && displayValue >= 0 && displayValue <= 7 && (
-              <span
-                className="slot-symbol-art"
-                aria-hidden="true"
-                style={{
-                  backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
-                  backgroundPosition: `${(displayValue % 4) * (100 / 3)}% ${displayValue >= 4 ? "100%" : "0%"}`,
-                }}
-              />
-            )}
-            <span className="slot-symbol-code">
-              {value === undefined ? "—" : isExpandedWild ? "WILD" : String(value)}
-            </span>
-          </div>
-        );
-      })}
+      {Array.from({ length: 5 }, (_, reel) => (
+        <SlotReelColumn
+          key={`reel-${reel}`}
+          gameId={gameId}
+          reelIndex={reel}
+          resultSymbols={resultAvailable
+            ? Array.from({ length: 3 }, (_, row) => values[reel * 3 + row])
+            : null}
+          winningRows={winningRowsByReel[reel]}
+          expandedWild={expandedReel === reel}
+          fastStop={fastStop}
+        />
+      ))}
+      {status && <span className="slot-spinning-caption">{status}</span>}
     </div>
   );
 }
@@ -305,6 +381,187 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
     <div className="slot-meta">
       <span>{label}</span>
       <strong>{children}</strong>
+    </div>
+  );
+}
+
+const BONUS_SPIN_SEQUENCE_GAP_MS = 1_150;
+const BONUS_REEL_SPIN_MS = 580;
+const BONUS_RESULT_REVEAL_MS = 1_090;
+
+type BonusStepPhase = "queued" | "spinning" | "landing" | "revealed";
+
+const BONUS_REEL_SPIN_DURATION_MS = 1_450;
+const BONUS_REEL_LANDING_DURATION_MS = 850;
+const BONUS_REEL_RESULT_HOLD_MS = 700;
+
+function BonusFreeSpinReel({
+  steps,
+  gameId,
+  token,
+}: {
+  steps: SlotBonusStep[];
+  gameId: SlotGameId;
+  token: SlotToken;
+}) {
+  const reelRef = useRef<HTMLDivElement>(null);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [phase, setPhase] = useState<BonusStepPhase>("queued");
+  const [runId, setRunId] = useState(0);
+  const step = steps[activeIndex];
+  const isRevealed = phase === "revealed";
+  const isComplete = activeIndex === steps.length - 1 && isRevealed;
+
+  useEffect(() => {
+    const node = reelRef.current;
+    if (!node || hasStarted) return;
+    if (!("IntersectionObserver" in window)) {
+      setHasStarted(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setHasStarted(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasStarted]);
+
+  useEffect(() => {
+    if (!hasStarted || steps.length === 0) return;
+
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setActiveIndex(steps.length - 1);
+      setPhase("revealed");
+      return;
+    }
+
+    const timers: number[] = [];
+    const playStep = (index: number) => {
+      setActiveIndex(index);
+      setPhase("spinning");
+      timers.push(window.setTimeout(
+        () => setPhase("landing"),
+        BONUS_REEL_SPIN_DURATION_MS,
+      ));
+      timers.push(window.setTimeout(
+        () => setPhase("revealed"),
+        BONUS_REEL_SPIN_DURATION_MS + BONUS_REEL_LANDING_DURATION_MS,
+      ));
+
+      if (index < steps.length - 1) {
+        timers.push(window.setTimeout(
+          () => playStep(index + 1),
+          BONUS_REEL_SPIN_DURATION_MS + BONUS_REEL_LANDING_DURATION_MS + BONUS_REEL_RESULT_HOLD_MS,
+        ));
+      }
+    };
+
+    playStep(0);
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [hasStarted, runId, steps.length]);
+
+  if (!step) return null;
+
+  const confirmedGridVisible = phase === "landing" || isRevealed;
+  const phaseLabel = phase === "queued"
+    ? "BONUS REEL READY"
+    : phase === "spinning"
+      ? "BONUS REELS SPINNING"
+      : phase === "landing"
+        ? "LANDING CONFIRMED RESULT"
+        : "BONUS SPIN CONFIRMED";
+
+  function replayBonusReels() {
+    setActiveIndex(0);
+    setPhase("spinning");
+    setRunId((current) => current + 1);
+  }
+
+  return (
+    <div
+      ref={reelRef}
+      className="slot-bonus-reel"
+      data-bonus-phase={phase}
+      aria-label="Separate bonus reel"
+    >
+      <div className="slot-bonus-reel-heading">
+        <div>
+          <span className="slot-eyebrow">SEPARATE BONUS REEL</span>
+          <strong>{phaseLabel}</strong>
+        </div>
+        <span>SPIN {String(activeIndex + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}</span>
+      </div>
+
+      <div className="slot-bonus-reel-machine">
+        {hasStarted ? (
+          <SymbolGrid
+            values={confirmedGridVisible ? step.grid : []}
+            gameId={gameId}
+            label={`Confirmed free spin ${activeIndex + 1}${phase === "landing" ? ", reels landing" : ""}`}
+            expandedReel={isRevealed ? step.expandedReel : null}
+            winningLines={isRevealed ? step.winningLines : []}
+            spinning={phase === "spinning"}
+            status={phase === "spinning" ? "BONUS REELS SPINNING" : phase === "landing" ? "REELS LANDING" : null}
+            fastStop
+          />
+        ) : (
+          <div
+            className="slot-bonus-reel-ready"
+            role="img"
+            aria-label="Bonus reel ready. Its confirmed result will appear after the reels spin."
+          >
+            {Array.from({ length: 15 }, (_, cell) => <i key={cell} aria-hidden="true" />)}
+            <span>BONUS SPINS PLAY HERE · NO EXTRA WAGER</span>
+          </div>
+        )}
+      </div>
+
+      <div className="slot-bonus-reel-status" role="status" aria-live="polite">
+        {isRevealed ? (
+          <>
+            <span>SPIN {String(activeIndex + 1).padStart(2, "0")} PAYOUT</span>
+            <strong>{step.payout} {token}</strong>
+            {step.expandedReel !== null && <span>WILD REEL {step.expandedReel + 1}</span>}
+            {step.winningLines.length > 0 && <span>LINES {formatPaylineLabels(step.winningLines)}</span>}
+          </>
+        ) : (
+          <span>{hasStarted ? "The confirmed bonus result stays hidden until this reel lands." : "The bonus reel starts when it comes into view."}</span>
+        )}
+        {!hasStarted && (
+          <button type="button" onClick={() => setHasStarted(true)}>
+            Spin bonus reel
+          </button>
+        )}
+        {isComplete && (
+          <button type="button" onClick={replayBonusReels}>
+            Replay bonus reels
+          </button>
+        )}
+      </div>
+
+      <div className="slot-bonus-reel-history" aria-label="Bonus spin results">
+        {steps.map((bonusStep, index) => {
+          const resultShown = index < activeIndex || (index === activeIndex && isRevealed);
+          const isCurrent = index === activeIndex;
+          return (
+            <div
+              key={`bonus-spin-${index}`}
+              className={`slot-bonus-reel-history-step${isCurrent ? " is-current" : ""}${resultShown ? " is-complete" : ""}`}
+            >
+              <span>SPIN {String(index + 1).padStart(2, "0")}</span>
+              <strong>{resultShown ? `${bonusStep.payout} ${token}` : isCurrent && hasStarted ? phaseLabel : "UP NEXT"}</strong>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -321,15 +578,56 @@ function BonusStepCard({
   token: SlotToken;
 }) {
   const isVault = step.kind === "vault-pick";
+  const [phase, setPhase] = useState<BonusStepPhase>(() => (
+    isVault ? "revealed" : index === 0 ? "spinning" : "queued"
+  ));
+
+  useEffect(() => {
+    if (isVault) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setPhase("revealed");
+      return;
+    }
+
+    const startDelay = index * BONUS_SPIN_SEQUENCE_GAP_MS;
+    const timers: number[] = [];
+    if (index > 0) {
+      timers.push(window.setTimeout(() => setPhase("spinning"), startDelay));
+    }
+    timers.push(window.setTimeout(
+      () => setPhase("landing"),
+      startDelay + BONUS_REEL_SPIN_MS,
+    ));
+    timers.push(window.setTimeout(
+      () => setPhase("revealed"),
+      startDelay + BONUS_RESULT_REVEAL_MS,
+    ));
+
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [index, isVault]);
+
+  const showConfirmedOutcome = phase === "revealed";
+  const showConfirmedGrid = phase === "landing" || showConfirmedOutcome;
+  const phaseTitle = phase === "queued"
+    ? "Bonus reel queued"
+    : phase === "spinning"
+      ? "Bonus reels spinning"
+      : phase === "landing"
+        ? "Confirmed reels landing"
+        : "Bonus reel result";
+
   return (
-    <article className={`slot-bonus-step ${isVault ? "slot-bonus-step--vault" : ""}`}>
+    <article
+      className={`slot-bonus-step ${isVault ? "slot-bonus-step--vault" : ""}`}
+      data-bonus-phase={isVault ? "revealed" : phase}
+    >
       <div className="slot-bonus-step-head">
         <span className="slot-step-number">{String(index + 1).padStart(2, "0")}</span>
         <div>
           <span className="slot-eyebrow">{isVault ? "VAULT REVEAL" : "FREE SPIN"}</span>
-          <strong>{isVault ? "Treasure reward" : "Bonus reel result"}</strong>
+          <strong>{isVault ? "Treasure reward" : phaseTitle}</strong>
         </div>
-        {!isVault && <span className="slot-step-multiplier">×{step.multiplier}</span>}
+        {!isVault && showConfirmedOutcome && <span className="slot-step-multiplier">×{step.multiplier}</span>}
       </div>
       {isVault ? (
         <div className="slot-vault-pick" role="img" aria-label={`Vault reward: ${tidalVaultPrizeLabel(step.prizeCode)}`}>
@@ -339,98 +637,222 @@ function BonusStepCard({
             <strong>{tidalVaultPrizeLabel(step.prizeCode)}</strong>
           </span>
         </div>
+      ) : phase === "queued" ? (
+        <div
+          className="slot-bonus-reel-queued"
+          role="img"
+          aria-label={`Free spin ${index + 1} queued. Its confirmed result is hidden until the reels spin.`}
+        >
+          {Array.from({ length: 15 }, (_, cell) => <i key={cell} aria-hidden="true" />)}
+          <span>FREE SPIN {String(index + 1).padStart(2, "0")} · QUEUED</span>
+        </div>
       ) : (
         <SymbolGrid
-          values={step.grid}
+          values={showConfirmedGrid ? step.grid : []}
           gameId={gameId}
-          label={`Free spin ${index + 1}`}
-          expandedReel={step.expandedReel}
+          label={`Free spin ${index + 1}${phase === "landing" ? ", reels landing" : ""}`}
+          expandedReel={showConfirmedOutcome ? step.expandedReel : null}
+          winningLines={showConfirmedOutcome ? step.winningLines : []}
+          spinning={phase === "spinning"}
+          status={phase === "spinning" ? "BONUS REELS SPINNING" : phase === "landing" ? "REELS LANDING" : null}
+          fastStop
         />
       )}
-      <div className="slot-step-data">
-        <span>
-          Step payout <b>{step.payout} {token}</b>
-        </span>
-        {step.expandedReel !== null && (
+      {isVault || showConfirmedOutcome ? (
+        <div className="slot-step-data">
           <span>
-            Wild reel <b>{step.expandedReel + 1}</b>
+            Step payout <b>{step.payout} {token}</b>
           </span>
-        )}
-      </div>
+          {!isVault && step.expandedReel !== null && (
+            <span>
+              Wild reel <b>{step.expandedReel + 1}</b>
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="slot-step-data slot-step-data--pending">
+          <span>{phase === "queued" ? "Result hidden until this spin" : phase === "spinning" ? "Bonus reels in motion" : "Stopping on confirmed grid"}</span>
+        </div>
+      )}
     </article>
   );
 }
 
-function BonusReveal({
-  gameId,
-  digest,
+function VaultBonusReveal({
+  steps,
+  round,
   token,
-  bonusPayout,
-  bonusSteps,
-  onContinue,
+  onClose,
 }: {
-  gameId: SlotGameId;
-  digest: string;
+  steps: SlotBonusStep[];
+  round: string;
   token: SlotToken;
-  bonusPayout: string | undefined;
-  bonusSteps: SlotBonusStep[];
-  onContinue: () => void;
+  onClose: () => void;
 }) {
-  const scene = BONUS_SCENE_COPY[gameId];
-  const gameTitle = GAMES.find((game) => game.id === gameId)?.title ?? gameId;
-  const bonusStepLabel = gameId === "tidal-vault" ? "REVEALS" : "FREE SPINS";
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [phase, setPhase] = useState<"sealed" | "opening" | "opened">("sealed");
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const activeStep = steps[activeIndex];
+  const remaining = Math.max(0, steps.length - activeIndex - (phase === "opened" ? 1 : 0));
+
+  useEffect(() => {
+    if (phase !== "opening") return;
+    const timer = window.setTimeout(() => setPhase("opened"), 1150);
+    return () => window.clearTimeout(timer);
+  }, [phase, activeIndex]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.querySelector<HTMLButtonElement>("[data-vault-close]")?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, []);
+
+  function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (event.key !== "Tab" || !dialogRef.current) return;
+
+    const buttons = Array.from(dialogRef.current.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+    if (!buttons.length) return;
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (!dialogRef.current.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function advance() {
+    if (activeIndex >= steps.length - 1) {
+      onClose();
+      return;
+    }
+    setActiveIndex((index) => index + 1);
+    setPhase("sealed");
+  }
+
+  if (!activeStep) return null;
+
+  const prizeLabel = tidalVaultPrizeLabel(activeStep.prizeCode);
+  const isEmpty = activeStep.prizeCode !== null && activeStep.prizeCode < 2;
+  const hasAward = Number(activeStep.payout) > 0;
+  const buttonLabel = phase === "opened"
+    ? activeIndex === steps.length - 1 ? "Finish bonus" : "Open next chest"
+    : phase === "opening" ? "Opening chest…" : "Open chest";
+
   return (
-    <section
-      className={`slot-bonus-reveal slot-bonus-reveal--${gameId}`}
-      aria-labelledby="slot-bonus-reveal-title"
-      aria-describedby="slot-bonus-reveal-description"
-    >
-      <div className="slot-bonus-reveal-art">
-        <img src={BONUS_ART[gameId]} alt={scene.artLabel} />
-        <span className="slot-bonus-reveal-vignette" aria-hidden="true" />
-        <div className="slot-bonus-reveal-copy">
-          <span className="slot-bonus-reveal-kicker"><i /> SUI EVENT CONFIRMED · BONUS TRIGGERED</span>
-          <h3 id="slot-bonus-reveal-title">{scene.title}</h3>
-          <p id="slot-bonus-reveal-description">{scene.description}</p>
-        </div>
-        <div className="slot-bonus-reveal-proof" aria-label="Confirmed bonus event details">
-          <span>GAME <b>{gameTitle}</b></span>
-          <span>BONUS <b>{bonusPayout === undefined ? "Not provided" : `${bonusPayout} ${token}`}</b></span>
-          <span>{bonusStepLabel} <b>{bonusSteps.length}</b></span>
-        </div>
-        <div className="slot-bonus-reveal-digest">
-          <span>VALIDATED TRANSACTION DIGEST</span>
-          <code>{digest}</code>
-        </div>
-      </div>
-      <section className="slot-bonus-reveal-rounds" aria-labelledby="slot-bonus-reveal-rounds-title">
-        <div className="slot-bonus-reveal-rounds-head">
-          <span>CONFIRMED EVENT DATA</span>
-          <h4 id="slot-bonus-reveal-rounds-title">{gameId === "tidal-vault" ? "Vault prize reveals" : "Bonus spin results"}</h4>
-        </div>
-        {bonusSteps.length > 0 ? (
-          <div className="slot-bonus-reveal-rounds-grid">
-            {bonusSteps.map((step, index) => (
-              <BonusStepCard
-                key={`${step.kind}-${index}`}
-                step={step}
-                index={index}
-                gameId={gameId}
-                token={token}
-              />
-            ))}
+    <div className="slot-bonus-reveal-backdrop">
+      <div
+        ref={dialogRef}
+        className="slot-bonus-reveal slot-bonus-reveal--tidal-vault"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="slot-vault-reveal-title"
+        onKeyDown={handleDialogKeyDown}
+      >
+        <header className="slot-vault-dialog-header">
+          <div className="slot-vault-dialog-brand">
+            <span className="slot-vault-dialog-mark"><Waves size={16} aria-hidden="true" /></span>
+            <div>
+              <span className="slot-bonus-reveal-kicker"><i /> ROUND {round} · CONFIRMED BONUS</span>
+              <strong id="slot-vault-reveal-title">Tidal Vault</strong>
+            </div>
           </div>
-        ) : (
-          <p className="slot-no-bonus-data">No individual bonus-round results were included in this confirmed event.</p>
-        )}
-      </section>
-      <div className="slot-bonus-reveal-footer">
-        <span>Spin grids and payouts above come from the confirmed event.</span>
-        <button type="button" onClick={onContinue}>
-          Continue to full result details <ArrowUpRight size={15} aria-hidden="true" />
-        </button>
+          <div className="slot-vault-dialog-progress" aria-live="polite">
+            <span>CHEST {String(activeIndex + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}</span>
+            <strong>{remaining} {remaining === 1 ? "BONUS" : "BONUSES"} LEFT</strong>
+          </div>
+          <button
+            className="slot-vault-close"
+            data-vault-close
+            type="button"
+            onClick={onClose}
+            aria-label={`Close bonus reveal; ${remaining} bonuses left`}
+          >
+            Close now <span>· {remaining} left</span><X size={15} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className={`slot-bonus-reveal-art slot-vault-scene is-${phase}`}>
+          <img className="slot-vault-scene-art" src={tidalVaultWorld} alt="" aria-hidden="true" />
+          <div className="slot-bonus-reveal-vignette" />
+          <div className={`slot-vault-treasure-halo is-${phase}`} aria-hidden="true">
+            <span className="slot-vault-halo-core" />
+          </div>
+          <div className={`slot-vault-chest is-${phase}`} aria-hidden="true">
+            <span className="slot-vault-chest-floor" />
+            <span className="slot-vault-chest-glow" />
+            <img className="slot-vault-chest-body" src={tidalVaultChestBase} alt="" draggable={false} />
+            <span className="slot-vault-chest-cavity" />
+            <span className="slot-vault-chest-lid">
+              <img className="slot-vault-chest-lid-art" src={tidalVaultChestLid} alt="" draggable={false} />
+            </span>
+            <span className="slot-vault-chest-lock"><LockKeyhole size={18} /></span>
+            {phase === "opened" && (
+              <span className="slot-vault-chest-sparkle"><Sparkles size={22} /></span>
+            )}
+          </div>
+          <div className="slot-vault-scene-copy" aria-live="polite">
+            {phase === "opened" ? (
+              <>
+                <span className="slot-bonus-reveal-kicker"><i /> CONFIRMED ON-CHAIN · CHEST {activeIndex + 1}</span>
+                <h2>{isEmpty ? "EMPTY CHEST" : prizeLabel}</h2>
+                <p>{isEmpty ? "No treasure in this chest. The next confirmed pick is waiting." : "The sealed chest is open. This is the prize confirmed in your round."}</p>
+                  <div
+                    role="group"
+                  className={`slot-vault-award ${hasAward ? "is-winning" : "is-empty"}`}
+                  aria-label={`Confirmed payout: ${activeStep.payout} ${token}`}
+                >
+                  <span className="slot-vault-award-label">{hasAward ? "TREASURE WON" : "NO PAYOUT"}</span>
+                  <span className="slot-vault-award-amount">
+                    <strong>{activeStep.payout}</strong>
+                    <span>{token}</span>
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="slot-bonus-reveal-kicker"><i /> TREASURE PICK · {activeIndex + 1} OF {steps.length}</span>
+                <h2>{phase === "opening" ? "UNLOCKING THE VAULT" : "A CHEST IS WAITING"}</h2>
+                <p>{phase === "opening" ? "Your confirmed prize is being revealed…" : "Open the next sealed chest to reveal its confirmed prize."}</p>
+              </>
+            )}
+          </div>
+        </div>
+
+        <footer className="slot-vault-dialog-footer">
+          <span>
+            {phase === "opened"
+              ? "Prize and payout match the confirmed Sui event."
+              : `${remaining} ${remaining === 1 ? "bonus pick" : "bonus picks"} remain in this round.`}
+          </span>
+          <button
+            className="slot-vault-action"
+            type="button"
+            onClick={() => phase === "opened" ? advance() : setPhase("opening")}
+            disabled={phase === "opening"}
+          >
+            {buttonLabel}
+            {phase === "opened" ? <ArrowUpRight size={15} aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
+          </button>
+        </footer>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -443,7 +865,11 @@ export function SlotArcadeView({
   network,
   enabled,
   housePaused,
+  maximumStake,
+  liveMaximumStake,
+  jasonLiveCapExceeded,
   isBusy,
+  isReelSpinning,
   busyLabel,
   statusMessage,
   errorMessage,
@@ -468,7 +894,6 @@ export function SlotArcadeView({
   onSwitchNetwork,
   onRefreshWalletState,
 }: SlotArcadeViewProps) {
-  const [dismissedBonusKey, setDismissedBonusKey] = useState<string | null>(null);
   const selectedGame = GAMES.find((game) => game.id === gameId) ?? GAMES[0];
   const GameIcon = selectedGame.icon;
   const wrongNetwork = networkReady === false;
@@ -482,16 +907,25 @@ export function SlotArcadeView({
         : wrongNetwork
           ? `Switch to ${requiredNetwork || "the required network"}`
         : actionLockReason;
-  const resultMatchesGame = lastResult?.gameId === gameId;
-  const bonusResultKey = lastResult ? `${lastResult.digest}:${lastResult.gameId}` : "";
-  const showBonusReveal = Boolean(
-    resultMatchesGame &&
-    lastResult?.bonusTriggered &&
-    dismissedBonusKey !== bonusResultKey,
-  );
+  const pendingMatchesGame = pendingRound?.gameId === gameId;
+  const resultMatchesGame = lastResult?.gameId === gameId && !pendingMatchesGame;
   const resultToken = lastResult?.token ?? token;
   const claimToken = claim?.token ?? token;
-  const pendingMatchesGame = pendingRound?.gameId === gameId;
+  const reelsMoving = isReelSpinning && !resultMatchesGame;
+  const vaultBonusSteps = resultMatchesGame && gameId === "tidal-vault" && lastResult?.bonusTriggered
+    ? lastResult.bonusSteps.filter((step) => step.kind === "vault-pick")
+    : [];
+  const [dismissedVaultDigest, setDismissedVaultDigest] = useState<string | null>(null);
+  const showVaultReveal = Boolean(
+    vaultBonusSteps.length > 0
+    && lastResult?.digest
+    && dismissedVaultDigest !== lastResult.digest,
+  );
+  const reelStatus = pendingMatchesGame
+    ? isReelSpinning
+      ? "REVEAL IN PROGRESS · NO RESULT SHOWN"
+      : pendingRound?.revealAvailable ? "RESULT LOCKED · RETRY REVEAL" : "RESULT LOCKED · EXPIRED"
+    : "CONFIRMING ON SUI · NO RESULT SHOWN";
   const actionBusy = walletActionBusy || isBusy;
   const canClaim = Boolean(claim && enabled && walletAddress && !wrongNetwork && !claimBusy && !actionBusy);
   const style = { "--slot-accent": selectedGame.accent } as CSSProperties;
@@ -600,7 +1034,13 @@ export function SlotArcadeView({
               </div>
               <div className="slot-scene-topline">
                 <span>JASON ORIGINAL / 5 × 3</span>
-                <span><i /> {enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}</span>
+                <span>
+                  <i /> {reelsMoving || pendingMatchesGame
+                    ? reelStatus
+                    : resultMatchesGame
+                      ? "RESULT CONFIRMED"
+                      : enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}
+                </span>
               </div>
               <div className="slot-machine-bezel">
                 <div className="slot-machine-brandline">
@@ -608,26 +1048,51 @@ export function SlotArcadeView({
                   <span className="slot-bezel-center">SUI • VERIFIED PLAY</span>
                   <span>VOL. 01</span>
                 </div>
-                {resultMatchesGame ? (
+                {reelsMoving ? (
+                  <SymbolGrid
+                    values={[]}
+                    gameId={gameId}
+                    label="Slot reels spinning"
+                    spinning
+                    status={reelStatus}
+                  />
+                ) : resultMatchesGame ? (
                   <SymbolGrid
                     values={lastResult.grid}
                     gameId={gameId}
                     label="Confirmed base-game result"
+                    winningLines={lastResult.winningLines}
                   />
                 ) : (
                   <div className="slot-idle-grid">
-                    <span className="slot-idle-label">REEL ARRAY / AWAITING CONFIRMED RESULT</span>
+                    <span className="slot-idle-label">
+                      {pendingMatchesGame ? "RESULT LOCKED / AWAITING REVEAL" : "REEL ARRAY / AWAITING CONFIRMED RESULT"}
+                    </span>
                     <div className="slot-idle-cells" aria-hidden="true">
                       {Array.from({ length: 15 }, (_, i) => (
-                        <span key={i}><i /><i /><i /></span>
+                        <span key={i}>
+                          <i
+                            className="slot-idle-symbol-art"
+                            style={{
+                              backgroundImage: `url("${SYMBOL_ART[gameId]}")`,
+                              backgroundPosition: symbolBackgroundPosition((i % 4) + (i % 8 >= 4 ? 4 : 0)),
+                            }}
+                          />
+                        </span>
                       ))}
                     </div>
-                    <span className="slot-idle-bottom">SYMBOLS APPEAR AFTER ON-CHAIN CONFIRMATION</span>
+                    <span className="slot-idle-bottom">
+                      {pendingMatchesGame ? "NO OUTCOME SHOWN UNTIL REVEAL CONFIRMS" : "SYMBOLS APPEAR AFTER ON-CHAIN CONFIRMATION"}
+                    </span>
                   </div>
                 )}
                 <div className="slot-machine-foot">
                   <span>REEL 01—05</span>
-                  <span>{selectedGame.feature.toUpperCase()}</span>
+                  <span>
+                    {resultMatchesGame && lastResult?.winningLines.length
+                      ? `WINNING LINES ${formatPaylineLabels(lastResult.winningLines)}`
+                      : selectedGame.feature.toUpperCase()}
+                  </span>
                   <span>ROW 01—03</span>
                 </div>
               </div>
@@ -664,8 +1129,8 @@ export function SlotArcadeView({
                 <div className="slot-pending-seal"><Clock3 size={21} /></div>
                 <div className="slot-pending-copy">
                   <span className="slot-eyebrow">COMMITTED · AWAITING REVEAL</span>
-                  <h3 id="slot-pending-title">Your round is in motion</h3>
-                  <p>Only the committed round can be revealed or expired. No reel result is shown until its event is confirmed.</p>
+                  <h3 id="slot-pending-title">Your result is locked</h3>
+                  <p>The stake is committed. Only a confirmed on-chain reveal can produce a result; these placeholders are not reel outcomes.</p>
                 </div>
                 <div className="slot-pending-data">
                   <Meta label="Round">{pendingRound.round}</Meta>
@@ -702,73 +1167,90 @@ export function SlotArcadeView({
 
             {resultMatchesGame && lastResult && (
               <>
-              {showBonusReveal && (
-                <BonusReveal
-                  gameId={lastResult.gameId}
-                  digest={lastResult.digest}
-                  token={resultToken}
-                  bonusPayout={lastResult.bonusPayout}
-                  bonusSteps={lastResult.bonusSteps}
-                  onContinue={() => setDismissedBonusKey(bonusResultKey)}
-                />
-              )}
               <section className="slot-result" aria-labelledby="slot-result-title">
                 <div className="slot-result-heading">
-                  <span className={`slot-result-check ${lastResult.won ? "is-win" : ""}`}>
-                    {lastResult.won ? <Sparkles size={16} /> : <Check size={16} />}
+                  <span className={`slot-result-check ${lastResult.netChange.startsWith("+") ? "is-win" : ""}`}>
+                    {lastResult.netChange.startsWith("+") ? <Sparkles size={16} /> : <Check size={16} />}
                   </span>
                   <div>
                     <span className="slot-eyebrow">CONFIRMED ON SUI · ROUND {lastResult.round}</span>
-                    <h3 id="slot-result-title">{lastResult.won ? "Win confirmed" : "Round confirmed"}</h3>
+                    <h3 id="slot-result-title">{lastResult.netOutcome}</h3>
                   </div>
                   <button className="slot-text-button" type="button" onClick={onClearResult}>
                     Clear result
                   </button>
                 </div>
-                <div className="slot-result-digest">
-                  <span>TRANSACTION DIGEST</span>
-                  <code>{lastResult.digest}</code>
+                <div className="slot-return-summary">
+                  <div>
+                    <span className="slot-eyebrow">NET GAME RESULT</span>
+                    <strong className={lastResult.netChange.startsWith("+") ? "is-positive" : lastResult.netChange.startsWith("-") ? "is-negative" : ""}>
+                      {lastResult.netChange} {resultToken}
+                    </strong>
+                  </div>
+                  <span>After stake + 2.5% contract fee · excludes Sui gas</span>
                 </div>
-                {lastResult.won && (
-                  <div className="slot-win-banner">
-                    <div className="slot-win-flare" aria-hidden="true" />
-                    <span>CONFIRMED WIN</span>
-                    <strong>{lastResult.totalPayout ?? lastResult.payout} <small>{resultToken}</small></strong>
-                    <em>{lastResult.totalPayout !== undefined ? "Total payout" : "Reported payout"} · on-chain event</em>
+                <div className="slot-result-values">
+                  <Meta label="Stake">{lastResult.stake} {resultToken}</Meta>
+                  {lastResult.basePayout !== undefined && <Meta label="Base payout">{lastResult.basePayout} {resultToken}</Meta>}
+                  <Meta label="Gross payout">
+                    {lastResult.totalPayout ?? lastResult.payout} {resultToken}
+                  </Meta>
+                  <Meta label="Contract fee">{lastResult.fee} {resultToken}</Meta>
+                  {lastResult.bonusTriggered && lastResult.bonusPayout !== undefined && <Meta label="Bonus payout">{lastResult.bonusPayout} {resultToken}</Meta>}
+                  <Meta label="Winning lines">
+                    {lastResult.winningLines.length ? formatPaylineLabels(lastResult.winningLines) : "None"}
+                  </Meta>
+                </div>
+                {claim && resultMatchesGame && (
+                  <div className="slot-inline-claim">
+                    <div>
+                      <span className="slot-eyebrow">GROSS PAYOUT · READY TO CLAIM</span>
+                      <strong>{claim.amount} {claimToken}</strong>
+                    </div>
+                    <button type="button" onClick={onClaim} disabled={!canClaim}>
+                      {claimBusy ? "Claiming…" : "Claim payout"}
+                      {!claimBusy && <ArrowUpRight size={15} />}
+                    </button>
                   </div>
                 )}
-                <div className="slot-result-values">
-                  <Meta label="Base stake">{lastResult.stake} {resultToken}</Meta>
-                  <Meta label={lastResult.basePayout === undefined ? "Reported payout" : "Base payout"}>
-                    {lastResult.basePayout ?? lastResult.payout} {resultToken}
-                  </Meta>
-                  {lastResult.bonusPayout !== undefined && <Meta label="Bonus payout">{lastResult.bonusPayout} {resultToken}</Meta>}
-                  {lastResult.totalPayout !== undefined && <Meta label="Total payout">{lastResult.totalPayout} {resultToken}</Meta>}
-                  <Meta label="Winning lines">
-                    {lastResult.winningLines.length ? lastResult.winningLines.join(", ") : "None"}
-                  </Meta>
-                </div>
                 {lastResult.bonusTriggered && (
-                  <div className="slot-bonus">
-                    <div className="slot-bonus-heading">
+                  <details className="slot-bonus" open key={lastResult.digest}>
+                    <summary className="slot-bonus-heading">
                       <div>
-                        <span className="slot-eyebrow">BONUS EVENT SEQUENCE</span>
-                        <h4>Bonus rounds</h4>
+                        <span className="slot-eyebrow">BONUS SEQUENCE · CONFIRMED ON-CHAIN</span>
+                        <h4>{gameId === "tidal-vault" ? "Vault picks after the main reels" : "Free spins after the main reels"}</h4>
                       </div>
-                      <span>{String(lastResult.bonusSteps.length).padStart(2, "0")} EVENTS</span>
-                    </div>
+                      <span>{String(lastResult.bonusSteps.length).padStart(2, "0")} {gameId === "tidal-vault" ? "PICKS" : "FREE SPINS"}</span>
+                    </summary>
+                    <p className="slot-bonus-explanation">
+                      The contract already confirmed these outcomes. The separate bonus reel replays each free spin in order; no extra wallet transaction is sent.
+                    </p>
                     {lastResult.bonusSteps.length > 0 ? (
-                      <div className="slot-bonus-list">
-                        {lastResult.bonusSteps.map((step, index) => (
-                          <BonusStepCard key={`${index}-${step.kind}`} step={step} index={index} gameId={gameId} token={resultToken} />
-                        ))}
-                      </div>
+                      gameId === "tidal-vault" ? (
+                        <div className="slot-bonus-list">
+                          {lastResult.bonusSteps
+                            .filter((step) => step.kind === "vault-pick")
+                            .map((step, index) => (
+                              <BonusStepCard key={`${index}-${step.kind}`} step={step} index={index} gameId={gameId} token={resultToken} />
+                            ))}
+                        </div>
+                      ) : (
+                        <BonusFreeSpinReel
+                          steps={lastResult.bonusSteps.filter((step) => step.kind === "free-spin")}
+                          gameId={gameId}
+                          token={resultToken}
+                        />
+                      )
                     ) : (
                       <p className="slot-no-bonus-data">Bonus was triggered; no bonus-step events were included in this result.</p>
                     )}
-                  </div>
+                  </details>
                 )}
               </section>
+              <details className="slot-result-proof">
+                <summary>ON-CHAIN PROOF · TRANSACTION DIGEST</summary>
+                <code>{lastResult.digest}</code>
+              </details>
               </>
             )}
             {lastResult && !resultMatchesGame && (
@@ -824,6 +1306,17 @@ export function SlotArcadeView({
                   <span>{token}</span>
                 </div>
               </label>
+              <p className="slot-stake-limit" data-testid="slot-stake-limit">
+                MAX BET / {maximumStake ?? "—"} {token} PER SPIN
+                {token === "JASON" && liveMaximumStake && (
+                  <small>LIVE HOUSE LIMIT / {liveMaximumStake} JASON</small>
+                )}
+              </p>
+              {token === "JASON" && jasonLiveCapExceeded && (
+                <p className="slot-limit-warning" role="alert" data-testid="slot-live-cap-warning">
+                  JASON spins are locked because the live house maximum exceeds the shared ceiling of 2,500 JASON. The live configured maximum may be lower; an admin must lower the on-chain limit before play.
+                </p>
+              )}
               <div className="slot-wager-info">
                 <span><ShieldCheck size={13} /> Outcome verified on-chain</span>
                 <span>5 reels <i /> 3 rows</span>
@@ -847,7 +1340,70 @@ export function SlotArcadeView({
               {isBusy && busyLabel && <p className="slot-busy-label"><span />{busyLabel}</p>}
             </section>
 
-            {claim && (
+            <details className="slot-win-guide" open>
+              <summary className="slot-win-guide-summary">
+                <span><span className="slot-eyebrow">CONTRACT PAYTABLE</span><strong>How to win</strong></span>
+                <span className="slot-win-guide-badge">10 PAYLINES</span>
+              </summary>
+              <div className="slot-win-guide-body">
+                <p className="slot-win-guide-intro">
+                  Match the same regular symbol (WILD can substitute) across 3 or more consecutive reels, starting from the left, along one payline.
+                </p>
+                <span className="slot-win-guide-rate-note">PER WINNING LINE · MULTIPLE OF WAGER</span>
+                <div className="slot-win-guide-payments" aria-label="Payout per winning line">
+                  <span><b>3 symbols</b><strong>0.18×</strong></span>
+                  <span><b>4 symbols</b><strong>0.60×</strong></span>
+                  <span><b>5 symbols</b><strong>3.00×</strong></span>
+                </div>
+                <div className="slot-win-guide-lines" aria-label="The ten contract paylines">
+                  {PAYLINE_ROWS.map((rows, index) => {
+                    const points = rows.map((row, reel) => `${6 + reel * 22},${6 + row * 16}`).join(" ");
+                    const rowNames = rows.map((row) => ["top", "middle", "bottom"][row]).join(", ");
+                    return (
+                      <div className="slot-win-guide-line" key={index}>
+                        <span>{String(index + 1).padStart(2, "0")}</span>
+                        <svg viewBox="0 0 100 44" role="img" aria-label={`Payline ${index + 1}: ${rowNames} rows across the five reels`}>
+                          {Array.from({ length: 3 }, (_, row) =>
+                            Array.from({ length: 5 }, (_, reel) => (
+                              <circle
+                                key={`${row}-${reel}`}
+                                className="slot-win-guide-dot"
+                                cx={6 + reel * 22}
+                                cy={6 + row * 16}
+                                r="2"
+                              />
+                            )),
+                          )}
+                          <polyline points={points} />
+                          {rows.map((row, reel) => (
+                            <circle
+                              key={`active-${reel}`}
+                              className="slot-win-guide-active-dot"
+                              cx={6 + reel * 22}
+                              cy={6 + row * 16}
+                              r="2.6"
+                            />
+                          ))}
+                        </svg>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="slot-win-guide-bonus">
+                  <strong>SCATTER BONUS</strong>
+                  <p>3 or more SCATTER symbols anywhere in the 5×3 grid trigger this game’s bonus. SCATTER does not count as a line match.</p>
+                </div>
+                <div className="slot-win-guide-game-bonus">
+                  <span>{selectedGame.title} bonus</span>
+                  <p>{SLOT_GAME_BONUS_RULES[gameId]}</p>
+                </div>
+                <p className="slot-win-guide-footnote">
+                  Line awards add together; gross payout is capped at 25× the wager. A separate 2.5% fee applies to the wager. Free-spin virtual stakes do not add a charge.
+                </p>
+              </div>
+            </details>
+
+            {claim && !resultMatchesGame && (
               <section className="slot-claim-panel" aria-labelledby="slot-claim-title">
                 <div className="slot-claim-icon"><Sparkles size={17} /></div>
                 <div className="slot-claim-copy">
@@ -872,6 +1428,16 @@ export function SlotArcadeView({
             </section>
           </aside>
         </div>
+
+        {showVaultReveal && lastResult && (
+          <VaultBonusReveal
+            key={lastResult.digest}
+            steps={vaultBonusSteps}
+            round={lastResult.round}
+            token={resultToken}
+            onClose={() => setDismissedVaultDigest(lastResult.digest)}
+          />
+        )}
 
         <footer className="slot-footer">
           <span>JASON SUI ARCADE</span>
