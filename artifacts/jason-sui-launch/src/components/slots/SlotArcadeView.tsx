@@ -388,6 +388,181 @@ const BONUS_RESULT_REVEAL_MS = 1_090;
 
 type BonusStepPhase = "queued" | "spinning" | "landing" | "revealed";
 
+const BONUS_REEL_SPIN_DURATION_MS = 1_450;
+const BONUS_REEL_LANDING_DURATION_MS = 850;
+const BONUS_REEL_RESULT_HOLD_MS = 700;
+
+function BonusFreeSpinReel({
+  steps,
+  gameId,
+  token,
+}: {
+  steps: SlotBonusStep[];
+  gameId: SlotGameId;
+  token: SlotToken;
+}) {
+  const reelRef = useRef<HTMLDivElement>(null);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [phase, setPhase] = useState<BonusStepPhase>("queued");
+  const [runId, setRunId] = useState(0);
+  const step = steps[activeIndex];
+  const isRevealed = phase === "revealed";
+  const isComplete = activeIndex === steps.length - 1 && isRevealed;
+
+  useEffect(() => {
+    const node = reelRef.current;
+    if (!node || hasStarted) return;
+    if (!("IntersectionObserver" in window)) {
+      setHasStarted(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setHasStarted(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasStarted]);
+
+  useEffect(() => {
+    if (!hasStarted || steps.length === 0) return;
+
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setActiveIndex(steps.length - 1);
+      setPhase("revealed");
+      return;
+    }
+
+    const timers: number[] = [];
+    const playStep = (index: number) => {
+      setActiveIndex(index);
+      setPhase("spinning");
+      timers.push(window.setTimeout(
+        () => setPhase("landing"),
+        BONUS_REEL_SPIN_DURATION_MS,
+      ));
+      timers.push(window.setTimeout(
+        () => setPhase("revealed"),
+        BONUS_REEL_SPIN_DURATION_MS + BONUS_REEL_LANDING_DURATION_MS,
+      ));
+
+      if (index < steps.length - 1) {
+        timers.push(window.setTimeout(
+          () => playStep(index + 1),
+          BONUS_REEL_SPIN_DURATION_MS + BONUS_REEL_LANDING_DURATION_MS + BONUS_REEL_RESULT_HOLD_MS,
+        ));
+      }
+    };
+
+    playStep(0);
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [hasStarted, runId, steps.length]);
+
+  if (!step) return null;
+
+  const confirmedGridVisible = phase === "landing" || isRevealed;
+  const phaseLabel = phase === "queued"
+    ? "BONUS REEL READY"
+    : phase === "spinning"
+      ? "BONUS REELS SPINNING"
+      : phase === "landing"
+        ? "LANDING CONFIRMED RESULT"
+        : "BONUS SPIN CONFIRMED";
+
+  function replayBonusReels() {
+    setActiveIndex(0);
+    setPhase("spinning");
+    setRunId((current) => current + 1);
+  }
+
+  return (
+    <div
+      ref={reelRef}
+      className="slot-bonus-reel"
+      data-bonus-phase={phase}
+      aria-label="Separate bonus reel"
+    >
+      <div className="slot-bonus-reel-heading">
+        <div>
+          <span className="slot-eyebrow">SEPARATE BONUS REEL</span>
+          <strong>{phaseLabel}</strong>
+        </div>
+        <span>SPIN {String(activeIndex + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}</span>
+      </div>
+
+      <div className="slot-bonus-reel-machine">
+        {hasStarted ? (
+          <SymbolGrid
+            values={confirmedGridVisible ? step.grid : []}
+            gameId={gameId}
+            label={`Confirmed free spin ${activeIndex + 1}${phase === "landing" ? ", reels landing" : ""}`}
+            expandedReel={isRevealed ? step.expandedReel : null}
+            winningLines={isRevealed ? step.winningLines : []}
+            spinning={phase === "spinning"}
+            status={phase === "spinning" ? "BONUS REELS SPINNING" : phase === "landing" ? "REELS LANDING" : null}
+            fastStop
+          />
+        ) : (
+          <div
+            className="slot-bonus-reel-ready"
+            role="img"
+            aria-label="Bonus reel ready. Its confirmed result will appear after the reels spin."
+          >
+            {Array.from({ length: 15 }, (_, cell) => <i key={cell} aria-hidden="true" />)}
+            <span>BONUS SPINS PLAY HERE · NO EXTRA WAGER</span>
+          </div>
+        )}
+      </div>
+
+      <div className="slot-bonus-reel-status" role="status" aria-live="polite">
+        {isRevealed ? (
+          <>
+            <span>SPIN {String(activeIndex + 1).padStart(2, "0")} PAYOUT</span>
+            <strong>{step.payout} {token}</strong>
+            {step.expandedReel !== null && <span>WILD REEL {step.expandedReel + 1}</span>}
+            {step.winningLines.length > 0 && <span>LINES {formatPaylineLabels(step.winningLines)}</span>}
+          </>
+        ) : (
+          <span>{hasStarted ? "The confirmed bonus result stays hidden until this reel lands." : "The bonus reel starts when it comes into view."}</span>
+        )}
+        {!hasStarted && (
+          <button type="button" onClick={() => setHasStarted(true)}>
+            Spin bonus reel
+          </button>
+        )}
+        {isComplete && (
+          <button type="button" onClick={replayBonusReels}>
+            Replay bonus reels
+          </button>
+        )}
+      </div>
+
+      <div className="slot-bonus-reel-history" aria-label="Bonus spin results">
+        {steps.map((bonusStep, index) => {
+          const resultShown = index < activeIndex || (index === activeIndex && isRevealed);
+          const isCurrent = index === activeIndex;
+          return (
+            <div
+              key={`bonus-spin-${index}`}
+              className={`slot-bonus-reel-history-step${isCurrent ? " is-current" : ""}${resultShown ? " is-complete" : ""}`}
+            >
+              <span>SPIN {String(index + 1).padStart(2, "0")}</span>
+              <strong>{resultShown ? `${bonusStep.payout} ${token}` : isCurrent && hasStarted ? phaseLabel : "UP NEXT"}</strong>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function BonusStepCard({
   step,
   index,
@@ -1042,14 +1217,24 @@ export function SlotArcadeView({
                       <span>{String(lastResult.bonusSteps.length).padStart(2, "0")} {gameId === "tidal-vault" ? "PICKS" : "FREE SPINS"}</span>
                     </summary>
                     <p className="slot-bonus-explanation">
-                      These bonus plays were resolved with this round. Each confirmed reel result and its payout is shown below.
+                      The contract already confirmed these outcomes. The separate bonus reel replays each free spin in order; no extra wallet transaction is sent.
                     </p>
                     {lastResult.bonusSteps.length > 0 ? (
-                      <div className="slot-bonus-list">
-                        {lastResult.bonusSteps.map((step, index) => (
-                          <BonusStepCard key={`${index}-${step.kind}`} step={step} index={index} gameId={gameId} token={resultToken} />
-                        ))}
-                      </div>
+                      gameId === "tidal-vault" ? (
+                        <div className="slot-bonus-list">
+                          {lastResult.bonusSteps
+                            .filter((step) => step.kind === "vault-pick")
+                            .map((step, index) => (
+                              <BonusStepCard key={`${index}-${step.kind}`} step={step} index={index} gameId={gameId} token={resultToken} />
+                            ))}
+                        </div>
+                      ) : (
+                        <BonusFreeSpinReel
+                          steps={lastResult.bonusSteps.filter((step) => step.kind === "free-spin")}
+                          gameId={gameId}
+                          token={resultToken}
+                        />
+                      )
                     ) : (
                       <p className="slot-no-bonus-data">Bonus was triggered; no bonus-step events were included in this result.</p>
                     )}
