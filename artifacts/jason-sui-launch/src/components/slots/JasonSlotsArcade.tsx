@@ -576,7 +576,12 @@ export default function JasonSlotsArcade() {
     houses.JASON && houses.JASON.maxBet > JASON_SLOTS_MAX_BET_MIST,
   );
   const maximumStake = token === "JASON"
-    ? "2,500"
+    ? formatUnits(
+      selectedHouse && selectedHouse.maxBet < JASON_SLOTS_MAX_BET_MIST
+        ? selectedHouse.maxBet
+        : JASON_SLOTS_MAX_BET_MIST,
+      TOKEN_DECIMALS.JASON,
+    )
     : selectedHouse
       ? formatUnits(selectedHouse.maxBet, TOKEN_DECIMALS[token])
       : null;
