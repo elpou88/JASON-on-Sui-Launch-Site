@@ -1,6 +1,6 @@
 - [Railway monorepo deployment](railway-workspace.md) — Railway may detect each workspace package as a separate service; use one root deployment definition for a single app.
 - [Railway service variables](railway-service-variables.md) — Runtime variables are scoped to the service and environment serving the public route.
-- [Live site verification](live-site-verification.md) — Public bundle checks confirm section changes when SPA hash screenshots stay at the hero.
+- [Live site verification](live-site-verification.md) — Hash screenshots may stick at the hero; use a taller preview or inspect the public bundle.
 - [Pollinations image generation](pollinations-image-generation.md) — Legacy public image generation works for prototypes but is rate-limited; current unified API requires authentication.
 - [Imported artifact registration](imported-artifact-registration.md) — An imported app may have a valid artifact.toml and workflow but still be absent from the artifact registry/presentation pane.
 - [Sui upgrade signing](sui-upgrade-signing.md) — Match the CLI release to Published.toml, verify UpgradeCap ownership, dry-run, then broadcast.
