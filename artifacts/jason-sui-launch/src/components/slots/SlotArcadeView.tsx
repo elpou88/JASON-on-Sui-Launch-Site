@@ -935,7 +935,9 @@ export function SlotArcadeView({
       <header className="slot-topbar">
         <div className="slot-brand">
           <Link href="/casino" className="slot-casino-link" aria-label="Back to casino">← CASINO</Link>
-          <span className="slot-brand-mark" aria-hidden="true">J</span>
+          <span className="slot-brand-mark" aria-hidden="true">
+            <img src={`${import.meta.env.BASE_URL}jason-mascot-mark.png`} alt="" draggable="false" />
+          </span>
           <div>
             <strong>JASON</strong>
             <span>SUI ARCADE / SLOTS</span>

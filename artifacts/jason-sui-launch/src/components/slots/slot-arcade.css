@@ -49,9 +49,17 @@
   width: 35px;
   height: 35px;
   place-items: center;
+  overflow: hidden;
   border: 1px solid var(--sa-teal);
+  background: rgba(8, 12, 18, .72);
   color: var(--sa-teal);
-  font: 1.35rem/1 'Bebas Neue', sans-serif;
+}
+.slot-brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.08);
 }
 .slot-brand > div { display: grid; gap: .22rem; }
 .slot-brand strong { font: 1rem/.9 'Bebas Neue', sans-serif; letter-spacing: .08em; }
