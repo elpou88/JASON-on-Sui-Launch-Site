@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
-import jasonCharacter from "@/assets/nft-characters/nft-lunar-jason.jpg";
 import afterburnWorld from "@assets/generated_images/jason-slots-afterburn-world.webp";
 import tidalVaultWorld from "@assets/generated_images/jason-slots-tidal-vault-world.webp";
 import sunforgeWorld from "@assets/generated_images/jason-slots-sunforge-world.webp";
@@ -533,17 +532,18 @@ function VaultBonusReveal({
         <div className={`slot-bonus-reveal-art slot-vault-scene is-${phase}`}>
           <img className="slot-vault-scene-art" src={tidalVaultWorld} alt="" aria-hidden="true" />
           <div className="slot-bonus-reveal-vignette" />
-          <div className={`slot-vault-player is-${phase}`} aria-hidden="true">
-            <img src={jasonCharacter} alt="" />
-            <span>YOU · VAULT RUNNER</span>
+          <div className={`slot-vault-treasure-halo is-${phase}`} aria-hidden="true">
+            <span className="slot-vault-halo-core" />
           </div>
           <div className={`slot-vault-chest is-${phase}`} aria-hidden="true">
+            <span className="slot-vault-chest-floor" />
             <span className="slot-vault-chest-glow" />
+            <span className="slot-vault-chest-cavity" />
             <span className="slot-vault-chest-lid"><i /></span>
             <span className="slot-vault-chest-body">
               <i className="slot-vault-chest-band" />
-              <i className="slot-vault-chest-lock"><Waves size={18} /></i>
             </span>
+            <span className="slot-vault-chest-lock"><Waves size={18} /></span>
             {phase === "opened" && (
               <span className="slot-vault-chest-sparkle"><Sparkles size={22} /></span>
             )}
@@ -560,7 +560,7 @@ function VaultBonusReveal({
               <>
                 <span className="slot-bonus-reveal-kicker"><i /> TREASURE PICK · {activeIndex + 1} OF {steps.length}</span>
                 <h2>{phase === "opening" ? "UNLOCKING THE VAULT" : "A CHEST IS WAITING"}</h2>
-                <p>{phase === "opening" ? "Your confirmed prize is being revealed…" : "Send your runner to open the next sealed chest and reveal its confirmed prize."}</p>
+                <p>{phase === "opening" ? "Your confirmed prize is being revealed…" : "Open the next sealed chest to reveal its confirmed prize."}</p>
               </>
             )}
           </div>
