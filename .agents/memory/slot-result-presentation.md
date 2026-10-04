@@ -3,8 +3,8 @@ name: Slot result presentation
 description: How confirmed slot results should be revealed and explain payouts in the JASON Sui arcade.
 ---
 
-When a slot round resolves, animate the reels during the commit/reveal transactions and land the confirmed symbols and winning lines on the machine. Keep bonus events secondary and collapsed by default; do not replace the normal result with a full-size bonus splash. Present gross payout, stake, contract fee, net game result, and claim state together so a partial return is not mistaken for a profit.
+When a slot round resolves, show the confirmed symbols and winning lines in the base machine, and stop all spinning as soon as the confirmed result is available. Keep bonus events secondary, but automatically expand the confirmed bonus sequence after a trigger so the bonus payout is explained by its individual outcomes. Present the base payout, bonus payout, gross payout, stake, contract fee, net game result, and claim state together.
 
-**Why:** The user said separate win/bonus imagery looked bad, expects the normal reels to visibly spin and stop when transactions finish, and wants the result and payout to be clear.
+**Why:** The user reported that reels kept spinning after confirmation and that an unexplained bonus payout looked wrong when the bonus plays were hidden.
 
-**How to apply:** Spin only while a commit or reveal transaction is active; once the reveal is confirmed, stop on its event grid and paylines. A pending unrevealed round must stay visibly locked without showing an outcome. Show bonus details only for a confirmed trigger, and keep payout arithmetic tied to confirmed contract fields. Do not change settlement or imply a wallet transfer before the separate claim.
+**How to apply:** A pending unrevealed round must stay visibly locked without showing an outcome. Once a reveal is confirmed, render the event grid directly rather than depending on a reel transition to finish. Show bonus details only for a confirmed trigger, keep payout arithmetic tied to confirmed contract fields, and do not change settlement or imply a wallet transfer before the separate claim.
