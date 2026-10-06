@@ -912,10 +912,22 @@ export function SlotArcadeView({
   const resultToken = lastResult?.token ?? token;
   const claimToken = claim?.token ?? token;
   const reelsMoving = isReelSpinning && !resultMatchesGame;
+  const slotMachineSceneRef = useRef<HTMLDivElement>(null);
   const vaultBonusSteps = resultMatchesGame && gameId === "tidal-vault" && lastResult?.bonusTriggered
     ? lastResult.bonusSteps.filter((step) => step.kind === "vault-pick")
     : [];
   const [dismissedVaultDigest, setDismissedVaultDigest] = useState<string | null>(null);
+  useEffect(() => {
+    if (!reelsMoving || !window.matchMedia("(max-width: 760px)").matches) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      slotMachineSceneRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [reelsMoving]);
   const showVaultReveal = Boolean(
     vaultBonusSteps.length > 0
     && lastResult?.digest
@@ -1019,10 +1031,14 @@ export function SlotArcadeView({
                 <span className="slot-eyebrow">{selectedGame.subtitle}</span>
                 <h2 id="slot-game-title">{selectedGame.title}</h2>
               </div>
-              <div className="slot-feature-tag"><GameIcon size={15} /> {selectedGame.feature}</div>
+              <div className={`slot-feature-tag${reelsMoving ? " is-spinning" : ""}`}>
+                <GameIcon size={15} />
+                <span className="slot-feature-copy">{selectedGame.feature}</span>
+                {reelsMoving && <span className="slot-spin-label">Reels spinning</span>}
+              </div>
             </div>
 
-            <div className="slot-machine-scene">
+            <div className="slot-machine-scene" ref={slotMachineSceneRef}>
               <img className="slot-scene-background" src={WORLD_ART[gameId]} alt="" aria-hidden="true" />
               <div className="slot-scene-orbit slot-scene-orbit-a" />
               <div className="slot-scene-orbit slot-scene-orbit-b" />

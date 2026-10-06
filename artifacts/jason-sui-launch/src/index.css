@@ -13329,7 +13329,7 @@ mysten-dapp-kit-connect-modal {
     width: min(100% - 20px, 640px);
   }
   .jason-casino-shell {
-    padding-top: .75rem;
+    padding-top: .45rem;
   }
   .jason-casino-gamebar {
     padding-bottom: .65rem;
@@ -13348,27 +13348,54 @@ mysten-dapp-kit-connect-modal {
   .jason-game-tab small {
     display: block;
   }
+  .jason-casino-main {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding-top: .45rem;
+  }
+  .jason-stage-card,
+  .jason-wager-card {
+    width: 100%;
+  }
+  .jason-wager-card {
+    position: static;
+    padding: .9rem;
+  }
   .jason-stage-head {
     padding-inline: .85rem;
   }
   .jason-stage-visual {
-    min-height: 455px;
-    padding: .55rem;
+    min-height: 0;
+    padding: .45rem;
   }
   .jason-stage-visual .casino-game-stage {
-    min-height: 430px;
+    min-height: 0;
+  }
+  .jason-stage-visual .casino-stage-signal {
+    min-height: 0;
+    gap: .45rem;
+    margin-bottom: .4rem;
+    padding: .45rem .6rem;
+  }
+  .jason-stage-visual .casino-stage-signal-copy strong {
+    display: none;
+  }
+  .jason-stage-visual .casino-stage-signal-copy {
+    gap: 0;
+  }
+  .jason-stage-visual .casino-stage-signal-status {
+    font-size: .42rem;
+    white-space: nowrap;
   }
   .jason-stage-visual .casino-slot-art-frame,
   .jason-stage-visual .casino-wheel-art-frame,
   .jason-stage-visual .casino-dice-art-frame {
-    height: 285px;
+    height: clamp(210px, 68vw, 285px);
   }
   .jason-stage-visual .casino-plinko-stage,
   .jason-stage-visual .casino-plinko-shell {
-    min-height: 420px;
-  }
-  .jason-wager-card {
-    padding: .9rem;
+    min-height: min(420px, 95vw);
   }
 }
 @media (max-width: 420px) {

@@ -174,6 +174,7 @@
 .slot-machine-name h2 { margin: 0; font: 400 2rem/.9 'Bebas Neue', sans-serif; letter-spacing: .035em; }
 .slot-feature-tag { display: inline-flex; align-items: center; gap: .42rem; color: #b8c3cc; font-size: .68rem; }
 .slot-feature-tag svg { color: var(--slot-accent); }
+.slot-feature-tag .slot-spin-label { display: none; }
 .slot-machine-scene {
   position: relative;
   display: flex;
@@ -1469,43 +1470,65 @@
   .slot-pending-actions { grid-column: 2; }
 }
 @media (max-width: 760px) {
-  .slot-intro { min-height: 220px; }
+  .slot-intro { min-height: 150px; }
   .slot-intro::after { right: 8%; }
   .slot-main-layout { gap: .75rem; }
   .slot-control-panel { position: static; }
-  .slot-machine-scene { min-height: 455px; }
+  .slot-machine-scene { min-height: 0; }
   .slot-world-art { top: 13%; width: 84%; }
   .slot-world-sigil { width: 58px; height: 58px; }
 }
 @media (max-width: 520px) {
-  .slot-topbar { flex-wrap: wrap; align-items: center; }
-  .slot-topbar-right { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
+  .slot-topbar { min-height: 52px; flex-wrap: nowrap; align-items: center; gap: .45rem; padding: .4rem .65rem; }
+  .slot-topbar-right { flex: 0 0 auto; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: .45rem; }
+  .slot-network,
+  .slot-wallet-state { display: none; }
+  .slot-topbar-right { justify-content: flex-end; }
   .slot-header-action { min-height: 29px; padding: .32rem .45rem; font-size: .44rem !important; }
-  .slot-intro { min-height: 200px; align-items: center; padding-block: 1.5rem; }
-  .slot-intro h1 { max-width: 76%; font-size: clamp(2.9rem, 12vw, 4rem); }
-  .slot-intro p { max-width: 280px; }
-  .slot-intro-stamp { align-self: flex-start; margin-top: 1.2rem; }
-  .slot-intro::after { top: 32px; right: 9%; width: 130px; height: 130px; }
+  .slot-intro { min-height: 0; align-items: flex-start; padding: .75rem 0 .6rem; }
+  .slot-intro h1 { width: 100%; max-width: none; font-size: clamp(2.1rem, 9vw, 2.7rem); line-height: .84; }
+  .slot-intro p,
+  .slot-intro-stamp,
+  .slot-intro::after { display: none; }
+  .slot-game-nav { gap: .35rem; padding: .35rem 0 .5rem; }
+  .slot-nav-label { display: flex; justify-content: space-between; align-items: center; border: 0; }
+  .slot-game-list { display: flex; gap: .35rem; padding: .15rem .05rem .45rem; }
+  .slot-game-tab { flex: 0 0 136px; min-height: 58px; }
+  .slot-tab-feature { display: none; }
   .slot-main-layout { display: flex; flex-direction: column; }
   .slot-machine-panel,
   .slot-control-column { width: 100%; }
-  .slot-machine-scene { min-height: 380px; padding: 1.2rem .5rem .8rem; }
-  .slot-world-art { top: 13%; width: 97%; }
-  .slot-world-sigil { top: 4%; width: 45px; height: 45px; }
-  .slot-world-sigil svg { width: 23px; height: 23px; }
-  .slot-world-wordmark { bottom: 15%; font-size: 2.3rem; }
-  .slot-world-submark { bottom: 7%; font-size: .36rem; }
-  .slot-scene-topline { font-size: .37rem; letter-spacing: .055em; }
-  .slot-machine-bezel { padding: .55rem; outline-offset: 2px; }
+  .slot-main-layout { padding-top: .45rem; }
+  .slot-machine-top { min-height: 0; gap: .45rem; padding: .55rem .7rem; }
+  .slot-machine-name h2 { font-size: 1.75rem; }
+  .slot-feature-tag { flex: 0 0 auto; font-size: .48rem; }
+  .slot-feature-tag.is-spinning { color: var(--slot-accent); }
+  .slot-feature-tag.is-spinning .slot-feature-copy { display: none; }
+  .slot-feature-tag.is-spinning .slot-spin-label { display: inline; }
+  .slot-machine-scene { min-height: 0; padding: .4rem .45rem .65rem; }
+  .slot-world-art,
+  .slot-scene-orbit,
+  .slot-scene-topline { display: none; }
+  .slot-machine-bezel { padding: .4rem; outline-offset: 1px; }
+  .slot-machine-brandline { padding: .1rem .2rem .35rem; }
+  .slot-machine-brandline .slot-bezel-center,
+  .slot-machine-brandline > span:last-child { display: none; }
   .slot-reel-grid,
-  .slot-idle-grid { min-height: 222px; }
-  .slot-reel-grid { grid-template-rows: repeat(3, minmax(64px, 1fr)); }
-  .slot-symbol { min-height: 64px; }
-  .slot-symbol-mark { width: 31px; height: 31px; }
-  .slot-symbol-mark i { width: 6px; height: 21px; }
-  .slot-symbol-mark i:nth-child(2) { height: 29px; }
+  .slot-idle-grid { min-height: 234px; gap: 3px; padding: 4px; }
+  .slot-reel-grid { grid-template-rows: repeat(3, minmax(72px, 1fr)); }
+  .slot-symbol { min-height: 0; }
+  .slot-symbol-mark { width: 34px; height: 34px; }
+  .slot-symbol-mark i { width: 6px; height: 22px; }
+  .slot-symbol-mark i:nth-child(2) { height: 30px; }
   .slot-symbol-code { right: 5px; bottom: 4px; font-size: .71rem; }
-  .slot-cabinet-plinth { width: 87%; }
+  .slot-spinning-glass {
+    background:
+      linear-gradient(180deg, rgba(0,0,0,.24), transparent 18% 82%, rgba(0,0,0,.24)),
+      linear-gradient(90deg, rgba(0,0,0,.1), transparent 42% 58%, rgba(0,0,0,.1));
+    box-shadow: inset 0 0 14px rgba(0,0,0,.34);
+  }
+  .slot-spinning-caption { display: none; }
+  .slot-cabinet-plinth { width: 78%; }
   .slot-cabinet-plinth b { font-size: .34rem; letter-spacing: .06em; }
   .slot-pending-round { grid-template-columns: 38px minmax(0, 1fr); gap: .55rem; margin: .55rem; padding: .72rem; }
   .slot-pending-seal { width: 36px; height: 36px; }
