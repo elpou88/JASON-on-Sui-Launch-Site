@@ -20137,3 +20137,474 @@ mysten-dapp-kit-connect-modal {
     transition: none;
   }
 }
+
+/* Mobile game rooms: put status, instructions, play surfaces, and controls in
+   separate rows so the room copy never covers the game. */
+@media (max-width: 760px) {
+  .casino-modern-page .modern-game-stage {
+    display: flex;
+    flex-direction: column;
+    gap: .8rem;
+    min-height: 0;
+    padding: .85rem;
+  }
+
+  .casino-modern-page .modern-live-hud {
+    position: relative;
+    inset: auto;
+    z-index: 14;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: .55rem .7rem;
+  }
+
+  .casino-modern-page .modern-live-hud > small {
+    max-width: none;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .casino-modern-page .modern-live-phases {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .casino-modern-page .modern-stage-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: .4rem;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .casino-modern-page .modern-stage-copy .modern-eyebrow {
+    white-space: normal;
+  }
+
+  .casino-modern-page .modern-stage-copy h2 {
+    margin: 0;
+    font-size: clamp(2.15rem, 10vw, 2.7rem);
+    line-height: .9;
+    overflow-wrap: anywhere;
+  }
+
+  .casino-modern-page .modern-jackpot-scene,
+  .casino-modern-page .modern-wheel-scene,
+  .casino-modern-page .modern-dice-scene,
+  .casino-modern-page .modern-plinko-scene {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+    width: 100%;
+    margin: 0;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-scene {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    gap: .55rem;
+    min-height: 0;
+    padding: .7rem;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-neon-sign,
+  .casino-modern-page .modern-stage-jackpot .modern-reels {
+    position: relative;
+    inset: auto;
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-neon-sign {
+    font-size: 1.7rem;
+    text-align: center;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-readout,
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-paytable {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    align-self: stretch;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-readout {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .3rem .6rem;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-readout small {
+    grid-column: 1 / -1;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-paytable {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr);
+    align-items: center;
+    gap: .3rem .5rem;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-paytable span {
+    grid-column: 1 / -1;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-paytable b,
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-paytable strong {
+    white-space: nowrap;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-paytable b {
+    letter-spacing: .08em;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-jackpot-paytable small {
+    text-align: right;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-reels {
+    width: 100%;
+    justify-content: center;
+    gap: .4rem;
+    margin: .15rem 0;
+  }
+
+  .casino-modern-page .modern-stage-jackpot .modern-reel {
+    width: clamp(3.7rem, 22vw, 5rem);
+    height: 4.8rem;
+  }
+
+  .casino-modern-page .modern-stage-wheel .modern-wheel-scene {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .55rem;
+    min-height: 0;
+    padding: .55rem;
+  }
+
+  .casino-modern-page .modern-stage-wheel .modern-wheel-hud {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: .55rem .65rem;
+    text-align: left;
+  }
+
+  .casino-modern-page .modern-stage-wheel .modern-wheel-wrap {
+    position: relative;
+    inset: auto;
+    width: min(17rem, 72vw);
+    aspect-ratio: 1;
+    margin: .25rem auto;
+    transform: none;
+  }
+
+  .casino-modern-page .modern-stage-wheel .modern-wheel-prize-rail {
+    position: relative;
+    inset: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .3rem;
+    width: 100%;
+    margin: 0;
+    padding: .45rem;
+  }
+
+  .casino-modern-page .modern-stage-wheel .modern-wheel-prize-title {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+  }
+
+  .casino-modern-page .modern-stage-wheel .modern-wheel-result {
+    position: relative;
+    inset: auto;
+    width: min(100%, 14rem);
+    min-width: 0;
+    margin: 0 auto;
+  }
+
+  .casino-modern-page .modern-stage-dice .modern-dice-scene {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .7rem;
+    min-height: 0;
+    padding: .8rem;
+  }
+
+  .casino-modern-page .modern-stage-dice .modern-dice-odds {
+    position: relative;
+    inset: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    width: 100%;
+    margin: 0;
+    padding: .55rem .65rem;
+  }
+
+  .casino-modern-page .modern-stage-dice .modern-dice {
+    position: relative;
+    inset: auto;
+    width: 7.5rem;
+    height: 7.5rem;
+    margin: .4rem auto;
+  }
+
+  .casino-modern-page .modern-stage-dice .modern-dice-mode {
+    position: relative;
+    inset: auto;
+    margin: 0;
+  }
+
+  .casino-modern-page .modern-stage-dice .modern-dice-track,
+  .casino-modern-page .modern-stage-dice .modern-switch {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    margin: 0;
+    transform: none;
+  }
+
+  .casino-modern-page .modern-stage-plinko .modern-plinko-scene {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .55rem;
+    min-height: 0;
+    padding: .55rem;
+  }
+
+  .casino-modern-page .modern-stage-plinko .modern-plinko-banner {
+    position: relative;
+    inset: auto;
+    width: min(100%, 18rem);
+    margin: 0 auto;
+  }
+
+  .casino-modern-page .modern-stage-plinko .modern-plinko-board {
+    position: relative;
+    inset: auto;
+    width: min(100%, 17rem);
+    margin: 0 auto;
+    transform: none;
+  }
+
+  .casino-modern-page .modern-stage-plinko .modern-plinko-result,
+  .casino-modern-page .modern-stage-plinko .modern-plinko-result-card,
+  .casino-modern-page .modern-stage-plinko .modern-plinko-payouts {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    margin: 0;
+    transform: none;
+  }
+
+  .casino-modern-page .modern-stage-footer {
+    position: relative;
+    inset: auto;
+    z-index: 2;
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .45rem;
+    width: 100%;
+    min-width: 0;
+    margin: .1rem 0 0;
+    padding: .65rem 0 0;
+  }
+
+  .casino-modern-page .modern-stage-footer span,
+  .casino-modern-page .modern-stage-footer b {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .casino-modern-page .modern-stage-footer b {
+    text-align: right;
+  }
+
+  .casino-modern-page .modern-risk-picker {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: stretch;
+    gap: .45rem;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  .casino-modern-page .modern-risk-picker button {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .casino-modern-page .modern-stage-arcade {
+    display: flex;
+    flex-direction: column;
+    gap: .8rem;
+    min-height: 0;
+    padding: .85rem;
+  }
+
+  .casino-modern-page .modern-stage-arcade .modern-stage-copy {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .casino-modern-page .modern-stage-arcade .modern-stage-copy h2 {
+    margin-top: .45rem;
+    font-size: clamp(2.4rem, 11vw, 3.3rem);
+    line-height: .88;
+  }
+
+  .casino-modern-page .modern-stage-arcade .modern-stage-copy p {
+    display: none;
+  }
+
+  .casino-modern-page .modern-stage-arcade > [class$="-scene"] {
+    position: relative;
+    inset: auto;
+    align-self: stretch;
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 20rem;
+    margin: 0;
+  }
+
+  .casino-modern-page .modern-stage-arcade .modern-arcade-picker {
+    position: relative;
+    inset: auto;
+    align-self: stretch;
+    flex: 0 0 auto;
+    justify-content: stretch;
+    width: 100%;
+    margin: 0;
+    padding: .4rem;
+  }
+
+  .casino-modern-page .modern-stage-arcade .modern-stage-footer {
+    margin: .1rem 0 0;
+  }
+
+  .casino-modern-page .modern-arcade-pending {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    transform: none;
+  }
+
+  .casino-modern-page .modern-blackjack-room,
+  .casino-modern-page .modern-poker-room {
+    position: relative;
+    min-width: 0;
+  }
+
+  .casino-modern-page .modern-blackjack-room .modern-live-hud,
+  .casino-modern-page .modern-poker-room .modern-live-hud {
+    position: relative;
+    inset: auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    margin: .75rem .75rem 0;
+  }
+
+  .casino-modern-page .modern-blackjack-room-head {
+    flex-wrap: wrap;
+    gap: .65rem;
+    padding: 1rem .85rem 0;
+  }
+
+  .casino-modern-page .modern-blackjack-room-head strong {
+    font-size: clamp(1.6rem, 8vw, 2rem);
+  }
+
+  .casino-modern-page .modern-blackjack-engine {
+    min-height: 0;
+    padding: .5rem .6rem .9rem;
+  }
+
+  .casino-modern-page .modern-blackjack-engine .blackjack-arena {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .casino-modern-page .modern-blackjack-engine .blackjack-arena .bj-arena-room {
+    min-height: 0;
+  }
+
+  .casino-modern-page .modern-blackjack-engine .blackjack-arena .bj-table-surface {
+    min-height: 29rem;
+    grid-template-rows: minmax(8rem, auto) minmax(5rem, auto) minmax(11rem, auto);
+    padding: .8rem .55rem;
+    transform: none;
+  }
+
+  .casino-modern-page .modern-blackjack-engine .blackjack-arena .bj-dealer-zone {
+    grid-column: 2 / 12;
+    grid-row: 1;
+    transform: none;
+  }
+
+  .casino-modern-page .modern-blackjack-engine .blackjack-arena .bj-table-center {
+    grid-column: 2 / 12;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .casino-modern-page .modern-blackjack-engine .blackjack-arena .bj-table-center strong {
+    font-size: clamp(1.35rem, 6vw, 1.75rem);
+    line-height: .95;
+  }
+
+  .casino-modern-page .modern-blackjack-engine .blackjack-arena .bj-seat-you {
+    grid-column: 2 / 12;
+    grid-row: 3;
+    align-self: start;
+    width: min(100%, 18rem);
+    min-height: 10rem;
+    margin-top: .4rem;
+    transform: none;
+  }
+
+  .casino-modern-page .modern-blackjack-engine .blackjack-arena .bj-action-dock,
+  .casino-modern-page .modern-blackjack-engine .casino-blackjack-actions {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .5rem;
+    width: 100%;
+    margin: .65rem auto 0;
+    padding: 0;
+  }
+
+  .casino-modern-page .modern-poker-room-stats {
+    flex-wrap: wrap;
+  }
+}
