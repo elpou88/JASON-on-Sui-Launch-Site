@@ -34,3 +34,4 @@
 - [Slot result presentation](slot-result-presentation.md) — Show confirmed reels/paylines on the machine and explain gross payout, stake, fee, net result, and claim together.
 - [Standalone casino upgrade authority](standalone-casino-upgrade-authority.md) — Verify the active UpgradeCap and owner before every upgrade; do not use historical Published.toml caps.
 - [Filtered workspace dependency recovery](filtered-workspace-dependency-recovery.md) — Filtered frozen installs can build the target artifact when unrelated workspace dependencies are blocked.
+- [Casino admin stake changes](casino-admin-stakes.md) — Casino House stake-limit changes belong in `/admin` and must be approved by the connected AdminCap wallet.

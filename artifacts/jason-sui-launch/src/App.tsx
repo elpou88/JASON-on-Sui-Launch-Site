@@ -16,6 +16,7 @@ import nftVoidRunner from '@/assets/nft-characters/nft-void-runner.jpg';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
+import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';
 import JasonCasino from '@/components/JasonCasino';
 import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
 import JasonBetting from '@/components/JasonBetting';
@@ -3064,6 +3065,7 @@ function AdminPage() {
             <button type="button" onClick={() => void logout()} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-admin-logout"><LogOut size={12} /> Log out</button>
           </div>
         </div>
+        <SuiHouseAdminControl />
         <JasonHouseAdminControl />
         <JasonSlotsHouseAdminControl />
         <div className="mt-10 grid gap-8 lg:grid-cols-[.86fr_1.14fr] lg:items-start">
