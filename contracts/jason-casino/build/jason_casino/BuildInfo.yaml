@@ -9,7 +9,7 @@ compiled_package_info:
     force_recompilation: false
     allow_dirty: false
     default_flavor: sui
-    default_edition: "2024"
+    default_edition: ~
     silence_warnings: false
     warnings_are_errors: false
     json_errors: false

@@ -90,7 +90,8 @@ const BASIS_POINTS: u64 = 10_000;
 const TARGET_RTP_BPS: u64 = 9_500;
 const JASON_DECIMALS: u8 = 6;
 const JASON_MIN_BET: u64 = 1_000_000;
-const JASON_MAX_BET: u64 = 10_000_000_000;
+const JASON_DEFAULT_MAX_BET: u64 = 10_000_000_000;
+const JASON_MAX_BET: u64 = 1_000_000_000_000;
 const DEFAULT_JASON_MAX_PAYOUT_BPS: u64 = 500;
 const MINES_FIXED_MINE_COUNT: u64 = 25;
 const MINES_FIXED_PAYOUT_BPS: u64 = 126;
@@ -630,7 +631,7 @@ public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
         id: object::new(ctx),
         vault: balance::zero<SUIPUMP>(),
         min_bet: JASON_MIN_BET,
-        max_bet: JASON_MAX_BET,
+        max_bet: JASON_DEFAULT_MAX_BET,
         max_payout_bps: DEFAULT_JASON_MAX_PAYOUT_BPS,
         paused: true,
         round: 0,

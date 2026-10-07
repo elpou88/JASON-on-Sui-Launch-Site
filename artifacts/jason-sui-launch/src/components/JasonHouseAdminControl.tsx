@@ -17,6 +17,7 @@ import {
 import { normalizeSuiAddress } from '@/lib/sui-coin-discovery';
 
 const JASON_DECIMALS = 6;
+const MAX_JASON_HOUSE_BET_MIST = 1_000_000_000_000n;
 const ADMIN_GAS_BUDGET = 100_000_000;
 const JASON_HOUSE_OPERATOR_CONFIG = {
   network: 'mainnet' as const,
@@ -51,6 +52,23 @@ function formatJason(mist: bigint) {
   return `${whole.toLocaleString('en-US')}${fraction ? `.${fraction}` : ''} JASON`;
 }
 
+function formatJasonAmount(mist: bigint) {
+  const whole = mist / 10n ** BigInt(JASON_DECIMALS);
+  const fraction = (mist % 10n ** BigInt(JASON_DECIMALS))
+    .toString()
+    .padStart(JASON_DECIMALS, '0')
+    .replace(/0+$/, '');
+  return `${whole}${fraction ? `.${fraction}` : ''}`;
+}
+
+function parseJasonAmount(value: string) {
+  const normalized = value.trim();
+  if (!/^\d+(?:\.\d{1,6})?$/.test(normalized)) return null;
+  const [whole, fraction = ''] = normalized.split('.');
+  return BigInt(whole) * 10n ** BigInt(JASON_DECIMALS)
+    + BigInt(fraction.padEnd(JASON_DECIMALS, '0') || '0');
+}
+
 function shortenId(value: string) {
   return `${value.slice(0, 8)}…${value.slice(-6)}`;
 }
@@ -74,6 +92,7 @@ export function JasonHouseAdminControl() {
   const [adminCapScan, setAdminCapScan] = useState<'idle' | 'checking' | 'checked' | 'failed'>('idle');
   const [adminCapError, setAdminCapError] = useState('');
   const [selectedAdminCapId, setSelectedAdminCapId] = useState('');
+  const [maximumBetInput, setMaximumBetInput] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [transactionDigest, setTransactionDigest] = useState('');
@@ -187,6 +206,7 @@ export function JasonHouseAdminControl() {
     try {
       const snapshot = await inspectHouse();
       setHouse(snapshot.house);
+      setMaximumBetInput(formatJasonAmount(snapshot.house.maxBet));
       setAdminCapIds(snapshot.adminCapIds);
       setAdminCapError(snapshot.adminCapError);
       setAdminCapScan(account?.address ? (snapshot.adminCapError ? 'failed' : 'checked') : 'idle');
@@ -195,6 +215,7 @@ export function JasonHouseAdminControl() {
       ));
     } catch (refreshError) {
       setHouse(null);
+      setMaximumBetInput('');
       setAdminCapIds([]);
       setSelectedAdminCapId('');
       setAdminCapError(refreshError instanceof Error ? refreshError.message : 'Could not verify the live JASON House.');
@@ -329,8 +350,209 @@ export function JasonHouseAdminControl() {
     }
   };
 
+  const updateMaximumBet = async () => {
+    const maxBetMist = parseJasonAmount(maximumBetInput);
+    if (maxBetMist === null || maxBetMist <= 0n) {
+      setError('Enter a maximum bet greater than 0 JASON, using up to 6 decimal places.');
+      return;
+    }
+    if (maxBetMist > MAX_JASON_HOUSE_BET_MIST) {
+      setError('The maximum bet cannot exceed the 1,000,000 JASON contract ceiling.');
+      return;
+    }
+    if (busyRef.current) return;
+    if (!account?.address) {
+      openWalletPicker();
+      setError('Connect the wallet that owns the casino AdminCap before continuing.');
+      return;
+    }
+    if (currentNetwork !== 'mainnet') {
+      dAppKit.switchNetwork('mainnet');
+      setNotice('Switch the connected wallet to mainnet, then refresh status. No transaction was created.');
+      return;
+    }
+
+    busyRef.current = true;
+    setSubmitting(true);
+    setError('');
+    setNotice('');
+    setTransactionDigest('');
+    try {
+      const initial = await inspectHouse();
+      if (maxBetMist < initial.house.minBet) {
+        throw new Error(`The maximum bet must be at least the current minimum of ${formatJason(initial.house.minBet)}.`);
+      }
+      const adminCapId = selectedAdminCapId || initial.adminCapIds[0];
+      if (!adminCapId || !initial.adminCapIds.includes(adminCapId)) {
+        throw new Error(initial.adminCapError || 'No casino AdminCap for the verified mainnet package was found in this wallet.');
+      }
+      if (maxBetMist === initial.house.maxBet) {
+        setHouse(initial.house);
+        setNotice('That maximum bet is already live on the JASON House.');
+        return;
+      }
+
+      const client = dAppKit.getClient('mainnet');
+      const transaction = new Transaction();
+      transaction.setSender(account.address);
+      transaction.setGasBudget(ADMIN_GAS_BUDGET);
+      transaction.moveCall({
+        target: buildCasinoTarget(
+          { network: 'mainnet', packageId: JASON_HOUSE_OPERATOR_CONFIG.packageId },
+          'casino',
+          'set_jason_limits',
+        ),
+        arguments: [
+          transaction.object(JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId),
+          transaction.pure.u64(initial.house.minBet),
+          transaction.pure.u64(maxBetMist),
+          transaction.pure.u64(initial.house.maxPayoutBps),
+          transaction.object(adminCapId),
+        ],
+      });
+
+      const resolvedBytes = await transaction.build({ client });
+      const simulation = await client.simulateTransaction({
+        transaction: resolvedBytes,
+        include: { effects: true },
+      });
+      if ('FailedTransaction' in simulation) {
+        throw new Error(
+          `${simulation.FailedTransaction?.status.error?.message || 'The exact max-bet update failed mainnet simulation.'} `
+          + 'No wallet approval was requested. Confirm that the live package has the 1,000,000 JASON ceiling.',
+        );
+      }
+      if (!('Transaction' in simulation) || !simulation.Transaction) {
+        throw new Error('Mainnet simulation returned no transaction result. No wallet approval was requested.');
+      }
+      const simulationEffects = simulation.Transaction.effects as unknown as {
+        status?: { success?: boolean; error?: string };
+      };
+      if (!simulationEffects.status?.success) {
+        throw new Error(
+          `${simulationEffects.status?.error || 'The exact max-bet update did not pass mainnet simulation.'} `
+          + 'No wallet approval was requested. Confirm that the live package has the 1,000,000 JASON ceiling.',
+        );
+      }
+
+      const transactionJson = await Transaction.from(resolvedBytes).toJSON();
+      const targetReserveMist = requiredLiquidityMist(maxBetMist, initial.house.maxPayoutBps);
+      const targetReserveCovered = initial.house.vaultMist >= targetReserveMist;
+      const approved = window.confirm(
+        `Update the JASON House maximum bet on Sui mainnet?\n\n`
+        + `House: ${JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId}\n`
+        + `Current maximum: ${formatJason(initial.house.maxBet)}\n`
+        + `New maximum: ${formatJason(maxBetMist)}\n`
+        + `Minimum bet remains: ${formatJason(initial.house.minBet)}\n`
+        + `Payout cap remains: ${(Number(initial.house.maxPayoutBps) / 100).toFixed(2)}x\n`
+        + `Vault: ${formatJason(initial.house.vaultMist)}\n`
+        + `Reserve needed at the new maximum: ${formatJason(targetReserveMist)}\n`
+        + `${targetReserveCovered
+          ? 'The current vault covers this reserve.'
+          : 'The current vault does not cover this reserve; wagers requiring it will fail until the house is funded.'}\n\n`
+        + `This package must already be upgraded to allow the 1,000,000 JASON ceiling. The transaction passed simulation and will be shown in your wallet for final review and signature.`,
+      );
+      if (!approved) return;
+
+      const latest = await inspectHouse();
+      if (!latest.adminCapIds.includes(adminCapId)) {
+        throw new Error(latest.adminCapError || 'The selected AdminCap is no longer owned by the connected wallet. No transaction was created.');
+      }
+      if (
+        latest.house.minBet !== initial.house.minBet
+        || latest.house.maxBet !== initial.house.maxBet
+        || latest.house.maxPayoutBps !== initial.house.maxPayoutBps
+      ) {
+        throw new Error('The live House limits changed while you were reviewing the transaction. Refresh status and try again.');
+      }
+
+      setNotice('Simulation passed. Waiting for the AdminCap wallet to approve the exact max-bet update.');
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: transactionJson });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'The wallet-rejected or failed max-bet update was not applied.');
+      }
+      const digest = result.Transaction.digest;
+      setTransactionDigest(digest);
+
+      const confirmation = await client.waitForTransaction({ digest, include: { events: true } });
+      if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+        throw new Error(`Transaction ${digest} did not return a final on-chain result. Check it before retrying.`);
+      }
+      const limitsEvent = confirmation.Transaction.events?.find((event) => (
+        event.eventType.endsWith('::JasonLimitChangeEvent')
+      ));
+      const limitsData = limitsEvent?.json as Record<string, unknown> | undefined;
+      if (
+        !limitsEvent
+        || BigInt(String(limitsData?.new_min_bet ?? '-1')) !== initial.house.minBet
+        || BigInt(String(limitsData?.new_max_bet ?? '-1')) !== maxBetMist
+        || BigInt(String(limitsData?.new_max_payout_bps ?? '-1')) !== initial.house.maxPayoutBps
+      ) {
+        throw new Error(`Transaction ${digest} finalized without the expected JASON House limits event. Verify mainnet state before retrying.`);
+      }
+
+      let verifiedHouse: ValidatedHouse | null = null;
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const updated = await client.getObject({
+          objectId: JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId,
+          include: { json: true },
+        });
+        if (!expectedStructType(JASON_HOUSE_OPERATOR_CONFIG, 'JasonHouse')(updated.object.type)) {
+          throw new Error('The live JASON House type changed while verifying the max-bet update.');
+        }
+        const parsed = parseHouseObject(updated.object.json);
+        if (
+          parsed.minBet === initial.house.minBet
+          && parsed.maxBet === maxBetMist
+          && parsed.maxPayoutBps === initial.house.maxPayoutBps
+        ) {
+          verifiedHouse = parsed;
+          break;
+        }
+        await wait(900);
+      }
+
+      if (!verifiedHouse) {
+        throw new Error(`The max-bet update is confirmed in ${digest}, but the live House read has not caught up. Refresh status before playing.`);
+      }
+      setHouse(verifiedHouse);
+      setMaximumBetInput(formatJasonAmount(maxBetMist));
+      setNotice(`Confirmed: the live JASON House maximum bet is ${formatJason(maxBetMist)}. The minimum and payout cap are unchanged.`);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'The JASON House max-bet update failed.');
+    } finally {
+      busyRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
   const reserveCovered = Boolean(house && house.vaultMist >= requiredLiquidityMist(house.maxBet, house.maxPayoutBps));
   const selectedCapIsOwned = Boolean(selectedAdminCapId && adminCapIds.includes(selectedAdminCapId));
+  const targetMaxBetMist = parseJasonAmount(maximumBetInput);
+  const targetMaxBetValid = Boolean(
+    house
+    && targetMaxBetMist !== null
+    && targetMaxBetMist >= house.minBet
+    && targetMaxBetMist <= MAX_JASON_HOUSE_BET_MIST,
+  );
+  const targetMaxBetReserveMist = house && targetMaxBetMist !== null && targetMaxBetMist > 0n
+    ? requiredLiquidityMist(targetMaxBetMist, house.maxPayoutBps)
+    : null;
+  const targetMaxBetReserveCovered = Boolean(
+    house
+    && targetMaxBetReserveMist !== null
+    && house.vaultMist >= targetMaxBetReserveMist,
+  );
+  const canUpdateMaximumBet = Boolean(
+    targetMaxBetValid
+    && house
+    && targetMaxBetMist !== house.maxBet
+    && account?.address
+    && currentNetwork === 'mainnet'
+    && selectedCapIsOwned
+    && !loading
+    && !submitting,
+  );
   const canUnpause = Boolean(
     !configurationError
     && house?.paused
@@ -467,6 +689,58 @@ export function JasonHouseAdminControl() {
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="mt-5 border border-white/10 bg-[#050817]/60 p-4" data-testid="admin-jason-house-limits">
+        <p className="mono text-[8px] text-[#ddff3f]">JASON HOUSE MAXIMUM BET</p>
+        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#9eadaf]">
+          Set the maximum JASON stake for House games. The current minimum bet and payout cap stay unchanged. The contract ceiling is 1,000,000 JASON.
+        </p>
+        <label className="mt-4 block max-w-sm text-[10px] uppercase tracking-[.08em] text-[#9eadaf]">
+          New maximum · JASON
+          <input
+            type="text"
+            inputMode="decimal"
+            value={maximumBetInput}
+            onChange={(event) => setMaximumBetInput(event.currentTarget.value)}
+            disabled={loading || submitting}
+            placeholder="Enter an amount up to 1,000,000"
+            aria-label="Maximum JASON House bet"
+            data-testid="input-admin-jason-house-max-bet"
+            className="mt-2 w-full border border-white/15 bg-[#0b1230] px-3 py-2 text-sm text-[#f5efd9] outline-none focus:border-[#ddff3f] disabled:opacity-50"
+          />
+        </label>
+        <p
+          className={`mt-3 text-[10px] ${targetMaxBetValid && targetMaxBetReserveCovered ? 'text-[#9eadaf]' : 'text-[#ffb6a8]'}`}
+          data-testid="status-admin-jason-house-max-bet"
+        >
+          {targetMaxBetMist === null
+            ? 'Enter a positive amount with no more than 6 decimal places.'
+            : targetMaxBetMist > MAX_JASON_HOUSE_BET_MIST
+              ? 'Maximum cannot exceed 1,000,000 JASON.'
+              : house && targetMaxBetMist < house.minBet
+                ? `Maximum must be at least the current minimum of ${formatJason(house.minBet)}.`
+                : targetMaxBetReserveMist === null
+                  ? 'Reading the live House reserve…'
+                  : `Reserve required at this maximum: ${formatJason(targetMaxBetReserveMist)}. ${
+                      targetMaxBetReserveCovered
+                        ? 'The current vault covers it.'
+                        : 'The vault is short; wagers requiring this reserve will fail until the House is funded.'
+                    }`}
+        </p>
+        <p className="mt-2 text-[10px] leading-relaxed text-[#73878b]">
+          If mainnet still has the earlier 10,000 JASON package ceiling, a higher value will be rejected by simulation before wallet approval. The package upgrade must be published first.
+        </p>
+        <button
+          type="button"
+          onClick={() => void updateMaximumBet()}
+          disabled={!canUpdateMaximumBet}
+          className="outline-button mt-4 inline-flex items-center gap-2 px-4 py-2.5 text-[9px] font-bold uppercase tracking-[.12em] disabled:cursor-not-allowed disabled:opacity-40"
+          data-testid="button-admin-set-jason-house-max-bet"
+        >
+          <ShieldCheck size={13} />
+          {submitting ? 'Awaiting wallet / confirming' : 'Update maximum bet'}
+        </button>
       </div>
 
       {configurationError && <p className="mt-4 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-jason-config">{configurationError}</p>}
