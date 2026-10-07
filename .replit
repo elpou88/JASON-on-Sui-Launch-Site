@@ -1,10 +1,11 @@
-modules = ["nodejs-20", "web"]
+modules = ["nodejs-20", "web", "rust-stable"]
 
 [deployment]
 router = "application"
 
 [nix]
 channel = "stable-25_05"
+packages = ["rustup"]
 
 [workflows]
 runButton = "Project"
