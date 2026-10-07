@@ -1,0 +1,12 @@
+{
+  "name": "@workspace/jason-consistency",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mysten/sui": "^2.27.1"
+  }
+}

@@ -291,6 +291,9 @@ importers:
       '@workspace/casino-target':
         specifier: workspace:*
         version: link:../../lib/casino-target
+      '@workspace/jason-consistency':
+        specifier: workspace:*
+        version: link:../../lib/jason-consistency
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -594,6 +597,12 @@ importers:
       drizzle-kit:
         specifier: ^0.31.10
         version: 0.31.10
+
+  lib/jason-consistency:
+    dependencies:
+      '@mysten/sui':
+        specifier: ^2.27.1
+        version: 2.27.1(typescript@5.9.3)
 
   scripts:
     devDependencies:
