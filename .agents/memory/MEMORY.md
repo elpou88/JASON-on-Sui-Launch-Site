@@ -5,13 +5,13 @@
 - [Imported artifact registration](imported-artifact-registration.md) — An imported app may have a valid artifact.toml and workflow but still be absent from the artifact registry/presentation pane.
 - [Sui upgrade signing](sui-upgrade-signing.md) — Match the CLI release to Published.toml, verify UpgradeCap ownership, dry-run, then broadcast.
 - [Sui upgrade gas budgeting](sui-upgrade-gas-budgeting.md) — Upgrade dry runs need an explicit budget and enough spendable Coin<SUI>; aggregate address balance is not a substitute.
-- [Sui object package lineage](sui-object-package-lineage.md) — Upgraded Move objects may retain an intermediate published package ID; validate against the explicit package lineage, not only current/original IDs.
+- [Sui object package lineage](sui-object-package-lineage.md) — Upgraded objects may keep an intermediate package ID; validate against the full published lineage.
 - [Sui gRPC consistency](sui-grpc-consistency.md) — Poll mutated object versions before dependent mainnet transactions; reads can lag finalized shared-object state.
 - [Sui wallet approval previews](sui-wallet-preview.md) — Wallet approval may show simulated net settlement, not the exact token amount supplied as the wager.
 - [dApp Kit theme values](dapp-kit-theme.md) — dApp Kit CSS variables need complete colors, not Tailwind-style HSL component strings.
 - [dApp Kit wallet selection](dapp-kit-wallet-selection.md) — Disable auto-reconnect and persisted wallet storage when a financial flow must never silently reuse an old account.
 - [Published Move ABI verification](published-move-abi.md) — Local Move sources can be ahead of the live package; verify entrypoints against the published ABI before building wallet calls.
-- [Shared Blackjack turn UX](shared-blackjack-turn-ux.md) — Only show action controls for the connected wallet’s authoritative turn; revalidate ownership, phase, sequence, and deadline before signing.
+- [Shared Blackjack turn UX](shared-blackjack-turn-ux.md) — Show controls only on the connected wallet’s turn; recheck owner, phase, sequence, and deadline before signing.
 - [JASON sports settlement](jason-sports-settlement.md) — Sports fixtures can be shown from ESPN now; sports wallet actions must stay fail-closed until JASON’s own mainnet rail exists.
 - [Wallet serialized PTBs](wallet-serialized-ptb.md) — Pre-resolve generic Sui PTBs before wallet approval when extensions reject their own object-type reconstruction.
 - [Free-tier character motion](free-tier-character-motion.md) — When AI video/background removal is unavailable, use locally masked character layers so actors move independently from the scene.
@@ -32,3 +32,5 @@
 - [JASON slots RTP funding gate](jason-slots-rtp-gate.md) — The user confirmed the schedule correction lowered RTP; internal estimates still need independent review before funding or unpausing.
 - [JASON slots mainnet deployment](jason-slots-mainnet.md) — The standalone package and both houses exist on mainnet despite missing local Published.toml; verify live state before acting.
 - [Slot result presentation](slot-result-presentation.md) — Show confirmed reels/paylines on the machine and explain gross payout, stake, fee, net result, and claim together.
+- [Standalone casino upgrade authority](standalone-casino-upgrade-authority.md) — Verify the active UpgradeCap and owner before every upgrade; do not use historical Published.toml caps.
+- [Filtered workspace dependency recovery](filtered-workspace-dependency-recovery.md) — Filtered frozen installs can build the target artifact when unrelated workspace dependencies are blocked.
