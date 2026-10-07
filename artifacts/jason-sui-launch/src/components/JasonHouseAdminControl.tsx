@@ -14,11 +14,17 @@ import {
   STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   type ValidatedHouse,
 } from '@/lib/casino-config';
-import { normalizeSuiAddress } from '@/lib/sui-coin-discovery';
+import {
+  canonicalMoveType,
+  listAllFungibleCoins,
+  normalizeSuiAddress,
+  readFungibleBalance,
+} from '@/lib/sui-coin-discovery';
 
 const JASON_DECIMALS = 6;
 const MAX_JASON_HOUSE_BET_MIST = 1_000_000_000_000n;
 const ADMIN_GAS_BUDGET = 100_000_000;
+const SUI_COIN_TYPE = '0x2::sui::SUI';
 const JASON_HOUSE_OPERATOR_CONFIG = {
   network: 'mainnet' as const,
   packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
@@ -33,6 +39,8 @@ type HouseSnapshot = {
   reserveMist: bigint;
   adminCapIds: string[];
   adminCapError: string;
+  walletJasonBalanceMist: bigint | null;
+  walletBalanceError: string;
 };
 
 function isAdminCapType(type: string | undefined, packageLineage: string[]) {
@@ -93,6 +101,9 @@ export function JasonHouseAdminControl() {
   const [adminCapError, setAdminCapError] = useState('');
   const [selectedAdminCapId, setSelectedAdminCapId] = useState('');
   const [maximumBetInput, setMaximumBetInput] = useState('');
+  const [depositAmountInput, setDepositAmountInput] = useState('');
+  const [walletJasonBalanceMist, setWalletJasonBalanceMist] = useState<bigint | null>(null);
+  const [walletBalanceError, setWalletBalanceError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [transactionDigest, setTransactionDigest] = useState('');
@@ -186,15 +197,36 @@ export function JasonHouseAdminControl() {
     const reserveMist = requiredLiquidityMist(currentHouse.maxBet, currentHouse.maxPayoutBps);
     let foundAdminCaps: string[] = [];
     let foundAdminCapError = '';
+    let walletJasonBalanceMist: bigint | null = null;
+    let walletBalanceError = '';
     if (account?.address) {
       try {
-        foundAdminCaps = await discoverAdminCaps(client, account.address);
+        [foundAdminCaps, walletJasonBalanceMist] = await Promise.all([
+          discoverAdminCaps(client, account.address),
+          readFungibleBalance(client, account.address, releaseConfig.jasonCoinType),
+        ]);
       } catch (capError) {
-        foundAdminCapError = capError instanceof Error ? capError.message : 'Could not verify AdminCap ownership for this wallet.';
+        foundAdminCapError = capError instanceof Error
+          ? capError.message
+          : 'Could not verify AdminCap ownership for this wallet.';
+        try {
+          walletJasonBalanceMist = await readFungibleBalance(client, account.address, releaseConfig.jasonCoinType);
+        } catch (balanceError) {
+          walletBalanceError = balanceError instanceof Error
+            ? balanceError.message
+            : 'Could not read this wallet’s JASON balance.';
+        }
       }
     }
 
-    return { house: currentHouse, reserveMist, adminCapIds: foundAdminCaps, adminCapError: foundAdminCapError };
+    return {
+      house: currentHouse,
+      reserveMist,
+      adminCapIds: foundAdminCaps,
+      adminCapError: foundAdminCapError,
+      walletJasonBalanceMist,
+      walletBalanceError,
+    };
   }, [account?.address, configurationError, discoverAdminCaps, dAppKit]);
 
   const refreshStatus = useCallback(async () => {
@@ -209,6 +241,8 @@ export function JasonHouseAdminControl() {
       setMaximumBetInput(formatJasonAmount(snapshot.house.maxBet));
       setAdminCapIds(snapshot.adminCapIds);
       setAdminCapError(snapshot.adminCapError);
+      setWalletJasonBalanceMist(snapshot.walletJasonBalanceMist);
+      setWalletBalanceError(snapshot.walletBalanceError);
       setAdminCapScan(account?.address ? (snapshot.adminCapError ? 'failed' : 'checked') : 'idle');
       setSelectedAdminCapId((current) => (
         snapshot.adminCapIds.includes(current) ? current : snapshot.adminCapIds[0] || ''
@@ -219,6 +253,8 @@ export function JasonHouseAdminControl() {
       setAdminCapIds([]);
       setSelectedAdminCapId('');
       setAdminCapError(refreshError instanceof Error ? refreshError.message : 'Could not verify the live JASON House.');
+      setWalletJasonBalanceMist(null);
+      setWalletBalanceError(refreshError instanceof Error ? refreshError.message : 'Could not read this wallet’s JASON balance.');
       setAdminCapScan(account?.address ? 'failed' : 'idle');
       setError(refreshError instanceof Error ? refreshError.message : 'Could not verify the live JASON House.');
     } finally {
@@ -526,6 +562,198 @@ export function JasonHouseAdminControl() {
     }
   };
 
+  const depositJason = async () => {
+    const depositMist = parseJasonAmount(depositAmountInput);
+    if (depositMist === null || depositMist <= 0n) {
+      setError('Enter a deposit greater than 0 JASON, using up to 6 decimal places.');
+      return;
+    }
+    if (busyRef.current) return;
+    if (!account?.address) {
+      openWalletPicker();
+      setError('Connect the wallet that owns the casino AdminCap before continuing.');
+      return;
+    }
+    if (currentNetwork !== 'mainnet') {
+      dAppKit.switchNetwork('mainnet');
+      setNotice('Switch the connected wallet to mainnet, then refresh status. No transaction was created.');
+      return;
+    }
+
+    busyRef.current = true;
+    setSubmitting(true);
+    setError('');
+    setNotice('');
+    setTransactionDigest('');
+    try {
+      const initial = await inspectHouse();
+      const adminCapId = selectedAdminCapId || initial.adminCapIds[0];
+      if (!adminCapId || !initial.adminCapIds.includes(adminCapId)) {
+        throw new Error(initial.adminCapError || 'No casino AdminCap for the verified mainnet package was found in this wallet.');
+      }
+      if (initial.walletJasonBalanceMist === null) {
+        throw new Error(initial.walletBalanceError || 'Could not verify the connected wallet’s JASON balance.');
+      }
+      if (depositMist > initial.walletJasonBalanceMist) {
+        throw new Error(`The wallet has less than the requested ${formatJason(depositMist)} available to deposit.`);
+      }
+
+      const client = dAppKit.getClient('mainnet');
+      const gasBalance = await client.getBalance({
+        owner: normalizeSuiAddress(account.address),
+        coinType: canonicalMoveType(SUI_COIN_TYPE),
+      });
+      const suiAddressBalanceMist = BigInt(gasBalance.balance.addressBalance ?? '0');
+      const totalSuiBalanceMist = BigInt(gasBalance.balance.balance);
+      const reportedCoinBalanceMist = BigInt(
+        gasBalance.balance.coinBalance ?? (totalSuiBalanceMist - suiAddressBalanceMist).toString(),
+      );
+      if (suiAddressBalanceMist < BigInt(ADMIN_GAS_BUDGET)) {
+        if (reportedCoinBalanceMist < BigInt(ADMIN_GAS_BUDGET)) {
+          throw new Error('The wallet needs at least 0.1 SUI available for gas. No transaction was created.');
+        }
+        const gasCoins = await listAllFungibleCoins(client, account.address, SUI_COIN_TYPE, 'gas SUI');
+        const spendableGasMist = gasCoins.reduce((total, coin) => total + BigInt(coin.balance), 0n);
+        if (spendableGasMist < BigInt(ADMIN_GAS_BUDGET)) {
+          throw new Error('The wallet needs at least 0.1 SUI in its address balance or spendable Coin<SUI> objects for gas. No transaction was created.');
+        }
+      }
+
+      const transaction = new Transaction();
+      transaction.setSender(account.address);
+      transaction.setGasBudget(ADMIN_GAS_BUDGET);
+      const funds = transaction.coin({
+        balance: depositMist,
+        type: canonicalMoveType(releaseConfig.jasonCoinType),
+      });
+      transaction.moveCall({
+        target: buildCasinoTarget(
+          { network: 'mainnet', packageId: JASON_HOUSE_OPERATOR_CONFIG.packageId },
+          'casino',
+          'deposit_jason',
+        ),
+        arguments: [
+          transaction.object(JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId),
+          funds,
+          transaction.object(adminCapId),
+        ],
+      });
+
+      const resolvedBytes = await transaction.build({ client });
+      const simulation = await client.simulateTransaction({
+        transaction: resolvedBytes,
+        include: { effects: true },
+      });
+      if ('FailedTransaction' in simulation) {
+        throw new Error(simulation.FailedTransaction?.status.error?.message || 'The exact JASON House deposit failed mainnet simulation.');
+      }
+      if (!('Transaction' in simulation) || !simulation.Transaction) {
+        throw new Error('Mainnet simulation returned no transaction result. No wallet approval was requested.');
+      }
+      const simulationEffects = simulation.Transaction.effects as unknown as {
+        status?: { success?: boolean; error?: string };
+      };
+      if (!simulationEffects.status?.success) {
+        throw new Error(simulationEffects.status?.error || 'The JASON House deposit did not pass mainnet simulation.');
+      }
+
+      const latest = await inspectHouse();
+      if (!latest.adminCapIds.includes(adminCapId)) {
+        throw new Error(latest.adminCapError || 'The selected AdminCap is no longer owned by the connected wallet. No transaction was created.');
+      }
+      if (
+        latest.house.minBet !== initial.house.minBet
+        || latest.house.maxBet !== initial.house.maxBet
+        || latest.house.maxPayoutBps !== initial.house.maxPayoutBps
+        || latest.house.paused !== initial.house.paused
+      ) {
+        throw new Error('The live JASON House settings changed while the deposit was simulated. Refresh and retry.');
+      }
+      if (latest.walletJasonBalanceMist === null || depositMist > latest.walletJasonBalanceMist) {
+        throw new Error('The connected wallet’s available JASON balance changed before approval. Refresh and retry.');
+      }
+
+      const requiredReserveMist = requiredLiquidityMist(latest.house.maxBet, latest.house.maxPayoutBps);
+      const projectedVaultMist = latest.house.vaultMist + depositMist;
+      const projectedReserveCovered = projectedVaultMist >= requiredReserveMist;
+      const approved = window.confirm(
+        `Deposit JASON into the casino House on Sui mainnet?\n\n`
+        + `Funding wallet: ${account.address}\n`
+        + `House: ${JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId}\n`
+        + `Deposit: ${formatJason(depositMist)}\n`
+        + `Current vault: ${formatJason(latest.house.vaultMist)}\n`
+        + `Vault after deposit: ${formatJason(projectedVaultMist)}\n`
+        + `Required reserve for the live max bet: ${formatJason(requiredReserveMist)}\n`
+        + `${projectedReserveCovered
+          ? 'The projected vault covers the reserve.'
+          : `The projected vault remains short by ${formatJason(requiredReserveMist - projectedVaultMist)}.`}\n`
+        + `House state: ${latest.house.paused ? 'remains paused' : 'remains active'}; limits and pause state will not change.\n\n`
+        + `The deposit passed simulation. Your connected AdminCap wallet must review and sign it.`,
+      );
+      if (!approved) return;
+
+      setNotice('Simulation passed. Waiting for the AdminCap wallet to approve the exact JASON deposit.');
+      const transactionJson = await Transaction.from(resolvedBytes).toJSON();
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: transactionJson });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'The wallet-rejected or failed JASON House deposit was not applied.');
+      }
+      const digest = result.Transaction.digest;
+      setTransactionDigest(digest);
+
+      const confirmation = await client.waitForTransaction({ digest, include: { events: true } });
+      if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+        throw new Error(`Transaction ${digest} did not return a final on-chain result. Check it before retrying.`);
+      }
+      const depositEvent = confirmation.Transaction.events?.find((event) => (
+        event.eventType.endsWith('::JasonDepositEvent')
+      ));
+      const depositData = depositEvent?.json as Record<string, unknown> | undefined;
+      const eventAmount = BigInt(String(depositData?.amount ?? '-1'));
+      const eventVaultBalance = BigInt(String(depositData?.vault_balance ?? '-1'));
+      if (!depositEvent || eventAmount !== depositMist || eventVaultBalance < depositMist) {
+        throw new Error(`Transaction ${digest} finalized without the expected JASON House deposit event. Review mainnet before retrying.`);
+      }
+
+      let verifiedHouse: ValidatedHouse | null = null;
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const updated = await client.getObject({
+          objectId: JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId,
+          include: { json: true },
+        });
+        if (!expectedStructType(JASON_HOUSE_OPERATOR_CONFIG, 'JasonHouse')(updated.object.type)) {
+          throw new Error('The live JASON House type changed while verifying the deposit.');
+        }
+        const parsed = parseHouseObject(updated.object.json);
+        if (
+          parsed.minBet === latest.house.minBet
+          && parsed.maxBet === latest.house.maxBet
+          && parsed.maxPayoutBps === latest.house.maxPayoutBps
+          && parsed.paused === latest.house.paused
+          && (parsed.vaultMist >= eventVaultBalance || parsed.round > latest.house.round)
+        ) {
+          verifiedHouse = parsed;
+          break;
+        }
+        await wait(900);
+      }
+
+      setDepositAmountInput('');
+      setWalletJasonBalanceMist(latest.walletJasonBalanceMist - depositMist);
+      if (verifiedHouse) {
+        setHouse(verifiedHouse);
+        setNotice(`Confirmed: ${formatJason(depositMist)} deposited into the JASON House. The live vault is ${formatJason(verifiedHouse.vaultMist)}.`);
+      } else {
+        setNotice(`The deposit is confirmed in ${digest}. The shared-house read is catching up; refresh status before any further action.`);
+      }
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'The JASON House deposit failed.');
+    } finally {
+      busyRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
   const reserveCovered = Boolean(house && house.vaultMist >= requiredLiquidityMist(house.maxBet, house.maxPayoutBps));
   const selectedCapIsOwned = Boolean(selectedAdminCapId && adminCapIds.includes(selectedAdminCapId));
   const targetMaxBetMist = parseJasonAmount(maximumBetInput);
@@ -547,6 +775,31 @@ export function JasonHouseAdminControl() {
     targetMaxBetValid
     && house
     && targetMaxBetMist !== house.maxBet
+    && account?.address
+    && currentNetwork === 'mainnet'
+    && selectedCapIsOwned
+    && !loading
+    && !submitting,
+  );
+  const enteredDepositMist = parseJasonAmount(depositAmountInput);
+  const depositAmountValid = Boolean(enteredDepositMist !== null && enteredDepositMist > 0n);
+  const depositBalanceReady = Boolean(
+    depositAmountValid
+    && walletJasonBalanceMist !== null
+    && enteredDepositMist !== null
+    && enteredDepositMist <= walletJasonBalanceMist,
+  );
+  const projectedDepositVaultMist = house && enteredDepositMist !== null && enteredDepositMist > 0n
+    ? house.vaultMist + enteredDepositMist
+    : null;
+  const depositReserveMist = house ? requiredLiquidityMist(house.maxBet, house.maxPayoutBps) : null;
+  const projectedDepositReserveCovered = Boolean(
+    projectedDepositVaultMist !== null
+    && depositReserveMist !== null
+    && projectedDepositVaultMist >= depositReserveMist,
+  );
+  const canDeposit = Boolean(
+    depositBalanceReady
     && account?.address
     && currentNetwork === 'mainnet'
     && selectedCapIsOwned
