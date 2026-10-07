@@ -996,6 +996,61 @@ export function JasonHouseAdminControl() {
         </button>
       </div>
 
+      <div className="mt-5 border border-white/10 bg-[#050817]/60 p-4" data-testid="admin-jason-house-deposit">
+        <p className="mono text-[8px] text-[#ddff3f]">DEPOSIT JASON INTO HOUSE</p>
+        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#9eadaf]">
+          Fund the casino House from the connected wallet. Deposits are available while the House is active or paused and require approval from the wallet that owns the casino AdminCap.
+        </p>
+        <label className="mt-4 block max-w-sm text-[10px] uppercase tracking-[.08em] text-[#9eadaf]">
+          Deposit · JASON
+          <input
+            type="text"
+            inputMode="decimal"
+            value={depositAmountInput}
+            onChange={(event) => setDepositAmountInput(event.currentTarget.value)}
+            disabled={loading || submitting}
+            placeholder="Enter any amount"
+            aria-label="JASON amount to deposit into the House"
+            data-testid="input-admin-jason-house-deposit"
+            className="mt-2 w-full border border-white/15 bg-[#0b1230] px-3 py-2 text-sm text-[#f5efd9] outline-none focus:border-[#ddff3f] disabled:opacity-50"
+          />
+        </label>
+        <p className="mt-2 text-[10px] text-[#9eadaf]">
+          {walletJasonBalanceMist !== null
+            ? `Available: ${formatJason(walletJasonBalanceMist)}`
+            : account?.address
+              ? walletBalanceError || 'Could not read this wallet’s available JASON balance.'
+              : 'Connect the wallet that owns the casino AdminCap to check its available balance.'}
+        </p>
+        {depositAmountInput.trim() && !depositAmountValid && (
+          <p className="mt-2 text-[10px] text-[#ffb6a8]" role="alert">
+            Enter a positive amount with no more than 6 decimal places.
+          </p>
+        )}
+        {depositAmountValid && !depositBalanceReady && walletJasonBalanceMist !== null && (
+          <p className="mt-2 text-[10px] text-[#ffb6a8]" role="alert">
+            Deposit amount exceeds the available JASON balance.
+          </p>
+        )}
+        <p className="mt-2 text-[10px] leading-relaxed text-[#9eadaf]" data-testid="status-admin-jason-house-deposit-reserve">
+          {projectedDepositVaultMist !== null && depositReserveMist !== null
+            ? projectedDepositReserveCovered
+              ? `After deposit, the vault will cover the live reserve of ${formatJason(depositReserveMist)}. The deposit will not change the House’s pause state.`
+              : `After deposit, the vault will remain below the live reserve of ${formatJason(depositReserveMist)}. The House will stay ${house?.paused ? 'paused' : 'active'}; this deposit does not change its pause state.`
+            : 'Deposits add to the House vault and do not change its pause state.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => void depositJason()}
+          disabled={!canDeposit}
+          className="lime-button mt-4 inline-flex items-center gap-2 px-4 py-2.5 text-[9px] font-bold uppercase tracking-[.12em] disabled:cursor-not-allowed disabled:opacity-40"
+          data-testid="button-admin-deposit-jason-house"
+        >
+          <ShieldCheck size={13} />
+          {submitting ? 'Awaiting wallet / confirming' : 'Deposit JASON'}
+        </button>
+      </div>
+
       {configurationError && <p className="mt-4 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-jason-config">{configurationError}</p>}
       {error && <p className="mt-4 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-jason-error">{error}</p>}
       {notice && <p className="mt-4 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.06] p-3 text-xs leading-relaxed text-[#ddff3f]" role="status" data-testid="status-admin-jason-notice">{notice}</p>}
