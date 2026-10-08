@@ -9,6 +9,7 @@ import {
   expectedStructType,
   parseHouseObject,
   requiredLiquidityMist,
+  STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
   STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   type CasinoConfig,
   type ValidatedHouse,
@@ -21,8 +22,11 @@ const MAX_SUI_HOUSE_BET_MIST = 100_000_000_000n;
 const ADMIN_GAS_BUDGET = 100_000_000;
 const SUI_HOUSE_CONFIG = {
   packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
-  originalPackageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
-  packageLineage: [STANDALONE_MAINNET_CASINO_PACKAGE_ID],
+  originalPackageId: STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
+  packageLineage: [
+    STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
+    STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+  ],
   houseId: '0x2b699747b029164c9391bd2fa03b4db3d8205a8e5faefc7fad1e7c5c9f523fc2',
 } satisfies Pick<CasinoConfig, 'packageId' | 'originalPackageId' | 'packageLineage'> & {
   houseId: string;

@@ -11,6 +11,7 @@ import {
   parseHouseObject,
   parseRevenueConfig,
   requiredLiquidityMist,
+  STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
   STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   type ValidatedHouse,
 } from '@/lib/casino-config';
@@ -28,8 +29,11 @@ const SUI_COIN_TYPE = '0x2::sui::SUI';
 const JASON_HOUSE_OPERATOR_CONFIG = {
   network: 'mainnet' as const,
   packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
-  originalPackageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
-  packageLineage: [STANDALONE_MAINNET_CASINO_PACKAGE_ID],
+  originalPackageId: STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
+  packageLineage: [
+    STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
+    STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+  ],
   jasonHouseId: '0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86',
   revenueConfigId: '0x4870bd514c4c171237889d4f2d727794063b09280aae0ed677b1a2f14be7641c',
 };

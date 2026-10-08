@@ -17,10 +17,13 @@ export const LEGACY_MAINNET_CASINO_PACKAGE_IDS = [
   '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4',
 ] as const;
 
-// Fresh standalone mainnet publish. Unlike the legacy IDs above, this package
-// owns a new type identity and must be used with newly created shared objects.
-export const STANDALONE_MAINNET_CASINO_PACKAGE_ID =
+// Active standalone mainnet package. Keep the original package ID in the
+// lineage so upgraded shared objects retain their original type identity.
+export const STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID =
   '0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0';
+
+export const STANDALONE_MAINNET_CASINO_PACKAGE_ID =
+  '0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde';
 
 export const MAINNET_CASINO_PACKAGE_ID = STANDALONE_MAINNET_CASINO_PACKAGE_ID;
 

@@ -41,13 +41,23 @@ $HOME/.local/bin/sui client publish \
   .
 ```
 
-The standalone package is now published as
+The original standalone package was published as
 `0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0`
 (package version 1, digest
 `6mgiv9rEXo9HX1fmakCwRkyBme9Jdrc7pV1V6Y2fztAh`). Record the newly created
 **SUI House** and the new owned **AdminCap** from the publish effects. The
 package ID must not be any ID in the retired v10-v12 lineage recorded in
 `lib/casino-target/src/index.ts`.
+
+## Current mainnet package (version 2)
+
+The active package is
+`0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde`,
+published by upgrade transaction
+`Hh98af12NxhE6PvBx1UUtoiiqcWrLSyVCLJpxiVohqHn`. Its original package ID is
+`0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0`;
+UpgradeCap `0x85b08c4200d10de9a54d2e25b7a362c9a68855fb6dc4d9f7aaede4e1b939abbe`
+is now at version 2 and points to the active package.
 
 Keep the new AdminCap and the new UpgradeCap in separate multisig or timelock
 custody. Neither capability belongs in the browser or a server environment
@@ -144,12 +154,12 @@ into the bundle.
 ```sh
 VITE_JASON_CASINO_NETWORK=mainnet
 VITE_JASON_CASINO_STANDALONE_MAINNET=true
-VITE_JASON_CASINO_PACKAGE_ID=0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0
+VITE_JASON_CASINO_PACKAGE_ID=0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde
 VITE_JASON_CASINO_HOUSE_ID=<NEW_SUI_HOUSE_ID>
 VITE_JASON_CASINO_JASON_HOUSE_ID=<NEW_JASON_HOUSE_ID>
 VITE_JASON_CASINO_REVENUE_CONFIG_ID=<NEW_REVENUE_CONFIG_ID>
 VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0
-VITE_JASON_CASINO_PACKAGE_LINEAGE=0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0
+VITE_JASON_CASINO_PACKAGE_LINEAGE=0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0,0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde
 VITE_JASON_CASINO_NEW_GAMES_ENABLED=true
 VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true
 VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true
