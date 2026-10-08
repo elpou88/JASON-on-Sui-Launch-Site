@@ -124,8 +124,9 @@ function matchingPackage(type: string, packageIds: string[]) {
   return packageIds.some((id) => normalizeId(id) === normalizeId(eventPackage));
 }
 
-function amountToken(type: string) {
+function amountToken(type: string, preferredJasonType?: string) {
   if (normalizeId(type) === normalizeId(SUI_COIN_TYPE)) return { token: 'SUI', decimals: 9 };
+  if (preferredJasonType && normalizeId(type) === normalizeId(preferredJasonType)) return { token: '$JASON', decimals: 6 };
   if (type.toLowerCase().includes('::suipump::suipump')) return { token: '$JASON', decimals: 6 };
   return { token: 'TOKEN UNITS', decimals: 0 };
 }
@@ -135,7 +136,7 @@ function roundCoin(event: ChainEvent, preferredJasonType: string) {
   const jasonType = types.find((type) => normalizeId(type) === normalizeId(preferredJasonType));
   const suiType = types.find((type) => normalizeId(type) === normalizeId(SUI_COIN_TYPE));
   const selected = jasonType || suiType || types.find((type) => type !== '');
-  return selected ? amountToken(selected) : { token: 'RAW UNITS', decimals: 0 };
+  return selected ? amountToken(selected, preferredJasonType) : { token: 'RAW UNITS', decimals: 0 };
 }
 
 function gameName(kind: RoundReceipt['kind'], code: unknown) {
@@ -226,7 +227,7 @@ async function queryGraphql<T>(network: Network, query: string, variables: Recor
 
 const moduleEventsQuery = `
   query FairnessModuleEvents($module: String!, $after: String) {
-    events(first: 100, after: $after, filter: { module: $module }) {
+    events(first: 50, after: $after, filter: { module: $module }) {
       pageInfo { hasNextPage endCursor }
       nodes {
         contents { type { repr } json }
@@ -234,8 +235,10 @@ const moduleEventsQuery = `
         timestamp
         transaction {
           digest
-          balanceChanges(first: 20) {
-            nodes { amount coinType { repr } }
+          effects {
+            balanceChanges(first: 20) {
+              nodes { amount coinType { repr } }
+            }
           }
         }
       }
@@ -247,7 +250,7 @@ const transactionEventsQuery = `
   query VerifyRound($digest: String!) {
     transaction(digest: $digest) {
       digest
-      events(first: 100) {
+      events(first: 50) {
         nodes { contents { type { repr } json } }
       }
     }
@@ -268,7 +271,9 @@ type RawGraphqlEvent = {
   timestamp?: string | null;
   transaction?: {
     digest?: string;
-    balanceChanges?: { nodes?: Array<{ amount?: string; coinType?: { repr?: string } | null }> } | null;
+    effects?: {
+      balanceChanges?: { nodes?: Array<{ amount?: string; coinType?: { repr?: string } | null }> } | null;
+    } | null;
   } | null;
 };
 
@@ -290,7 +295,7 @@ async function loadModuleEvents(network: Network, packageId: string, module: str
       digest,
       sender: raw.sender?.address || '',
       timestamp: raw.timestamp || null,
-      balances: (raw.transaction?.balanceChanges?.nodes || []).flatMap((balance) => (
+      balances: (raw.transaction?.effects?.balanceChanges?.nodes || []).flatMap((balance) => (
         balance.coinType?.repr ? [{ type: balance.coinType.repr, amount: balance.amount || '0' }] : []
       )),
     }];
@@ -610,7 +615,7 @@ export default function FairnessExplorer() {
       const sorted = receiptsFromSources(loadedSources, casinoConfig.jasonCoinType);
       setRounds(sorted);
       setUpdatedAt(new Date());
-      setSelectedId((current) => current && sorted.some((round) => round.id === current) ? current : '');
+      setSelectedId((current) => current && sorted.some((round) => round.id === current) ? current : sorted[0]?.id || '');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load on-chain round receipts.');
     } finally {
@@ -635,7 +640,7 @@ export default function FairnessExplorer() {
       setModuleSources(pages);
       const sorted = receiptsFromSources(pages, casinoConfig.jasonCoinType);
       setRounds(sorted);
-      setSelectedId((current) => current && sorted.some((round) => round.id === current) ? current : '');
+      setSelectedId((current) => current && sorted.some((round) => round.id === current) ? current : sorted[0]?.id || '');
       setUpdatedAt(new Date());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load older on-chain events.');
@@ -809,7 +814,7 @@ export default function FairnessExplorer() {
       <section className="fx-usage" id="usage">
         <div className="fx-section-heading"><div><span className="fx-overline">NETWORK PULSE / RECENT INDEXED RECEIPTS</span><h2>Usage, in public.</h2></div><span className="fx-updated"><i /> {updatedAt ? `UPDATED ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'WAITING FOR CHAIN'}</span></div>
         <div className="fx-metrics">
-          <article className="fx-metric-card"><div className="fx-metric-label">ON-CHAIN RECEIPTS <Activity size={15} /></div><strong>{loading && rounds.length === 0 ? '—' : rounds.length.toLocaleString()}</strong><span>Rounds, bets, commitments, and offers</span><small>{loadedEventCount.toLocaleString()} SOURCE EVENTS · 100 PER PAGE</small></article>
+          <article className="fx-metric-card"><div className="fx-metric-label">ON-CHAIN RECEIPTS <Activity size={15} /></div><strong>{loading && rounds.length === 0 ? '—' : rounds.length.toLocaleString()}</strong><span>Rounds, bets, commitments, and offers</span><small>{loadedEventCount.toLocaleString()} SOURCE EVENTS · 50 PER PAGE</small></article>
           <article className="fx-metric-card"><div className="fx-metric-label">UNIQUE PLAYERS <Wallet size={15} /></div><strong>{loading && rounds.length === 0 ? '—' : players.toLocaleString()}</strong><span>Distinct wallet addresses in this sample</span><small>RECENT INDEXED WINDOW</small></article>
           <article className="fx-metric-card fx-volume-card"><div className="fx-metric-label">WAGER VOLUME <ArrowUpRight size={15} /></div>
             {tokenVolumes.size ? [...tokenVolumes.entries()].map(([token, volume]) => <strong className="fx-volume-value" key={token}>{amountText(volume.amount.toString(), volume.decimals)} <i>{token}</i></strong>) : <strong>{loading && rounds.length === 0 ? '—' : '—'}</strong>}
