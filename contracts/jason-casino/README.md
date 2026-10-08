@@ -80,18 +80,28 @@ commit/reveal/claim settlement path:
 | 22 | Teddy Picker | Fixed 100-slot prize schedule, maximum `3.00x`; same odds for every lane |
 | 23 | Duck Race | Solo winner prediction across four lanes; `3.80x`; not a shared pool |
 
-These additions are not in the currently published package ABI. The browser
-requires `VITE_JASON_HOUSE_GAMES_ENABLED=true` before enabling their wager
-buttons, and the flag remains ineffective on mainnet while the configured
-package ID is still the verified pre-upgrade package. Do not set it until the
-new package has been built, tested, independently reviewed, deployed, and its
-entrypoints and wallet preview have been verified. The 2.5% fee remains
-separate from the listed gross payout schedules.
+These additions are not in the currently published standalone v2 package.
+The browser requires both `VITE_JASON_HOUSE_GAMES_ENABLED=true` and
+`VITE_JASON_HOUSE_GAMES_VERIFIED_PACKAGE_ID=<exact-package-id>` to match
+`VITE_JASON_CASINO_PACKAGE_ID`. The verified-package pin must only be set after
+the package has been built, tested, independently reviewed, published, and its
+ABI and wallet preview have been verified. A different package ID by itself
+cannot unlock the games. The 2.5% fee remains separate from the listed gross
+payout schedules.
 
 This source-only pack does not implement multiplayer Battlefield, shared
-horse-race pools, hidden-information games, or the remaining requested arcade games. They require
-separate table-state, turn-timeout, privacy, and settlement designs; do not
-represent them as on-chain or playable until those contracts exist.
+horse-race pools, Video Poker, Three-Card Poker, Hot and Crosses / Tic-Tac-Toe,
+Dominoes, or Hangman. They require separate payout and settlement work; the
+multiplayer and hidden-information games also need table-state, timeout, and
+privacy designs. The existing Duck Race is a solo prediction, not a shared
+pool. Do not represent these requests as on-chain or playable until their
+contracts exist.
+
+The current mainnet release guide calls for a fresh standalone package publish,
+not an in-place upgrade of the retired v10-v12 lineage. Follow
+`STANDALONE_MAINNET_RELEASE.md`; do not broadcast a package transaction until
+the fresh package, new capability custody, new House objects, funding plan,
+and wallet-preview checks are reviewed.
 
 ## Build and publish
 
@@ -157,7 +167,7 @@ VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true
 VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true
 ```
 
-Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the additive package is published, the live claimable or commit/reveal ABI is verified, and the exact upgraded package/House configuration is deployed. The current mainnet v12 configuration enables codes `5`–`13`; keep the flag false on any network where those checks have not been completed.
+Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the active standalone package is published, its claimable or commit/reveal ABI is verified, and its exact package/House configuration is deployed. The current standalone v2 package supports game codes `0`–`13`; codes `14`–`23` remain separately locked until the exact reviewed package ID is configured as described above.
 
 Set both staged-settlement flags to `true` only for a verified deployment exposing the commit, reveal, and matching claim entrypoints. The frontend submits commit first, reveal second, and claim third only when a winning `RoundPayout<T>` is confirmed. If reveal approval is rejected, the commitment remains locked until the permissionless expiry path can be called.
 

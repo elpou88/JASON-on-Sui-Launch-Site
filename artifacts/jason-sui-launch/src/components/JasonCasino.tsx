@@ -29,6 +29,7 @@ import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
+import ReleaseReadinessBoard from '@/components/ReleaseReadinessBoard';
 import './jason-casino-games.css';
 import {
   expectedStructType,
@@ -3238,7 +3239,7 @@ export default function JasonCasino() {
       return;
     }
     if (housePackGameIds.includes(activeGame) && !casinoConfig.houseGamesEnabled) {
-      setNotice('This House game is not enabled for wagers yet. Publish and verify the upgraded package ABI and wallet-preview behavior first, then enable VITE_JASON_HOUSE_GAMES_ENABLED=true.');
+      setNotice('This source-only House game is locked. Publish and verify the package, then set VITE_JASON_HOUSE_GAMES_VERIFIED_PACKAGE_ID to the exact reviewed package ID and enable VITE_JASON_HOUSE_GAMES_ENABLED=true.');
       return;
     }
     if (activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) {
@@ -4707,7 +4708,11 @@ export default function JasonCasino() {
                     table={jasonTable}
                     accountAddress={account?.address}
                   />}
-               <div className="casino-game-grid mt-5">{availableGameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(`Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button casino-game-button-${game.id} text-left ${active ? 'casino-game-button-active' : ''}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties} data-testid={`button-casino-game-${game.id}`}><div className="casino-game-card-body"><div className="casino-game-card-top"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={18} /></div><div className="casino-game-card-heading"><span className="casino-game-kicker mono">{game.kicker}</span><span className="casino-status-pill casino-status-pill-small">{game.id === 'poker' ? 'PREVIEW' : 'OPEN'}</span></div><h3 className="display">{game.label}</h3><p>{game.description}</p><div className="casino-game-card-footer"><span className="casino-game-card-risk">{game.risk}</span><span className="casino-status-pill casino-status-pill-small">{active ? 'Selected' : 'Open room'} {active && <Check size={12} className="ml-1 inline" />}</span></div><div className="casino-game-card-cta"><span><i /> {game.id === 'poker' ? 'Preview room' : 'Table open'}</span><span>{active ? 'In focus' : 'View table'} <ArrowLeft size={13} className="rotate-180" /></span></div></div></button>; })}</div>
+               <div className="casino-game-grid mt-5">{availableGameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; const packLocked = housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && !blackjackSession) { setActiveGame(game.id); setArcadeChoice(0); setWagerConfirmed(false); setNotice(packLocked ? 'Source-only room selected. Wagering stays locked until the exact package is published, verified, and pinned in app configuration.' : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-game-button casino-game-button-${game.id} text-left ${active ? 'casino-game-button-active' : ''}`} style={{ '--game-art': `url(${import.meta.env.BASE_URL}${game.art})` } as CSSProperties} data-testid={`button-casino-game-${game.id}`}><div className="casino-game-card-body"><div className="casino-game-card-top"><span className="casino-game-number">{String(index + 1).padStart(2, '0')}</span><Icon size={18} /></div><div className="casino-game-card-heading"><span className="casino-game-kicker mono">{game.kicker}</span><span className="casino-status-pill casino-status-pill-small">{packLocked ? 'LOCKED' : game.id === 'poker' ? 'PREVIEW' : 'OPEN'}</span></div><h3 className="display">{game.label}</h3><p>{game.description}</p><div className="casino-game-card-footer"><span className="casino-game-card-risk">{game.risk}</span><span className="casino-status-pill casino-status-pill-small">{packLocked ? active ? 'Selected · locked' : 'Locked' : active ? 'Selected' : 'Open room'} {active && <Check size={12} className="ml-1 inline" />}</span></div><div className="casino-game-card-cta"><span><i /> {packLocked ? 'Package verification required' : game.id === 'poker' ? 'Preview room' : 'Table open'}</span><span>{packLocked ? 'Locked' : active ? 'In focus' : 'View table'} <ArrowLeft size={13} className="rotate-180" /></span></div></div></button>; })}</div>
+              <ReleaseReadinessBoard
+                packageVerified={casinoConfig.houseGamesEnabled}
+                network={casinoConfig.network}
+              />
               <div className="casino-proof-strip mt-4">
                 <div className="casino-proof-strip-main">
                   <span className="mono">FAIRNESS</span>
@@ -4773,7 +4778,7 @@ export default function JasonCasino() {
                    ? <div className="casino-sign-button mt-7 border border-[#67c7ff]/35 bg-[#67c7ff]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em] text-[#67c7ff]">Use Hit / Stand on the table</div>
                     : activeGame === 'poker'
                       ? <div className="casino-sign-button mt-7 border border-[#ff806b]/40 bg-[#ff806b]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em] text-[#ff806b]">Poker preview / wallet rail locked</div>
-                     : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>}
+                      : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (housePackPaused ? 'Package verification required' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>}
                 </>}
                <p className={`casino-notice casino-notice-${wagerState.toLowerCase()} mt-4 min-h-[58px] text-xs leading-relaxed`} role="status">{notice}</p>
                {lastSettlement && <div className="border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-3" data-testid="status-casino-settlement">

@@ -30,6 +30,7 @@ export type CasinoConfig = {
   jasonTableV2Enabled: boolean;
   newGamesEnabled: boolean;
   houseGamesEnabled: boolean;
+  houseGamesVerifiedPackageId: string;
   commitRevealEnabled: boolean;
   payoutClaimEnabled: boolean;
   claimablePlayEnabled: boolean;
@@ -116,10 +117,13 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     ? configuredNewGamesEnabled === 'true'
     : useVerifiedMainnetDefaults;
   // The additive JASON House game pack is not part of the current published
-  // ABI. Require an explicit opt-in, and on mainnet reject it until the app
-  // points at a package ID newer than the verified deployment.
+  // ABI. Require an explicit opt-in and an exact package-ID pin that an
+  // operator sets only after publishing and verifying the matching package.
   const configuredHouseGamesEnabled = readId(env, 'VITE_JASON_HOUSE_GAMES_ENABLED').toLowerCase() === 'true';
+  const houseGamesVerifiedPackageId = readId(env, 'VITE_JASON_HOUSE_GAMES_VERIFIED_PACKAGE_ID');
   const houseGamesEnabled = configuredHouseGamesEnabled
+    && isSuiId(houseGamesVerifiedPackageId)
+    && packageId.toLowerCase() === houseGamesVerifiedPackageId.toLowerCase()
     && (network !== 'mainnet' || packageId.toLowerCase() !== STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase());
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
   const commitRevealEnabled = configuredCommitRevealEnabled
@@ -180,6 +184,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     jasonTableV2Enabled,
     newGamesEnabled,
     houseGamesEnabled,
+    houseGamesVerifiedPackageId,
     commitRevealEnabled,
     payoutClaimEnabled,
     claimablePlayEnabled,

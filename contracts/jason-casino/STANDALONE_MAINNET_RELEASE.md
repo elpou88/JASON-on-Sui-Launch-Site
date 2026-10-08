@@ -109,7 +109,12 @@ through Sui GraphQL or the current gRPC client:
   `expire_jason_round`, `claim_jason_payout`, `play_jason_round_claimable`,
   `open_jason_blackjack`, `hit_jason_blackjack`, `stand_jason_blackjack`,
   `forfeit_jason_blackjack`, and every game code needed by the UI
+- codes `14`–`23` each pass Move tests and an isolated testnet settlement check;
+  verify the emitted outcome, gross payout, fee, and claim for both supported
+  wager assets before considering a mainnet release
 - all relevant payout and revenue events are present in the published ABI
+- wallet previews show the exact intended stake and no random payout; verify
+  this before setting the browser's reviewed-package pin
 
 Do not proceed if any object type resolves to the old package lineage.
 
@@ -154,17 +159,23 @@ into the bundle.
 ```sh
 VITE_JASON_CASINO_NETWORK=mainnet
 VITE_JASON_CASINO_STANDALONE_MAINNET=true
-VITE_JASON_CASINO_PACKAGE_ID=0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde
+VITE_JASON_CASINO_PACKAGE_ID=<NEW_PACKAGE_ID>
 VITE_JASON_CASINO_HOUSE_ID=<NEW_SUI_HOUSE_ID>
 VITE_JASON_CASINO_JASON_HOUSE_ID=<NEW_JASON_HOUSE_ID>
 VITE_JASON_CASINO_REVENUE_CONFIG_ID=<NEW_REVENUE_CONFIG_ID>
-VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0
-VITE_JASON_CASINO_PACKAGE_LINEAGE=0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0,0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde
+VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<NEW_PACKAGE_ID>
+VITE_JASON_CASINO_PACKAGE_LINEAGE=<NEW_PACKAGE_ID>
 VITE_JASON_CASINO_NEW_GAMES_ENABLED=true
 VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true
 VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true
 VITE_JASON_CASINO_FAIR_ODDS_ENABLED=true
+VITE_JASON_HOUSE_GAMES_ENABLED=true
+VITE_JASON_HOUSE_GAMES_VERIFIED_PACKAGE_ID=<NEW_PACKAGE_ID>
 ```
 
-Do not include v10, v11, v12, or the original upgrade-lineage IDs in
-`VITE_JASON_CASINO_PACKAGE_LINEAGE`. The frontend rejects them.
+For a fresh publish, the package ID and original package ID are the new
+package. Do not carry over the v2 package or the retired v10-v12 upgrade
+lineage. Enable the source-only game pack only after all package, ABI,
+settlement, and wallet-preview checks pass; its verified package pin must
+exactly match `VITE_JASON_CASINO_PACKAGE_ID`. Do not fund or unpause the new
+House until the release review approves the payout schedules and limits.
