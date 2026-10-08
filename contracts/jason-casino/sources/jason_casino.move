@@ -25,6 +25,16 @@ const GAME_HILO: u8 = 10;
 const GAME_RANGE: u8 = 11;
 const GAME_TOWER: u8 = 12;
 const GAME_BACCARAT: u8 = 13;
+const GAME_CRASH: u8 = 14;
+const GAME_SIC_BO: u8 = 15;
+const GAME_CRAPS: u8 = 16;
+const GAME_CASINO_WAR: u8 = 17;
+const GAME_DRAGON_TIGER: u8 = 18;
+const GAME_BINGO: u8 = 19;
+const GAME_DARTS: u8 = 20;
+const GAME_THREE_DOORS: u8 = 21;
+const GAME_TEDDY_PICKER: u8 = 22;
+const GAME_DUCK_RACE: u8 = 23;
 const BLACKJACK_ACTIVE: u8 = 0;
 const BLACKJACK_SETTLED: u8 = 1;
 const BLACKJACK_FORFEITED: u8 = 2;
@@ -45,6 +55,14 @@ const BLACKJACK_NATURAL_PAYOUT_BPS: u64 = 230;
 const RPS_WIN_PAYOUT_BPS: u64 = 185;
 const BACCARAT_PLAYER_PAYOUT_BPS: u64 = 190;
 const BACCARAT_BANKER_PAYOUT_BPS: u64 = 190;
+const RANK_DUEL_PAYOUT_BPS: u64 = 189;
+const CRAPS_PASS_PAYOUT_BPS: u64 = 189;
+const SIC_BO_PAYOUT_BPS: u64 = 190;
+const BINGO_PAYOUT_BPS: u64 = 380;
+const DARTS_PAYOUT_BPS: u64 = 380;
+const THREE_DOORS_PAYOUT_BPS: u64 = 285;
+const TEDDY_MAX_PAYOUT_BPS: u64 = 300;
+const DUCK_RACE_PAYOUT_BPS: u64 = 380;
 const COINFLIP_PAYOUT_BPS: u64 = 190;
 const DICE_BASE_PAYOUT_BPS: u64 = 9_500;
 const LIMBO_RANGE_BASE_PAYOUT_BPS: u64 = 9_500;
@@ -1567,7 +1585,7 @@ public entry fun expire_jason_round(
 }
 
 fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
-    assert!(game <= GAME_BACCARAT, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_DUCK_RACE, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     } else if (game == GAME_PLINKO) {
@@ -1586,6 +1604,21 @@ fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
         assert!(target <= 2, E_INVALID_TARGET);
     } else if (game == GAME_KENO) {
         assert!(target <= 9, E_INVALID_TARGET);
+    } else if (game == GAME_CRASH) {
+        assert!(target >= 2 && target <= 5, E_INVALID_TARGET);
+    } else if (game == GAME_SIC_BO || game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) {
+        assert!(target <= 1, E_INVALID_TARGET);
+    } else if (game == GAME_CRAPS) {
+        assert!(target == 0, E_INVALID_TARGET);
+    } else if (game == GAME_BINGO || game == GAME_DARTS) {
+        assert!(target <= 3, E_INVALID_TARGET);
+    } else if (game == GAME_THREE_DOORS) {
+        assert!(target <= 2, E_INVALID_TARGET);
+    } else if (game == GAME_TEDDY_PICKER) {
+        assert!(target <= 3, E_INVALID_TARGET);
+        assert!(max_payout_bps >= TEDDY_MAX_PAYOUT_BPS, E_INVALID_LIMITS);
+    } else if (game == GAME_DUCK_RACE) {
+        assert!(target <= 3, E_INVALID_TARGET);
     };
 }
 
@@ -3169,7 +3202,7 @@ fun worst_case_payout_bps(
     above: bool,
     max_payout_bps: u64,
 ): u64 {
-    assert!(game <= GAME_BACCARAT, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_DUCK_RACE, E_GAME_NOT_SUPPORTED);
     let game_payout_bps = if (game == GAME_JACKPOT) {
         1_960
     } else if (game == GAME_WHEEL) {
@@ -3194,6 +3227,24 @@ fun worst_case_payout_bps(
         950
     } else if (game == GAME_LIMBO || game == GAME_RANGE) {
         LIMBO_RANGE_BASE_PAYOUT_BPS / 2
+    } else if (game == GAME_CRASH) {
+        (target as u64) * 95
+    } else if (game == GAME_SIC_BO) {
+        SIC_BO_PAYOUT_BPS
+    } else if (game == GAME_CRAPS) {
+        CRAPS_PASS_PAYOUT_BPS
+    } else if (game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) {
+        RANK_DUEL_PAYOUT_BPS
+    } else if (game == GAME_BINGO) {
+        BINGO_PAYOUT_BPS
+    } else if (game == GAME_DARTS) {
+        DARTS_PAYOUT_BPS
+    } else if (game == GAME_THREE_DOORS) {
+        THREE_DOORS_PAYOUT_BPS
+    } else if (game == GAME_TEDDY_PICKER) {
+        TEDDY_MAX_PAYOUT_BPS
+    } else if (game == GAME_DUCK_RACE) {
+        DUCK_RACE_PAYOUT_BPS
     } else {
         let chance = if (above) { 100 - target } else { target };
         DICE_BASE_PAYOUT_BPS / (chance as u64)
@@ -3211,7 +3262,7 @@ fun resolve_round(
     target: u8,
     above: bool,
 ): (u64, bool, u64) {
-    assert!(game <= GAME_BACCARAT, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_DUCK_RACE, E_GAME_NOT_SUPPORTED);
     if (game == GAME_JACKPOT) {
         let first = random::generate_u8_in_range(generator, 0, 9);
         let second = random::generate_u8_in_range(generator, 0, 9);
@@ -3249,9 +3300,150 @@ fun resolve_round(
         resolve_tower(generator, target)
     } else if (game == GAME_BACCARAT) {
         resolve_baccarat(generator, target)
+    } else if (game == GAME_CRASH) {
+        resolve_crash(generator, target)
+    } else if (game == GAME_SIC_BO) {
+        resolve_sic_bo(generator, target)
+    } else if (game == GAME_CRAPS) {
+        resolve_craps(generator)
+    } else if (game == GAME_CASINO_WAR) {
+        resolve_rank_duel(generator, target)
+    } else if (game == GAME_DRAGON_TIGER) {
+        resolve_rank_duel(generator, target)
+    } else if (game == GAME_BINGO) {
+        resolve_bingo(generator, target)
+    } else if (game == GAME_DARTS) {
+        resolve_darts(generator, target)
+    } else if (game == GAME_THREE_DOORS) {
+        resolve_three_doors(generator, target)
+    } else if (game == GAME_TEDDY_PICKER) {
+        resolve_teddy_picker(generator)
+    } else if (game == GAME_DUCK_RACE) {
+        resolve_duck_race(generator, target)
     } else {
         abort E_GAME_NOT_SUPPORTED
     }
+}
+
+/// Crash rolls a discrete crash point. A cash-out at 2x–5x wins with
+/// probability 1 / multiplier and returns 95% of that multiplier.
+fun resolve_crash(generator: &mut RandomGenerator, cashout: u8): (u64, bool, u64) {
+    let signal = random::generate_u8_in_range(generator, 1, 100);
+    let win_at = 100 / cashout;
+    let won = signal <= win_at;
+    let payout = if (won) { (cashout as u64) * 95 } else { 0 };
+    (signal as u64, won, payout)
+}
+
+/// Sic Bo uses a single low/high wager on three independently generated dice.
+/// Triple ones and triple sixes are excluded from either side.
+fun resolve_sic_bo(generator: &mut RandomGenerator, side: u8): (u64, bool, u64) {
+    let first = random::generate_u8_in_range(generator, 1, 6);
+    let second = random::generate_u8_in_range(generator, 1, 6);
+    let third = random::generate_u8_in_range(generator, 1, 6);
+    let total = first + second + third;
+    let won = if (side == 0) {
+        total >= 4 && total <= 10
+    } else {
+        total >= 11 && total <= 17
+    };
+    (total as u64, won, if (won) { SIC_BO_PAYOUT_BPS } else { 0 })
+}
+
+/// Craps pass-line resolution is bounded to avoid unbounded gas use. If the
+/// point does not resolve within 32 rolls, the round settles as a seven-out.
+fun resolve_craps(generator: &mut RandomGenerator): (u64, bool, u64) {
+    let come_out = roll_craps_dice(generator);
+    if (come_out == 7 || come_out == 11) {
+        ((come_out as u64) * 100 + (come_out as u64), true, CRAPS_PASS_PAYOUT_BPS)
+    } else if (come_out == 2 || come_out == 3 || come_out == 12) {
+        ((come_out as u64) * 100 + (come_out as u64), false, 0)
+    } else {
+        let mut final_roll = 0u8;
+        let mut rolls = 0u8;
+        while (rolls < 32 && final_roll != come_out && final_roll != 7) {
+            final_roll = roll_craps_dice(generator);
+            rolls = rolls + 1;
+        };
+        let won = final_roll == come_out;
+        let resolved_roll = if (won) { come_out } else { 7 };
+        ((come_out as u64) * 100 + (resolved_roll as u64), won, if (won) { CRAPS_PASS_PAYOUT_BPS } else { 0 })
+    }
+}
+
+fun roll_craps_dice(generator: &mut RandomGenerator): u8 {
+    random::generate_u8_in_range(generator, 1, 6)
+        + random::generate_u8_in_range(generator, 1, 6)
+}
+
+/// The caller chooses the left or right card. Outcome encodes both ranks:
+/// player_rank * 100 + house_rank. A tie pushes at 1.00x.
+fun resolve_rank_duel(generator: &mut RandomGenerator, side: u8): (u64, bool, u64) {
+    let player = random::generate_u8_in_range(generator, 1, 13);
+    let house = random::generate_u8_in_range(generator, 1, 13);
+    let tie = player == house;
+    let player_value = if (player == 1) { 14 } else { player };
+    let house_value = if (house == 1) { 14 } else { house };
+    let player_wins = player_value > house_value;
+    let won = tie || (side == 0 && player_wins) || (side == 1 && !player_wins);
+    let payout = if (tie) {
+        100
+    } else if (won) {
+        RANK_DUEL_PAYOUT_BPS
+    } else {
+        0
+    };
+    ((player as u64) * 100 + (house as u64), won, payout)
+}
+
+/// Four-cell Bingo and four-zone Darts are exact-match wagers with a 3.80x
+/// gross return, keeping their theoretical return at 95%.
+fun resolve_bingo(generator: &mut RandomGenerator, cell: u8): (u64, bool, u64) {
+    let draw = random::generate_u8_in_range(generator, 0, 3);
+    let won = draw == cell;
+    (draw as u64, won, if (won) { BINGO_PAYOUT_BPS } else { 0 })
+}
+
+fun resolve_darts(generator: &mut RandomGenerator, zone: u8): (u64, bool, u64) {
+    let hit = random::generate_u8_in_range(generator, 0, 3);
+    let won = hit == zone;
+    (hit as u64, won, if (won) { DARTS_PAYOUT_BPS } else { 0 })
+}
+
+fun resolve_three_doors(generator: &mut RandomGenerator, door: u8): (u64, bool, u64) {
+    let prize_door = random::generate_u8_in_range(generator, 0, 2);
+    let won = prize_door == door;
+    (prize_door as u64, won, if (won) { THREE_DOORS_PAYOUT_BPS } else { 0 })
+}
+
+/// Capsule prizes use a fixed, public 100-slot table: 35 empty, 30 standard,
+/// 20 rare, 10 premium, and 5 legendary outcomes.
+fun teddy_picker_payout(outcome: u8): u64 {
+    if (outcome < 35) {
+        0
+    } else if (outcome < 65) {
+        100
+    } else if (outcome < 85) {
+        150
+    } else if (outcome < 95) {
+        200
+    } else {
+        TEDDY_MAX_PAYOUT_BPS
+    }
+}
+
+fun resolve_teddy_picker(generator: &mut RandomGenerator): (u64, bool, u64) {
+    let prize = random::generate_u8_in_range(generator, 0, 99);
+    let payout = teddy_picker_payout(prize);
+    (prize as u64, payout > 0, payout)
+}
+
+/// A single-player duck race: four equally likely lanes, with a fixed 3.80x
+/// gross return on an exact winner prediction. This is not a shared pool.
+fun resolve_duck_race(generator: &mut RandomGenerator, lane: u8): (u64, bool, u64) {
+    let winner = random::generate_u8_in_range(generator, 0, 3);
+    let won = winner == lane;
+    (winner as u64, won, if (won) { DUCK_RACE_PAYOUT_BPS } else { 0 })
 }
 
 /// Resolve a single-transaction Blackjack hand. The player and dealer each
@@ -3543,6 +3735,30 @@ fun test_bounded_new_game_payouts() {
     assert!(BACCARAT_PLAYER_PAYOUT_BPS == 190, 52);
     assert!(BACCARAT_BANKER_PAYOUT_BPS == 190, 53);
     assert!((45 * BACCARAT_BANKER_PAYOUT_BPS + 10 * 100) <= 9_550, 54);
+}
+
+#[test]
+fun test_jason_house_game_pack_payouts() {
+    assert!(worst_case_payout_bps(GAME_CRASH, 2, false, 500) == 190, 55);
+    assert!(worst_case_payout_bps(GAME_CRASH, 5, false, 500) == 475, 56);
+    assert!(worst_case_payout_bps(GAME_SIC_BO, 0, false, 500) == SIC_BO_PAYOUT_BPS, 57);
+    assert!(worst_case_payout_bps(GAME_CRAPS, 0, false, 500) == CRAPS_PASS_PAYOUT_BPS, 58);
+    assert!(worst_case_payout_bps(GAME_CASINO_WAR, 0, false, 500) == RANK_DUEL_PAYOUT_BPS, 59);
+    assert!(worst_case_payout_bps(GAME_DRAGON_TIGER, 1, false, 500) == RANK_DUEL_PAYOUT_BPS, 60);
+    assert!(worst_case_payout_bps(GAME_BINGO, 3, false, 500) == BINGO_PAYOUT_BPS, 61);
+    assert!(worst_case_payout_bps(GAME_DARTS, 2, false, 500) == DARTS_PAYOUT_BPS, 62);
+    assert!(worst_case_payout_bps(GAME_THREE_DOORS, 1, false, 500) == THREE_DOORS_PAYOUT_BPS, 63);
+    assert!(worst_case_payout_bps(GAME_TEDDY_PICKER, 0, false, 500) == TEDDY_MAX_PAYOUT_BPS, 64);
+    assert!(worst_case_payout_bps(GAME_DUCK_RACE, 3, false, 500) == DUCK_RACE_PAYOUT_BPS, 73);
+    assert!(teddy_picker_payout(34) == 0, 65);
+    assert!(teddy_picker_payout(35) == 100, 66);
+    assert!(teddy_picker_payout(65) == 150, 67);
+    assert!(teddy_picker_payout(85) == 200, 68);
+    assert!(teddy_picker_payout(95) == 300, 69);
+    assert!((30 * 100 + 20 * 150 + 10 * 200 + 5 * 300) == 9_500, 70);
+    assert!(107 * SIC_BO_PAYOUT_BPS <= 216 * 95, 71);
+    assert!(78 * RANK_DUEL_PAYOUT_BPS + 13 * 100 <= 169 * 95, 72);
+    assert!(DUCK_RACE_PAYOUT_BPS / 4 == 95, 74);
 }
 
 fun wheel_payout(slot: u8): u64 {

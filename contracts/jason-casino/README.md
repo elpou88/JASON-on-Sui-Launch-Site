@@ -62,6 +62,37 @@ The browser retains commit/reveal/claim as the fallback when
 `PlayEvent` and owned `RoundPayout<T>` before presenting any separate claim
 approval.
 
+## Additional JASON House games (source-only)
+
+The local package source adds game codes `14`–`23` to the same bounded
+commit/reveal/claim settlement path:
+
+| Code | Game | Contract result and gross payout |
+| --- | --- | --- |
+| 14 | Crash | Cash-out `2x`–`5x`; discrete crash signal; selected multiplier × 95% |
+| 15 | Sic Bo | Three dice; low `4`–`10` or high `11`–`17`; triples lose; `1.90x` |
+| 16 | Craps | Pass line; point repeats before seven; bounded to 32 point rolls; `1.89x` |
+| 17 | Casino War | Higher of two ranks wins; tie returns `1.00x`; win returns `1.89x` |
+| 18 | Dragon Tiger | Higher of two ranks wins; tie returns `1.00x`; win returns `1.89x` |
+| 19 | Bingo | Exact match on one of four equally likely cells; `3.80x` |
+| 20 | Darts | Exact match on one of four equally likely zones; `3.80x` |
+| 21 | Three Doors | Exact match on one of three doors; `2.85x` |
+| 22 | Teddy Picker | Fixed 100-slot prize schedule, maximum `3.00x`; same odds for every lane |
+| 23 | Duck Race | Solo winner prediction across four lanes; `3.80x`; not a shared pool |
+
+These additions are not in the currently published package ABI. The browser
+requires `VITE_JASON_HOUSE_GAMES_ENABLED=true` before enabling their wager
+buttons, and the flag remains ineffective on mainnet while the configured
+package ID is still the verified pre-upgrade package. Do not set it until the
+new package has been built, tested, independently reviewed, deployed, and its
+entrypoints and wallet preview have been verified. The 2.5% fee remains
+separate from the listed gross payout schedules.
+
+This source-only pack does not implement multiplayer Battlefield, shared
+horse-race pools, hidden-information games, or the remaining requested arcade games. They require
+separate table-state, turn-timeout, privacy, and settlement designs; do not
+represent them as on-chain or playable until those contracts exist.
+
 ## Build and publish
 
 Run these commands from this directory with a current Sui CLI:
