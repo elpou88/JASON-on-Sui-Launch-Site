@@ -178,6 +178,12 @@
 .fx-load-older:hover:not(:disabled) { background: rgba(103, 199, 255, .12); }
 .fx-load-older:disabled { cursor: wait; opacity: .55; }
 .fx-result-box .fx-result-detail { margin-top: 7px; color: #a5afc7; font: 7px/1.6 'Space Mono', monospace; letter-spacing: .01em; overflow-wrap: anywhere; }
+.fx-raw-events { margin-top: 10px; border-top: 1px solid var(--fx-line); border-bottom: 1px solid var(--fx-line); }
+.fx-raw-events summary { padding: 10px 0; color: #8290ad; cursor: pointer; font: 6px 'Space Mono', monospace; letter-spacing: .08em; }
+.fx-raw-event { padding: 9px; border-top: 1px solid rgba(127, 151, 190, .12); background: rgba(5, 10, 24, .42); }
+.fx-raw-event > div { display: flex; justify-content: space-between; gap: 8px; color: #aeb9d1; font: 6px 'Space Mono', monospace; }
+.fx-raw-event a { display: inline-flex; align-items: center; gap: 4px; color: var(--fx-blue); }
+.fx-raw-event pre { overflow: auto; max-height: 220px; margin: 8px 0 0; color: #8290ad; font: 6px/1.6 'Space Mono', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fx-ledger-empty > div { width: 46px; height: 46px; display: grid; place-items: center; margin-bottom: 15px; border: 1px solid rgba(103, 199, 255, .28); color: var(--fx-blue); transform: rotate(45deg); }
 .fx-ledger-empty > div svg { transform: rotate(-45deg); }
 .fx-ledger-empty strong { color: #e1e7f5; font: 9px 'Space Mono', monospace; letter-spacing: .15em; }

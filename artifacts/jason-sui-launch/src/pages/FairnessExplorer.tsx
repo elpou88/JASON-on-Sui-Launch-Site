@@ -391,10 +391,11 @@ function receiptsFromSources(sources: ModuleEventSource[], preferredJasonType: s
           : eventType(event) === 'SlotRoundExpiredEvent')
         .map((event) => normalizeId(scalar(event.json.commitment_id))));
       const commitEventName = source.kind === 'casino' ? 'RoundCommittedEvent' : 'SlotRoundCommittedEvent';
+      const commitKind = source.kind === 'slots' ? 'slots' : 'casino';
       receipts.push(...filtered
         .filter((event) => eventType(event) === commitEventName)
         .filter((event) => !finalizedCommitments.has(normalizeId(scalar(event.json.commitment_id))))
-        .map((event) => commitmentReceipt(event, source.kind, preferredJasonType))
+        .map((event) => commitmentReceipt(event, commitKind, preferredJasonType))
         .filter((receipt): receipt is RoundReceipt => receipt !== null));
       continue;
     }
@@ -657,11 +658,11 @@ export default function FairnessExplorer() {
   const selectedRound = rounds.find((round) => round.id === selectedId);
   const gameOptions = [...new Set(rounds.map((round) => round.game))].sort();
   const players = new Set(rounds.flatMap((round) => round.participants.map(normalizeId))).size;
-  const casinoRounds = rounds.filter((round) => round.kind !== 'sports');
+  const casinoRounds = rounds.filter((round) => round.kind !== 'sports' && round.status === 'settled');
   const wins = casinoRounds.filter((round) => round.won).length;
   const winRate = casinoRounds.length ? Math.round((wins / casinoRounds.length) * 100) : 0;
   const tokenVolumes = rounds.reduce((map, round) => {
-    if (!round.stakeKnown || round.token === 'RAW UNITS' || round.token === 'TOKEN UNITS') return map;
+    if (!round.stakeKnown || round.status === 'unlinked' || round.status === 'closed' || round.token === 'RAW UNITS' || round.token === 'TOKEN UNITS') return map;
     const current = map.get(round.token) || { amount: 0n, decimals: round.decimals };
     try { current.amount += BigInt(round.stake); } catch { /* malformed records are excluded from volume */ }
     map.set(round.token, current);
@@ -745,10 +746,14 @@ export default function FairnessExplorer() {
             ? 'The offer, acceptance, and oracle-signed settlement events match their live Sui transactions.'
             : round.status === 'matched'
               ? 'The offer and acceptance events match their live Sui transactions. No settlement is recorded in the loaded pages yet.'
-              : 'The offer creation event matches its live Sui transaction. No acceptance or settlement is recorded in the loaded pages yet.'
+              : round.status === 'closed'
+                ? 'The offer creation and closure events match their live Sui transactions.'
+                : 'The offer creation event matches its live Sui transaction. No acceptance or settlement is recorded in the loaded pages yet.'
           : round.status === 'awaiting-result'
             ? 'The commitment transaction matches Sui. A result event is not included in the currently loaded pages yet.'
-            : 'The live Sui transaction and full round event match this receipt.', claimDigest }
+            : round.status === 'unlinked'
+              ? 'The slot commitment event matches Sui. Its later result does not emit the same commitment ID, so the two events cannot be safely joined.'
+              : 'The live Sui transaction and full round event match this receipt.', claimDigest }
         : item));
     } catch (cause) {
       setRounds((items) => items.map((item) => item.id === round.id
@@ -804,11 +809,11 @@ export default function FairnessExplorer() {
       <section className="fx-usage" id="usage">
         <div className="fx-section-heading"><div><span className="fx-overline">NETWORK PULSE / RECENT INDEXED RECEIPTS</span><h2>Usage, in public.</h2></div><span className="fx-updated"><i /> {updatedAt ? `UPDATED ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'WAITING FOR CHAIN'}</span></div>
         <div className="fx-metrics">
-          <article className="fx-metric-card"><div className="fx-metric-label">ROUND RECEIPTS <Activity size={15} /></div><strong>{loading && rounds.length === 0 ? '—' : rounds.length.toLocaleString()}</strong><span>Casino, slots, and settled sports bets</span><small>{loadedEventCount.toLocaleString()} SOURCE EVENTS · 100 PER PAGE</small></article>
+          <article className="fx-metric-card"><div className="fx-metric-label">ON-CHAIN RECEIPTS <Activity size={15} /></div><strong>{loading && rounds.length === 0 ? '—' : rounds.length.toLocaleString()}</strong><span>Rounds, bets, commitments, and offers</span><small>{loadedEventCount.toLocaleString()} SOURCE EVENTS · 100 PER PAGE</small></article>
           <article className="fx-metric-card"><div className="fx-metric-label">UNIQUE PLAYERS <Wallet size={15} /></div><strong>{loading && rounds.length === 0 ? '—' : players.toLocaleString()}</strong><span>Distinct wallet addresses in this sample</span><small>RECENT INDEXED WINDOW</small></article>
           <article className="fx-metric-card fx-volume-card"><div className="fx-metric-label">WAGER VOLUME <ArrowUpRight size={15} /></div>
             {tokenVolumes.size ? [...tokenVolumes.entries()].map(([token, volume]) => <strong className="fx-volume-value" key={token}>{amountText(volume.amount.toString(), volume.decimals)} <i>{token}</i></strong>) : <strong>{loading && rounds.length === 0 ? '—' : '—'}</strong>}
-            <span>Grouped by the token found in each transaction</span><small>NO MIXED-TOKEN SUMS</small>
+            <span>Grouped by the token found in each transaction</span><small>UNLINKED SLOT COMMITS + CLOSED OFFERS EXCLUDED</small>
           </article>
           <article className="fx-metric-card"><div className="fx-metric-label">WIN RATE <ArrowDownRight size={15} /></div><strong>{casinoRounds.length ? `${winRate}%` : loading ? '—' : '—'}</strong><span>{casinoRounds.length ? `${wins.toLocaleString()} wins in casino and slot rounds` : 'No indexed casino or slot results yet'}</span><small>SPORTS BETS EXCLUDED · OBSERVED ONLY</small></article>
         </div>
@@ -841,7 +846,7 @@ export default function FairnessExplorer() {
                   <span className={`fx-game-mark ${round.kind === 'slots' ? 'is-slot' : round.kind === 'sports' ? 'is-sports' : ''}`}>{round.kind === 'slots' ? 'S' : round.kind === 'sports' ? 'B' : 'J'}</span>
                   <span className="fx-round-game"><b>{round.game}</b><small>ROUND #{shortId(round.round, 10, 6)} · {round.kind === 'slots' ? 'SLOTS' : round.kind === 'sports' ? 'SPORTS BET' : 'CASINO'}</small></span>
                   <span className="fx-round-player"><b>{shortId(round.player)}</b><small>{timeAgo(round.timestamp)}</small></span>
-                  <span className="fx-round-payout"><b className={round.won ? 'is-win' : ''}>{amountText(round.payout, round.decimals)} {round.token}</b><small>{round.kind === 'sports' ? 'WINNER / SETTLED' : round.won ? 'PAID / CLAIMABLE' : 'NO PAYOUT'}</small></span>
+                  <span className="fx-round-payout"><b className={round.won ? 'is-win' : ''}>{amountText(round.payout, round.decimals)} {round.token}</b><small>{round.status === 'awaiting-result' ? 'COMMIT / RESULT NOT LOADED' : round.status === 'unlinked' ? 'COMMIT / RESULT UNLINKED' : round.status === 'expired' ? 'EXPIRED / NO RESULT' : round.status === 'closed' ? 'OFFER CLOSED' : round.status === 'open' ? 'OPEN OFFER' : round.status === 'matched' ? 'MATCHED / AWAITING RESULT' : round.kind === 'sports' ? 'WINNER / SETTLED' : round.won ? 'PAID / CLAIMABLE' : 'NO PAYOUT'}</small></span>
                   <span className={`fx-round-status ${round.verification === 'verified' ? 'is-verified' : round.verification === 'failed' ? 'is-failed' : ''}`}>{round.verification === 'verified' ? <Check size={13} /> : round.verification === 'failed' ? <CircleAlert size={13} /> : <Fingerprint size={13} />}</span>
                 </button>
               ))}
@@ -875,18 +880,24 @@ function ReceiptDetail({ round, verifying, onVerify }: { round: RoundReceipt; ve
   const markerClass = round.kind === 'slots' ? 'is-slot' : round.kind === 'sports' ? 'is-sports' : '';
   const sportCreated = receiptEvidence(round, 'OfferCreatedEvent');
   const sportAccepted = receiptEvidence(round, 'OfferAcceptedEvent');
+  const sportClosed = receiptEvidence(round, 'OfferCancelledEvent') || receiptEvidence(round, 'OfferExpiredEvent');
+  const pokerActions = round.evidence.filter((evidence) => evidence.type.split('::').at(-1) === 'PokerActionEvent');
   const isPoker = round.game === 'Poker';
   return (
     <div className="fx-receipt-detail">
       <div className="fx-receipt-top"><span><i /> {round.kind === 'sports' ? 'BET RECEIPT' : round.status === 'awaiting-result' ? 'COMMIT RECEIPT' : 'ROUND RECEIPT'}</span><span>#{shortId(round.round, 10, 6)}</span></div>
       <div className="fx-receipt-title"><div className={`fx-game-mark ${markerClass}`}>{mark}</div><div><h3>{round.game}</h3><span>{formatDate(round.timestamp)} UTC</span></div></div>
-      <div className={`fx-result-box ${round.status === 'expired' ? 'is-expired' : round.status === 'awaiting-result' ? 'is-pending' : ''}`}>
-        <span>{round.status === 'awaiting-result' ? 'COMMITMENT / RESULT NOT IN LOADED PAGES' : round.status === 'expired' ? 'ROUND EXPIRED ON SUI' : round.kind === 'sports' ? round.status === 'settled' ? 'SIGNED SPORTS SETTLEMENT' : round.status === 'matched' ? 'MATCHED SPORTS BET' : 'OPEN SPORTS OFFER' : 'CONFIRMED OUTCOME / MOVE EVENT'}</span>
-        <strong>{round.status === 'settled' ? receiptOutcome(round) : round.status === 'expired' ? `ROUND #${shortId(round.round, 10, 6)} · NO GAME RESULT` : round.status === 'open' ? 'WAITING FOR ANOTHER PLAYER' : round.status === 'matched' ? 'WAITING FOR SIGNED RESULT' : 'AWAITING RESULT EVENT'}</strong>
+      <div className={`fx-result-box ${round.status === 'expired' || round.status === 'closed' ? 'is-expired' : round.status === 'awaiting-result' || round.status === 'unlinked' ? 'is-pending' : ''}`}>
+        <span>{round.status === 'awaiting-result' ? 'COMMITMENT / RESULT NOT IN LOADED PAGES' : round.status === 'unlinked' ? 'SLOT COMMITMENT · OUTCOME NOT LINKED' : round.status === 'expired' ? 'ROUND EXPIRED ON SUI' : round.status === 'closed' ? 'SPORTS OFFER CLOSED' : round.kind === 'sports' ? round.status === 'settled' ? 'SIGNED SPORTS SETTLEMENT' : round.status === 'matched' ? 'MATCHED SPORTS BET' : 'OPEN SPORTS OFFER' : 'CONFIRMED OUTCOME / MOVE EVENT'}</span>
+        <strong>{round.status === 'settled' ? receiptOutcome(round) : round.status === 'expired' ? `ROUND #${shortId(round.round, 10, 6)} · NO GAME RESULT` : round.status === 'closed' ? 'CLOSED BEFORE SETTLEMENT' : round.status === 'open' ? 'WAITING FOR ANOTHER PLAYER' : round.status === 'matched' ? 'WAITING FOR SIGNED RESULT' : round.status === 'unlinked' ? 'COMMITMENT ID NOT IN RESULT EVENT' : 'AWAITING RESULT EVENT'}</strong>
         <small>{round.status === 'awaiting-result'
           ? 'This committed round has no matching reveal in the pages loaded so far. Load older events before treating it as unsettled.'
+          : round.status === 'unlinked'
+            ? 'The slots contract does not include the commitment ID in its final round event. This commit is shown separately rather than guessing a match.'
           : round.status === 'expired'
             ? 'The commitment expired. No random result or game payout was recorded.'
+            : round.status === 'closed'
+              ? 'The offer was cancelled or expired before settlement; no winning result was recorded.'
             : round.kind === 'sports'
               ? round.status === 'settled'
                 ? `Winner ${shortId(round.player)} · payout sent in the settlement transaction`
@@ -909,13 +920,15 @@ function ReceiptDetail({ round, verifying, onVerify }: { round: RoundReceipt; ve
         {round.kind === 'sports' ? <>
           <div className="fx-timeline-step"><i /><span><b>OFFER CREATED</b><small>{sportCreated ? `Maker stake · tx ${shortId(sportCreated.digest)}` : 'Offer creation event not in loaded pages'}</small></span>{sportCreated && <a href={explorerTx(sportCreated.digest)} target="_blank" rel="noreferrer" aria-label="Open offer creation transaction"><ExternalLink size={13} /></a>}</div>
           {sportAccepted && <div className="fx-timeline-step"><i /><span><b>BET MATCHED</b><small>Taker matched · tx {shortId(sportAccepted.digest)}</small></span><a href={explorerTx(sportAccepted.digest)} target="_blank" rel="noreferrer" aria-label="Open acceptance transaction"><ExternalLink size={13} /></a></div>}
+          {sportClosed && <div className="fx-timeline-step"><i className="is-muted" /><span><b>OFFER CLOSED</b><small>Cancelled or expired · tx {shortId(sportClosed.digest)}</small></span><a href={explorerTx(sportClosed.digest)} target="_blank" rel="noreferrer" aria-label="Open offer closure transaction"><ExternalLink size={13} /></a></div>}
           {round.status === 'settled' && <><div className="fx-timeline-step"><i /><span><b>ORACLE-SIGNED RESULT</b><small>Move settlement event · {shortId(round.txDigest)}</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open settlement transaction"><ExternalLink size={13} /></a></div>
           <div className="fx-timeline-step"><i className="is-payout" /><span><b>PAYOUT + FEE</b><small>Transferred atomically in the settlement transaction</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open payout transaction"><ExternalLink size={13} /></a></div></>}
         </> : isPoker ? <>
-          <div className="fx-timeline-step"><i /><span><b>POKER HAND SETTLED</b><small>Seat {scalar(round.eventJson.seat)} · score {scalar(round.eventJson.hand_score)}</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open poker settlement transaction"><ExternalLink size={13} /></a></div>
+          <div className="fx-timeline-step"><i /><span><b>SEAT FUNDED</b><small>{round.commitDigest ? `Buy-in tx ${shortId(round.commitDigest)}` : 'Buy-in event not in loaded pages'}</small></span>{round.commitDigest && <a href={explorerTx(round.commitDigest)} target="_blank" rel="noreferrer" aria-label="Open poker buy-in transaction"><ExternalLink size={13} /></a>}</div>
+          <div className="fx-timeline-step"><i /><span><b>POKER HAND SETTLED</b><small>Seat {scalar(round.eventJson.seat)} · score {scalar(round.eventJson.hand_score)} · {pokerActions.length} recorded actions</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open poker settlement transaction"><ExternalLink size={13} /></a></div>
           <div className="fx-timeline-step"><i className={round.won ? 'is-payout' : 'is-muted'} /><span><b>{round.won ? 'WINNER TRANSFER' : 'NO WIN PAYOUT'}</b><small>Directly transferred in the settlement transaction</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open poker payout transaction"><ExternalLink size={13} /></a></div>
         </> : <>
-          <div className="fx-timeline-step"><i /><span><b>{round.commitDigest ? 'BET COMMITTED' : round.status === 'awaiting-result' ? 'BET COMMITTED' : 'BET + RESULT TRANSACTION'}</b><small>{round.commitDigest ? `Commit tx ${shortId(round.commitDigest)}` : round.status === 'awaiting-result' ? 'Commit transaction not returned' : 'One transaction recorded the wager and result'}</small></span>{round.commitDigest && <a href={explorerTx(round.commitDigest)} target="_blank" rel="noreferrer" aria-label="Open commitment transaction"><ExternalLink size={13} /></a>}</div>
+          <div className="fx-timeline-step"><i /><span><b>{round.commitDigest ? 'BET COMMITTED' : round.kind === 'slots' ? 'COMMITMENT TX NOT LINKED' : round.status === 'awaiting-result' ? 'BET COMMITTED' : 'BET + RESULT TRANSACTION'}</b><small>{round.commitDigest ? `Commit tx ${shortId(round.commitDigest)}` : round.kind === 'slots' ? 'The slot result event does not emit the commitment ID' : round.status === 'awaiting-result' ? 'Commit transaction not returned' : 'One transaction recorded the wager and result'}</small></span>{round.commitDigest && <a href={explorerTx(round.commitDigest)} target="_blank" rel="noreferrer" aria-label="Open commitment transaction"><ExternalLink size={13} /></a>}</div>
           <div className="fx-timeline-step"><i /><span><b>{round.status === 'expired' ? 'COMMITMENT EXPIRED' : round.status === 'awaiting-result' ? 'RESULT NOT FOUND YET' : 'RESULT SETTLED'}</b><small>{round.status === 'awaiting-result' ? 'Search currently loaded Sui event pages' : 'Move event recorded on Sui'}</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open result transaction"><ExternalLink size={13} /></a></div>
           <div className="fx-timeline-step"><i className={round.won ? 'is-payout' : 'is-muted'} /><span><b>{round.payoutId ? 'PAYOUT OBJECT' : round.won ? 'PAYOUT TRANSFER' : 'NO PAYOUT'}</b><small>{round.payoutId ? `Claimable object ${shortId(round.payoutId)}` : round.won ? 'Recorded in result transaction' : 'Round settled with zero payout'}</small></span>{round.payoutId && <a href={explorerObject(round.payoutId)} target="_blank" rel="noreferrer" aria-label="Open payout object"><ExternalLink size={13} /></a>}</div>
           {round.payoutId && <div className="fx-timeline-step"><i className={round.claimDigest ? 'is-payout' : ''} /><span><b>{round.claimDigest ? 'CLAIM ACTIVITY FOUND' : 'PAYOUT OBJECT'}</b><small>{round.claimDigest ? `Claim tx ${shortId(round.claimDigest)}` : `Object ${shortId(round.payoutId)} · claim not observed yet`}</small></span><a href={explorerTx(round.claimDigest || round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open payout activity"><ExternalLink size={13} /></a></div>}
