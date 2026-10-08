@@ -14366,6 +14366,9 @@ mysten-dapp-kit-connect-modal {
 .casino-modern-dashboard-head h2 { margin: 1.35rem 0 1rem; font: 4rem/.8 'Bebas Neue', sans-serif; letter-spacing: .03em; text-transform: uppercase; }
 .casino-modern-dashboard-head p { max-width: 35rem; margin: 0; color: var(--modern-muted); font-size: .8rem; line-height: 1.6; }
 .casino-modern-dashboard-status { color: var(--modern-yellow); font: .52rem/1 'Space Mono', monospace; letter-spacing: .12em; }
+.casino-modern-dashboard-actions { display: grid; justify-items: end; gap: .8rem; flex: 0 0 auto; }
+.casino-modern-fairness-link { display: inline-flex; align-items: center; gap: .45rem; padding: .65rem .75rem; border: 1px solid rgba(103, 199, 255, .36); color: #8bd8ff; font: .55rem/1 'Space Mono', monospace; letter-spacing: .08em; transition: background .2s ease, border-color .2s ease; }
+.casino-modern-fairness-link:hover { border-color: #67c7ff; background: rgba(103, 199, 255, .08); }
 .casino-modern-dashboard-error { margin: 0; padding: .85rem 1rem; border: 1px solid rgba(255, 118, 110, .3); background: rgba(255, 118, 110, .06); color: #ffaaa3; font: .62rem/1.5 'Space Mono', monospace; }
 .casino-modern-history-list { display: grid; gap: .55rem; }
 .casino-modern-history-row {
@@ -14446,6 +14449,7 @@ mysten-dapp-kit-connect-modal {
   .modern-wager-head h3 { font-size: 3rem; }
   .casino-modern-ledger { grid-template-columns: 1fr; gap: 2rem; }
    .casino-modern-dashboard-head { display: block; }
+   .casino-modern-dashboard-actions { justify-items: start; margin-top: 1rem; }
    .casino-modern-dashboard-status { display: block; margin-top: 1rem; }
    .casino-modern-history-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
    .casino-modern-history-result { grid-column: 1 / -1; }

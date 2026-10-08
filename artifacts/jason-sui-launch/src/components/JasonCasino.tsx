@@ -4261,7 +4261,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><span><b>$JASON</b><small>CASINO / SUI</small></span></a>
-         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/admin">Admin</Link></nav>
+         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link><Link href="/admin">Admin</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -4386,7 +4386,10 @@ export default function JasonCasino() {
        <section id="dashboard" className="casino-modern-dashboard">
          <div className="casino-modern-dashboard-head">
            <div><span className="modern-eyebrow">YOUR CASINO DASHBOARD / {assetLabel}</span><h2>Your plays.</h2><p>Every verified round stays here after a refresh: game, stake, gross return, net result, fee, and transaction proof.</p></div>
-           <span className="casino-modern-dashboard-status">{casinoRoundsLoading ? 'SYNCING' : casinoRoundsError ? 'SYNC ERROR' : account ? `${casinoRounds.length} ROUNDS` : 'CONNECT WALLET'}</span>
+           <div className="casino-modern-dashboard-actions">
+             <Link className="casino-modern-fairness-link" href="/fairness"><ShieldAlert size={13} /> VERIFY A ROUND <ArrowLeft size={12} className="rotate-180" /></Link>
+             <span className="casino-modern-dashboard-status">{casinoRoundsLoading ? 'SYNCING' : casinoRoundsError ? 'SYNC ERROR' : account ? `${casinoRounds.length} ROUNDS` : 'CONNECT WALLET'}</span>
+           </div>
          </div>
          {casinoRoundsError && <p className="casino-modern-dashboard-error">{casinoRoundsError}</p>}
          {!account && <p className="modern-empty-ledger">Connect the wallet used to play to load its persistent history.</p>}

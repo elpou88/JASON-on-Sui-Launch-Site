@@ -21,6 +21,7 @@ import JasonCasino from '@/components/JasonCasino';
 import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
 import JasonBetting from '@/components/JasonBetting';
 import ConsistencyPage from '@/pages/ConsistencyPage';
+import FairnessExplorer from '@/pages/FairnessExplorer';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -35,6 +36,7 @@ const navItems = [
   { label: 'Community', href: `${import.meta.env.BASE_URL}missions` },
   { label: 'Casino', href: `${import.meta.env.BASE_URL}casino` },
   { label: 'Betting', href: `${import.meta.env.BASE_URL}betting` },
+  { label: 'Fairness', href: `${import.meta.env.BASE_URL}fairness` },
   { label: 'SDK', href: `${import.meta.env.BASE_URL}consistency` },
 ];
 
@@ -4209,6 +4211,7 @@ function Router() {
         <Route path="/casino/slots" component={JasonSlotsArcade} />
         <Route path="/casino" component={JasonCasino} />
         <Route path="/betting" component={JasonBetting} />
+        <Route path="/fairness" component={FairnessExplorer} />
         <Route path="/consistency" component={ConsistencyPage} />
         <Route path="/admin" component={AdminPage} />
         <Route component={NotFound} />
