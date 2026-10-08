@@ -20,7 +20,6 @@ import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';
 import JasonCasino from '@/components/JasonCasino';
 import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
 import JasonBetting from '@/components/JasonBetting';
-import ConsistencyPage from '@/pages/ConsistencyPage';
 import FairnessExplorer from '@/pages/FairnessExplorer';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -37,7 +36,6 @@ const navItems = [
   { label: 'Casino', href: `${import.meta.env.BASE_URL}casino` },
   { label: 'Betting', href: `${import.meta.env.BASE_URL}betting` },
   { label: 'Fairness', href: `${import.meta.env.BASE_URL}fairness` },
-  { label: 'SDK', href: `${import.meta.env.BASE_URL}consistency` },
 ];
 
 const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is live on the SuiPump bonding curve.';
@@ -4212,12 +4210,20 @@ function Router() {
         <Route path="/casino" component={JasonCasino} />
         <Route path="/betting" component={JasonBetting} />
         <Route path="/fairness" component={FairnessExplorer} />
-        <Route path="/consistency" component={ConsistencyPage} />
+        <Route path="/consistency" component={ConsistencyRedirect} />
         <Route path="/admin" component={AdminPage} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>
   );
+}
+
+function ConsistencyRedirect() {
+  useEffect(() => {
+    window.location.replace(`${import.meta.env.BASE_URL}fairness#sdk`);
+  }, []);
+
+  return <main className="min-h-screen bg-[#060914] p-8 text-sm text-[#8994b2]">Opening the SDK section in Fairness…</main>;
 }
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {

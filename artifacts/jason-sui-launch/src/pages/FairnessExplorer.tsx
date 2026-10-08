@@ -18,6 +18,7 @@ import {
 import { loadCasinoConfig } from '@/lib/casino-config';
 import { loadJasonSlotsConfig } from '@/lib/jason-slots-config';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
+import ConsistencySection from '@/pages/ConsistencyPage';
 import './fairness-explorer.css';
 
 const casinoConfig = loadCasinoConfig();
@@ -71,8 +72,8 @@ type ModuleEventSource = {
   module: 'casino' | 'slots' | 'sports' | 'poker';
   packageId: string;
   kind: RoundReceipt['kind'];
-  cursor: string | null;
-  hasNextPage: boolean;
+  olderCursor: string | null;
+  hasOlderEvents: boolean;
   events: ChainEvent[];
 };
 type GraphqlPayload<T> = { data?: T; errors?: Array<{ message?: string }> };
@@ -226,9 +227,9 @@ async function queryGraphql<T>(network: Network, query: string, variables: Recor
 }
 
 const moduleEventsQuery = `
-  query FairnessModuleEvents($module: String!, $after: String) {
-    events(first: 50, after: $after, filter: { module: $module }) {
-      pageInfo { hasNextPage endCursor }
+  query FairnessModuleEvents($module: String!, $before: String) {
+    events(last: 50, before: $before, filter: { module: $module }) {
+      pageInfo { hasPreviousPage startCursor }
       nodes {
         contents { type { repr } json }
         sender { address }
@@ -277,13 +278,13 @@ type RawGraphqlEvent = {
   } | null;
 };
 
-async function loadModuleEvents(network: Network, packageId: string, module: string, after: string | null = null) {
+async function loadModuleEvents(network: Network, packageId: string, module: string, before: string | null = null) {
   const data = await queryGraphql<{
     events?: {
-      pageInfo?: { hasNextPage?: boolean; endCursor?: string | null } | null;
+      pageInfo?: { hasPreviousPage?: boolean; startCursor?: string | null } | null;
       nodes?: RawGraphqlEvent[];
     } | null;
-  }>(network, moduleEventsQuery, { module: `${packageId}::${module}`, after });
+  }>(network, moduleEventsQuery, { module: `${packageId}::${module}`, before });
   const events = (data.events?.nodes || []).flatMap((raw) => {
     const json = raw.contents?.json;
     const type = raw.contents?.type?.repr || '';
@@ -302,8 +303,8 @@ async function loadModuleEvents(network: Network, packageId: string, module: str
   });
   return {
     events,
-    cursor: data.events?.pageInfo?.endCursor || null,
-    hasNextPage: data.events?.pageInfo?.hasNextPage === true,
+    olderCursor: data.events?.pageInfo?.startCursor || null,
+    hasOlderEvents: data.events?.pageInfo?.hasPreviousPage === true,
   };
 }
 
@@ -633,8 +634,8 @@ export default function FairnessExplorer() {
     setLoadingOlder(true);
     try {
       const pages = await Promise.all(moduleSources.map(async (source) => {
-        if (!source.hasNextPage || !source.cursor) return source;
-        const page = await loadModuleEvents(network, source.packageId, source.module, source.cursor);
+        if (!source.hasOlderEvents || !source.olderCursor) return source;
+        const page = await loadModuleEvents(network, source.packageId, source.module, source.olderCursor);
         return { ...source, ...page, events: [...source.events, ...page.events] };
       }));
       setModuleSources(pages);
@@ -675,7 +676,7 @@ export default function FairnessExplorer() {
   }, new Map<string, { amount: bigint; decimals: number }>());
   const maxGameCount = Math.max(1, ...gameOptions.map((game) => rounds.filter((round) => round.game === game).length));
   const loadedEventCount = moduleSources.reduce((total, source) => total + source.events.length, 0);
-  const hasOlderEvents = moduleSources.some((source) => source.hasNextPage);
+  const hasOlderEvents = moduleSources.some((source) => source.hasOlderEvents);
 
   async function verifyRound(round: RoundReceipt) {
     if (verifyingId) return;
@@ -773,10 +774,13 @@ export default function FairnessExplorer() {
     <main className="fx-page">
       <div className="fx-glow fx-glow-one" aria-hidden="true" />
       <div className="fx-glow fx-glow-two" aria-hidden="true" />
-      <header className="fx-topbar">
-        <a className="fx-brand" href="/" aria-label="JASON on Sui home"><span className="fx-logo">J</span><span>JASON<span className="fx-brand-muted"> / FAIRNESS</span></span></a>
+      <header className="fx-topbar" id="top">
+        <a className="fx-brand" href="/" aria-label="JASON on Sui home">
+          <span className="fx-logo-frame"><img className="fx-logo" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" /></span>
+          <span>JASON<span className="fx-brand-muted"> / FAIRNESS</span></span>
+        </a>
         <nav aria-label="Fairness explorer navigation">
-          <a href="/casino">CASINO</a><a className="fx-nav-active" href="/fairness">EXPLORER</a><a href="#usage">USAGE</a>
+          <a href="/casino">CASINO</a><a className="fx-nav-active" href="/fairness">EXPLORER</a><a href="#usage">USAGE</a><a href="#sdk">SDK</a>
         </nav>
         <div className="fx-network"><i /> {network.toUpperCase()} <span>·</span> READ-ONLY</div>
       </header>
@@ -875,6 +879,7 @@ export default function FairnessExplorer() {
         <div><span className="fx-overline">WHAT VERIFICATION MEANS</span><h2>Check the transaction.<br /><em>Not our word.</em></h2></div>
         <p>VERIFY THIS ROUND fetches each linked transaction again from Sui, locates the exact Move events, and compares every recorded field. Casino wins also check for later activity on the payout object. Sports settlement events are oracle-signed rather than random; the Sui random seed remains private to the protocol.</p>
       </section>
+      <ConsistencySection />
       <footer className="fx-footer"><a href="/">JASON ON SUI</a><span>PUBLIC DATA · READ ONLY · {network.toUpperCase()}</span><a href="#top" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>BACK TO TOP ↑</a></footer>
     </main>
   );

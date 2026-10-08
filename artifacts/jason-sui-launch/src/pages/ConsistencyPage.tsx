@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowRight, Check, ChevronRight, CircleAlert, Clock3, Copy, Database, LoaderCircle, Radio, ShieldCheck, Terminal, Zap } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, CircleAlert, Clock3, Copy, Database, LoaderCircle, ShieldCheck, Terminal, Zap } from 'lucide-react';
 import { Jason, type StaleState } from '@workspace/jason-consistency';
 import './consistency-page.css';
 
@@ -39,7 +39,7 @@ export default function ConsistencyPage() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'JASON Consistency SDK — Causal State for Sui';
+    document.title = 'JASON Fairness & Consistency SDK — Public Sui Data';
     return () => {
       document.title = previousTitle;
     };
@@ -87,26 +87,11 @@ export default function ConsistencyPage() {
   const output = result ? formatJson(result) : '';
 
   return (
-    <main className="jc-page">
-      <div className="jc-backdrop" aria-hidden="true">
-        <div className="jc-orbit jc-orbit-one" />
-        <div className="jc-orbit jc-orbit-two" />
-        <div className="jc-grid" />
-      </div>
-
-      <header className="jc-topbar" id="top">
-        <a className="jc-brand" href="/" aria-label="JASON on Sui home">
-          <span className="jc-brand-mark"><Radio size={17} strokeWidth={2.2} /></span>
-          <span>JASON<span className="jc-brand-on"> on Sui</span></span>
-        </a>
-        <div className="jc-top-status"><span className="jc-live-dot" /> SUI MAINNET <span className="jc-status-sep">/</span> CONSISTENCY SDK</div>
-        <a className="jc-top-link" href="#live-read">Try a live read <ChevronRight size={14} /></a>
-      </header>
-
+    <section className="jc-page jc-embedded" id="sdk" aria-labelledby="sdk-heading">
       <section className="jc-hero">
         <div className="jc-hero-copy">
           <div className="jc-eyebrow"><span>01</span><i /> CAUSAL CONSISTENCY FOR SUI</div>
-          <h1>Read the state<br />your <em>transaction</em><br />actually made.</h1>
+          <h1 id="sdk-heading">Read the state<br />your <em>transaction</em><br />actually made.</h1>
           <p className="jc-lede">A wallet-approved transaction is not the end of the story. JASON waits until Sui can see it, then reads object state from a checkpoint at least as new.</p>
           <div className="jc-hero-actions">
             <a className="jc-button-primary" href="#live-read">Read an object <ArrowRight size={16} /></a>
@@ -284,12 +269,7 @@ export default function ConsistencyPage() {
         </div>
       </section>
 
-      <footer className="jc-footer">
-        <a className="jc-brand" href="/" aria-label="JASON on Sui home"><span className="jc-brand-mark"><Radio size={16} /></span><span>JASON<span className="jc-brand-on"> on Sui</span></span></a>
-        <span>CAUSAL READS FOR SUI APPLICATIONS</span>
-        <a href="#top" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>BACK TO TOP <ArrowDown size={13} /></a>
-      </footer>
-    </main>
+    </section>
   );
 }
 
