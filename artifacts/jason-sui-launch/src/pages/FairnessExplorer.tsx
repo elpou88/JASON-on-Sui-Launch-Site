@@ -63,7 +63,7 @@ type RoundReceipt = {
   verificationMessage?: string;
   participants: string[];
   fee?: string;
-  status: 'settled' | 'awaiting-result' | 'expired';
+  status: 'settled' | 'awaiting-result' | 'expired' | 'open' | 'matched' | 'closed' | 'unlinked';
   evidence: Array<{ digest: string; type: string; json: Record<string, unknown> }>;
 };
 type ModuleEventSource = {
@@ -172,20 +172,21 @@ function eventReceipt(event: ChainEvent, kind: RoundReceipt['kind'], preferredJa
     token: coin.token,
     decimals: coin.decimals,
     stakeKnown: true,
+    fee: data.fee === undefined ? undefined : scalar(data.fee),
     participants: [player],
     status,
     evidence: [{ digest: event.digest, type: event.type, json: data }],
   };
 }
 
-function commitmentReceipt(event: ChainEvent, kind: 'casino', preferredJasonType: string): RoundReceipt | null {
+function commitmentReceipt(event: ChainEvent, kind: 'casino' | 'slots', preferredJasonType: string): RoundReceipt | null {
   const commitmentId = scalar(event.json.commitment_id);
   const player = scalar(event.json.player);
   const stake = scalar(event.json.stake);
   if (!event.digest || !commitmentId || !player || !stake) return null;
   const coin = roundCoin(event, preferredJasonType);
   return {
-    id: `casino:commitment:${normalizeId(commitmentId)}`,
+    id: `${kind}:commitment:${normalizeId(commitmentId)}`,
     kind,
     game: gameName(kind, event.json.game),
     round: commitmentId,
@@ -204,7 +205,7 @@ function commitmentReceipt(event: ChainEvent, kind: 'casino', preferredJasonType
     commitmentId,
     commitDigest: event.digest,
     participants: [player],
-    status: 'awaiting-result',
+    status: kind === 'slots' ? 'unlinked' : 'awaiting-result',
     evidence: [{ digest: event.digest, type: event.type, json: event.json }],
   };
 }
@@ -305,11 +306,15 @@ function withRelatedEvents(receipts: RoundReceipt[], events: ChainEvent[]) {
   const casinoCommitByObject = new Map<string, ChainEvent>();
   const payoutByRound = new Map<string, ChainEvent>();
   const slotCommitByObject = new Map<string, ChainEvent>();
+  const feeByRound = new Map<string, ChainEvent>();
   for (const event of events) {
     const name = eventType(event);
     const objectId = scalar(event.json.commitment_id);
     if (name === 'RoundCommittedEvent' && objectId) casinoCommitByObject.set(normalizeId(objectId), event);
     if (name === 'SlotRoundCommittedEvent' && objectId) slotCommitByObject.set(normalizeId(objectId), event);
+    if (name === 'RevenueEvent') {
+      feeByRound.set(`${event.digest}:${scalar(event.json.round)}:${normalizeId(event.json.player)}`, event);
+    }
     if (name === 'RoundPayoutCreatedEvent' || name === 'SlotPayoutCreatedEvent') {
       const key = `${name.startsWith('Slot') ? 'slots' : 'casino'}:${event.digest}:${scalar(event.json.round)}:${normalizeId(event.json.player)}`;
       payoutByRound.set(key, event);
@@ -321,14 +326,17 @@ function withRelatedEvents(receipts: RoundReceipt[], events: ChainEvent[]) {
       ? (receipt.kind === 'slots' ? slotCommitByObject : casinoCommitByObject).get(normalizeId(commitmentId))
       : undefined;
     const payoutEvent = payoutByRound.get(`${receipt.kind}:${receipt.txDigest}:${receipt.round}:${normalizeId(receipt.player)}`);
+    const feeEvent = feeByRound.get(`${receipt.txDigest}:${receipt.round}:${normalizeId(receipt.player)}`);
     return {
       ...receipt,
       commitmentId: commitmentId || undefined,
-      commitDigest: commitEvent?.digest,
+      commitDigest: commitEvent?.digest || receipt.commitDigest,
       payoutId: payoutEvent ? scalar(payoutEvent.json.payout_id) : undefined,
+      fee: receipt.fee || (feeEvent ? scalar(feeEvent.json.fee) : undefined),
       evidence: [
         ...(commitEvent ? [{ digest: commitEvent.digest, type: commitEvent.type, json: commitEvent.json }] : []),
         ...receipt.evidence,
+        ...(feeEvent ? [{ digest: feeEvent.digest, type: feeEvent.type, json: feeEvent.json }] : []),
         ...(payoutEvent ? [{ digest: payoutEvent.digest, type: payoutEvent.type, json: payoutEvent.json }] : []),
       ],
     };
@@ -340,12 +348,12 @@ function receiptsFromSources(sources: ModuleEventSource[], preferredJasonType: s
   for (const source of sources) {
     const packageEvents = source.events.filter((event) => matchingPackage(event.type, [source.packageId]));
     const supported = source.module === 'poker'
-      ? new Set(['PokerSettlementEvent'])
+      ? new Set(['PokerSettlementEvent', 'PokerTableJoinedEvent', 'PokerTableStartedEvent', 'PokerActionEvent'])
       : source.kind === 'casino'
-      ? new Set(['PlayEvent', 'RoundRevealedEvent', 'RoundCommittedEvent', 'RoundPayoutCreatedEvent', 'RoundExpiredEvent', 'BlackjackSettledEvent', 'BlackjackSettlementCardsEvent'])
+      ? new Set(['PlayEvent', 'RoundRevealedEvent', 'RoundCommittedEvent', 'RoundPayoutCreatedEvent', 'RoundExpiredEvent', 'RevenueEvent', 'BlackjackOpenedEvent', 'BlackjackActionEvent', 'BlackjackSettledEvent', 'BlackjackSettlementCardsEvent'])
       : source.kind === 'slots'
         ? new Set(['SlotRoundEvent', 'SlotRoundCommittedEvent', 'SlotPayoutCreatedEvent', 'SlotRoundExpiredEvent'])
-        : new Set(['OfferCreatedEvent', 'OfferAcceptedEvent', 'OfferSettledEvent']);
+      : new Set(['OfferCreatedEvent', 'OfferAcceptedEvent', 'OfferSettledEvent', 'OfferCancelledEvent', 'OfferExpiredEvent']);
     const filtered = packageEvents.filter((event) => supported.has(eventType(event)));
     if (source.kind !== 'sports' && source.module !== 'poker') {
       const games = filtered
@@ -357,31 +365,37 @@ function receiptsFromSources(sources: ModuleEventSource[], preferredJasonType: s
       const withLinks = withRelatedEvents(games.map((receipt) => {
         if (receipt.eventType.split('::').at(-1) !== 'BlackjackSettledEvent') return receipt;
         const sessionId = scalar(receipt.eventJson.session_id);
-        const cards = filtered.find((event) => (
-          eventType(event) === 'BlackjackSettlementCardsEvent'
+        const sessionEvents = filtered.filter((event) => (
+          ['BlackjackOpenedEvent', 'BlackjackActionEvent', 'BlackjackSettlementCardsEvent'].includes(eventType(event))
           && normalizeId(scalar(event.json.session_id)) === normalizeId(sessionId)
         ));
+        const opened = sessionEvents.find((event) => eventType(event) === 'BlackjackOpenedEvent');
         return {
           ...receipt,
           game: 'Blackjack',
           outcome: `result ${receipt.eventJson.result}; player ${receipt.eventJson.player_total}; dealer ${receipt.eventJson.dealer_total}`,
+          commitDigest: opened?.digest,
           evidence: [
+            ...sessionEvents.filter((event) => eventType(event) !== 'BlackjackSettlementCardsEvent')
+              .map((event) => ({ digest: event.digest, type: event.type, json: event.json })),
             ...receipt.evidence,
-            ...(cards ? [{ digest: cards.digest, type: cards.type, json: cards.json }] : []),
+            ...sessionEvents.filter((event) => eventType(event) === 'BlackjackSettlementCardsEvent')
+              .map((event) => ({ digest: event.digest, type: event.type, json: event.json })),
           ],
         };
       }), filtered);
       receipts.push(...withLinks);
-      if (source.kind === 'casino') {
-        const finalizedCommitments = new Set(filtered
-          .filter((event) => ['RoundRevealedEvent', 'RoundExpiredEvent'].includes(eventType(event)))
-          .map((event) => normalizeId(scalar(event.json.commitment_id))));
-        receipts.push(...filtered
-          .filter((event) => eventType(event) === 'RoundCommittedEvent')
-          .filter((event) => !finalizedCommitments.has(normalizeId(scalar(event.json.commitment_id))))
-          .map((event) => commitmentReceipt(event, 'casino', preferredJasonType))
-          .filter((receipt): receipt is RoundReceipt => receipt !== null));
-      }
+      const finalizedCommitments = new Set(filtered
+        .filter((event) => source.kind === 'casino'
+          ? ['RoundRevealedEvent', 'RoundExpiredEvent'].includes(eventType(event))
+          : eventType(event) === 'SlotRoundExpiredEvent')
+        .map((event) => normalizeId(scalar(event.json.commitment_id))));
+      const commitEventName = source.kind === 'casino' ? 'RoundCommittedEvent' : 'SlotRoundCommittedEvent';
+      receipts.push(...filtered
+        .filter((event) => eventType(event) === commitEventName)
+        .filter((event) => !finalizedCommitments.has(normalizeId(scalar(event.json.commitment_id))))
+        .map((event) => commitmentReceipt(event, source.kind, preferredJasonType))
+        .filter((receipt): receipt is RoundReceipt => receipt !== null));
       continue;
     }
 
@@ -391,14 +405,29 @@ function receiptsFromSources(sources: ModuleEventSource[], preferredJasonType: s
         const player = scalar(event.json.player);
         const roundNumber = scalar(event.json.round);
         if (!tableId || !player || !roundNumber || !event.digest) continue;
-        const coin = roundCoin(event, preferredJasonType);
+        const sameHand = (candidate: ChainEvent) => (
+          normalizeId(scalar(candidate.json.table_id)) === normalizeId(tableId)
+          && scalar(candidate.json.round) === roundNumber
+        );
+        const joinEvent = filtered.find((candidate) => (
+          eventType(candidate) === 'PokerTableJoinedEvent'
+          && sameHand(candidate)
+          && scalar(candidate.json.seat) === scalar(event.json.seat)
+          && normalizeId(scalar(candidate.json.player)) === normalizeId(player)
+        ));
+        const handEvents = filtered.filter((candidate) => (
+          sameHand(candidate)
+          && (eventType(candidate) === 'PokerTableStartedEvent'
+            || eventType(candidate) === 'PokerActionEvent' && normalizeId(scalar(candidate.json.player)) === normalizeId(player))
+        ));
+        const coin = roundCoin(joinEvent || event, preferredJasonType);
         receipts.push({
           id: `poker:${normalizeId(tableId)}:${roundNumber}:${scalar(event.json.seat)}`,
           kind: 'casino',
           game: 'Poker',
           round: `${tableId}:${roundNumber}:${scalar(event.json.seat)}`,
           player,
-          stake: '0',
+          stake: scalar(joinEvent?.json.buy_in ?? 0),
           payout: scalar(event.json.payout ?? 0),
           outcome: `hand score ${scalar(event.json.hand_score)}${event.json.folded === true ? ' · folded' : ''}`,
           won: BigInt(scalar(event.json.payout ?? 0)) > 0n,
@@ -408,11 +437,16 @@ function receiptsFromSources(sources: ModuleEventSource[], preferredJasonType: s
           timestamp: event.timestamp,
           token: coin.token,
           decimals: coin.decimals,
-          stakeKnown: false,
+          stakeKnown: Boolean(joinEvent),
+          commitDigest: joinEvent?.digest,
           fee: scalar(event.json.fee),
           participants: [player],
           status: 'settled',
-          evidence: [{ digest: event.digest, type: event.type, json: event.json }],
+          evidence: [
+            ...(joinEvent ? [{ digest: joinEvent.digest, type: joinEvent.type, json: joinEvent.json }] : []),
+            ...handEvents.map((handEvent) => ({ digest: handEvent.digest, type: handEvent.type, json: handEvent.json })),
+            { digest: event.digest, type: event.type, json: event.json },
+          ],
         });
       }
       continue;
@@ -420,47 +454,53 @@ function receiptsFromSources(sources: ModuleEventSource[], preferredJasonType: s
 
     const createdByOffer = new Map<string, ChainEvent>();
     const acceptedByOffer = new Map<string, ChainEvent>();
+    const closedByOffer = new Map<string, ChainEvent>();
     for (const event of filtered) {
       const id = scalar(event.json.offer_id);
       if (!id) continue;
       if (eventType(event) === 'OfferCreatedEvent') createdByOffer.set(normalizeId(id), event);
       if (eventType(event) === 'OfferAcceptedEvent') acceptedByOffer.set(normalizeId(id), event);
+      if (eventType(event) === 'OfferCancelledEvent' || eventType(event) === 'OfferExpiredEvent') closedByOffer.set(normalizeId(id), event);
     }
-    for (const settled of filtered.filter((event) => eventType(event) === 'OfferSettledEvent')) {
-      const offerId = scalar(settled.json.offer_id);
+    for (const created of createdByOffer.values()) {
+      const offerId = scalar(created.json.offer_id);
       const key = normalizeId(offerId);
-      const created = createdByOffer.get(key);
       const accepted = acceptedByOffer.get(key);
-      if (!offerId || !created || !accepted) continue;
+      const closed = closedByOffer.get(key);
+      const settled = filtered.find((event) => (
+        eventType(event) === 'OfferSettledEvent'
+        && normalizeId(scalar(event.json.offer_id)) === key
+      ));
       const creator = scalar(created.json.creator);
-      const taker = scalar(accepted.json.taker);
-      const winner = scalar(settled.json.winner);
+      const taker = accepted ? scalar(accepted.json.taker) : '';
+      const winner = settled ? scalar(settled.json.winner) : '';
       const makerStake = scalar(created.json.maker_stake);
-      const takerStake = scalar(accepted.json.taker_stake);
+      const takerStake = accepted ? scalar(accepted.json.taker_stake) : '0';
       let totalStake: string;
       try { totalStake = (BigInt(makerStake) + BigInt(takerStake)).toString(); } catch { continue; }
-      const coin = roundCoin(settled, jasonSportsConfig.jasonCoinType);
-      const evidenceEvents = [created, accepted, settled];
+      const primary = settled || closed || accepted || created;
+      const coin = roundCoin(created, jasonSportsConfig.jasonCoinType);
+      const evidenceEvents = [created, accepted, settled || closed].filter((event): event is ChainEvent => Boolean(event));
       receipts.push({
         id: `sports:${key}`,
         kind: 'sports',
         game: 'Sports Bet',
         round: offerId,
-        player: winner,
+        player: settled ? winner : creator,
         stake: totalStake,
-        payout: scalar(settled.json.payout),
-        outcome: scalar(settled.json.outcome),
-        won: true,
-        txDigest: settled.digest,
-        eventType: settled.type,
-        eventJson: settled.json,
-        timestamp: settled.timestamp,
+        payout: settled ? scalar(settled.json.payout) : '0',
+        outcome: settled ? scalar(settled.json.outcome) : closed ? 'Offer closed' : accepted ? 'Awaiting signed result' : 'Open offer',
+        won: Boolean(settled),
+        txDigest: primary.digest,
+        eventType: primary.type,
+        eventJson: primary.json,
+        timestamp: primary.timestamp,
         token: coin.token,
         decimals: coin.decimals,
         stakeKnown: true,
-        fee: scalar(settled.json.fee),
+        fee: settled ? scalar(settled.json.fee) : undefined,
         participants: [creator, taker].filter(Boolean),
-        status: 'settled',
+        status: settled ? 'settled' : closed ? 'closed' : accepted ? 'matched' : 'open',
         evidence: evidenceEvents.map((event) => ({ digest: event.digest, type: event.type, json: event.json })),
       });
     }
@@ -510,6 +550,10 @@ function timeAgo(iso: string | null) {
 function receiptOutcome(round: RoundReceipt) {
   if (round.status === 'awaiting-result') return 'RESULT NOT IN LOADED EVENT PAGES';
   if (round.status === 'expired') return 'COMMITMENT EXPIRED';
+  if (round.status === 'open') return 'OPEN OFFER · WAITING FOR ANOTHER PLAYER';
+  if (round.status === 'matched') return 'BET MATCHED · WAITING FOR SIGNED RESULT';
+  if (round.status === 'closed') return 'OFFER CLOSED · NO SETTLEMENT';
+  if (round.status === 'unlinked') return 'COMMIT EVENT · SLOT RESULT ID NOT EMITTED';
   if (round.kind === 'sports') {
     const label = ['HOME', 'AWAY', 'DRAW'][Number(round.outcome)] || 'UNKNOWN';
     return `ORACLE-SIGNED RESULT · ${label} (CODE ${round.outcome})`;
@@ -697,8 +741,14 @@ export default function FairnessExplorer() {
       }
       setRounds((items) => items.map((item) => item.id === round.id
         ? { ...item, verification: 'verified', verificationMessage: round.kind === 'sports'
-          ? 'All offer, acceptance, and oracle-signed settlement events match their live Sui transactions.'
-          : 'The live Sui transaction and full round event match this receipt.', claimDigest }
+          ? round.status === 'settled'
+            ? 'The offer, acceptance, and oracle-signed settlement events match their live Sui transactions.'
+            : round.status === 'matched'
+              ? 'The offer and acceptance events match their live Sui transactions. No settlement is recorded in the loaded pages yet.'
+              : 'The offer creation event matches its live Sui transaction. No acceptance or settlement is recorded in the loaded pages yet.'
+          : round.status === 'awaiting-result'
+            ? 'The commitment transaction matches Sui. A result event is not included in the currently loaded pages yet.'
+            : 'The live Sui transaction and full round event match this receipt.', claimDigest }
         : item));
     } catch (cause) {
       setRounds((items) => items.map((item) => item.id === round.id
@@ -763,7 +813,7 @@ export default function FairnessExplorer() {
           <article className="fx-metric-card"><div className="fx-metric-label">WIN RATE <ArrowDownRight size={15} /></div><strong>{casinoRounds.length ? `${winRate}%` : loading ? '—' : '—'}</strong><span>{casinoRounds.length ? `${wins.toLocaleString()} wins in casino and slot rounds` : 'No indexed casino or slot results yet'}</span><small>SPORTS BETS EXCLUDED · OBSERVED ONLY</small></article>
         </div>
         <div className="fx-game-usage">
-          <div className="fx-game-usage-head"><span>ROUND ACTIVITY BY GAME</span><span>LOADED SAMPLE · {rounds.length}</span></div>
+          <div className="fx-game-usage-head"><span>ROUND + BET ACTIVITY BY GAME</span><span>LOADED WINDOW · {rounds.length}</span></div>
           {gameOptions.length ? <div className="fx-game-bars">{gameOptions.map((game) => {
             const count = rounds.filter((round) => round.game === game).length;
             return <div className="fx-game-bar-row" key={game}><span>{game}</span><div><i style={{ width: `${Math.max(4, count / maxGameCount * 100)}%` }} /></div><b>{count}</b></div>;
@@ -796,9 +846,6 @@ export default function FairnessExplorer() {
                 </button>
               ))}
             </div>
-            {hasOlderEvents && <button className="fx-load-older" type="button" onClick={() => void loadOlderEvents()} disabled={loadingOlder || loading}>
-              {loadingOlder ? <><LoaderCircle className="fx-spin" size={14} /> LOADING OLDER EVENTS…</> : 'LOAD OLDER ROUNDS'}
-            </button>}
             <aside className="fx-receipt">
               {selectedRound ? (
                 <ReceiptDetail round={selectedRound} verifying={verifyingId === selectedRound.id} onVerify={() => void verifyRound(selectedRound)} />
@@ -808,6 +855,9 @@ export default function FairnessExplorer() {
         ) : !error ? (
           <div className="fx-ledger-empty"><div><Fingerprint size={25} /></div><strong>{loading ? 'SCANNING THE LEDGER' : search || gameFilter !== 'all' ? 'NO MATCHING RECEIPTS' : 'NO INDEXED ROUNDS YET'}</strong><p>{loading ? 'Reading casino, slots, and sports betting events directly from the configured Sui network.' : 'This view only lists confirmed events returned by Sui. It does not fill gaps with sample or estimated rounds.'}</p><span>{loading ? 'LIVE READ IN PROGRESS' : 'PUBLIC ON-CHAIN DATA ONLY'}</span></div>
         ) : null}
+        {hasOlderEvents && <button className="fx-load-older" type="button" onClick={() => void loadOlderEvents()} disabled={loadingOlder || loading}>
+          {loadingOlder ? <><LoaderCircle className="fx-spin" size={14} /> LOADING OLDER EVENTS…</> : 'LOAD OLDER ROUNDS'}
+        </button>}
       </section>
 
       <section className="fx-integrity">
@@ -828,17 +878,21 @@ function ReceiptDetail({ round, verifying, onVerify }: { round: RoundReceipt; ve
   const isPoker = round.game === 'Poker';
   return (
     <div className="fx-receipt-detail">
-      <div className="fx-receipt-top"><span><i /> ROUND RECEIPT</span><span>#{round.round}</span></div>
+      <div className="fx-receipt-top"><span><i /> {round.kind === 'sports' ? 'BET RECEIPT' : round.status === 'awaiting-result' ? 'COMMIT RECEIPT' : 'ROUND RECEIPT'}</span><span>#{shortId(round.round, 10, 6)}</span></div>
       <div className="fx-receipt-title"><div className={`fx-game-mark ${markerClass}`}>{mark}</div><div><h3>{round.game}</h3><span>{formatDate(round.timestamp)} UTC</span></div></div>
       <div className={`fx-result-box ${round.status === 'expired' ? 'is-expired' : round.status === 'awaiting-result' ? 'is-pending' : ''}`}>
-        <span>{round.status === 'awaiting-result' ? 'COMMITMENT / RESULT NOT IN LOADED PAGES' : round.status === 'expired' ? 'ROUND EXPIRED ON SUI' : round.kind === 'sports' ? 'SIGNED SPORTS SETTLEMENT' : 'CONFIRMED OUTCOME / MOVE EVENT'}</span>
-        <strong>{round.status === 'settled' ? receiptOutcome(round) : round.status === 'expired' ? `ROUND #${round.round} · NO GAME RESULT` : 'AWAITING RESULT EVENT'}</strong>
+        <span>{round.status === 'awaiting-result' ? 'COMMITMENT / RESULT NOT IN LOADED PAGES' : round.status === 'expired' ? 'ROUND EXPIRED ON SUI' : round.kind === 'sports' ? round.status === 'settled' ? 'SIGNED SPORTS SETTLEMENT' : round.status === 'matched' ? 'MATCHED SPORTS BET' : 'OPEN SPORTS OFFER' : 'CONFIRMED OUTCOME / MOVE EVENT'}</span>
+        <strong>{round.status === 'settled' ? receiptOutcome(round) : round.status === 'expired' ? `ROUND #${shortId(round.round, 10, 6)} · NO GAME RESULT` : round.status === 'open' ? 'WAITING FOR ANOTHER PLAYER' : round.status === 'matched' ? 'WAITING FOR SIGNED RESULT' : 'AWAITING RESULT EVENT'}</strong>
         <small>{round.status === 'awaiting-result'
           ? 'This committed round has no matching reveal in the pages loaded so far. Load older events before treating it as unsettled.'
           : round.status === 'expired'
             ? 'The commitment expired. No random result or game payout was recorded.'
             : round.kind === 'sports'
-              ? `Winner ${shortId(round.player)} · payout sent in the settlement transaction`
+              ? round.status === 'settled'
+                ? `Winner ${shortId(round.player)} · payout sent in the settlement transaction`
+                : round.status === 'matched'
+                  ? 'Both sides are matched. The offer is awaiting its oracle-signed result.'
+                  : 'This offer is on-chain and is waiting for a counterparty.'
               : round.won
                 ? round.payoutId ? 'WIN · claimable payout object created' : 'WIN · payout recorded on-chain'
                 : 'LOSS · no payout recorded'}</small>
@@ -846,7 +900,7 @@ function ReceiptDetail({ round, verifying, onVerify }: { round: RoundReceipt; ve
       <div className="fx-receipt-values">
         <div><span>{round.kind === 'sports' ? 'MATCHED POT' : 'WAGER'}</span><b>{round.stakeKnown ? `${amountText(round.stake, round.decimals)} ${round.token}` : 'Not emitted in settlement event'}</b></div>
         <div><span>PAYOUT</span><b>{amountText(round.payout, round.decimals)} {round.token}</b></div>
-        <div><span>{round.kind === 'sports' ? 'WINNER' : 'PLAYER'}</span><b title={round.player}>{shortId(round.player)}</b></div>
+        <div><span>{round.kind === 'sports' ? round.status === 'settled' ? 'WINNER' : 'CREATOR' : 'PLAYER'}</span><b title={round.player}>{shortId(round.player)}</b></div>
         <div><span>{round.kind === 'sports' ? 'RESULT SOURCE' : 'RANDOM SOURCE'}</span><b>{round.kind === 'sports' ? 'Signed oracle' : 'Sui protocol'}</b></div>
         {round.fee && <div><span>FEE</span><b>{amountText(round.fee, round.decimals)} {round.token}</b></div>}
         {round.kind === 'sports' && <div><span>PARTICIPANTS</span><b title={round.participants.join(', ')}>{round.participants.map((participant) => shortId(participant)).join(' · ')}</b></div>}
@@ -854,9 +908,9 @@ function ReceiptDetail({ round, verifying, onVerify }: { round: RoundReceipt; ve
       <div className="fx-timeline">
         {round.kind === 'sports' ? <>
           <div className="fx-timeline-step"><i /><span><b>OFFER CREATED</b><small>{sportCreated ? `Maker stake · tx ${shortId(sportCreated.digest)}` : 'Offer creation event not in loaded pages'}</small></span>{sportCreated && <a href={explorerTx(sportCreated.digest)} target="_blank" rel="noreferrer" aria-label="Open offer creation transaction"><ExternalLink size={13} /></a>}</div>
-          <div className="fx-timeline-step"><i /><span><b>BET MATCHED</b><small>{sportAccepted ? `Taker matched · tx ${shortId(sportAccepted.digest)}` : 'Acceptance event not in loaded pages'}</small></span>{sportAccepted && <a href={explorerTx(sportAccepted.digest)} target="_blank" rel="noreferrer" aria-label="Open acceptance transaction"><ExternalLink size={13} /></a>}</div>
-          <div className="fx-timeline-step"><i /><span><b>ORACLE-SIGNED RESULT</b><small>Move settlement event · {shortId(round.txDigest)}</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open settlement transaction"><ExternalLink size={13} /></a></div>
-          <div className="fx-timeline-step"><i className="is-payout" /><span><b>PAYOUT + FEE</b><small>Transferred atomically in the settlement transaction</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open payout transaction"><ExternalLink size={13} /></a></div>
+          {sportAccepted && <div className="fx-timeline-step"><i /><span><b>BET MATCHED</b><small>Taker matched · tx {shortId(sportAccepted.digest)}</small></span><a href={explorerTx(sportAccepted.digest)} target="_blank" rel="noreferrer" aria-label="Open acceptance transaction"><ExternalLink size={13} /></a></div>}
+          {round.status === 'settled' && <><div className="fx-timeline-step"><i /><span><b>ORACLE-SIGNED RESULT</b><small>Move settlement event · {shortId(round.txDigest)}</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open settlement transaction"><ExternalLink size={13} /></a></div>
+          <div className="fx-timeline-step"><i className="is-payout" /><span><b>PAYOUT + FEE</b><small>Transferred atomically in the settlement transaction</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open payout transaction"><ExternalLink size={13} /></a></div></>}
         </> : isPoker ? <>
           <div className="fx-timeline-step"><i /><span><b>POKER HAND SETTLED</b><small>Seat {scalar(round.eventJson.seat)} · score {scalar(round.eventJson.hand_score)}</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open poker settlement transaction"><ExternalLink size={13} /></a></div>
           <div className="fx-timeline-step"><i className={round.won ? 'is-payout' : 'is-muted'} /><span><b>{round.won ? 'WINNER TRANSFER' : 'NO WIN PAYOUT'}</b><small>Directly transferred in the settlement transaction</small></span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer" aria-label="Open poker payout transaction"><ExternalLink size={13} /></a></div>
@@ -874,7 +928,14 @@ function ReceiptDetail({ round, verifying, onVerify }: { round: RoundReceipt; ve
         {round.verification === 'verified' ? <Check size={14} /> : <CircleAlert size={14} />}
         <span>{round.verificationMessage}{round.payoutId && !round.claimDigest ? ' No later claim transaction was found in the returned activity window.' : ''}</span>
       </div>}
-      <div className="fx-digest-link"><span>{round.kind === 'sports' ? 'SETTLEMENT TX' : round.status === 'awaiting-result' ? 'COMMIT TX' : 'RESULT TX'}</span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer">{shortId(round.txDigest, 10, 8)} <ExternalLink size={12} /></a></div>
+      <details className="fx-raw-events">
+        <summary>INSPECT ALL LINKED MOVE EVENTS ({round.evidence.length})</summary>
+        {round.evidence.map((evidence, index) => <div className="fx-raw-event" key={`${evidence.digest}:${evidence.type}:${index}`}>
+          <div><b>{evidence.type.split('::').at(-1)}</b><a href={explorerTx(evidence.digest)} target="_blank" rel="noreferrer">{shortId(evidence.digest)} <ExternalLink size={11} /></a></div>
+          <pre>{JSON.stringify(evidence.json, null, 2)}</pre>
+        </div>)}
+      </details>
+      <div className="fx-digest-link"><span>{round.kind === 'sports' ? round.status === 'settled' ? 'SETTLEMENT TX' : round.status === 'matched' ? 'ACCEPT TX' : 'OFFER TX' : round.status === 'awaiting-result' ? 'COMMIT TX' : round.status === 'expired' ? 'EXPIRY TX' : 'RESULT TX'}</span><a href={explorerTx(round.txDigest)} target="_blank" rel="noreferrer">{shortId(round.txDigest, 10, 8)} <ExternalLink size={12} /></a></div>
     </div>
   );
 }
