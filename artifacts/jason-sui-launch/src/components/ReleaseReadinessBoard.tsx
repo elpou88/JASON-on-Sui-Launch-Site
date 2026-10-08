@@ -1,16 +1,18 @@
+import { useEffect, useState } from 'react';
+import PracticeGamePack, { type PracticeGameId } from './PracticeGamePack';
 import './release-readiness-board.css';
 
 const sourceOnlyGames = [
-  { number: '01', name: 'Crash', note: 'Single-round 2×–5× target' },
-  { number: '02', name: 'Sic Bo', note: 'Three-dice total' },
-  { number: '03', name: 'Craps', note: 'Pass line' },
-  { number: '04', name: 'Casino War', note: 'High-card duel' },
-  { number: '05', name: 'Dragon Tiger', note: 'Rank duel' },
-  { number: '06', name: 'Bingo', note: 'Four-cell draw' },
-  { number: '07', name: 'Darts', note: 'Target zones' },
-  { number: '08', name: 'Three Doors', note: 'Prize reveal' },
-  { number: '09', name: 'Teddy Picker', note: 'Capsule pick' },
-  { number: '10', name: 'Duck Race', note: 'Solo prediction only' },
+  { id: 'crash' as const, number: '01', name: 'Crash', note: 'Single-round 2×–5× target' },
+  { id: 'sicbo' as const, number: '02', name: 'Sic Bo', note: 'Three-dice total' },
+  { id: 'craps' as const, number: '03', name: 'Craps', note: 'Pass line' },
+  { id: 'casinoWar' as const, number: '04', name: 'Casino War', note: 'High-card duel' },
+  { id: 'dragonTiger' as const, number: '05', name: 'Dragon Tiger', note: 'Rank duel' },
+  { id: 'bingo' as const, number: '06', name: 'Bingo', note: 'Four-cell draw' },
+  { id: 'darts' as const, number: '07', name: 'Darts', note: 'Target zones' },
+  { id: 'threeDoors' as const, number: '08', name: 'Three Doors', note: 'Prize reveal' },
+  { id: 'teddyPicker' as const, number: '09', name: 'Teddy Picker', note: 'Capsule pick' },
+  { id: 'duckRace' as const, number: '10', name: 'Duck Race', note: 'Solo prediction only' },
 ];
 
 const releaseGates = [
@@ -22,30 +24,37 @@ const releaseGates = [
 
 const contractRequests = [
   {
+    id: 'video-poker' as const,
     name: 'Video Poker',
     detail: 'Hold / draw session state and settlement',
   },
   {
+    id: 'three-card-poker' as const,
     name: 'Three-Card Poker',
     detail: 'Payout rules and Move settlement',
   },
   {
+    id: 'horse-race-pools' as const,
     name: 'Horse-Race Pools',
     detail: 'Shared-pool entry and settlement; distinct from solo Duck Race',
   },
   {
+    id: 'battlefield-pvp' as const,
     name: 'Battlefield PvP',
     detail: 'Two-user escrow, turns, timeouts, and claims',
   },
   {
+    id: 'tic-tac-toe' as const,
     name: 'Hot and Crosses / Tic-Tac-Toe',
     detail: 'Alternating turns, draws, timeouts, and claims',
   },
   {
+    id: 'dominoes' as const,
     name: 'Dominoes',
     detail: 'Hidden hands and fair turn-state handling',
   },
   {
+    id: 'hangman' as const,
     name: 'Hangman',
     detail: 'Committed word, guess limits, and settlement',
   },
@@ -58,6 +67,14 @@ export default function ReleaseReadinessBoard({
   packageVerified: boolean;
   network: string | null;
 }) {
+  const [selectedDemo, setSelectedDemo] = useState<PracticeGameId | null>(null);
+  useEffect(() => {
+    if (!selectedDemo) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('active-practice-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selectedDemo]);
   return (
     <section
       className="release-board"
@@ -134,6 +151,7 @@ export default function ReleaseReadinessBoard({
                   <strong>{game.name}</strong>
                   <small>{game.note}</small>
                 </span>
+                <button className="release-board__demo-button" type="button" onClick={() => setSelectedDemo(game.id)} aria-label={`Try ${game.name} local practice demo`}>TRY DEMO</button>
                 <span className="release-board__lock" aria-label="Locked pending release">LOCKED</span>
               </li>
             ))}
@@ -163,12 +181,12 @@ export default function ReleaseReadinessBoard({
           <div className="release-board__section-head">
             <div>
               <p className="release-board__eyebrow">BACKLOG / CONTRACT WORK</p>
-              <h3 id="contract-work-title">Not implemented</h3>
+              <h3 id="contract-work-title">Contract backlog</h3>
             </div>
             <span className="release-board__state-tag release-board__state-tag--muted">7 REQUESTS</span>
           </div>
           <p className="release-board__contract-intro">
-            These are design and settlement requirements, not playable previews.
+            Practice rooms below test the game feel only. Online play and wager settlement still need the listed Move work.
           </p>
           <ul className="release-board__request-list">
             {contractRequests.map((request, index) => (
@@ -178,6 +196,7 @@ export default function ReleaseReadinessBoard({
                   <strong>{request.name}</strong>
                   <small>{request.detail}</small>
                 </span>
+                <button className="release-board__demo-button" type="button" onClick={() => setSelectedDemo(request.id)} aria-label={`Try ${request.name} local practice demo`}>TRY DEMO</button>
                 <span className="release-board__request-state">CONTRACT WORK</span>
               </li>
             ))}
@@ -188,6 +207,7 @@ export default function ReleaseReadinessBoard({
           </aside>
         </section>
       </div>
+      {selectedDemo && <div id="active-practice-room"><PracticeGamePack key={selectedDemo} gameId={selectedDemo} onClose={() => setSelectedDemo(null)} /></div>}
 
       <footer className="release-board__footer">
         <span className="release-board__footer-line" aria-hidden="true" />

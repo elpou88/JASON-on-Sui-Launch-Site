@@ -277,7 +277,7 @@
 .release-board__game {
   display: grid;
   min-height: 53px;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  grid-template-columns: 2rem minmax(0, 1fr) auto auto;
   align-items: center;
   gap: .55rem;
   border-top: 1px solid rgba(223, 231, 248, .09);
@@ -393,7 +393,7 @@
 
 .release-board__request {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  grid-template-columns: 2rem minmax(0, 1fr) auto auto;
   align-items: center;
   gap: .55rem;
   min-height: 58px;
@@ -407,6 +407,26 @@
   font: 700 .42rem/1.45 'Space Mono', monospace;
   letter-spacing: .04em;
   text-align: right;
+}
+
+.release-board__demo-button {
+  border: 1px solid rgba(105, 227, 237, .35);
+  background: rgba(105, 227, 237, .055);
+  padding: .35rem .43rem;
+  color: #92edf0;
+  cursor: pointer;
+  font: 700 .43rem 'Space Mono', monospace;
+  letter-spacing: .055em;
+  white-space: nowrap;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.release-board__demo-button:hover,
+.release-board__demo-button:focus-visible {
+  border-color: rgba(105, 227, 237, .75);
+  background: rgba(105, 227, 237, .15);
+  outline: none;
+  transform: translateY(-1px);
 }
 
 .release-board__duck-note {
@@ -518,13 +538,22 @@
   }
 
   .release-board__request {
-    grid-template-columns: 1.5rem minmax(0, 1fr);
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
   }
 
   .release-board__request-state {
-    grid-column: 2;
+    grid-column: 2 / 4;
     max-width: none;
     text-align: left;
+  }
+
+  .release-board__game {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  }
+
+  .release-board__game .release-board__lock {
+    grid-column: 2 / 4;
+    justify-self: start;
   }
 
   .release-board__footer {
