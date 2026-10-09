@@ -522,7 +522,14 @@ function DominoesPractice() {
       if (game.passes >= 1) {
         const pips = game.hands.map((hand) => hand.reduce((sum, tile) => sum + tile.left + tile.right, 0));
         setGame({ ...game, winner: pips[0] === pips[1] ? 'draw' : pips[0] < pips[1] ? 0 : 1 });
-      } else finishTurn({ ...game, passes: game.passes + 1 });
+      } else {
+        setGame({
+          ...game,
+          turn: game.turn === 0 ? 1 : 0,
+          visible: false,
+          passes: game.passes + 1,
+        });
+      }
       return;
     }
     const hands: [DominoTile[], DominoTile[]] = [[...game.hands[0]], [...game.hands[1]]];

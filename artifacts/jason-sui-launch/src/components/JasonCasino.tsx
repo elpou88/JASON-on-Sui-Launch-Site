@@ -4485,7 +4485,46 @@ export default function JasonCasino() {
            <span className="casino-modern-toolbar-live"><i /> HOUSE STATUS / {activeHousePaused ? 'PAUSED' : 'LIVE'}</span>
            <span>SWIPE TO EXPLORE</span>
          </div>
-        <div className="casino-modern-game-grid">{availableGameOptions.map((game, index) => { const Icon = game.icon; const active = activeGame === game.id; return <button type="button" key={game.id} onClick={() => { if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) { if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand(); setActiveGame(game.id); setArcadeChoice(0); setArcadeReveal(null); if (!payoutClaim) setLastSettlement(null); setWagerConfirmed(false); setNotice(payoutClaim ? 'A payout claim is ready. Claim it before starting another round.' : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`); } }} className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`} data-testid={`button-casino-game-${game.id}`}><img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" /><span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span><span className="modern-card-icon"><Icon size={17} /></span><span className="modern-card-info"><small>{game.kicker.split(' / ')[1] || game.kicker}</small><strong>{game.label}</strong><em>{game.id === 'poker' ? 'PREVIEW' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em></span></button>; })}</div>
+        <div className="casino-modern-game-grid">
+          {availableGameOptions.map((game, index) => {
+            const Icon = game.icon;
+            const active = activeGame === game.id;
+            const packageLocked = housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled;
+            return (
+              <button
+                type="button"
+                key={game.id}
+                onClick={() => {
+                  if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) {
+                    if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand();
+                    setActiveGame(game.id);
+                    setArcadeChoice(0);
+                    setArcadeReveal(null);
+                    if (!payoutClaim) setLastSettlement(null);
+                    setWagerConfirmed(false);
+                    setNotice(payoutClaim
+                      ? 'A payout claim is ready. Claim it before starting another round.'
+                      : packageLocked
+                        ? 'Wagering is locked until the exact package is published, ABI-checked, and pinned. Use the local practice demo below.'
+                        : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`);
+                  }
+                }}
+                className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`}
+                data-testid={`button-casino-game-${game.id}`}
+                aria-label={`${game.label}${packageLocked ? ' locked pending exact package verification' : ''}`}
+              >
+                <img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" />
+                <span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span>
+                <span className="modern-card-icon"><Icon size={17} /></span>
+                <span className="modern-card-info">
+                  <small>{game.kicker.split(' / ')[1] || game.kicker}</small>
+                  <strong>{game.label}</strong>
+                  <em>{packageLocked ? 'LOCKED · DEMO BELOW' : game.id === 'poker' ? 'PREVIEW' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em>
+                </span>
+              </button>
+            );
+          })}
+        </div>
         <div id="practice-pack" className="casino-modern-practice">
           <div className="casino-modern-practice-heading">
             <span className="modern-eyebrow">LOCAL PRACTICE / 17 GAME ROOMS</span>
