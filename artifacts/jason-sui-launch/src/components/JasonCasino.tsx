@@ -54,6 +54,31 @@ type PlinkoRisk = 'low' | 'medium' | 'high';
 type PlinkoDropState = 'ready' | 'dropping' | 'settled';
 type WagerAsset = 'sui' | 'jason';
 type SubmittedRound = { game: string; digest: string };
+type PendingCasinoCommitment = {
+  id: string | null;
+  asset: WagerAsset;
+  game: GameId;
+  stake: bigint;
+  target: number;
+  above: boolean;
+  deadlineMs: bigint | null;
+  digest?: string;
+};
+type StoredCasinoCommitmentIntent = {
+  owner: string;
+  network: string;
+  packageId: string;
+  asset: WagerAsset;
+  game: GameId;
+  stake: string;
+  target: number;
+  above: boolean;
+  commitmentId: string | null;
+  commitDigest: string | null;
+  revealDigest: string | null;
+  deadlineMs: string | null;
+  createdAt: number;
+};
 type PlaySettlement = {
   digest: string;
   game: GameId;
@@ -299,6 +324,132 @@ function gameCode(game: GameId) {
     bingo: 19, darts: 20, threeDoors: 21, teddyPicker: 22, duckRace: 23,
   };
   return codes[game];
+}
+
+function gameFromCode(code: number): GameId | null {
+  return allGameOptions.find((option) => {
+    try {
+      return gameCode(option.id) === code;
+    } catch {
+      return false;
+    }
+  })?.id ?? null;
+}
+
+function normalizeMoveType(value: string) {
+  return value
+    .replace(/0x([0-9a-f]{1,64})/gi, (_match, address: string) => `0x${address.padStart(64, '0')}`)
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+function casinoCommitmentStorageKey(network: string, packageId: string, owner: string) {
+  return `jason-casino-pending-commitment:${network}:${packageId.toLowerCase()}:${normalizedSuiAddress(owner)}`;
+}
+
+function readStoredCasinoCommitment(key: string): StoredCasinoCommitmentIntent | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<StoredCasinoCommitmentIntent>;
+    if (
+      typeof value.owner !== 'string'
+      || typeof value.network !== 'string'
+      || typeof value.packageId !== 'string'
+      || (value.asset !== 'sui' && value.asset !== 'jason')
+      || typeof value.game !== 'string'
+      || typeof value.stake !== 'string'
+      || !Number.isInteger(value.target)
+      || typeof value.above !== 'boolean'
+      || typeof value.createdAt !== 'number'
+    ) return null;
+    return {
+      owner: value.owner,
+      network: value.network,
+      packageId: value.packageId,
+      asset: value.asset,
+      game: value.game as GameId,
+      stake: value.stake,
+      target: value.target!,
+      above: value.above,
+      commitmentId: typeof value.commitmentId === 'string' ? value.commitmentId : null,
+      commitDigest: typeof value.commitDigest === 'string' ? value.commitDigest : null,
+      revealDigest: typeof value.revealDigest === 'string' ? value.revealDigest : null,
+      deadlineMs: typeof value.deadlineMs === 'string' ? value.deadlineMs : null,
+      createdAt: value.createdAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredCasinoCommitment(key: string, intent: StoredCasinoCommitmentIntent) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(intent));
+  } catch (error) {
+    console.warn('Could not persist the pending casino commitment in this browser.', error);
+  }
+}
+
+async function loadOwnedCasinoCommitments(
+  network: NonNullable<typeof casinoConfig.network>,
+  owner: string,
+): Promise<PendingCasinoCommitment[]> {
+  const client = getWalletReadClient(network);
+  const pending: PendingCasinoCommitment[] = [];
+  let cursor: string | null = null;
+
+  do {
+    const page: SuiClientTypes.ListOwnedObjectsResponse<{ json: true }> = await client.listOwnedObjects({
+      owner,
+      limit: 50,
+      cursor,
+      include: { json: true } as const,
+    });
+    for (const owned of page.objects) {
+      const type = normalizeMoveType(owned.type);
+      const asset = (['sui', 'jason'] as const).find((candidate) => {
+        const coinType = candidate === 'sui' ? '0x2::sui::SUI' : casinoConfig.jasonCoinType;
+        return type === normalizeMoveType(`${casinoConfig.packageId}::casino::RoundCommitment<${coinType}>`);
+      });
+      if (!asset) continue;
+      const fields = owned.json && typeof owned.json === 'object'
+        ? ('fields' in owned.json && owned.json.fields && typeof owned.json.fields === 'object'
+          ? owned.json.fields as Record<string, unknown>
+          : owned.json as Record<string, unknown>)
+        : {};
+      const game = gameFromCode(eventNumber(fields.game));
+      const stake = parseEventBigInt(fields.wager);
+      const target = eventNumber(fields.target);
+      const aboveValue = moveScalar(fields.above);
+      const above = aboveValue === true || aboveValue === 'true';
+      if (
+        !sameSuiAddress(typeof fields.player === 'string' ? fields.player : undefined, owner)
+        || !game
+        || stake === null
+        || !Number.isInteger(target)
+        || (aboveValue !== true && aboveValue !== false && aboveValue !== 'true' && aboveValue !== 'false')
+      ) {
+        throw new Error('A wallet-owned casino commitment has invalid owner or wager data. It remains locked for safety.');
+      }
+      const deadlineMs = parseEventBigInt(fields.reveal_deadline_ms);
+      pending.push({
+        id: owned.objectId,
+        asset,
+        game,
+        stake,
+        target,
+        above,
+        deadlineMs,
+      });
+    }
+    cursor = page.hasNextPage ? page.cursor : null;
+    if (page.hasNextPage && !cursor) {
+      throw new Error('The wallet returned an incomplete casino commitment list.');
+    }
+  } while (cursor);
+
+  return pending;
 }
 
 const plinkoRiskTargets: Record<PlinkoRisk, number> = { low: 0, medium: 1, high: 2 };
@@ -2047,6 +2198,10 @@ export default function JasonCasino() {
   const [casinoRounds, setCasinoRounds] = useState<CasinoRoundHistoryEntry[]>([]);
   const [casinoRoundsLoading, setCasinoRoundsLoading] = useState(false);
   const [casinoRoundsError, setCasinoRoundsError] = useState<string | null>(null);
+  const [pendingCasinoCommitments, setPendingCasinoCommitments] = useState<PendingCasinoCommitment[]>([]);
+  const [pendingCommitmentIntent, setPendingCommitmentIntent] = useState<StoredCasinoCommitmentIntent | null>(null);
+  const [pendingCommitmentLoading, setPendingCommitmentLoading] = useState(false);
+  const [pendingCommitmentError, setPendingCommitmentError] = useState<string | null>(null);
   const [casinoSaveStatus, setCasinoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [liveActionProgress, setLiveActionProgress] = useState(0);
   const walletModalRef = useRef<HTMLElement | null>(null);
@@ -2131,6 +2286,8 @@ export default function JasonCasino() {
     || casinoRailPaused
     || housePackPaused
     || plinkoCapMismatch
+    || pendingCasinoCommitments.length > 0
+    || Boolean(account && (pendingCommitmentLoading || pendingCommitmentError))
     || activeGame === 'poker'
     || (newGameIds.includes(activeGame) && !casinoConfig.newGamesEnabled);
   const stakePresets = useMemo(() => {
@@ -2198,6 +2355,165 @@ export default function JasonCasino() {
     }
   };
 
+  const pendingCommitmentStorageKey = account?.address && casinoConfig.network
+    ? casinoCommitmentStorageKey(casinoConfig.network, casinoConfig.packageId, account.address)
+    : null;
+
+  const refreshPendingCasinoCommitments = async () => {
+    if (!account?.address || !casinoConfig.network || !casinoConfig.packageId) {
+      setPendingCasinoCommitments([]);
+      setPendingCommitmentIntent(null);
+      setPendingCommitmentLoading(false);
+      setPendingCommitmentError(null);
+      return;
+    }
+
+    const storageKey = casinoCommitmentStorageKey(casinoConfig.network, casinoConfig.packageId, account.address);
+    setPendingCommitmentLoading(true);
+    setPendingCommitmentError(null);
+    try {
+      let owned = await loadOwnedCasinoCommitments(casinoConfig.network, account.address);
+      const stored = readStoredCasinoCommitment(storageKey);
+      let intent = stored
+        && sameSuiAddress(stored.owner, account.address)
+        && stored.network === casinoConfig.network
+        && stored.packageId.toLowerCase() === casinoConfig.packageId.toLowerCase()
+        ? stored
+        : null;
+
+      if (intent && !intent.commitmentId && !intent.revealDigest) {
+        const match = owned.filter((item) =>
+          item.asset === intent!.asset
+          && item.game === intent!.game
+          && item.stake.toString() === intent!.stake,
+        );
+        if (match.length === 1 && match[0].id) {
+          intent = {
+            ...intent,
+            commitmentId: match[0].id,
+            deadlineMs: match[0].deadlineMs?.toString() ?? null,
+          };
+          saveStoredCasinoCommitment(storageKey, intent);
+        }
+      }
+
+      if (intent?.revealDigest) {
+        let revealResponse: Awaited<ReturnType<typeof dAppKit.getClient>> extends never ? never : unknown;
+        let revealStatusKnown = false;
+        try {
+          revealResponse = await dAppKit.getClient(casinoConfig.network).waitForTransaction({
+            digest: intent.revealDigest,
+            include: { events: true },
+            timeout: 2_000,
+            pollSchedule: [0, 250, 600, 1_200],
+          });
+          revealStatusKnown = true;
+        } catch {
+          // A timeout is not a failed transaction. Keep the saved reveal digest
+          // so the UI will wait for status rather than risk a duplicate reveal.
+        }
+        const response = revealResponse as { Transaction?: unknown; FailedTransaction?: unknown } | undefined;
+        if (response?.Transaction) {
+          const settledCommitmentId = intent.commitmentId;
+          intent = null;
+          window.localStorage.removeItem(storageKey);
+          if (settledCommitmentId) {
+            owned = owned.filter((item) => !item.id || !sameSuiAddress(item.id, settledCommitmentId));
+          }
+        } else if (
+          revealStatusKnown
+          && response?.FailedTransaction
+          && intent.commitmentId
+          && owned.some((item) => item.id && sameSuiAddress(item.id, intent!.commitmentId!))
+        ) {
+          intent = { ...intent, revealDigest: null };
+          saveStoredCasinoCommitment(storageKey, intent);
+        }
+      }
+
+      const restoredIntent = intent;
+      const combined = [...owned];
+      if (restoredIntent && restoredIntent.commitmentId
+        && !combined.some((item) => item.id && sameSuiAddress(item.id, restoredIntent.commitmentId!))) {
+        combined.unshift({
+          id: restoredIntent.commitmentId,
+          asset: restoredIntent.asset,
+          game: restoredIntent.game,
+          stake: BigInt(restoredIntent.stake),
+          target: restoredIntent.target,
+          above: restoredIntent.above,
+          deadlineMs: restoredIntent.deadlineMs ? BigInt(restoredIntent.deadlineMs) : null,
+          digest: restoredIntent.commitDigest || undefined,
+        });
+      } else if (restoredIntent && !restoredIntent.commitmentId) {
+        combined.unshift({
+          id: null,
+          asset: restoredIntent.asset,
+          game: restoredIntent.game,
+          stake: BigInt(restoredIntent.stake),
+          target: restoredIntent.target,
+          above: restoredIntent.above,
+          deadlineMs: restoredIntent.deadlineMs ? BigInt(restoredIntent.deadlineMs) : null,
+          digest: restoredIntent.commitDigest || undefined,
+        });
+      }
+
+      setPendingCommitmentIntent(restoredIntent);
+      setPendingCasinoCommitments(combined.filter((item, index, items) =>
+        items.findIndex((candidate) => item.id && candidate.id && sameSuiAddress(item.id, candidate.id)) === index,
+      ));
+    } catch (error) {
+      setPendingCommitmentError(error instanceof Error
+        ? error.message
+        : 'Could not check this wallet for an unsettled casino commitment.');
+      // Keep the browser-persisted intent visible and block new wagers while
+      // the chain is unavailable. It is never treated as proof of settlement.
+      const stored = readStoredCasinoCommitment(storageKey);
+      if (stored) {
+        setPendingCommitmentIntent(stored);
+        setPendingCasinoCommitments([{
+          id: stored.commitmentId,
+          asset: stored.asset,
+          game: stored.game,
+          stake: BigInt(stored.stake),
+          target: stored.target,
+          above: stored.above,
+          deadlineMs: stored.deadlineMs ? BigInt(stored.deadlineMs) : null,
+          digest: stored.commitDigest || undefined,
+        }]);
+      }
+    } finally {
+      setPendingCommitmentLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!account?.address || !casinoConfig.network || !casinoConfig.packageId) {
+      setPendingCasinoCommitments([]);
+      setPendingCommitmentIntent(null);
+      setPendingCommitmentLoading(false);
+      setPendingCommitmentError(null);
+      return;
+    }
+    const storageKey = casinoCommitmentStorageKey(casinoConfig.network, casinoConfig.packageId, account.address);
+    const stored = readStoredCasinoCommitment(storageKey);
+    setPendingCommitmentIntent(stored);
+    setPendingCasinoCommitments(stored ? [{
+      id: stored.commitmentId,
+      asset: stored.asset,
+      game: stored.game,
+      stake: BigInt(stored.stake),
+      target: stored.target,
+      above: stored.above,
+      deadlineMs: stored.deadlineMs ? BigInt(stored.deadlineMs) : null,
+      digest: stored.commitDigest || undefined,
+    }] : []);
+    setPendingCommitmentLoading(true);
+    void refreshPendingCasinoCommitments();
+    const interval = window.setInterval(() => void refreshPendingCasinoCommitments(), 8_000);
+    return () => window.clearInterval(interval);
+  }, [account?.address, casinoConfig.network, casinoConfig.packageId]);
+
   useEffect(() => {
     void refreshCasinoLeaderboard();
     void refreshCasinoRounds();
@@ -2207,6 +2523,197 @@ export default function JasonCasino() {
     }, 15_000);
     return () => window.clearInterval(interval);
   }, [account?.address, asset, casinoConfig.network]);
+
+  const settlePendingCasinoCommitment = async (commitment: PendingCasinoCommitment) => {
+    if (submittingRef.current) return;
+    if (!account?.address || !casinoConfig.network || !commitment.id) {
+      setNotice('The casino is still locating this commitment on-chain. Keep it open and retry the check.');
+      return;
+    }
+    if (currentNetwork !== casinoConfig.network) {
+      dAppKit.switchNetwork(casinoConfig.network);
+      setNotice(`Switch your wallet to ${casinoConfig.network} before revealing this round.`);
+      return;
+    }
+
+    const network = casinoConfig.network;
+    const storageKey = casinoCommitmentStorageKey(network, casinoConfig.packageId, account.address);
+    let intent = readStoredCasinoCommitment(storageKey);
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setSubmitPhase('preparing');
+    setWalletApprovalStep('reveal');
+    try {
+      let digest = intent?.commitmentId && sameSuiAddress(intent.commitmentId, commitment.id)
+        ? intent.revealDigest
+        : null;
+      let events: unknown[] = [];
+      if (digest) {
+        setNotice(`Reveal ${digest.slice(0, 10)}… was already submitted. Checking its status before offering another approval.`);
+        setSubmitPhase('confirming');
+        const confirmation = await dAppKit.getClient(network).waitForTransaction({
+          digest,
+          include: { events: true },
+          timeout: casinoTransactionTimeoutMs,
+          pollSchedule: casinoTransactionPollScheduleMs,
+        });
+        if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+          throw new Error(`Reveal ${digest} has not confirmed yet. This round remains preserved; do not start another wager.`);
+        }
+        events = confirmation.Transaction.events || [];
+      } else {
+        const client = getWalletReadClient(network);
+        const response = await client.getObject({ objectId: commitment.id, include: { json: true } });
+        const object = (response as unknown as {
+          object?: { type?: string; json?: unknown };
+        }).object;
+        const coinType = commitment.asset === 'jason' ? casinoConfig.jasonCoinType : '0x2::sui::SUI';
+        const expectedType = normalizeMoveType(`${casinoConfig.packageId}::casino::RoundCommitment<${coinType}>`);
+        const fields = object?.json && typeof object.json === 'object'
+          ? ('fields' in object.json && object.json.fields && typeof object.json.fields === 'object'
+            ? object.json.fields as Record<string, unknown>
+            : object.json as Record<string, unknown>)
+          : {};
+        const aboveValue = moveScalar(fields.above);
+        if (
+          !object?.type
+          || normalizeMoveType(object.type) !== expectedType
+          || !sameSuiAddress(String(moveScalar(fields.player) || ''), account.address)
+          || parseEventBigInt(fields.wager) !== commitment.stake
+          || eventNumber(fields.game) !== gameCode(commitment.game)
+          || eventNumber(fields.target) !== commitment.target
+          || (aboveValue === true || aboveValue === 'true') !== commitment.above
+        ) {
+          throw new Error('The commitment did not match this wallet and wager on-chain. It remains pending; no reveal was signed.');
+        }
+        const houseId = commitment.asset === 'jason' ? casinoConfig.jasonHouseId : casinoConfig.houseId;
+        const revealTx = new Transaction();
+        revealTx.setGasBudget(casinoGasBudgetMist);
+        revealTx.setSender(account.address);
+        revealTx.moveCall({
+          target: buildCasinoTarget(casinoConfig, 'casino', commitment.asset === 'jason' ? 'reveal_jason_round' : 'reveal_sui_round'),
+          arguments: [
+            revealTx.object(commitment.id),
+            revealTx.object(houseId),
+            revealTx.object(casinoConfig.revenueConfigId),
+            revealTx.object('0x8'),
+            revealTx.object('0x6'),
+          ],
+        });
+        const resolvedReveal = Transaction.from(await revealTx.build({ client }));
+        setSubmitPhase('wallet');
+        setNotice(`Approve the reveal for your ${formatTokenAmount(commitment.stake, commitment.asset === 'jason' ? 6 : 9, 6)} ${commitment.asset.toUpperCase()} ${commitment.game} round.`);
+        const result = await dAppKit.signAndExecuteTransaction({ transaction: await resolvedReveal.toJSON() });
+        if ('FailedTransaction' in result) {
+          throw new Error(result.FailedTransaction?.status.error?.message || 'The wallet rejected the reveal. Your pending round is still available here.');
+        }
+        digest = result.Transaction.digest;
+        intent = {
+          owner: account.address,
+          network,
+          packageId: casinoConfig.packageId,
+          asset: commitment.asset,
+          game: commitment.game,
+          stake: commitment.stake.toString(),
+          target: commitment.target,
+          above: commitment.above,
+          commitmentId: commitment.id,
+          commitDigest: commitment.digest || intent?.commitDigest || null,
+          revealDigest: digest,
+          deadlineMs: commitment.deadlineMs?.toString() ?? intent?.deadlineMs ?? null,
+          createdAt: intent?.createdAt ?? Date.now(),
+        };
+        saveStoredCasinoCommitment(storageKey, intent);
+        setPendingCommitmentIntent(intent);
+        setSubmitPhase('confirming');
+        setNotice(`Reveal ${digest.slice(0, 10)}… submitted. Waiting for Sui confirmation; this round will stay visible until it settles.`);
+        const confirmation = await dAppKit.getClient(network).waitForTransaction({
+          digest,
+          include: { events: true },
+          timeout: casinoTransactionTimeoutMs,
+          pollSchedule: casinoTransactionPollScheduleMs,
+        });
+        if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+          throw new Error(`Reveal ${digest} has not confirmed yet. It will remain visible until its status is known.`);
+        }
+        events = confirmation.Transaction.events || [];
+      }
+
+      window.localStorage.removeItem(storageKey);
+      setPendingCommitmentIntent(null);
+      setPendingCasinoCommitments((current) => current.filter((item) => !sameSuiAddress(item.id || undefined, commitment.id!)));
+
+      const playData = eventJson(events.find((event) => {
+        const value = event as { eventType?: string };
+        return value.eventType?.endsWith('::PlayEvent');
+      }));
+      const player = playData?.player ? String(moveScalar(playData.player)) : '';
+      const eventGame = playData ? eventNumber(playData.game) : NaN;
+      const outcome = playData ? eventNumber(playData.outcome) : NaN;
+      const stake = playData ? parseEventBigInt(playData.stake) : null;
+      const payout = playData ? parseEventBigInt(playData.payout) : null;
+      const rawWon = playData ? moveScalar(playData.won) : undefined;
+      const hasWonFlag = rawWon === true || rawWon === false || rawWon === 'true' || rawWon === 'false';
+      const won = eventBoolean(rawWon);
+      if (
+        !sameSuiAddress(player, account.address)
+        || eventGame !== gameCode(commitment.game)
+        || !Number.isInteger(outcome)
+        || stake !== commitment.stake
+        || payout === null
+        || !hasWonFlag
+        || won !== (payout > 0n)
+      ) {
+        throw new Error(`Reveal ${digest || ''} is confirmed, but its result could not be verified. The commitment is settled; check the transaction before playing again.`);
+      }
+      const payoutData = eventJson(events.find((event) => {
+        const value = event as { eventType?: string };
+        return value.eventType?.endsWith('::RoundPayoutCreatedEvent');
+      }));
+      const payoutId = payoutData?.payout_id ? String(moveScalar(payoutData.payout_id)) : '';
+      const payoutAmount = payoutData ? parseEventBigInt(payoutData.amount) : null;
+      const payoutPlayer = payoutData?.player ? String(moveScalar(payoutData.player)) : '';
+      if (payout > 0n) {
+        if (!/^0x[0-9a-f]+$/i.test(payoutId) || payoutAmount !== payout || !sameSuiAddress(payoutPlayer, account.address)) {
+          throw new Error(`Reveal ${digest || ''} is confirmed, but its payout claim could not be verified. Check the transaction before playing again.`);
+        }
+        setPayoutClaim({ id: payoutId, asset: commitment.asset, amount: payout });
+      } else {
+        setPayoutClaim(null);
+      }
+      setLastSettlement({
+        digest: digest || '',
+        game: commitment.game,
+        asset: commitment.asset,
+        target: commitment.target,
+        stake,
+        fee: stake * 250n / 10_000n,
+        outcome,
+        payout,
+        won,
+      });
+      setArcadeReveal(null);
+      setWinCelebrationOpen(false);
+      setSubmittedRounds((current) => [
+        { game: gameOptions.find((option) => option.id === commitment.game)?.label || commitment.game, digest: digest || '' },
+        ...current,
+      ].slice(0, 4));
+      setWagerConfirmed(false);
+      setNotice(payout > 0n
+        ? `Your ${commitment.game} round settled on-chain. The verified ${formatTokenAmount(payout, commitment.asset === 'jason' ? 6 : 9, 6)} ${commitment.asset.toUpperCase()} payout is ready for its separate claim approval.`
+        : `Your ${commitment.game} round settled on-chain. The verified result created no payout.`);
+      void refreshPendingCasinoCommitments();
+      void Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
+    } catch (error) {
+      setNotice(formatError(error));
+      void refreshPendingCasinoCommitments();
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+      setSubmitPhase('idle');
+      setWalletApprovalStep(null);
+    }
+  };
 
   const stopSlotSpin = (symbols: string[]) => {
     if (slotTimer.current !== null) {
@@ -3226,6 +3733,10 @@ export default function JasonCasino() {
   }, [account?.address, isSubmitting, jasonTable]);
 
   const submitRound = async () => {
+    if (pendingCasinoCommitments.length > 0 || pendingCommitmentLoading || pendingCommitmentError) {
+      setNotice('Finish or check this wallet’s pending casino commitment before starting another wager.');
+      return;
+    }
     if (casinoWalletPreviewPlayPaused) {
       setNotice('Casino play is paused while wallet-preview result exposure is fixed. No transaction was created.');
       return;
@@ -3344,6 +3855,7 @@ export default function JasonCasino() {
     setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(requestedStake, assetDecimals, 6)} ${assetLabel}.`);
     let pendingOpenDigest: string | null = null;
     let pendingOpenSessionId: string | null = null;
+    let pendingCasinoIntent: StoredCasinoCommitmentIntent | null = null;
     try {
       const client = getWalletReadClient(network);
       const freshBalances = await readWalletBalances(client, account.address, activeCoinType);
@@ -3491,6 +4003,35 @@ export default function JasonCasino() {
       // approval. This keeps wallet extensions from reconstructing the
       // address-balance withdrawal or generic PTB inputs themselves.
       const resolvedRoundTx = Transaction.from(await roundTx.build({ client }));
+      if (!oneTransactionPlay) {
+        pendingCasinoIntent = {
+          owner: account.address,
+          network,
+          packageId: casinoConfig.packageId,
+          asset,
+          game: activeGame,
+          stake: requestedStake.toString(),
+          target,
+          above: activeGame === 'dice' ? diceAbove : false,
+          commitmentId: null,
+          commitDigest: null,
+          revealDigest: null,
+          deadlineMs: null,
+          createdAt: Date.now(),
+        };
+        const storageKey = casinoCommitmentStorageKey(network, casinoConfig.packageId, account.address);
+        saveStoredCasinoCommitment(storageKey, pendingCasinoIntent);
+        setPendingCommitmentIntent(pendingCasinoIntent);
+        setPendingCasinoCommitments([{
+          id: null,
+          asset,
+          game: activeGame,
+          stake: requestedStake,
+          target,
+          above: pendingCasinoIntent.above,
+          deadlineMs: null,
+        }]);
+      }
       setSubmitPhase('wallet');
       const firstResult = await dAppKit.signAndExecuteTransaction({
         transaction: await resolvedRoundTx.toJSON(),
@@ -3500,6 +4041,14 @@ export default function JasonCasino() {
         throw new Error(failed?.status.error?.message || 'Sui rejected the transaction.');
       }
       let digest = firstResult.Transaction.digest;
+      if (pendingCasinoIntent) {
+        pendingCasinoIntent = { ...pendingCasinoIntent, commitDigest: digest };
+        saveStoredCasinoCommitment(
+          casinoCommitmentStorageKey(network, casinoConfig.packageId, account.address),
+          pendingCasinoIntent,
+        );
+        setPendingCommitmentIntent(pendingCasinoIntent);
+      }
       setSubmitPhase('confirming');
       setNotice(`Wallet approved. ${oneTransactionPlay ? 'Confirming round settlement' : 'Confirming stake lock'} ${digest.slice(0, 10)}…`);
       const firstConfirmation = await dAppKit.getClient(network).waitForTransaction({
@@ -3518,6 +4067,32 @@ export default function JasonCasino() {
         const commitmentId = committedData ? String(moveScalar(committedData.commitment_id) || '') : '';
         if (!/^0x[0-9a-f]+$/i.test(commitmentId)) {
           throw new Error(`Commit transaction ${digest} confirmed without a valid RoundCommitment object. Do not submit another wager until it is reviewed.`);
+        }
+        const committedDeadline = committedData ? parseEventBigInt(committedData.reveal_deadline_ms) : null;
+        if (pendingCasinoIntent) {
+          pendingCasinoIntent = {
+            ...pendingCasinoIntent,
+            commitmentId,
+            deadlineMs: committedDeadline?.toString() ?? null,
+          };
+          saveStoredCasinoCommitment(
+            casinoCommitmentStorageKey(network, casinoConfig.packageId, account.address),
+            pendingCasinoIntent,
+          );
+          setPendingCommitmentIntent(pendingCasinoIntent);
+          setPendingCasinoCommitments((current) => [
+            {
+              id: commitmentId,
+              asset,
+              game: activeGame,
+              stake: requestedStake,
+              target,
+              above: pendingCasinoIntent!.above,
+              deadlineMs: committedDeadline,
+              digest,
+            },
+            ...current.filter((item) => !item.id || !sameSuiAddress(item.id, commitmentId)),
+          ]);
         }
         setWalletApprovalStep('reveal');
         setNotice(`Stake locked in commitment ${commitmentId.slice(0, 10)}… Sign the separate reveal transaction to settle it.`);
@@ -3549,6 +4124,14 @@ export default function JasonCasino() {
           throw new Error(failed?.status.error?.message || `Reveal rejected. Commitment ${commitmentId} remains locked until its expiry window.`);
         }
         digest = revealResult.Transaction.digest;
+        if (pendingCasinoIntent) {
+          pendingCasinoIntent = { ...pendingCasinoIntent, revealDigest: digest };
+          saveStoredCasinoCommitment(
+            casinoCommitmentStorageKey(network, casinoConfig.packageId, account.address),
+            pendingCasinoIntent,
+          );
+          setPendingCommitmentIntent(pendingCasinoIntent);
+        }
         setSubmitPhase('confirming');
         setNotice(`Wallet approved. Confirming reveal ${digest.slice(0, 10)}…`);
         const revealConfirmation = await dAppKit.getClient(network).waitForTransaction({
@@ -3561,6 +4144,12 @@ export default function JasonCasino() {
           throw new Error(`Transaction ${digest} was submitted, but its final status could not be read.`);
         }
         transaction = revealConfirmation.Transaction;
+        if (pendingCasinoIntent) {
+          window.localStorage.removeItem(casinoCommitmentStorageKey(network, casinoConfig.packageId, account.address));
+          setPendingCommitmentIntent(null);
+          setPendingCasinoCommitments((current) => current.filter((item) => !sameSuiAddress(item.id || undefined, commitmentId)));
+          pendingCasinoIntent = null;
+        }
       }
       if (activeGame === 'wheel') {
         setWheelSpinning(true);
@@ -3790,6 +4379,11 @@ export default function JasonCasino() {
         setPlinkoFlightTarget(null);
       }
       setArcadeReveal(null);
+      if (pendingCasinoIntent && !pendingCasinoIntent.commitDigest && !pendingCasinoIntent.commitmentId) {
+        window.localStorage.removeItem(casinoCommitmentStorageKey(network, casinoConfig.packageId, account.address));
+        setPendingCommitmentIntent(null);
+        setPendingCasinoCommitments((current) => current.filter((item) => item.id !== null));
+      }
       if (activeGame === 'blackjack' && pendingOpenDigest) {
         setBlackjackPhase('opening');
         setBlackjackSessionRecoveryId(pendingOpenSessionId);
@@ -4564,19 +5158,83 @@ export default function JasonCasino() {
                </strong>
                <p>
                  {walletApprovalStep === 'reveal'
-                   ? 'Keep this page open. When the follow-up wallet request appears, review it and approve the reveal to settle this round.'
+                    ? 'Approve the follow-up reveal to settle this round. If the page refreshes, reconnect this wallet and use Reveal & settle below.'
                    : walletApprovalStep === 'payout'
                      ? 'The result is already verified. Review and approve this separate claim to transfer the payout to your wallet.'
                      : walletApprovalStep === 'round'
                        ? casinoConfig.claimablePlayEnabled
                          ? 'Keep this page open while the round is verified. A win may require a separate payout-claim approval.'
-                         : 'This first approval locks the stake. Keep this page open; after it confirms, wait for and review the reveal approval.'
+                          : 'This first approval locks the stake. After it confirms, approve the reveal. If the page refreshes, reconnect this wallet to recover the pending round.'
                        : casinoConfig.claimablePlayEnabled
                          ? 'Approve the round once, then keep this page open until its result is verified. A win may require a separate payout claim.'
-                         : 'First approve the stake lock. Then keep this page open and wait for the follow-up reveal request. A win may require a separate payout claim.'}
+                          : 'Approve the stake lock, then approve the reveal. A win may require a separate payout claim. Pending rounds can be recovered after a refresh.'}
                </p>
              </div>
            )}
+            {(pendingCasinoCommitments.length > 0 || pendingCommitmentError || (account && pendingCommitmentLoading)) && (
+              <section className="modern-pending-commitments" role="status" aria-live="polite" data-testid="pending-casino-commitments">
+                <div className="modern-pending-commitments-head">
+                  <strong>{pendingCommitmentError ? 'ROUND STATUS NEEDS A RETRY' : 'UNSETTLED ROUND — ACTION REQUIRED'}</strong>
+                  <button type="button" disabled={pendingCommitmentLoading || isSubmitting} onClick={() => void refreshPendingCasinoCommitments()}>
+                    {pendingCommitmentLoading ? 'Checking…' : 'Refresh'}
+                  </button>
+                </div>
+                {pendingCommitmentError
+                  ? <p>The network could not check your wallet. New wagers stay locked until your pending rounds are checked. {pendingCommitmentError}</p>
+                  : pendingCommitmentLoading && !pendingCasinoCommitments.length
+                    ? <p>Checking your wallet for a stake already locked by an earlier approval. Keep this page open; a slow network will not clear the round.</p>
+                    : <p>Finish this round before placing another wager. The commitment is saved in this browser and recovered from your wallet on-chain after a refresh.</p>}
+                {pendingCasinoCommitments.map((commitment) => {
+                  const decimals = commitment.asset === 'jason' ? 6 : 9;
+                  const label = gameOptions.find((option) => option.id === commitment.game)?.label || commitment.game;
+                  const revealIsSubmitted = Boolean(
+                    pendingCommitmentIntent?.commitmentId
+                    && commitment.id
+                    && sameSuiAddress(pendingCommitmentIntent.commitmentId, commitment.id)
+                    && pendingCommitmentIntent.revealDigest,
+                  );
+                  return (
+                    <div className="modern-pending-commitment" key={commitment.id || 'pending-commit-check'}>
+                      <div>
+                        <b>{label} / {formatTokenAmount(commitment.stake, decimals, 6)} {commitment.asset.toUpperCase()}</b>
+                        <small>{commitment.id ? `COMMITMENT ${shortenAddress(commitment.id)}` : commitment.digest ? `STAKE TRANSACTION ${commitment.digest.slice(0, 10)}…` : 'WAITING FOR THE WALLET TRANSACTION TO APPEAR ON-CHAIN'}</small>
+                      </div>
+                      {commitment.id ? (
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() => void settlePendingCasinoCommitment(commitment)}
+                        >
+                          {isSubmitting
+                            ? 'Checking…'
+                            : revealIsSubmitted
+                              ? 'Check reveal status'
+                              : 'Reveal & settle'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={pendingCommitmentLoading || Boolean(commitment.digest)}
+                          onClick={() => {
+                            if (!pendingCommitmentIntent || !account?.address || !casinoConfig.network) return;
+                            const confirmedNoApproval = window.confirm(
+                              'Only clear this recovery notice if you did not approve the first stake transaction in your wallet. If you approved it, keep this notice and continue refreshing until the commitment appears.',
+                            );
+                            if (!confirmedNoApproval) return;
+                            window.localStorage.removeItem(casinoCommitmentStorageKey(casinoConfig.network, casinoConfig.packageId, account.address));
+                            setPendingCommitmentIntent(null);
+                            setPendingCasinoCommitments([]);
+                            setNotice('Recovery notice cleared. No on-chain commitment was found during the last check.');
+                          }}
+                        >
+                          {commitment.digest ? 'Waiting for chain' : 'Clear if never approved'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            )}
              {plinkoCapMismatch && <p className="modern-cap-warning" role="alert">PLINKO PAUSED: the live House cap is {houseStatus?.maxPayoutBps.toString()} bps, below the advertised 5.00× edge bin. Wagering stays locked until the authorized House limit is raised; no winning result will be silently capped.</p>}
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled && <div className="modern-table-note">Stake control is on the live table.<button type="button" onClick={openJasonLobbyControls}>Jump to table <ArrowLeft size={14} className="rotate-180" /></button></div>}
             {!(activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) && <>

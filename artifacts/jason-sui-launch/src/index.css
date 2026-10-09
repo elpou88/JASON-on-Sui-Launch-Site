@@ -14299,6 +14299,16 @@ mysten-dapp-kit-connect-modal {
 .modern-approval-guide.is-reveal .modern-approval-guide-label { color: var(--modern-mint); }
 .modern-approval-guide.is-payout { border-color: rgba(243, 74, 167, .55); border-left-color: var(--modern-pink); background: rgba(243, 74, 167, .07); }
 .modern-approval-guide.is-payout .modern-approval-guide-label { color: var(--modern-pink); }
+.modern-pending-commitments { display: grid; gap: .65rem; margin-top: 1rem; padding: .9rem; border: 1px solid rgba(119, 232, 196, .55); border-left: 3px solid var(--modern-mint); background: rgba(119, 232, 196, .08); }
+.modern-pending-commitments-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.modern-pending-commitments-head strong { color: var(--modern-mint); font: .55rem/1.4 'Space Mono', monospace; letter-spacing: .1em; }
+.modern-pending-commitments p { margin: 0; color: var(--modern-muted); font-size: .62rem; line-height: 1.5; }
+.modern-pending-commitment { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding-top: .55rem; border-top: 1px solid rgba(255,255,255,.1); }
+.modern-pending-commitment > div { display: grid; min-width: 0; gap: .25rem; }
+.modern-pending-commitment b { color: var(--modern-copy); font-size: .68rem; }
+.modern-pending-commitment small { color: var(--modern-muted); font: .45rem/1.4 'Space Mono', monospace; overflow-wrap: anywhere; }
+.modern-pending-commitment button, .modern-pending-commitments-head button { flex: 0 0 auto; border: 1px solid rgba(119,232,196,.45); padding: .55rem .65rem; color: var(--modern-mint); background: rgba(0,0,0,.22); font: .48rem/1.2 'Space Mono', monospace; text-transform: uppercase; cursor: pointer; }
+.modern-pending-commitment button:disabled, .modern-pending-commitments-head button:disabled { opacity: .5; cursor: wait; }
 .modern-table-note,
 .modern-action-note { margin: 1.5rem 0; padding: 1rem; border: 1px solid rgba(246, 215, 119, .35); color: var(--modern-yellow); font-size: .72rem; line-height: 1.5; }
 .modern-table-note button { display: inline-flex; align-items: center; gap: .4rem; margin-top: .7rem; border: 0; background: transparent; color: var(--modern-copy); font: .55rem/1 'Space Mono', monospace; text-transform: uppercase; }
