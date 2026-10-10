@@ -40,7 +40,6 @@ const E_NOT_YOUR_TURN: u64 = 7;
 const E_INVALID_CELL: u64 = 8;
 const E_STALE_ACTION: u64 = 9;
 const E_NOT_READY: u64 = 10;
-const E_INVALID_REVENUE: u64 = 11;
 
 /// Payouts remain in an owned claim until its player makes a separate transfer.
 public struct SharedGamePayout<phantom T> has key {
@@ -520,7 +519,7 @@ fun play_tic_tac_toe<T>(
         cell,
         mark,
         action_seq: table.action_seq,
-        next_turn: table.turn,
+        next_turn: 1 - table.turn,
         turn_deadline_ms: table.turn_deadline_ms,
     });
     let winner = tic_tac_toe_winner(&table.board);
@@ -653,7 +652,7 @@ fun race_share(net: u64, winning_stake: u64, player_stake: u64): u64 {
 #[test]
 fun test_tic_tac_toe_winner_and_draw() {
     assert!(tic_tac_toe_winner(&vector[1u8, 1, 1, 0, 2, 0, 2, 0, 0]) == 1, 0);
-    assert!(tic_tac_toe_winner(&vector[2u8, 1, 1, 2, 2, 0, 1, 0, 0]) == 2, 1);
+    assert!(tic_tac_toe_winner(&vector[2u8, 1, 1, 2, 2, 0, 2, 0, 0]) == 2, 1);
     assert!(tic_tac_toe_winner(&vector[1u8, 2, 1, 1, 2, 2, 2, 1, 1]) == 0, 2);
     assert!(board_is_full(&vector[1u8, 2, 1, 1, 2, 2, 2, 1, 1]), 3);
     assert!(!board_is_full(&vector[1u8, 0, 1, 0, 2, 0, 2, 0, 0]), 4);

@@ -89,13 +89,24 @@ ABI and wallet preview have been verified. A different package ID by itself
 cannot unlock the games. The 2.5% fee remains separate from the listed gross
 payout schedules.
 
-This source-only pack does not implement multiplayer Battlefield, shared
-horse-race pools, Video Poker, Three-Card Poker, Hot and Crosses / Tic-Tac-Toe,
-Dominoes, or Hangman. They require separate payout and settlement work; the
-multiplayer and hidden-information games also need table-state, timeout, and
-privacy designs. The existing Duck Race is a solo prediction, not a shared
-pool. Do not represent these requests as on-chain or playable until their
-contracts exist.
+The package source now includes shared-pool escrow and settlement for
+Horse-Race Pools, plus two-player escrow, turn sequencing, timeout, draw, and
+claim settlement for Tic-Tac-Toe, in `sources/shared_games.move`. These are
+not in the currently published package and are not enabled in the browser.
+They still require full Move testing, wallet/client integration, ABI review,
+and the fresh-package release gates below.
+
+The remaining backlog is Video Poker, Three-Card Poker, Battlefield PvP,
+Dominoes, and Hangman. The poker games need an approved payout schedule and
+RTP review before implementation can be treated as wager-ready. Battlefield,
+Dominoes, and Hangman contain hidden information; do not put private state in
+public Move objects or unlock them without circuit-specific Groth16 proofs,
+pinned verifying keys from a reviewed trusted setup, and end-to-end tests.
+The owner selected a trustless proof-based privacy model for Dominoes and
+Hangman. Battlefield ship placement is also secret in the practice rules and
+must follow the same privacy gate. The existing Duck Race is a solo
+prediction, not a shared pool. Do not represent any source-only code as live
+or playable until its package, UI, and release gates are complete.
 
 The current mainnet release guide calls for a fresh standalone package publish,
 not an in-place upgrade of the retired v10-v12 lineage. Follow
