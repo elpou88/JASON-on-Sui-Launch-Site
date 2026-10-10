@@ -97,8 +97,9 @@ They still require full Move testing, wallet/client integration, ABI review,
 and the fresh-package release gates below.
 
 The remaining backlog is Video Poker, Three-Card Poker, Battlefield PvP,
-Dominoes, and Hangman. A draft poker payout proposal is recorded below, but
-neither table is implemented in Move or approved for wagering. Battlefield,
+Dominoes, and Hangman. The owner approved the poker schedules for locked
+drafting only. Their payout helpers are isolated in `sources/poker_draft.move`;
+no poker session or wager entrypoint uses them, and wagering is disabled. Battlefield,
 Dominoes, and Hangman contain hidden information; do not put private state in
 public Move objects or unlock them without circuit-specific Groth16 proofs,
 pinned verifying keys from a reviewed trusted setup, and end-to-end tests.
@@ -108,7 +109,7 @@ must follow the same privacy gate. The existing Duck Race is a solo
 prediction, not a shared pool. Do not represent any source-only code as live
 or playable until its package, UI, and release gates are complete.
 
-### Draft poker payout schedule (not approved or active)
+### Draft poker payout schedule (approved for drafting only; not active)
 
 The owner selected a proposal targeting 95% gross RTP; the existing 2.5% fee
 is separate. The first Video Poker estimate uses these gross returns:
@@ -128,9 +129,11 @@ is separate. The first Video Poker estimate uses these gross returns:
 This is a preliminary Monte Carlo estimate after scaling a higher-return table
 to 95%; it is not an exact optimal-strategy RTP result. Three-Card Poker's
 draft is 1.90x gross on a win, with tie, loss, and fold returning 0. That
-keeps gross RTP at or below 95% by symmetry, before the fee. Both proposals
-must remain locked until an exhaustive/independent RTP calculation, payout
-liquidity review, explicit owner approval, and Move implementation tests pass.
+keeps gross RTP at or below 95% by symmetry, before the fee. The payout helper
+tests only the draft values; neither game has a Move gameplay/session flow yet.
+Both proposals must remain locked until an exhaustive/independent RTP
+calculation, payout-liquidity review, final payout approval, and end-to-end
+implementation tests pass.
 
 The current mainnet release guide calls for a fresh standalone package publish,
 not an in-place upgrade of the retired v10-v12 lineage. Follow
