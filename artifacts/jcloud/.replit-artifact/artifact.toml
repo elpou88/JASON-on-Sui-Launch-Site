@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/jcloud/"
+title = "JCloud"
+description = "A Kubernetes-first developer cloud control plane for deploying services, managing custom domains, and operating Sui infrastructure."
+version = "1.0.0"
+id = "artifacts/jcloud"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/jcloud/" ]
+localPort = 19398
+
+[services.development]
+run = "pnpm --filter @workspace/jcloud run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/jcloud", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/jcloud/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19398"
+BASE_PATH = "/jcloud/"
