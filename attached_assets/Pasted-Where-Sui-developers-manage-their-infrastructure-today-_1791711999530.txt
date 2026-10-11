@@ -1,0 +1,108 @@
+Where Sui developers manage their infrastructure today
+
+
+
+
+
+
+
+
+
+1. Railway
+Backend hosting and app operations
+Developers can host APIs, workers, and other server-side services. This is the type of platform SuiCloud would compete with.
+[Railway website](https://railway.app/)
+
+
+
+
+
+2. Vercel
+Frontend hosting and serverless functions
+Useful for web frontends and supported server-side functions, but not a complete replacement for every backend architecture.
+[Vercel website](https://vercel.com/)
+
+
+
+
+
+
+
+
+
+
+
+
+3. Render
+Web services, background workers and databases
+Another general-purpose platform that Sui projects can use for off-chain infrastructure.
+[Render website](https://render.com/)
+
+
+
+
+
+4. QuickNode, Ankr, BlockPI and ZAN
+Sui network access and blockchain data
+Sui's March 2026 data-stack announcement identifies these providers as offering managed access to the new gRPC, GraphQL RPC, and archival stack. They solve blockchain data access, rather than replacing a full application-hosting platform. [Official Sui announcement](https://www.sui.io/blog/graphql-archival-store-sui-data-stack). 
+
+Sui
++1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+5. Walrus Sites
+Decentralized frontend hosting
+Developers publish static site files using the site-builder CLI. It does not provide a server runtime, private environment variables, or a database for backend workloads. [Official documentation](https://docs.wal.app/docs/sites). 
+
+Walrus Docs
++1
+
+
+
+
+
+
+What does a typical Sui app actually need?
+A production dApp often combines several separate layers:
+Frontend
+Vercel, Walrus Sites, or another web host
+
+Backend services
+Railway, Render, cloud VMs, or self-hosted servers
+
+Database and blockchain data
+PostgreSQL, indexing services, Sui RPC providers
+
+Sui blockchain
+Move packages, objects, transactions and on-chain state
+
+
+The exact setup varies by app. Sui's official [developer documentation](https://docs.sui.io/develop) separates Move packages and on-chain execution from data-access infrastructure. 
+
+Sui Documentation
++1
+
+
+
+What this means for SuiCloud
+The opportunity is to bring those separate controls into one place.
+Instead of making developers switch between hosting dashboards, database consoles, RPC dashboards, and deployment scripts, SuiCloud could offer:
+- App control: deploy APIs, workers, bots and indexers from GitHub.
+- Infrastructure control: manage databases, secrets, logs, domains, scaling and backups.
+- Sui control: configure RPC providers, monitor transactions and events, and deploy or track Move packages.
+- One project dashboard: see application health and blockchain activity together.
+One important distinction: SuiCloud would manage the off-chain backend and connect it to Sui. It would not replace the blockchain itself or make off-chain servers decentralized automatically.
+My conclusion from the documentation is that Sui already has blockchain infrastructure and decentralized static hosting, but developers still need conventional infrastructure for many backend workloads. That makes a Sui-focused, Railway-style control panel a credible product direction. I haven't established market share or proved that no existing competitor offers this combination, so those should be researched before making exclusivity claims.
