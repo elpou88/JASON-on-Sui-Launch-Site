@@ -1,0 +1,6 @@
+[package]
+name = "jason_crew"
+edition = "2024.beta"
+
+[addresses]
+jason_crew = "0x0"

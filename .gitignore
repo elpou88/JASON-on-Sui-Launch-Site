@@ -48,6 +48,7 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+/generated-artifacts/
 
 
 # Added by cargo

@@ -3,16 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLogo from '@assets/image_1787753128912.png';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
-import nftAfterglow from '@/assets/nft-characters/nft-afterglow.jpg';
-import nftBlueShift from '@/assets/nft-characters/nft-blue-shift.jpg';
-import nftChromeGhost from '@/assets/nft-characters/nft-chrome-ghost.jpg';
-import nftLunarJason from '@/assets/nft-characters/nft-lunar-jason.jpg';
-import nftNeonOracle from '@/assets/nft-characters/nft-neon-oracle.jpg';
-import nftNightCircuit from '@/assets/nft-characters/nft-night-circuit.jpg';
-import nftPlasmaBorn from '@/assets/nft-characters/nft-plasma-born.jpg';
-import nftRedline from '@/assets/nft-characters/nft-redline.jpg';
-import nftStarlet9 from '@/assets/nft-characters/nft-starlet-9.jpg';
-import nftVoidRunner from '@/assets/nft-characters/nft-void-runner.jpg';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
@@ -21,6 +11,7 @@ import JasonCasino from '@/components/JasonCasino';
 import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
 import JasonBetting from '@/components/JasonBetting';
 import FairnessExplorer from '@/pages/FairnessExplorer';
+import JasonCrewMintRoute from '@/pages/JasonCrewMintRoute';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -360,18 +351,6 @@ const bettingUrl = `${import.meta.env.BASE_URL}betting`;
 const newsUrl = `${import.meta.env.BASE_URL}news`;
 const nftUrl = `${import.meta.env.BASE_URL}nft`;
 const tokenUrl = `${import.meta.env.BASE_URL}token`;
-const nftCharacterImages: Record<string, string> = {
-  'afterglow': nftAfterglow,
-  'blue-shift': nftBlueShift,
-  'chrome-ghost': nftChromeGhost,
-  'lunar-jason': nftLunarJason,
-  'neon-oracle': nftNeonOracle,
-  'night-circuit': nftNightCircuit,
-  'plasma-born': nftPlasmaBorn,
-  'redline': nftRedline,
-  'starlet-9': nftStarlet9,
-  'void-runner': nftVoidRunner,
-};
 const jasonCurveId = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
 const suiGraphqlUrl = 'https://graphql.mainnet.sui.io/graphql';
 const suiVisionTxUrl = 'https://suivision.xyz/txblock/';
@@ -2786,84 +2765,7 @@ function NewsPage() {
 }
 
 function NftUtilityPage() {
-  const characters = [
-    { slug: 'blue-shift', code: 'FIRST SIGNAL', name: 'First Signal', trait: 'Street racer / opening move', accent: '#67c7ff' },
-    { slug: 'afterglow', code: 'AFTERGLOW', name: 'Afterglow', trait: 'Night pulse / late runner', accent: '#ff2dbd' },
-    { slug: 'void-runner', code: 'VOID RUNNER', name: 'Void Runner', trait: 'Obsidian armor / red eye', accent: '#ff6955' },
-    { slug: 'neon-oracle', code: 'NEON ORACLE', name: 'Neon Oracle', trait: 'Teal crest / future sight', accent: '#74d5e8' },
-    { slug: 'chrome-ghost', code: 'CHROME GHOST', name: 'Chrome Ghost', trait: 'Silver mask / stealth mode', accent: '#c7d4ff' },
-    { slug: 'plasma-born', code: 'PLASMA BORN', name: 'Plasma Born', trait: 'Orange heat / heavy hitter', accent: '#ffb347' },
-    { slug: 'starlet-9', code: 'STARLET 9', name: 'Starlet 9', trait: 'Lavender glow / pop signal', accent: '#d48cff' },
-    { slug: 'night-circuit', code: 'NIGHT CIRCUIT', name: 'Night Circuit', trait: 'Emerald code / courier', accent: '#8dff8a' },
-    { slug: 'redline', code: 'REDLINE', name: 'Redline', trait: 'Crimson suit / card shark', accent: '#ff526b' },
-    { slug: 'lunar-jason', code: 'LUNAR JASON', name: 'Lunar Jason', trait: 'Night velocity / driver class', accent: '#ddff3f' },
-  ];
-
-  return (
-    <main className="destination-page nft-page min-h-[100dvh] text-[#f7f8ff]">
-      <DashboardDestinationHeader label="JASON / CREW COLLECTION" />
-      <section id="nft" className="nft-page-hero section-wrap">
-        <div className="nft-page-copy">
-          <p className="mono text-[10px] text-[#ff2dbd]">JASON'S CREW / P2E GAME INCOMING</p>
-          <h1 className="display mt-4 max-w-3xl text-6xl leading-[.78] text-[#f5efd9] sm:text-8xl">JASON'S<br /><span className="text-[#67c7ff]">CREW</span><br /><span className="text-[#ff2dbd]">IS COMING.</span></h1>
-          <p className="mt-7 max-w-xl text-base leading-relaxed text-[#a8b2d0]">Over 1,000 alien NFTs are incoming for the JASON universe. These ten featured characters preview the crew identity and future P2E game layer — no mint is open and no wallet action is available yet.</p>
-          <div className="nft-page-badges mt-7">
-            <span>COLLECTION / JASON'S CREW</span>
-            <span>SUPPLY / 1,000+ NFTs</span>
-            <span>NETWORK / SUI</span>
-            <span>STATUS / INCOMING</span>
-          </div>
-        </div>
-        <div className="nft-collection-gallery" aria-label="JASON'S CREW featured character previews">
-          {characters.map((character, index) => (
-            <article key={character.slug} className="nft-character-card" style={{ borderColor: `${character.accent}55` }}>
-              <div className="nft-character-art" style={{ '--character-accent': character.accent } as React.CSSProperties}>
-                <span className="nft-character-code">{character.code} / {String(index + 1).padStart(2, '0')}</span>
-                <img src={nftCharacterImages[character.slug]} alt={`${character.name} alien character preview`} decoding="sync" />
-                <span className="nft-character-status">INCOMING</span>
-              </div>
-              <div className="nft-character-card-copy">
-                <span className="mono text-[9px]" style={{ color: character.accent }}>{String(index + 1).padStart(2, '0')} / ALIEN DRIVER</span>
-                <h2>{character.name}</h2>
-                <p>{character.trait}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className="nft-revenue-panel section-wrap">
-        <div>
-          <span className="mono text-[9px] text-[#ddff3f]">P2E GAME / INCOMING</span>
-          <h2 className="display mt-3 text-4xl text-[#f5efd9] sm:text-6xl">PLAY THE<br /><span className="text-[#ddff3f]">NEXT RUN.</span></h2>
-        </div>
-        <div className="nft-revenue-copy">
-          <div className="nft-revenue-stat">
-            <span>SALE STATUS</span>
-            <strong>NOT LIVE / PREVIEW ONLY</strong>
-          </div>
-          <p>JASON'S CREW is being prepared as the access layer for a future play-to-earn game experience on Sui. Official mint timing, final supply, price, contract, game rules, and treasury details will be published here before anything opens.</p>
-          <div className="nft-revenue-note"><ShieldAlert size={15} /> Showcase only. No mint is live and no wallet approval is requested.</div>
-        </div>
-      </section>
-      <section className="section-wrap nft-utility-grid">
-        {[
-          ['01', '1,000+ crew NFTs', 'A large incoming collection with featured alien characters built for the JASON universe.', '#67c7ff'],
-          ['02', 'P2E game layer', 'The crew is planned to connect with a future play-to-earn game experience and player progression.', '#ff2dbd'],
-          ['03', 'Drop incoming', 'Supply, price, mint timing, contract, and game details will be announced through official channels.', '#ddff3f'],
-        ].map(([index, title, copy, color]) => (
-          <article key={index} className="nft-utility-card">
-            <span className="display" style={{ color }}>{index}</span>
-            <h2>{title}</h2>
-            <p>{copy}</p>
-          </article>
-        ))}
-      </section>
-      <section className="section-wrap nft-page-footer">
-        <a href={missionUrl} className="lime-button inline-flex items-center gap-2 px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Open Mission Control <ArrowUpRight size={14} /></a>
-        <span className="mono text-[9px] text-[#73878b]">JASON'S CREW / 1,000+ NFTs / mint date to be announced</span>
-      </section>
-    </main>
-  );
+  return <JasonCrewMintRoute />;
 }
 
 function AdminPage() {

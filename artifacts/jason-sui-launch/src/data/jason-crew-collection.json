@@ -1,0 +1,44 @@
+{
+  "name": "JASON'S CREW",
+  "symbol": "JCREW",
+  "maxSupply": 1000,
+  "stats": {
+    "minimum": 30,
+    "maximum": 70,
+    "total": 150,
+    "powerMultiplier": 37,
+    "powerOffset": 11,
+    "speedMultiplier": 19,
+    "speedOffset": 7
+  },
+  "rarities": [
+    { "name": "Mythic", "count": 1, "color": "#ffb347" },
+    { "name": "Legendary", "count": 9, "color": "#ddff3f" },
+    { "name": "Epic", "count": 30, "color": "#ff2dbd" },
+    { "name": "Rare", "count": 100, "color": "#d48cff" },
+    { "name": "Uncommon", "count": 250, "color": "#8dff8a" },
+    { "name": "Common", "count": 610, "color": "#67c7ff" }
+  ],
+  "finishes": [
+    "Neon Circuit",
+    "Iridescent",
+    "Afterburn",
+    "Chrome Pulse",
+    "Night Signal",
+    "Prismatic",
+    "Shadow Run",
+    "Plasma Glow"
+  ],
+  "characters": [
+    { "slug": "blue-shift", "name": "Blue Shift", "archetype": "Street Racer", "accent": "#67c7ff" },
+    { "slug": "afterglow", "name": "Afterglow", "archetype": "Night Runner", "accent": "#ff2dbd" },
+    { "slug": "void-runner", "name": "Void Runner", "archetype": "Recon Driver", "accent": "#ff6955" },
+    { "slug": "neon-oracle", "name": "Neon Oracle", "archetype": "Signal Seer", "accent": "#74d5e8" },
+    { "slug": "chrome-ghost", "name": "Chrome Ghost", "archetype": "Infiltrator", "accent": "#c7d4ff" },
+    { "slug": "plasma-born", "name": "Plasma Born", "archetype": "Heavy Hitter", "accent": "#ffb347" },
+    { "slug": "starlet-9", "name": "Starlet 9", "archetype": "Crew Icon", "accent": "#d48cff" },
+    { "slug": "night-circuit", "name": "Night Circuit", "archetype": "Courier", "accent": "#8dff8a" },
+    { "slug": "redline", "name": "Redline", "archetype": "High Roller", "accent": "#ff526b" },
+    { "slug": "lunar-jason", "name": "Lunar Jason", "archetype": "Moon Driver", "accent": "#ddff3f" }
+  ]
+}
