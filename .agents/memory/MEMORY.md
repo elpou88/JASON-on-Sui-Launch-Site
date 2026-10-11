@@ -36,3 +36,4 @@
 - [Filtered workspace dependency recovery](filtered-workspace-dependency-recovery.md) — Filtered frozen installs can build the target artifact when unrelated workspace dependencies are blocked.
 - [Casino admin stake changes](casino-admin-stakes.md) — Casino House stake-limit changes belong in `/admin` and must be approved by the connected AdminCap wallet.
 - [Casino release scope](casino-game-release-scope.md) — The requested 17 games are 10 source-only implementations plus seven contract-backlog games.
+- [JCloud platform target](jcloud-platform-target.md) — JCloud is intended to grow into a Railway-scale platform with Sui features; DOKS is the initial Kubernetes target, not yet provisioned.
