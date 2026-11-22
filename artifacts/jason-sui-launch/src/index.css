@@ -34,17 +34,17 @@
   --foreground: 224 30% 97%;
   --border: 231 28% 22%;
   --input: 231 28% 22%;
-  --ring: 323 100% 60%;
+  --ring: 190 100% 52%;
   --card: 232 47% 11%;
   --card-foreground: 224 30% 97%;
-  --primary: 323 100% 60%;
-  --primary-foreground: 228 52% 5%;
-  --secondary: 230 35% 18%;
+  --primary: 190 100% 52%;
+  --primary-foreground: 224 48% 5%;
+  --secondary: 218 38% 17%;
   --secondary-foreground: 224 30% 97%;
-  --muted: 226 20% 60%;
-  --muted-foreground: 226 18% 70%;
-  --accent: 217 100% 69%;
-  --accent-foreground: 228 52% 5%;
+  --muted: 218 18% 46%;
+  --muted-foreground: 214 18% 72%;
+  --accent: 204 100% 61%;
+  --accent-foreground: 224 48% 5%;
   --app-font-sans: 'Space Grotesk', sans-serif;
   --app-font-mono: 'Space Grotesk', monospace;
   --radius: 0.75rem;
@@ -55,17 +55,17 @@
   --foreground: 224 30% 97%;
   --border: 231 28% 22%;
   --input: 231 28% 22%;
-  --ring: 323 100% 60%;
+  --ring: 190 100% 52%;
   --card: 232 47% 11%;
   --card-foreground: 224 30% 97%;
-  --primary: 323 100% 60%;
-  --primary-foreground: 228 52% 5%;
-  --secondary: 230 35% 18%;
+  --primary: 190 100% 52%;
+  --primary-foreground: 224 48% 5%;
+  --secondary: 218 38% 17%;
   --secondary-foreground: 224 30% 97%;
-  --muted: 226 20% 60%;
-  --muted-foreground: 226 18% 70%;
-  --accent: 217 100% 69%;
-  --accent-foreground: 228 52% 5%;
+  --muted: 218 18% 46%;
+  --muted-foreground: 214 18% 72%;
+  --accent: 204 100% 61%;
+  --accent-foreground: 224 48% 5%;
 }
 
 @layer base {
@@ -79,10 +79,10 @@
     -webkit-font-smoothing: antialiased;
   }
   button, input, textarea, select { font: inherit; }
-  ::selection { background: #ff2dbd; color: #050817; }
+  ::selection { background: #00d7f7; color: #04101d; }
 }
 
-:root { --lime: #ff2dbd; --coral: #ff2dbd; --sky: #67c7ff; --cream: #f7f8ff; --ink: #050817; --panel: #0b1230; --electric: #4d78ff; }
+:root { --lime: #00d7f7; --coral: #00bfea; --sky: #58cfff; --cream: #f2f7fb; --ink: #040b16; --panel: #0a1728; --electric: #137dff; --royale-silver: #bfcbd7; }
 
 .jason-page {
   position: relative;
