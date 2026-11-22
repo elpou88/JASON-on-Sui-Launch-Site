@@ -1,0 +1,282 @@
+.casino-modern-page {
+  --premium-gold: #cbb47e;
+  --premium-gold-bright: #e7d7ad;
+  --modern-line: rgba(224, 210, 177, .16);
+  background:
+    radial-gradient(ellipse at 78% 10%, rgba(143, 112, 58, .11), transparent 34rem),
+    radial-gradient(ellipse at 12% 43%, rgba(46, 95, 119, .08), transparent 30rem),
+    #08090e;
+}
+
+.casino-modern-page .casino-modern-header {
+  border-bottom-color: rgba(224, 210, 177, .17);
+  background: rgba(8, 9, 14, .92);
+}
+
+.casino-modern-page .casino-modern-brand b {
+  font-size: 1.32rem;
+  letter-spacing: .1em;
+}
+
+.casino-modern-page .casino-modern-brand small,
+.casino-modern-page .casino-modern-nav {
+  color: #aaa69c;
+}
+
+.casino-modern-page .casino-modern-nav a:hover,
+.casino-modern-page .casino-modern-nav a:focus-visible {
+  color: var(--premium-gold-bright);
+}
+
+.casino-modern-page .modern-eyebrow {
+  color: var(--premium-gold);
+}
+
+.casino-modern-page .casino-modern-hero::before {
+  background:
+    radial-gradient(circle at 78% 46%, rgba(189, 153, 83, .16), transparent 20rem),
+    radial-gradient(circle at 66% 64%, rgba(47, 102, 126, .1), transparent 22rem),
+    linear-gradient(90deg, rgba(7, 8, 13, .99), rgba(7, 8, 13, .82) 48%, rgba(7, 8, 13, .36));
+}
+
+.casino-modern-page .casino-modern-hero h1 em,
+.casino-modern-page .casino-modern-section-heading h2 em,
+.casino-modern-page .casino-slot-collection-heading h2 em {
+  color: var(--premium-gold-bright);
+  text-shadow: 0 0 30px rgba(203, 180, 126, .12);
+}
+
+main.casino-modern-page .casino-modern-section-heading h2 em,
+main.casino-modern-page .casino-slot-collection-heading h2 em {
+  color: var(--premium-gold-bright);
+}
+
+.casino-modern-page .casino-modern-hero-art .modern-hero-emblem {
+  border-color: rgba(203, 180, 126, .46);
+  background:
+    radial-gradient(circle, rgba(203, 180, 126, .13), transparent 46%),
+    radial-gradient(circle, rgba(44, 111, 135, .12), transparent 68%),
+    rgba(10, 12, 18, .78);
+  box-shadow: 0 0 0 1.2rem rgba(203, 180, 126, .035), 0 0 4rem rgba(203, 180, 126, .11);
+}
+
+.casino-modern-page .modern-hero-emblem::before {
+  border-color: rgba(203, 180, 126, .26);
+}
+
+.casino-modern-page .modern-hero-emblem::after {
+  border-color: rgba(119, 175, 186, .36);
+}
+
+.casino-modern-page .casino-modern-hero-art .modern-hero-tag {
+  border-left-color: var(--premium-gold);
+  color: var(--premium-gold-bright);
+}
+
+.casino-modern-page .casino-modern-hero-stats {
+  border-top-color: rgba(224, 210, 177, .2);
+}
+
+.casino-modern-page .casino-modern-hero-stats small {
+  color: #aaa69c;
+}
+
+.casino-modern-page .casino-modern-wallet button,
+.casino-modern-page .modern-primary-cta,
+.casino-modern-page .modern-sign-button {
+  border-color: #d4bd88;
+  background: linear-gradient(135deg, #e5d5ae 0%, #c4a767 100%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .38), 0 8px 24px rgba(143, 112, 58, .12);
+  color: #15130f;
+}
+
+.casino-modern-page .casino-modern-wallet button:hover,
+.casino-modern-page .modern-primary-cta:hover,
+.casino-modern-page .modern-sign-button:not(:disabled):hover {
+  border-color: #f1e4c1;
+  background: linear-gradient(135deg, #f0e4c4 0%, #d6bc82 100%);
+  box-shadow: 0 12px 28px rgba(143, 112, 58, .2);
+}
+
+.casino-modern-page .casino-modern-games,
+.casino-modern-page .casino-modern-floor,
+.casino-modern-page .casino-modern-ledger {
+  padding-right: clamp(1.25rem, 7vw, 8vw);
+  padding-left: clamp(1.25rem, 7vw, 8vw);
+}
+
+.casino-modern-page .casino-modern-section-heading {
+  border-bottom-color: rgba(224, 210, 177, .2);
+}
+
+.casino-modern-page .casino-modern-category-rail span {
+  border-radius: 999px;
+  transition: border-color .2s ease, background-color .2s ease, color .2s ease;
+}
+
+.casino-modern-page .casino-modern-category-rail span.is-active {
+  border-color: rgba(203, 180, 126, .72);
+  background: rgba(203, 180, 126, .1);
+  color: var(--premium-gold-bright);
+}
+
+.casino-modern-page .casino-slot-room {
+  border-color: rgba(224, 210, 177, .24);
+  border-radius: 10px;
+  background:
+    linear-gradient(145deg, rgba(26, 27, 33, .76), rgba(10, 11, 16, .98) 76%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .045);
+}
+
+.casino-modern-page .casino-slot-room::after {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--premium-gold), transparent);
+}
+
+main.casino-modern-page .casino-slot-room::after {
+  background: linear-gradient(90deg, transparent, var(--premium-gold), transparent);
+}
+
+main.casino-modern-page .casino-slot-room {
+  border-color: rgba(224, 210, 177, .24);
+}
+
+.casino-modern-page .casino-slot-room:hover {
+  border-color: rgba(231, 215, 173, .68);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, .38), 0 0 28px rgba(203, 180, 126, .08);
+}
+
+.casino-modern-page .casino-slot-room:focus-visible {
+  outline-color: var(--premium-gold-bright);
+}
+
+.casino-modern-page .casino-slot-room-top,
+.casino-modern-page .casino-slot-room-tagline {
+  color: var(--premium-gold-bright);
+}
+
+main.casino-modern-page .casino-slot-room-top,
+main.casino-modern-page .casino-slot-room-tagline {
+  color: var(--premium-gold-bright);
+}
+
+.casino-modern-page .casino-modern-game-card:nth-child(n) {
+  --modern-accent: var(--premium-gold);
+  --game-accent: var(--premium-gold);
+  border-color: rgba(224, 210, 177, .19);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(28, 29, 36, .97), rgba(12, 13, 19, .98));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .045);
+}
+
+.casino-modern-page .casino-modern-game-card::before {
+  border-radius: inherit;
+  opacity: .55;
+}
+
+.casino-modern-page .casino-modern-game-card::after {
+  border-radius: inherit;
+  background: linear-gradient(0deg, rgba(7, 8, 13, .98), rgba(7, 8, 13, .35) 56%, transparent);
+}
+
+.casino-modern-page .casino-modern-game-card:hover,
+.casino-modern-page .casino-modern-game-card.is-active {
+  border-color: rgba(231, 215, 173, .82);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, .4), 0 0 24px rgba(203, 180, 126, .09);
+}
+
+main.casino-modern-page .casino-modern-game-card.is-active {
+  border-color: rgba(231, 215, 173, .82);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, .4), 0 0 24px rgba(203, 180, 126, .09);
+}
+
+.casino-modern-page .casino-modern-game-card .modern-card-number,
+.casino-modern-page .casino-modern-game-card .modern-card-info em {
+  color: var(--premium-gold-bright);
+}
+
+.casino-modern-page .casino-modern-game-card .modern-card-icon {
+  border-color: rgba(203, 180, 126, .42);
+  border-radius: 50%;
+  background: rgba(8, 9, 14, .76);
+  color: var(--premium-gold-bright);
+}
+
+.casino-modern-page .casino-modern-room {
+  overflow: hidden;
+  border-color: rgba(224, 210, 177, .22);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .24);
+}
+
+.casino-modern-page .casino-modern-wager {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(203, 180, 126, .075), transparent 18rem),
+    linear-gradient(160deg, #17171b, #101117 72%);
+}
+
+.casino-modern-page .modern-stage-footer {
+  border-top-color: rgba(224, 210, 177, .16);
+}
+
+.casino-modern-page :is(button, a, input):focus-visible {
+  outline: 2px solid var(--premium-gold-bright);
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  main.casino-modern-page .casino-modern-hero {
+    background:
+      radial-gradient(ellipse at 82% 35%, rgba(143, 112, 58, .12), transparent 18rem),
+      transparent;
+  }
+
+  main.casino-modern-page .casino-modern-hero-copy {
+    position: relative;
+    z-index: 3;
+  }
+
+  main.casino-modern-page .casino-modern-hero h1 {
+    font-size: clamp(4.2rem, 15vw, 5.1rem);
+    line-height: .84;
+  }
+
+  main.casino-modern-page .casino-modern-hero-art {
+    right: -1rem;
+    bottom: 4.2rem;
+    z-index: 0;
+    width: 48%;
+    min-height: 17rem;
+    opacity: .16;
+  }
+
+  main.casino-modern-page .casino-modern-hero-art .modern-hero-emblem {
+    right: 0;
+    width: min(12rem, 92%);
+  }
+
+  main.casino-modern-page .modern-hero-tag {
+    display: none;
+  }
+
+  main.casino-modern-page .casino-modern-hero-stats {
+    position: relative;
+    z-index: 3;
+  }
+
+  .casino-modern-page .casino-modern-hero-stats {
+    gap: .85rem;
+  }
+
+  .casino-modern-page .casino-modern-room {
+    border-radius: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .casino-modern-page .casino-modern-category-rail span,
+  .casino-modern-page .casino-modern-game-card,
+  .casino-modern-page .casino-slot-room {
+    transition: none;
+  }
+}

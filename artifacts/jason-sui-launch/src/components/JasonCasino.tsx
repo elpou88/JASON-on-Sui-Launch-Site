@@ -32,6 +32,7 @@ import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
 import ReleaseReadinessBoard from '@/components/ReleaseReadinessBoard';
 import './jason-casino-games.css';
+import './jason-casino-premium.css';
 import {
   expectedStructType,
   buildCasinoTarget,
