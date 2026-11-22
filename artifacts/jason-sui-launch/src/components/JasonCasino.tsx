@@ -485,6 +485,10 @@ function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk, arca
 const housePackGameIds: GameId[] = ['crash', 'sicbo', 'craps', 'casinoWar', 'dragonTiger', 'bingo', 'darts', 'threeDoors', 'teddyPicker', 'duckRace'];
 const newGameIds: GameId[] = ['coinflip', 'rps', 'limbo', 'mines', 'keno', 'hilo', 'range', 'tower', 'baccarat', ...housePackGameIds];
 const gameOptions = allGameOptions.filter((game) => casinoConfig.newGamesEnabled || !newGameIds.includes(game.id));
+const casinoUiGameOptions = gameOptions.filter((game) => (
+  game.id !== 'poker'
+  && (!housePackGameIds.includes(game.id) || casinoConfig.houseGamesEnabled)
+));
 const arcadeChoiceOptions: Record<string, string[]> = {
   coinflip: ['HEADS', 'TAILS'],
   rps: ['ROCK', 'PAPER', 'SCISSORS'],
@@ -2130,13 +2134,13 @@ export default function JasonCasino() {
   const [asset, setAsset] = useState<WagerAsset>(casinoConfig.jasonEnabled ? 'jason' : 'sui');
   const [activeGame, setActiveGame] = useState<GameId>(() => {
     const requestedGame = new URLSearchParams(window.location.search).get('game');
-    return requestedGame && gameOptions.some((game) => game.id === requestedGame)
+    return requestedGame && casinoUiGameOptions.some((game) => game.id === requestedGame)
       ? requestedGame as GameId
       : 'blackjack';
   });
   useEffect(() => {
     const requestedGame = new URLSearchParams(window.location.search).get('game');
-    if (!requestedGame || !gameOptions.some((game) => game.id === requestedGame)) return;
+    if (!requestedGame || !casinoUiGameOptions.some((game) => game.id === requestedGame)) return;
     const frame = window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         document.querySelector('.modern-game-stage, .modern-blackjack-room, .modern-poker-room')?.scrollIntoView({ block: 'start' });
@@ -2229,7 +2233,7 @@ export default function JasonCasino() {
   const activeHouseId = assetIsJason ? casinoConfig.jasonHouseId : casinoConfig.houseId;
   const activeHouseEnabled = assetIsJason ? casinoConfig.jasonEnabled : casinoConfig.enabled;
   const activeHousePaused = Boolean(houseStatus?.paused);
-  const availableGameOptions = gameOptions;
+  const availableGameOptions = casinoUiGameOptions;
   const casinoRailPaused = casinoWalletPreviewPlayPaused || casinoFairOddsPlayPaused;
   const housePackPaused = housePackGameIds.includes(activeGame) && !casinoConfig.houseGamesEnabled;
   const activeCoinType = assetIsJason ? casinoConfig.jasonCoinType : undefined;
@@ -5002,6 +5006,30 @@ export default function JasonCasino() {
     );
   };
 
+  const selectModernGame = (game: (typeof availableGameOptions)[number]) => {
+    const blackjackCanSwitch = !blackjackSession || blackjackPhase === 'settled';
+    if (isSubmitting || !blackjackCanSwitch) return;
+    if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand();
+
+    setActiveGame(game.id);
+    setArcadeChoice(0);
+    setArcadeReveal(null);
+    if (!payoutClaim) setLastSettlement(null);
+    setWagerConfirmed(false);
+    setNotice(payoutClaim
+      ? 'A payout claim is ready. Claim it before starting another round.'
+      : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`);
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.querySelector('.casino-modern-room')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    });
+  };
+
   const renderModernCasino = () => (
     <main className="casino-modern-page" data-testid="casino-modern-page">
       {winCelebrationOpen && lastSettlement && <div className={`casino-payout-celebration ${lastSettlement.payout > 0n ? 'is-cash-out' : 'is-loss'}`} role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
@@ -5015,7 +5043,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><span><b>SuiBets Royale</b><small>CASINO / SUI</small></span></a>
-        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#release-board">Release status</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link><Link href="/admin">Admin</Link></nav>
+        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a>{casinoConfig.houseGamesEnabled && <a href="#release-board">Release status</a>}<a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
        <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -5085,29 +5113,14 @@ export default function JasonCasino() {
           {availableGameOptions.map((game, index) => {
             const Icon = game.icon;
             const active = activeGame === game.id;
-            const packageLocked = housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled;
             return (
               <button
                 type="button"
                 key={game.id}
-                onClick={() => {
-                  if (!isSubmitting && (!blackjackSession || blackjackPhase === 'settled')) {
-                    if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand();
-                    setActiveGame(game.id);
-                    setArcadeChoice(0);
-                    setArcadeReveal(null);
-                    if (!payoutClaim) setLastSettlement(null);
-                    setWagerConfirmed(false);
-                    setNotice(payoutClaim
-                      ? 'A payout claim is ready. Claim it before starting another round.'
-                      : packageLocked
-                        ? 'Wagering is locked until the exact package is published, ABI-checked, and pinned.'
-                        : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`);
-                  }
-                }}
+                onClick={() => selectModernGame(game)}
                 className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`}
                 data-testid={`button-casino-game-${game.id}`}
-                aria-label={`${game.label}${packageLocked ? ' locked pending exact package verification' : ''}`}
+                aria-label={`Open ${game.label}`}
               >
                 <img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" />
                 <span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span>
@@ -5115,23 +5128,25 @@ export default function JasonCasino() {
                 <span className="modern-card-info">
                   <small>{game.kicker.split(' / ')[1] || game.kicker}</small>
                   <strong>{game.label}</strong>
-                  <em>{packageLocked ? 'LOCKED · DEMO BELOW' : game.id === 'poker' ? 'PREVIEW' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em>
+                  <em>OPEN <ArrowLeft size={13} className="rotate-180" /></em>
                 </span>
               </button>
             );
           })}
         </div>
-        <div id="release-board" className="casino-modern-practice">
-          <div className="casino-modern-practice-heading">
-            <span className="modern-eyebrow">RELEASE STATUS / 17 REQUESTED GAMES</span>
-            <h3>Mainnet readiness.</h3>
-            <p>Only games with a published, verified settlement contract can accept wagers. Local result simulations have been removed.</p>
+        {casinoConfig.houseGamesEnabled && (
+          <div id="release-board" className="casino-modern-practice">
+            <div className="casino-modern-practice-heading">
+              <span className="modern-eyebrow">RELEASE STATUS / 17 REQUESTED GAMES</span>
+              <h3>Mainnet readiness.</h3>
+              <p>Only games with a published, verified settlement contract can accept wagers.</p>
+            </div>
+            <ReleaseReadinessBoard
+              packageVerified={casinoConfig.houseGamesEnabled}
+              network={casinoConfig.network}
+            />
           </div>
-          <ReleaseReadinessBoard
-            packageVerified={casinoConfig.houseGamesEnabled}
-            network={casinoConfig.network}
-          />
-        </div>
+        )}
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
@@ -5340,7 +5355,6 @@ export default function JasonCasino() {
              <a href="#tables">Games</a>
              <a href="#leaderboard">Leaderboard</a>
              <a href="#jason-blackjack-lobby">Live tables</a>
-             <Link href="/admin">Admin</Link>
            </nav>
           <div className="relative flex items-center gap-3">
              <div className="casino-wallet-summary hidden sm:block">
