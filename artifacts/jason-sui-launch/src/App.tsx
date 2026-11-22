@@ -11,7 +11,6 @@ import JasonCasino from '@/components/JasonCasino';
 import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
 import JasonBetting from '@/components/JasonBetting';
 import FairnessExplorer from '@/pages/FairnessExplorer';
-import JasonCrewMintRoute from '@/pages/JasonCrewMintRoute';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -21,8 +20,6 @@ const queryClient = new QueryClient();
 
 const navItems = [
   { label: 'Token', href: `${import.meta.env.BASE_URL}token` },
-  { label: 'News', href: `${import.meta.env.BASE_URL}news` },
-  { label: 'NFT', href: `${import.meta.env.BASE_URL}nft` },
   { label: 'Community', href: `${import.meta.env.BASE_URL}missions` },
   { label: 'Casino', href: `${import.meta.env.BASE_URL}casino` },
   { label: 'Betting', href: `${import.meta.env.BASE_URL}betting` },
@@ -67,7 +64,7 @@ const communityMissionItems = [
   {
     label: 'Find your crew',
     title: 'Join the open world',
-    copy: 'The community starts in public channels: share ideas, create art, help new members verify the official links, and take part in open crew challenges. You do not need an NFT to be part of the community.',
+    copy: 'The community starts in public channels: share ideas, create art, help new members verify the official links, and take part in open crew challenges.',
     color: '#74d5e8',
   },
   {
@@ -87,12 +84,6 @@ const communityMissionItems = [
     title: 'Earn crew status',
     copy: 'Consistent contributors build a visible reputation through roles, badges, shout-outs, and access to new community drops. Progress is about participation and contribution—not promising a token price or financial return.',
     color: '#67c7ff',
-  },
-  {
-    label: 'Unlock the game layer',
-    title: 'NFT holders go deeper',
-    copy: 'When the Q5 utility layer is activated, eligible collection holders can connect a Sui wallet, verify ownership, and access holder-only missions or game-linked content. Final benefits will be published before activation.',
-    color: '#ff2dbd',
   },
 ];
 const labBriefs = {
@@ -261,36 +252,6 @@ const missionBoard: Mission[] = [
     color: '#67c7ff',
     icon: 'scout',
   },
-  {
-    id: 'q5-recon',
-    category: 'NFT missions',
-    status: 'SOON',
-    title: 'Q5 Recon: Find the Route',
-    description: 'A holder-layer mission for the future game experience. Connect an eligible collection NFT and follow the clues.',
-    objective: 'Complete a game-connected route and unlock the next piece of the story.',
-    requirements: ['Eligible collection NFT', 'Verified Sui wallet', 'Official activation'],
-    reward: 'Future game-linked access',
-    access: 'NFT holders when activated',
-    difficulty: 'Locked run',
-    due: 'Activation pending',
-    color: '#ff2dbd',
-    icon: 'game',
-  },
-  {
-    id: 'holder-check',
-    category: 'NFT missions',
-    status: 'SOON',
-    title: 'Holder Checkpoint',
-    description: 'The first wallet-verification mission: prove you hold the pass and enter the holder layer.',
-    objective: 'Connect your wallet, sign the ownership check, and create your crew identity.',
-    requirements: ['Eligible collection NFT', 'Sui wallet connection', 'Activation announcement'],
-    reward: 'Holder mission access',
-    access: 'NFT holders when activated',
-    difficulty: 'Locked run',
-    due: 'Activation pending',
-    color: '#74d5e8',
-    icon: 'wallet',
-  },
 ];
 const gameMissionBoard: Mission[] = [
   {
@@ -339,7 +300,7 @@ const gameMissionBoard: Mission[] = [
     icon: 'crew',
   },
 ];
-const missionFilters = ['All', 'Meme contest', 'Street missions', 'Crew challenges', 'NFT missions'];
+const missionFilters = ['All', 'Meme contest', 'Street missions', 'Crew challenges'];
 const xUrl = 'https://x.com/jason_sui__';
 const telegramUrl = 'https://t.me/jason_sui_2026';
 const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
@@ -348,8 +309,6 @@ const labsUrl = `${import.meta.env.BASE_URL}labs`;
 const homeUrl = import.meta.env.BASE_URL;
 const casinoUrl = `${import.meta.env.BASE_URL}casino`;
 const bettingUrl = `${import.meta.env.BASE_URL}betting`;
-const newsUrl = `${import.meta.env.BASE_URL}news`;
-const nftUrl = `${import.meta.env.BASE_URL}nft`;
 const tokenUrl = `${import.meta.env.BASE_URL}token`;
 const jasonCurveId = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
 const suiGraphqlUrl = 'https://graphql.mainnet.sui.io/graphql';
@@ -1003,7 +962,6 @@ const worldDestinations = [
   { label: 'Trailer', kicker: 'Start here', title: 'The signal', copy: 'See the world in one dispatch.', href: '#top', icon: Radio, color: '#ddff3f' },
   { label: 'Characters', kicker: 'Meet the cast', title: 'The players', copy: 'Meet the SuiBets Royale community.', href: '#story', icon: Users, color: '#67c7ff' },
   { label: 'Token', kicker: 'On-chain asset', title: 'The SBR token', copy: 'Check the live Sui market facts.', href: '#file', icon: Disc3, color: '#ff2dbd' },
-  { label: 'News', kicker: 'Daily dispatch', title: 'The latest', copy: 'Catch up before the next run.', href: '#news', icon: FileText, color: '#f5efd9' },
   { label: 'Community', kicker: 'Find your crew', title: 'Mission Control', copy: 'Pick a public run and join in.', href: missionUrl, icon: Sparkles, color: '#ddff3f' },
   { label: 'Generator', kicker: 'Make something', title: 'Signal Generator', copy: 'Generate a transmission worth sharing.', href: '#generator', icon: Gamepad2, color: '#67c7ff' },
   { label: 'Casino', kicker: 'Sui on-chain', title: 'SuiBets Royale Casino', copy: 'Explore Sui-powered casino games.', href: casinoUrl, icon: Gamepad2, color: '#ff2dbd' },
@@ -1089,7 +1047,7 @@ const storyMiddles = [
   'He followed the clue through neon streets while a motorcycle kept exactly three car lengths behind him and a fresh Sui transaction followed every turn.',
   'Inside was a map of the city with one location circled in blue ink, three exits crossed out, and a Move call that would expire before sunrise.',
   'The message pointed toward an empty warehouse, but the lights inside were already moving; someone was indexing the crew’s stolen objects in real time.',
-  'He called the crew, but the only answer was a lighter clicking twice and a voice telling him to verify the collection before signing anything.',
+  'He called the crew, but the only answer was a lighter clicking twice and a voice telling him to check the destination before signing anything.',
   'A small boat waited at the dock with the engine warm and a single envelope on the seat, its contents backed up to a Walrus blob nobody could delete.',
   'He recognized the handwriting immediately: it belonged to someone who disappeared after the last run and left behind a wallet full of impossible provenance.',
   'The street cameras turned toward him one by one as a validator outage made the whole city feel half a second behind reality.',
@@ -2756,19 +2714,6 @@ function TokenPage() {
   );
 }
 
-function NewsPage() {
-  return (
-    <main className="destination-page min-h-[100dvh] text-[#f7f8ff]">
-      <DashboardDestinationHeader label="SUIBETS ROYALE / NEWS FEED" />
-      <NewsFeed />
-    </main>
-  );
-}
-
-function NftUtilityPage() {
-  return <JasonCrewMintRoute />;
-}
-
 function AdminPage() {
   const adminApiUrl = `${import.meta.env.BASE_URL}api/admin`;
   const [isReady, setIsReady] = useState(false);
@@ -3059,10 +3004,8 @@ function AdminPage() {
 function CityDashboard() {
   const quickLinks = [
     { label: 'Token', detail: 'Live market facts', href: tokenUrl, accent: 'cyan' },
-    { label: 'NFT', detail: 'Community collection', href: nftUrl, accent: 'cyan' },
     { label: 'Casino', detail: 'Play on Sui', href: casinoUrl, accent: 'blue' },
     { label: 'Betting', detail: 'Follow the board', href: bettingUrl, accent: 'blue' },
-    { label: 'News', detail: 'Latest dispatches', href: newsUrl, accent: 'blue' },
   ];
 
   return (
@@ -3277,12 +3220,12 @@ function Home() {
              <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">WELCOME<br /><span className="text-[#74d5e8]">TO THE</span><br />SUIBETS WORLD.</h2>
           </div>
           <div className="max-w-[620px]">
-             <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">GTA energy. Sui speed. A game-layer NFT with a reason to play.</p>
-             <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">SuiBets Royale brings casino games, sports information, and on-chain ownership to Sui. The existing community collection may connect to future game content once its activation gate is live.</p>
+             <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">GTA energy. Sui speed. A game world with a reason to play.</p>
+             <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">SuiBets Royale brings casino games, sports information, and community missions to Sui, with more game experiences planned for the future.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {[
                  ['The world', 'GTA-style open-world energy', '#74d5e8'],
-                 ['The key', 'Sui-verified community NFT', '#ff6955'],
+                  ['The crew', 'A Sui-powered community', '#ff6955'],
                   ['The mission', 'Community missions in a new open world', '#ddff3f'],
                  ['The reward', 'Game-linked on-chain utility', '#f5efd9'],
               ].map(([label, value, color]) => (
@@ -3293,7 +3236,6 @@ function Home() {
               ))}
             </div>
             <div className="mt-7 flex flex-wrap gap-3">
-               <a href="#nft" className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Explore NFT utility <ArrowDownRight size={14} /></a>
                <a href="#story" className="outline-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.12em]">Meet the driver <ArrowDownRight size={14} /></a>
             </div>
           </div>
@@ -3387,61 +3329,6 @@ function Home() {
         </div>
       </section>
 
-      <section id="nft" className="utility-section scroll-mt-24 relative overflow-hidden border-b border-white/10 py-24 sm:py-32">
-        <div className="utility-grid absolute inset-0 -z-10 opacity-50" />
-        <div className="utility-bloom utility-bloom-pink absolute -right-32 top-20 -z-10 h-80 w-80 rounded-full" />
-        <div className="utility-bloom utility-bloom-blue absolute -left-40 bottom-0 -z-10 h-96 w-96 rounded-full" />
-        <div className="section-wrap grid gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center lg:gap-24">
-          <div>
-             <p className="mono text-[10px] text-[#ff2dbd]">Q5 utility / activation pending</p>
-            <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">YOUR KEY<br />TO Q5.</span></h2>
-             <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Game release + official collection activation</span></div>
-          </div>
-             <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
-            <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
-              <div className="flex items-center gap-4">
-                <div className="utility-mini-logo h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[#ff2dbd]/70">
-                  <img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" className="h-full w-full object-cover" data-testid="img-nft-logo" />
-                </div>
-                <div>
-                  <span className="mono block text-[9px] text-[#67c7ff]">COMMUNITY NFT / Q5</span>
-                   <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Activation pending</span>
-                </div>
-              </div>
-                 <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS / Q5</span>
-            </div>
-             <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE PASS ACTIVATES WITH THE GTA 6 ERA.</p>
-             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The existing community NFT can be used after the official game release and activation announcement. Until both signals are live, it is not an active game credential. Community rewards are live now on Mission Control and do not require an NFT.</p>
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
-               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Before release</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Watch the official channels. The NFT is not usable in the game yet.</p></div>
-                <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Activation</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Wait for the official game and collection activation signal.</p></div>
-               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">Holder access</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect the holding Sui wallet to verify ownership and enter Q5.</p></div>
-            </div>
-            <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-utility">
-               <strong className="text-[#ff2dbd]">Activation gate.</strong> NFT utility opens only after the official game release and collection activation announcement. Never send funds or approve a claim before that signal.
-            </div>
-             <div className="mt-4 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.05] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-token-lock-visibility">
-               <strong className="text-[#67c7ff]">Token lock visibility.</strong> No vesting contract, lock object, or allocation schedule is returned in this public snapshot. The NFT activation gate is separate from token lock status; neither should be inferred from the other.
-             </div>
-            <a href={missionUrl} className="utility-live-card mt-4 flex items-center justify-between gap-4 border border-[#ddff3f]/45 bg-[#ddff3f]/[.06] p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="link-nft-live-rewards">
-              <span>
-                <span className="mono block text-[9px] text-[#ddff3f]">LIVE NOW / COMMUNITY REWARDS</span>
-                <span className="mt-2 block text-sm font-semibold text-[#f7f8ff]">Take an open run in Mission Control today.</span>
-              </span>
-              <ArrowUpRight className="shrink-0 text-[#ddff3f]" size={18} />
-            </a>
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
-              <a href={missionUrl} className="lime-button inline-flex items-center justify-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-community-rewards">
-                Community rewards live <ArrowUpRight size={17} />
-              </a>
-              <a href="#utility-details" className="outline-button inline-flex items-center justify-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-nft-join">
-                See the utility playbook <ArrowDownRight size={17} />
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <section className="border-y border-white/10 bg-[#0a1724] py-20 sm:py-24">
         <div className="section-wrap">
              <div className="mb-8 flex items-end justify-between gap-5"><div><p className="mono text-[10px] text-[#74d5e8]">Street reports</p><h2 className="display mt-3 text-6xl text-[#f5efd9] sm:text-7xl">SIGHTINGS.</h2></div><span className="mono hidden text-[9px] text-[#73878b] sm:block">Community transmissions</span></div>
@@ -3483,38 +3370,6 @@ function Home() {
           </div>
         </div>
       </section>
-
-       <section id="utility-details" className="scroll-mt-24 border-y border-white/10 bg-[#0a1724] py-24 sm:py-32">
-         <div className="section-wrap">
-           <div className="grid gap-12 lg:grid-cols-[.72fr_1.28fr] lg:items-start lg:gap-20">
-             <div>
-               <p className="mono text-[10px] text-[#ff2dbd]">NFT utility playbook</p>
-               <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">GAME KEY</span><br />EXPLAINED.</h2>
-             </div>
-             <div>
-               <p className="max-w-2xl text-2xl leading-tight text-[#f5efd9] sm:text-4xl">Own the pass. Prove it on Sui. Play the mission. Claim what you unlock.</p>
-               <p className="mt-6 max-w-2xl text-sm leading-relaxed text-[#9eadaf]">The existing community NFT can connect ownership with the Q5 game layer. Sui handles the verifiable wallet credential; Q5 handles the mission experience; the holder stays in control of the wallet and the assets attached to it.</p>
-             </div>
-           </div>
-           <div className="mt-12 grid gap-3 md:grid-cols-2">
-             {[
-               ['Benefits', 'What holders get', 'NFT-gated access to Q5 missions, holder-only game content, crew progression, and eligible game-linked rewards. Your NFT is the pass that unlocks the holder layer instead of sitting as a static profile image.'],
-                ['Mechanics', 'How Sui connects to the game', 'Connect a Sui wallet and sign a verification message. Q5 checks the NFT object on-chain, unlocks the correct missions, and records eligible completions against the connected player account. Rewards and access claims are delivered back through that wallet.'],
-                ['Eligibility', 'Who can use the utility', 'Any wallet holding an eligible NFT can enter the holder layer after verification. The wallet must remain connected for access and claims; transfers update eligibility because the NFT itself is the game credential.'],
-                ['Activation', 'How to start playing', 'Connect the Sui wallet that holds an eligible NFT, sign the ownership check, link or create your Q5 player profile, and enter the unlocked mission hub. Complete an eligible mission, then claim the resulting reward or access item from the same wallet.'],
-             ].map(([label, title, copy], index) => (
-               <div key={label} className="border border-white/15 bg-[#0d1c2b] p-6 sm:p-7" data-testid={`card-utility-detail-${index}`}>
-                 <span className="mono text-[9px] text-[#ff2dbd]">{label}</span>
-                 <h3 className="mt-5 text-2xl text-[#f5efd9]">{title}</h3>
-                 <p className="mt-4 text-sm leading-relaxed text-[#a8b2d0]">{copy}</p>
-               </div>
-             ))}
-           </div>
-           <div className="mt-7 border-l-2 border-[#ddff3f] bg-[#ddff3f]/[.06] p-5 text-sm leading-relaxed text-[#d8daeb]" data-testid="utility-details-note">
-             <strong className="text-[#ddff3f]">Sui is the ownership layer.</strong> The NFT stays verifiable and portable on-chain, while the game turns that ownership into missions, progression, access, and rewards. Final collection addresses and live activation links will be added to the official channels when the utility goes live.
-           </div>
-         </div>
-       </section>
 
       <footer className="border-t border-white/10 bg-[#06101a] py-6">
         <div className="section-wrap flex flex-col items-center justify-between gap-4 sm:flex-row">
@@ -3897,7 +3752,7 @@ function MissionHQ() {
                 <span className="grid h-11 w-11 shrink-0 place-items-center border border-[#67c7ff]/50 text-[#67c7ff]"><Clock3 size={20} /></span>
                <div>
                   <p className="mono text-[9px] text-[#67c7ff]">GTA 6 / ACTIVATION GATE</p>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d8daeb]">These cards are previews, not live missions. Review the future objectives now, then wait for the official game release and collection activation before playing or approving any reward transaction.</p>
+                   <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d8daeb]">These cards are previews, not live missions. Review the future objectives now, then wait for the official game release and mission launch announcement before playing or approving any reward transaction.</p>
                </div>
              </div>
              {walletAddress ? (
@@ -3920,7 +3775,7 @@ function MissionHQ() {
            <div className="mt-10 grid gap-3 md:grid-cols-3">
              {[
                 ['PREPARE', 'Read the future brief', 'Know the objective and proof requirements before the GTA 6 release goes live.'],
-                 ['VERIFY', 'Watch the official channels', 'The collection activation announcement is the signal that unlocks these runs.'],
+                  ['VERIFY', 'Watch the official channels', 'The official game launch announcement is the signal that unlocks these runs.'],
                 ['PLAY LATER', 'Submit after activation', 'Complete an eligible run, then follow the published review and claim instructions.'],
              ].map(([label, title, copy]) => (
                <div key={label} className="border border-white/15 bg-[#0b1230] p-5" data-testid={`card-game-step-${label.slice(0, 2)}`}>
@@ -3932,7 +3787,7 @@ function MissionHQ() {
            </div>
 
            <div className="mt-7 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-5 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-game-reward-disclosure">
-               <strong className="text-[#ff6955]">Readiness disclosure.</strong> This future-game/NFT lane is locked until the official game release and collection activation. Reward amounts shown on preview cards are planned mission targets, subject to final rules, proof review, and a published on-chain payout contract. This page never requests seed phrases, private keys, or a transfer from you.
+                <strong className="text-[#ff6955]">Readiness disclosure.</strong> This future-game lane is locked until the official game release and mission launch announcement. Reward amounts shown on preview cards are planned mission targets, subject to final rules, proof review, and a published on-chain payout contract. This page never requests seed phrases, private keys, or a transfer from you.
            </div>
          </div>
        </section>
@@ -3965,7 +3820,7 @@ function MissionHQ() {
           <div>
             <p className="mono text-[10px] text-[#ddff3f]">Crew activity</p>
             <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">KEEP THE<br /><span className="text-[#ddff3f]">CITY MOVING.</span></h2>
-            <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#9eadaf]">The board is built for repeatable community activity: weekly drops, creative contests, scouting runs, crew challenges, and a future holder layer tied to the game.</p>
+            <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#9eadaf]">The board is built for repeatable community activity: weekly drops, creative contests, scouting runs, crew challenges, and future game experiences.</p>
           </div>
           <div className="border border-white/15 bg-[#0b1230] p-5 sm:p-7">
             <div className="flex items-center justify-between border-b border-white/10 pb-5">
@@ -3977,7 +3832,6 @@ function MissionHQ() {
                 ['NOW', 'Meme contest', 'Make the driver impossible to ignore.'],
                 ['NEXT', 'Street art drop', 'Turn the case file into a city signal.'],
                 ['NEXT', 'Crew challenge', 'Bring people in with context, not spam.'],
-                ['LOCKED', 'NFT mission lane', 'Wallet-verified game access after activation.'],
               ].map(([status, title, copy]) => (
                 <div key={title} className="flex gap-4 py-5">
                   <span className={`mono w-12 shrink-0 text-[9px] ${status === 'NOW' ? 'text-[#ddff3f]' : status === 'LOCKED' ? 'text-[#73878b]' : 'text-[#67c7ff]'}`}>{status}</span>
@@ -4027,7 +3881,7 @@ function MissionHQ() {
                     <Clock3 className="mt-0.5 shrink-0 text-[#67c7ff]" size={18} />
                    <div>
                       <span className="mono text-[9px] text-[#67c7ff]">GTA RUN / ACTIVATION PENDING</span>
-                      <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">This future run is locked until the official game release and collection activation. Read the brief now, keep your crew and wallet ready, and only play or submit after that announcement.</p>
+                      <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">This future run is locked until the official game release and mission launch announcement. Read the brief now, keep your crew ready, and only play or submit after that announcement.</p>
                    </div>
                  </div>
                   {!walletAddress && <button type="button" onClick={connectWallet} className="outline-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-connect-wallet-modal">Get wallet-ready <ArrowUpRight size={14} /></button>}
@@ -4077,7 +3931,7 @@ function MissionHQ() {
                   <a href={`${homeUrl}#generator`} className="lime-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-meme-lab">Open Meme Lab <ArrowUpRight size={14} /></a>
                 </div>
               )}
-             {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This lane opens after the official game release and collection activation announcement.</p>}
+             {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This lane opens after the official game release and mission launch announcement.</p>}
             {missionNotice && <p className="mt-5 text-xs text-[#ddff3f]" role="status">{missionNotice}</p>}
             <div className="mt-7 flex flex-wrap gap-3">
               {selectedMission.status === 'OPEN' && <button type="button" onClick={() => startMission(selectedMission.id)} className="lime-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">{startedMissions.includes(selectedMission.id) ? 'Mission started' : 'Start this mission'} <ArrowDownRight size={15} /></button>}
@@ -4098,8 +3952,6 @@ function Router() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/token" component={TokenPage} />
-        <Route path="/news" component={NewsPage} />
-        <Route path="/nft" component={NftUtilityPage} />
         <Route path="/missions" component={MissionHQ} />
         <Route path="/labs" component={JasonsLabs} />
         <Route path="/casino/slots" component={JasonSlotsArcade} />
