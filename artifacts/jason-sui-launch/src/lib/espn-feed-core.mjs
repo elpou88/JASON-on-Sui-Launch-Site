@@ -17,6 +17,39 @@ export function dedupeById(items) {
   return [...new Map(items.map((item) => [item.id, item])).values()];
 }
 
+export function getLeagueFilterId(league) {
+  return `${league.sport}:${league.league}`;
+}
+
+export function filterFixtures(fixtures, sport = 'All sports', leagueId = 'all') {
+  return fixtures.filter((fixture) =>
+    (sport === 'All sports' || fixture.sportLabel === sport)
+    && (leagueId === 'all' || getLeagueFilterId(fixture) === leagueId),
+  );
+}
+
+export function groupFixturesByLeague(fixtures) {
+  const groups = new Map();
+  for (const fixture of fixtures) {
+    const id = getLeagueFilterId(fixture);
+    let group = groups.get(id);
+    if (!group) {
+      group = {
+        id,
+        sportLabel: fixture.sportLabel,
+        leagueLabel: fixture.leagueLabel,
+        fixtures: [],
+      };
+      groups.set(id, group);
+    }
+    group.fixtures.push(fixture);
+  }
+
+  return [...groups.values()].sort((left, right) =>
+    new Date(left.fixtures[0].startTime).getTime() - new Date(right.fixtures[0].startTime).getTime(),
+  );
+}
+
 export async function runBoundedJobs(jobs, worker, options = {}) {
   const {
     signal,

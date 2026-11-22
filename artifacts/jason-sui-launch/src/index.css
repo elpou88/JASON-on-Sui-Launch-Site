@@ -8581,7 +8581,7 @@ mysten-dapp-kit-connect-modal {
   font-size: clamp(2.4rem, 5vw, 4.2rem);
 }
 .betting-art-panel .betting-filter-row {
-  margin-top: .85rem;
+  margin-top: 0;
 }
 .betting-art-panel .betting-fixture-card {
   --sport-accent: #67c7ff;
@@ -8968,12 +8968,33 @@ mysten-dapp-kit-connect-modal {
   display: flex;
   align-items: center;
   gap: .45rem;
+  min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   padding-bottom: .4rem;
   scrollbar-width: thin;
 }
+.betting-filter-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
+  align-items: end;
+  gap: 1rem;
+}
+.betting-control-label {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin-bottom: .5rem;
+  color: #73878b;
+  font: 700 .52rem/1.2 'Space Mono', monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
 .betting-filter {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  gap: .5rem;
   border: 1px solid rgba(255,255,255,.12);
   background: rgba(255,255,255,.025);
   padding: .62rem .85rem;
@@ -8984,10 +9005,106 @@ mysten-dapp-kit-connect-modal {
   text-transform: uppercase;
   transition: border-color .2s ease, background .2s ease, color .2s ease;
 }
+.betting-filter-count {
+  display: inline-grid;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.12);
+  padding-inline: .2rem;
+  color: #9eadaf;
+  font-size: .48rem;
+  letter-spacing: 0;
+}
 .betting-filter:hover, .betting-filter.is-active {
   border-color: #ddff3f;
   background: rgba(221,255,63,.08);
   color: #ddff3f;
+}
+.betting-filter.is-active .betting-filter-count {
+  border-color: rgba(221,255,63,.4);
+  color: #ddff3f;
+}
+.betting-league-picker {
+  display: block;
+  min-width: 0;
+}
+.betting-league-select {
+  display: block;
+  width: 100%;
+  min-height: 2.55rem;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 0;
+  background: rgba(7,12,29,.94);
+  padding: .55rem .75rem;
+  color: #f7f8ff;
+  font: 700 .58rem/1.3 'Space Mono', monospace;
+  letter-spacing: .04em;
+}
+.betting-league-select:focus-visible {
+  outline: 2px solid #67c7ff;
+  outline-offset: 2px;
+}
+.betting-league-select optgroup {
+  color: #67c7ff;
+  font-style: normal;
+}
+.betting-league-select option {
+  background: #07111f;
+  color: #f7f8ff;
+}
+.betting-results-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-top: .9rem;
+  border: 1px solid rgba(255,255,255,.1);
+  background: rgba(7,12,29,.55);
+  padding: .65rem .8rem;
+  color: #9eadaf;
+  font: 700 .5rem/1.3 'Space Mono', monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.betting-results-summary span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .3rem;
+}
+.betting-results-summary strong { color: #f7f8ff; }
+.betting-league-groups {
+  display: grid;
+  gap: 1.3rem;
+}
+.betting-league-group { min-width: 0; }
+.betting-league-group-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .75rem;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+  padding-bottom: .55rem;
+}
+.betting-league-sport {
+  color: #67c7ff;
+  font: 700 .47rem/1.2 'Space Mono', monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.betting-league-title {
+  margin-top: .22rem;
+  color: #f7f8ff;
+  font: 400 1.65rem/.9 'Bebas Neue', Impact, sans-serif;
+  letter-spacing: .04em;
+}
+.betting-league-count {
+  flex: 0 0 auto;
+  color: #73878b;
+  font: 700 .48rem/1.2 'Space Mono', monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
 .betting-fixture-card {
   display: flex;
@@ -9607,6 +9724,21 @@ mysten-dapp-kit-connect-modal {
 @media (max-width: 640px) {
   .betting-section-subtitle {
     font-size: .72rem;
+  }
+  .betting-filter-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .9rem;
+  }
+  .betting-results-summary {
+    gap: .45rem .75rem;
+    padding: .6rem;
+    font-size: .45rem;
+  }
+  .betting-league-group-head {
+    align-items: center;
+  }
+  .betting-league-title {
+    font-size: 1.45rem;
   }
   .betting-board-feed .betting-fixtures-grid {
     grid-template-columns: minmax(0, 1fr);

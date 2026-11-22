@@ -21,8 +21,13 @@ import {
 import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
 import { Transaction } from '@mysten/sui/transactions';
-import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
-import { isCurrentRequest } from '@/lib/espn-feed-core.mjs';
+import { getUpcomingEspnFixtures, supportedLeagues, supportedSports } from '@/lib/espn';
+import {
+  filterFixtures,
+  getLeagueFilterId,
+  groupFixturesByLeague,
+  isCurrentRequest,
+} from '@/lib/espn-feed-core.mjs';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import { getWalletReadClient } from '@/lib/dapp-kit';
 import type { EspnFixture } from '@/types/jason-betting';
@@ -407,6 +412,7 @@ export default function JasonBetting() {
   const account = connection.account;
   const [fixtures, setFixtures] = useState<EspnFixture[]>([]);
   const [activeSport, setActiveSport] = useState('All sports');
+  const [activeLeague, setActiveLeague] = useState('all');
   const [selectedFixture, setSelectedFixture] = useState<EspnFixture | null>(null);
   const [selection, setSelection] = useState<BetSelection>('home');
   const [legs, setLegs] = useState<BetLeg[]>([]);
@@ -513,7 +519,48 @@ export default function JasonBetting() {
   };
 
   const sports = useMemo(() => ['All sports', ...supportedSports], []);
-  const visibleFixtures = useMemo(() => activeSport === 'All sports' ? fixtures : fixtures.filter((fixture) => fixture.sportLabel === activeSport), [activeSport, fixtures]);
+  const sportCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    fixtures.forEach((fixture) => counts.set(fixture.sportLabel, (counts.get(fixture.sportLabel) || 0) + 1));
+    return counts;
+  }, [fixtures]);
+  const leagueCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    fixtures.forEach((fixture) => {
+      const id = getLeagueFilterId(fixture);
+      counts.set(id, (counts.get(id) || 0) + 1);
+    });
+    return counts;
+  }, [fixtures]);
+  const leagueFilterGroups = useMemo(() => supportedSports
+    .filter((sport) => activeSport === 'All sports' || activeSport === sport)
+    .map((sport) => ({
+      sport,
+      leagues: supportedLeagues.filter((league) => league.sportLabel === sport),
+    }))
+    .filter((group) => group.leagues.length > 0), [activeSport]);
+  const sportFixtures = useMemo(
+    () => filterFixtures(fixtures, activeSport),
+    [activeSport, fixtures],
+  );
+  const visibleFixtures = useMemo(
+    () => filterFixtures(fixtures, activeSport, activeLeague),
+    [activeLeague, activeSport, fixtures],
+  );
+  const fixtureGroups = useMemo(() => groupFixturesByLeague(visibleFixtures), [visibleFixtures]);
+  const selectedLeague = useMemo(
+    () => supportedLeagues.find((league) => getLeagueFilterId(league) === activeLeague),
+    [activeLeague],
+  );
+  const chooseSport = (sport: string) => {
+    setActiveSport(sport);
+    setActiveLeague('all');
+  };
+  const chooseLeague = (leagueId: string) => {
+    setActiveLeague(leagueId);
+    const league = supportedLeagues.find((item) => getLeagueFilterId(item) === leagueId);
+    if (league) setActiveSport(league.sportLabel);
+  };
   const isMainnet = network === mainnet;
 
   const selectFixture = (fixture: EspnFixture) => {
@@ -807,16 +854,63 @@ export default function JasonBetting() {
         <SbrTokenDisclosure />
         <div className="betting-section-head">
            <div><span className="mono text-[9px] text-[#ff2dbd]">01 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2><p className="betting-section-subtitle mt-3">Find a matchup, name your price, let the other side come to you.</p></div>
-          <div className="flex items-center gap-3"><span className="hidden mono text-[9px] text-[#73878b] sm:inline">{fixtures.length} upcoming / 7 day window</span><button type="button" onClick={() => void loadFixtures(true)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={refreshing}><RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh</button></div>
+          <button type="button" onClick={() => void loadFixtures(true)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={refreshing}><RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh</button>
         </div>
-        <div className="betting-filter-row mt-8"><Filter size={15} className="text-[#73878b]" />{sports.map((sport) => <button key={sport} type="button" onClick={() => setActiveSport(sport)} className={`betting-filter ${activeSport === sport ? 'is-active' : ''}`}>{sport}</button>)}</div>
+        <div className="betting-filter-toolbar mt-7">
+          <div className="betting-sport-filter">
+            <span className="betting-control-label"><Filter size={14} /> Sport</span>
+            <div className="betting-filter-row">
+              {sports.map((sport) => {
+                const count = sport === 'All sports' ? fixtures.length : sportCounts.get(sport) || 0;
+                return (
+                  <button
+                    key={sport}
+                    type="button"
+                    onClick={() => chooseSport(sport)}
+                    className={`betting-filter ${activeSport === sport ? 'is-active' : ''}`}
+                    aria-pressed={activeSport === sport}
+                    data-testid={`filter-sport-${sport.toLowerCase().replaceAll(' ', '-')}`}
+                  >
+                    {sport}<span className="betting-filter-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <label className="betting-league-picker" htmlFor="fixture-league-filter">
+            <span className="betting-control-label">League</span>
+            <select
+              id="fixture-league-filter"
+              className="betting-league-select"
+              value={activeLeague}
+              onChange={(event) => chooseLeague(event.target.value)}
+              data-testid="filter-fixture-league"
+            >
+              <option value="all">All leagues ({sportFixtures.length})</option>
+              {leagueFilterGroups.map((group) => (
+                <optgroup key={group.sport} label={group.sport}>
+                  {group.leagues.map((league) => {
+                    const id = getLeagueFilterId(league);
+                    return <option key={id} value={id}>{league.leagueLabel} ({leagueCounts.get(id) || 0})</option>;
+                  })}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="betting-results-summary" role="status" aria-live="polite" data-testid="fixture-results-summary">
+          <span><strong>{visibleFixtures.length}</strong> {visibleFixtures.length === 1 ? 'fixture' : 'fixtures'}</span>
+          <span><strong>{fixtureGroups.length}</strong> {fixtureGroups.length === 1 ? 'league' : 'leagues'}</span>
+          <span>{activeLeague === 'all' ? activeSport : selectedLeague?.leagueLabel}</span>
+          <span>Next 7 days</span>
+        </div>
         <div className="betting-board-layout mt-8">
           <div className="betting-board-feed">
             {feedNote && <p className={`flex items-center gap-2 text-[11px] ${feedWarning ? 'text-[#ffdf5d]' : 'text-[#73878b]'}`} role={feedWarning ? 'status' : undefined}>{feedWarning ? <CircleAlert size={13} className="shrink-0 text-[#ffdf5d]" /> : <Check size={13} className="shrink-0 text-[#ddff3f]" />} {feedNote}</p>}
             {error && <div className="betting-state betting-state-error mt-5"><CircleAlert size={20} className="text-[#ff6955]" /><div><strong>Fixture feed offline</strong><p>{error}</p></div><button type="button" onClick={() => void loadFixtures()} className="outline-button ml-auto px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">Retry</button></div>}
             {loading && <div className="grid gap-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="betting-skeleton" />)}</div>}
-            {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5"><CalendarDays size={22} className="text-[#67c7ff]" /><div><strong>No upcoming {activeSport === 'All sports' ? '' : activeSport.toLowerCase()} fixtures in the feed.</strong><p>Try another sport or refresh the live ESPN schedule window.</p></div></div>}
-            {!loading && visibleFixtures.length > 0 && <div className="betting-fixtures-grid grid gap-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{visibleFixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} />)}</div>}
+            {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5" data-testid="fixture-empty-state"><CalendarDays size={22} className="shrink-0 text-[#67c7ff]" /><div><strong>{selectedLeague ? `No upcoming ${selectedLeague.leagueLabel} fixtures in the seven-day window.` : activeSport === 'All sports' ? 'No upcoming fixtures in the seven-day window.' : `No upcoming ${activeSport} fixtures in the seven-day window.`}</strong><p>Try another league or refresh the ESPN schedule.</p></div></div>}
+            {!loading && visibleFixtures.length > 0 && <div className="betting-league-groups pt-5">{fixtureGroups.map((group) => <section key={group.id} className="betting-league-group" aria-label={`${group.leagueLabel} fixtures`} data-testid={`league-group-${group.id.replace(/[^a-z0-9]+/gi, '-')}`}><header className="betting-league-group-head"><div><span className="betting-league-sport">{group.sportLabel}</span><h3 className="betting-league-title">{group.leagueLabel}</h3></div><span className="betting-league-count">{group.fixtures.length} {group.fixtures.length === 1 ? 'fixture' : 'fixtures'}</span></header><div className="betting-fixtures-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.fixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} />)}</div></section>)}</div>}
           </div>
            <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={() => void stageOffer()} enabled={jasonSportsConfig.enabled} isSubmitting={isSubmitting} legs={legs} accumulatorMode={accumulatorMode} setAccumulatorMode={setAccumulatorMode} onRemoveLeg={removeLeg} onLegOddsChange={changeLegOdds} />
         </div>
