@@ -6,6 +6,7 @@ import { DAppKitProvider } from '@mysten/dapp-kit-react';
 import { dAppKit } from '@/lib/dapp-kit';
 
 import './index.css';
+import './home-brand.css';
 
 createRoot(document.getElementById('root')!, {
   // Keeps caught errors off reportError(), which would raise the dev overlay.

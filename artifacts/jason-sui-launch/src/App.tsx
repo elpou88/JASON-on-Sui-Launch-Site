@@ -1040,31 +1040,31 @@ function Nav() {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
   return (
-    <header className="fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-[#08131f]/85 backdrop-blur-md">
-      <div className="section-wrap flex h-[74px] items-center justify-between">
-        <a href="#" onClick={closeMenu} className="group flex items-center gap-3" data-testid="link-brand-home">
-          <img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" className="h-12 w-12 rounded-full object-cover" />
-          <span className="display text-2xl tracking-wide text-[#f5efd9]">SuiBets Royale</span>
+    <header className="home-nav fixed inset-x-0 top-0 z-30 backdrop-blur-md">
+      <div className="section-wrap home-nav-inner flex h-[74px] items-center justify-between">
+        <a href="#" onClick={closeMenu} className="home-brand-lockup group flex items-center gap-3" data-testid="link-brand-home">
+          <img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" className="home-brand-logo" />
+          <span className="home-brand-wordmark"><strong>SuiBets</strong><small>ROYALE</small></span>
         </a>
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
-             {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
-             <a href={labsUrl} className="nav-link mono text-[10px] text-[#ddff3f]" data-testid="link-nav-jasons-labs">Labs</a>
-             <Link href="/admin" className="nav-link mono text-[10px]" data-testid="link-nav-admin">Admin</Link>
+        <nav className="home-nav-links hidden items-center gap-8 md:flex" aria-label="Main navigation">
+             {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link home-nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
+             <a href={labsUrl} className="nav-link home-nav-link home-nav-labs mono text-[10px]" data-testid="link-nav-jasons-labs">Labs</a>
+             <Link href="/admin" className="nav-link home-nav-link mono text-[10px]" data-testid="link-nav-admin">Admin</Link>
         </nav>
-         <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_nav')} className="lime-button hidden items-center gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] md:flex" data-testid="button-nav-join">
+         <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_nav')} className="home-nav-cta hidden items-center gap-2 md:flex" data-testid="button-nav-join">
            Open investor brief <ArrowUpRight size={14} />
         </a>
-        <button type="button" className="border border-white/20 p-2 text-[#f5efd9] md:hidden" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} data-testid="button-mobile-menu">
+        <button type="button" className="home-menu-toggle md:hidden" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} data-testid="button-mobile-menu">
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
       </div>
       {menuOpen && (
-        <nav className="mobile-menu section-wrap border-t border-white/10 py-5 md:hidden" aria-label="Mobile navigation">
+        <nav className="home-mobile-menu section-wrap mobile-menu py-5 md:hidden" aria-label="Main navigation">
           <div className="flex flex-col gap-5">
-             {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
-              <a href={labsUrl} onClick={closeMenu} className="nav-link mono text-xs text-[#ddff3f]" data-testid="link-mobile-jasons-labs">Labs</a>
-              <Link href="/admin" onClick={closeMenu} className="nav-link mono text-xs" data-testid="link-mobile-admin">Admin</Link>
-             <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="lime-button flex w-fit items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
+             {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link home-nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
+              <a href={labsUrl} onClick={closeMenu} className="nav-link home-nav-link home-nav-labs mono text-xs" data-testid="link-mobile-jasons-labs">Labs</a>
+              <Link href="/admin" onClick={closeMenu} className="nav-link home-nav-link mono text-xs" data-testid="link-mobile-admin">Admin</Link>
+             <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="home-nav-cta flex w-fit items-center gap-2" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
           </div>
         </nav>
       )}
@@ -3058,10 +3058,10 @@ function AdminPage() {
 
 function CityDashboard() {
   const quickLinks = [
-    { label: 'Token', detail: 'Live market facts', href: tokenUrl, accent: 'pink' },
-    { label: 'NFT', detail: 'Community collection', href: nftUrl, accent: 'pink' },
+    { label: 'Token', detail: 'Live market facts', href: tokenUrl, accent: 'cyan' },
+    { label: 'NFT', detail: 'Community collection', href: nftUrl, accent: 'cyan' },
     { label: 'Casino', detail: 'Play on Sui', href: casinoUrl, accent: 'blue' },
-    { label: 'Betting', detail: 'Follow the board', href: bettingUrl, accent: 'lime' },
+    { label: 'Betting', detail: 'Follow the board', href: bettingUrl, accent: 'blue' },
     { label: 'News', detail: 'Latest dispatches', href: newsUrl, accent: 'blue' },
   ];
 
@@ -3110,21 +3110,12 @@ function CityDashboard() {
         <div className="jason-hero-character">
           <div className="jason-hero-character-glow" aria-hidden="true" />
           <div className="jason-hero-character-frame">
-            <span className="jason-hero-frame-label">SUIBETS ROYALE</span>
-            <span className="jason-hero-frame-line" aria-hidden="true" />
             <img
               src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`}
               alt="SuiBets Royale logo"
               className="jason-hero-character-image"
               style={{ objectFit: 'contain' }}
             />
-          </div>
-          <div className="jason-hero-character-note">
-            <span className="jason-hero-note-index">01</span>
-            <span>
-                <strong>SUIBETS ROYALE</strong>
-                <small>Play · Bet · Win</small>
-            </span>
           </div>
         </div>
       </div>
@@ -3159,7 +3150,7 @@ function CityDashboard() {
 
 function Home() {
   return (
-    <main className="jason-page min-h-[100dvh]" data-testid="page-home-dashboard">
+    <main className="jason-page home-page min-h-[100dvh]" data-testid="page-home-dashboard">
       <Nav />
       <CityDashboard />
     </main>

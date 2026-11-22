@@ -13,6 +13,43 @@ import { handleCasinoApi } from '../../casino-store.mjs';
 import { resolveTwitterPost } from '../../twitter-post.mjs';
 import { listOpenSportsOffers } from '../../sports-settlement.mjs';
 
+function suiBetsBrandColorPlugin(): Plugin {
+  const sourceRoot = `${path.resolve(import.meta.dirname, 'src')}${path.sep}`;
+  const replacements: Array<[RegExp, string]> = [
+    [/#ddff3f\b/gi, '#00d7f7'],
+    [/#ff2dbd\b/gi, '#137dff'],
+    [/#ff6955\b/gi, '#58cfff'],
+    [/#74d5e8\b/gi, '#58cfff'],
+    [/#f5efd9\b/gi, '#f2f7fb'],
+    [/(rgba?)\(\s*221\s*,\s*255\s*,\s*63/gi, '$1(0, 215, 247'],
+    [/(rgba?)\(\s*255\s*,\s*45\s*,\s*189/gi, '$1(19, 125, 255'],
+    [/(rgba?)\(\s*255\s*,\s*105\s*,\s*85/gi, '$1(88, 207, 255'],
+    [/(rgba?)\(\s*116\s*,\s*213\s*,\s*232/gi, '$1(88, 207, 255'],
+    [/(rgba?)\(\s*245\s*,\s*239\s*,\s*217/gi, '$1(242, 247, 251'],
+  ];
+
+  return {
+    name: 'suibets-brand-color-palette',
+    enforce: 'pre',
+    transform(source, id) {
+      const filePath = id.split('?')[0];
+      if (!filePath.endsWith('.css') || !path.resolve(filePath).startsWith(sourceRoot)) {
+        return null;
+      }
+
+      const brandedSource = source.replace(/([^{}]+)\{([^{}]*)\}/g, (rule, selector, declarations) => {
+        let brandedDeclarations = declarations as string;
+        for (const [pattern, replacement] of replacements) {
+          brandedDeclarations = brandedDeclarations.replace(pattern, replacement);
+        }
+        return `${selector}{${brandedDeclarations}}`;
+      });
+
+      return brandedSource === source ? null : { code: brandedSource, map: null };
+    },
+  };
+}
+
 const rawPort = process.env.PORT;
 
 if (!rawPort) {
@@ -846,6 +883,7 @@ const xNewsDevApi: Plugin = {
 export default defineConfig({
   base: basePath,
   plugins: [
+    suiBetsBrandColorPlugin(),
     react(),
     tailwindcss(),
     adminApi,
