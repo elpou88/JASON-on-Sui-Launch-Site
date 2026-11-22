@@ -1,4 +1,5 @@
 import type { EspnFixture } from '@/types/jason-betting';
+import { dedupeById, runBoundedJobs } from './espn-feed-core.mjs';
 
 type EspnLeague = {
   sport: string;
@@ -100,43 +101,56 @@ function parseEvent(event: EspnEvent, league: EspnLeague): EspnFixture | null {
   };
 }
 
-async function fetchLeague(league: EspnLeague, start: Date, end: Date, signal?: AbortSignal) {
-  const dates: Date[] = [];
-  const cursor = new Date(start);
-  cursor.setHours(0, 0, 0, 0);
-  const lastDay = new Date(end);
-  lastDay.setHours(0, 0, 0, 0);
-  while (cursor <= lastDay) {
-    dates.push(new Date(cursor));
-    cursor.setDate(cursor.getDate() + 1);
+export async function getUpcomingEspnFixtures(signal?: AbortSignal) {
+  const firstDay = new Date();
+  firstDay.setUTCHours(0, 0, 0, 0);
+  const dates = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(firstDay);
+    date.setUTCDate(date.getUTCDate() + index);
+    return date;
+  });
+  const jobs = dates.flatMap((date) => leagues.map((league) => ({ date, league })));
+  const { outcomes, deadlineReached } = await runBoundedJobs(
+    jobs,
+    async ({ date, league }, _index, requestSignal) => {
+      const url = `${espnBase}/${league.sport}/${league.league}/scoreboard?dates=${dayKey(date)}&limit=100`;
+      const response = await fetch(url, { signal: requestSignal, headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(`${league.leagueLabel} feed returned ${response.status}`);
+      const data = await response.json() as { events?: EspnEvent[] };
+      return data.events ?? [];
+    },
+    { signal, concurrency: 16, timeoutMs: 3_500, deadlineMs: 10_000 },
+  );
+
+  const feedStates = new Map(leagues.map((league) => [league.league, { responded: false, failed: false }]));
+  const fixtures: EspnFixture[] = [];
+  outcomes.forEach((outcome, index) => {
+    const league = jobs[index].league;
+    const state = feedStates.get(league.league);
+    if (!state) return;
+    if (outcome.status === 'rejected') {
+      state.failed = true;
+      return;
+    }
+    state.responded = true;
+    outcome.value
+      .map((event) => parseEvent(event, league))
+      .filter((event): event is EspnFixture => Boolean(event))
+      .forEach((fixture) => fixtures.push(fixture));
+  });
+
+  const respondingFeeds = [...feedStates.values()].filter((state) => state.responded).length;
+  const failedFeeds = [...feedStates.values()].filter((state) => state.failed).length;
+  if (respondingFeeds === 0) {
+    throw new Error('No ESPN league schedules responded before the request limit. Try refreshing the fixture feed.');
   }
 
-  const results = await Promise.allSettled(dates.map(async (date) => {
-    const url = `${espnBase}/${league.sport}/${league.league}/scoreboard?dates=${dayKey(date)}&limit=100`;
-    const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error(`${league.leagueLabel} feed returned ${response.status}`);
-    const data = await response.json() as { events?: EspnEvent[] };
-    return data.events ?? [];
-  }));
-  const successfulDays = results.filter((result): result is PromiseFulfilledResult<EspnEvent[]> => result.status === 'fulfilled');
-  if (!successfulDays.length) throw new Error(`${league.leagueLabel} feed returned no readable days`);
-  return successfulDays.flatMap((result) => result.value)
-    .map((event) => parseEvent(event, league))
-    .filter((event): event is EspnFixture => Boolean(event));
-}
-
-export async function getUpcomingEspnFixtures(signal?: AbortSignal) {
-  const start = new Date();
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
-  const results = await Promise.allSettled(leagues.map((league) => fetchLeague(league, start, end, signal)));
-  const fixtures = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
-  const failedFeeds = results.filter((result) => result.status === 'rejected').length;
-  const unique = new Map(fixtures.map((fixture) => [fixture.id, fixture]));
   return {
-    fixtures: [...unique.values()].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()),
+    fixtures: dedupeById(fixtures).sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()),
     failedFeeds,
+    respondingFeeds,
     feedCount: leagues.length,
+    deadlineReached,
   };
 }
 

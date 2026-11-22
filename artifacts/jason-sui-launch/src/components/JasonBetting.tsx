@@ -22,6 +22,7 @@ import { ConnectModal } from '@mysten/dapp-kit-react/ui';
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
 import { Transaction } from '@mysten/sui/transactions';
 import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
+import { isCurrentRequest } from '@/lib/espn-feed-core.mjs';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import { getWalletReadClient } from '@/lib/dapp-kit';
 import type { EspnFixture } from '@/types/jason-betting';
@@ -419,6 +420,7 @@ export default function JasonBetting() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [feedNote, setFeedNote] = useState('');
+  const [feedWarning, setFeedWarning] = useState(false);
   const [notice, setNotice] = useState('');
   const [offers, setOffers] = useState<OpenOffer[]>([]);
   const [offersLoading, setOffersLoading] = useState(true);
@@ -437,15 +439,29 @@ export default function JasonBetting() {
     if (background) setRefreshing(true);
     else setLoading(true);
     setError('');
+    setFeedNote('');
+    setFeedWarning(false);
     try {
       const result = await getUpcomingEspnFixtures(controller.signal);
+      if (!isCurrentRequest(requestRef.current, controller)) return;
       setFixtures(result.fixtures);
-      setFeedNote(result.failedFeeds ? `${result.failedFeeds} of ${result.feedCount} ESPN league feeds were unavailable. Showing every successful live feed.` : 'All connected ESPN league feeds are responding.');
+      if (result.failedFeeds) {
+        setFeedWarning(true);
+        const limitNote = result.deadlineReached ? ' The 10-second response limit was reached.' : '';
+        setFeedNote(`Showing available fixtures from ${result.respondingFeeds} of ${result.feedCount} ESPN leagues. Some schedule requests failed or timed out; fixtures may be missing.${limitNote}`);
+      } else {
+        setFeedNote('All connected ESPN league feeds are responding.');
+      }
     } catch (loadError) {
-      if ((loadError as Error).name !== 'AbortError') setError('Could not connect to ESPN. Check your connection and retry the fixture feed.');
+      if (isCurrentRequest(requestRef.current, controller)) {
+        setError(loadError instanceof Error ? loadError.message : 'Could not connect to ESPN. Check your connection and retry the fixture feed.');
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
@@ -475,6 +491,7 @@ export default function JasonBetting() {
       window.clearInterval(interval);
       window.clearInterval(offersInterval);
       requestRef.current?.abort();
+      requestRef.current = null;
     };
   }, []);
 
@@ -795,7 +812,7 @@ export default function JasonBetting() {
         <div className="betting-filter-row mt-8"><Filter size={15} className="text-[#73878b]" />{sports.map((sport) => <button key={sport} type="button" onClick={() => setActiveSport(sport)} className={`betting-filter ${activeSport === sport ? 'is-active' : ''}`}>{sport}</button>)}</div>
         <div className="betting-board-layout mt-8">
           <div className="betting-board-feed">
-            {feedNote && <p className="flex items-center gap-2 text-[11px] text-[#73878b]"><Check size={13} className="text-[#ddff3f]" /> {feedNote}</p>}
+            {feedNote && <p className={`flex items-center gap-2 text-[11px] ${feedWarning ? 'text-[#ffdf5d]' : 'text-[#73878b]'}`} role={feedWarning ? 'status' : undefined}>{feedWarning ? <CircleAlert size={13} className="shrink-0 text-[#ffdf5d]" /> : <Check size={13} className="shrink-0 text-[#ddff3f]" />} {feedNote}</p>}
             {error && <div className="betting-state betting-state-error mt-5"><CircleAlert size={20} className="text-[#ff6955]" /><div><strong>Fixture feed offline</strong><p>{error}</p></div><button type="button" onClick={() => void loadFixtures()} className="outline-button ml-auto px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">Retry</button></div>}
             {loading && <div className="grid gap-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="betting-skeleton" />)}</div>}
             {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5"><CalendarDays size={22} className="text-[#67c7ff]" /><div><strong>No upcoming {activeSport === 'All sports' ? '' : activeSport.toLowerCase()} fixtures in the feed.</strong><p>Try another sport or refresh the live ESPN schedule window.</p></div></div>}

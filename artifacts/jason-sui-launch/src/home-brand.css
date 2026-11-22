@@ -61,8 +61,7 @@
 }
 
 .home-page .home-nav-link:hover,
-.home-page .home-nav-link:focus-visible,
-.home-page .home-nav-labs {
+.home-page .home-nav-link:focus-visible {
   color: #00d7f7;
 }
 

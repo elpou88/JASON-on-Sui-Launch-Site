@@ -305,7 +305,6 @@ const xUrl = 'https://x.com/jason_sui__';
 const telegramUrl = 'https://t.me/jason_sui_2026';
 const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
 const missionUrl = `${import.meta.env.BASE_URL}missions`;
-const labsUrl = `${import.meta.env.BASE_URL}labs`;
 const homeUrl = import.meta.env.BASE_URL;
 const casinoUrl = `${import.meta.env.BASE_URL}casino`;
 const bettingUrl = `${import.meta.env.BASE_URL}betting`;
@@ -1005,9 +1004,7 @@ function Nav() {
           <span className="home-brand-wordmark"><strong>SuiBets</strong><small>ROYALE</small></span>
         </a>
         <nav className="home-nav-links hidden items-center gap-8 md:flex" aria-label="Main navigation">
-             {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link home-nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
-             <a href={labsUrl} className="nav-link home-nav-link home-nav-labs mono text-[10px]" data-testid="link-nav-jasons-labs">Labs</a>
-             <Link href="/admin" className="nav-link home-nav-link mono text-[10px]" data-testid="link-nav-admin">Admin</Link>
+          {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link home-nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
         </nav>
          <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_nav')} className="home-nav-cta hidden items-center gap-2 md:flex" data-testid="button-nav-join">
            Open investor brief <ArrowUpRight size={14} />
@@ -1019,9 +1016,7 @@ function Nav() {
       {menuOpen && (
         <nav className="home-mobile-menu section-wrap mobile-menu py-5 md:hidden" aria-label="Main navigation">
           <div className="flex flex-col gap-5">
-             {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link home-nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
-              <a href={labsUrl} onClick={closeMenu} className="nav-link home-nav-link home-nav-labs mono text-xs" data-testid="link-mobile-jasons-labs">Labs</a>
-              <Link href="/admin" onClick={closeMenu} className="nav-link home-nav-link mono text-xs" data-testid="link-mobile-admin">Admin</Link>
+            {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link home-nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
              <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="home-nav-cta flex w-fit items-center gap-2" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
           </div>
         </nav>
