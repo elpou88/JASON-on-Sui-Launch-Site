@@ -302,7 +302,7 @@ const gameMissionBoard: Mission[] = [
 ];
 const missionFilters = ['All', 'Meme contest', 'Street missions', 'Crew challenges'];
 const xUrl = 'https://x.com/jason_sui__';
-const telegramUrl = 'https://t.me/jason_sui_2026';
+const telegramUrl = 'https://t.me/suibets_royale';
 const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const homeUrl = import.meta.env.BASE_URL;
 const casinoUrl = `${import.meta.env.BASE_URL}casino`;
