@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { blake2b } from "@noble/hashes/blake2.js";
 import { SuiGraphQLClient } from "@mysten/sui/graphql";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
@@ -41,6 +41,8 @@ const MAX_OFFERS_PER_RUN = integerEnv("JASON_SPORTS_SETTLEMENT_MAX_OFFERS_PER_RU
 const GAS_BUDGET = integerEnv("JASON_SPORTS_SETTLEMENT_GAS_BUDGET", 50_000_000, 1_000_000);
 const ZERO_ADDRESS = "0x0";
 const CLOCK_ID = "0x6";
+const STATUS_OPEN = 0;
+const STATUS_FILLED = 1;
 const EXPECTED_REVENUE_RECIPIENT =
   "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4";
 const EXPECTED_FEE_BPS = 250;
@@ -163,6 +165,24 @@ function normalizedId(value) {
   return `0x${value.replace(/^0x/i, "").toLowerCase().padStart(64, "0")}`;
 }
 
+export function validateSettlementSignerAddresses(oracleAddress, settlementAddress) {
+  if (!isSuiId(oracleAddress) || !isSuiId(settlementAddress)) {
+    throw new Error("Oracle and settlement signers must be valid Sui addresses.");
+  }
+  const oracle = normalizedId(oracleAddress);
+  const settlement = normalizedId(settlementAddress);
+  const revenueAdmin = normalizedId(EXPECTED_REVENUE_RECIPIENT);
+  if (oracle === revenueAdmin) {
+    throw new Error("The oracle signer must be separate from the revenue/admin wallet.");
+  }
+  if (settlement === revenueAdmin) {
+    throw new Error("The settlement gas wallet must be separate from the revenue/admin wallet.");
+  }
+  if (oracle === settlement) {
+    throw new Error("The oracle signer and settlement gas wallet must be different.");
+  }
+}
+
 function normalizedText(value) {
   return String(value ?? "")
     .toLowerCase()
@@ -261,10 +281,8 @@ function buildSettlementDigest(offerId, outcome, matchStartMs) {
   const idBytes = Buffer.from(normalizedId(offerId).slice(2), "hex");
   const timestampBytes = Buffer.alloc(8);
   timestampBytes.writeBigUInt64LE(BigInt(matchStartMs));
-  return createHash("blake2b512")
-    .update(Buffer.concat([SETTLEMENT_DOMAIN, idBytes, Buffer.from([outcome]), timestampBytes]))
-    .digest()
-    .subarray(0, 32);
+  const payload = Buffer.concat([SETTLEMENT_DOMAIN, idBytes, Buffer.from([outcome]), timestampBytes]);
+  return Buffer.from(blake2b(payload, { dkLen: 32 }));
 }
 
 function readRuntimeConfig() {
@@ -280,7 +298,11 @@ function readRuntimeConfig() {
 }
 
 export function isOpenSportsOfferStatus(status) {
-  return String(status) === "0";
+  return String(status) === String(STATUS_OPEN);
+}
+
+export function isFilledSportsOfferStatus(status) {
+  return String(status) === String(STATUS_FILLED);
 }
 
 async function getSigner(value, label) {
@@ -345,21 +367,20 @@ function parseAcceptedEvent(node) {
   };
 }
 
-async function readOffer(offerId) {
-  const data = await graphQl(OBJECT_QUERY, { address: offerId });
-  const object = data.object;
-  const contents = object?.asMoveObject?.contents;
-  const type = contents?.type?.repr || "";
-  const value = contents?.json;
+export function parseSportsOfferObject(offerId, type, value, expectedStatus) {
+  if (expectedStatus !== STATUS_OPEN && expectedStatus !== STATUS_FILLED) return null;
   if (!value || !type.startsWith(OFFER_TYPE_PREFIX)) return null;
-  if (!isOpenSportsOfferStatus(value.status)) return null;
+  const statusMatches = expectedStatus === STATUS_OPEN
+    ? isOpenSportsOfferStatus(value.status)
+    : isFilledSportsOfferStatus(value.status);
+  if (!statusMatches) return null;
   const typeArgument = type.slice(OFFER_TYPE_PREFIX.length).replace(/>$/, "");
   const prediction = moveU64(value.prediction);
   const oddsBps = moveU64(value.odds_bps);
   const matchStartMs = moveU64(value.match_start_ms);
   if (prediction === null || prediction > 2 || oddsBps === null || matchStartMs === null) return null;
   return {
-    offerId,
+    offerId: normalizedId(offerId),
     creator: normalizedId(value.creator || ZERO_ADDRESS),
     eventId: moveText(value.event_id),
     eventName: moveText(value.event_name),
@@ -376,6 +397,13 @@ async function readOffer(offerId) {
     expiresAtMs: moveU64(value.expires_at_ms),
     offerType: typeArgument,
   };
+}
+
+async function readOffer(offerId, expectedStatus) {
+  const data = await graphQl(OBJECT_QUERY, { address: offerId });
+  const contents = data.object?.asMoveObject?.contents;
+  const type = contents?.type?.repr || "";
+  return parseSportsOfferObject(offerId, type, contents?.json, expectedStatus);
 }
 
 /**
@@ -395,7 +423,7 @@ export async function listOpenSportsOffers(limit = 50) {
       const offerId = normalizedId(node.contents?.json?.offer_id || "");
       if (!isSuiId(offerId)) return null;
       try {
-        return await readOffer(offerId);
+        return await readOffer(offerId, STATUS_OPEN);
       } catch (error) {
         console.warn(`Unable to read sports offer ${offerId}: ${error.message}`);
         return null;
@@ -458,7 +486,7 @@ async function discoverAcceptedOffers() {
     for (const node of connection.nodes || []) {
       const accepted = parseAcceptedEvent(node);
       if (!accepted) continue;
-      const offer = await readOffer(accepted.offerId);
+      const offer = await readOffer(accepted.offerId, STATUS_FILLED);
       if (offer) {
         await persistOffer(offer);
         discovered += 1;
@@ -665,6 +693,10 @@ export async function runSportsSettlementCycle() {
 
     const oracleKeypair = await getSigner(ORACLE_PRIVATE_KEY, "JASON_SPORTS_ORACLE_PRIVATE_KEY");
     const settlementKeypair = await getSigner(SETTLEMENT_PRIVATE_KEY, "JASON_SPORTS_SETTLEMENT_PRIVATE_KEY");
+    validateSettlementSignerAddresses(
+      oracleKeypair.toSuiAddress(),
+      settlementKeypair.toSuiAddress(),
+    );
     await verifyOnChainConfig(oracleKeypair);
     await discoverAcceptedOffers();
     const offers = await loadPendingOffers();
@@ -701,8 +733,26 @@ export async function runSportsSettlementCycle() {
 }
 
 export function getSportsSettlementStatus() {
+  const runtime = readRuntimeConfig();
+  const lastSuccessMs = state.lastSuccessAt ? Date.parse(state.lastSuccessAt) : NaN;
+  const recentSuccess = Number.isFinite(lastSuccessMs)
+    && Date.now() >= lastSuccessMs
+    && Date.now() - lastSuccessMs <= SETTLEMENT_INTERVAL_MS * 2;
+  const ready = SETTLEMENT_ENABLED && runtime.valid && recentSuccess && !state.lastError;
   return {
     enabled: SETTLEMENT_ENABLED,
+    ready,
+    readinessReason: ready
+      ? "ready"
+      : !SETTLEMENT_ENABLED
+        ? "disabled"
+        : !runtime.valid
+          ? "configuration_incomplete"
+          : state.lastError
+            ? "cycle_failed"
+            : state.lastSuccessAt
+              ? "stale"
+              : "not_verified",
     intervalMs: SETTLEMENT_INTERVAL_MS,
     minimumConfirmations: MIN_CONFIRMATIONS,
     lastRunAt: state.lastRunAt,

@@ -16,6 +16,7 @@
   "private": true,
   "dependencies": {
     "@mysten/sui": "2.27.1",
+    "@noble/hashes": "2.4.0",
     "@replit/connectors-sdk": "^0.4.1",
     "pg": "^8.22.0"
   },

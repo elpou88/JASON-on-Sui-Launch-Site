@@ -805,6 +805,25 @@ const sportsOffersDevApi: Plugin = {
   },
 };
 
+const sportsSettlementStatusDevApi: Plugin = {
+  name: 'sports-settlement-status-api',
+  configureServer(server) {
+    server.middlewares.use('/api/sports/settlement-status', (request, response) => {
+      if (request.method !== 'GET') {
+        response.writeHead(405, { Allow: 'GET' });
+        response.end('Method Not Allowed');
+        return;
+      }
+      sendJson(response, 200, {
+        enabled: false,
+        ready: false,
+        readinessReason: 'development_worker_not_running',
+        lastSuccessAt: null,
+      });
+    });
+  },
+};
+
 const adminApi: Plugin = {
   name: 'manual-admin-api',
   configureServer(server) {
@@ -892,6 +911,7 @@ export default defineConfig({
     crewDevApi,
     casinoDevApi,
       sportsOffersDevApi,
+      sportsSettlementStatusDevApi,
     xNewsDevApi,
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined

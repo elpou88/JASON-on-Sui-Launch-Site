@@ -245,6 +245,13 @@ type OpenOffer = {
   offerType: string;
 };
 
+type SportsSettlementStatus = {
+  enabled: boolean;
+  ready: boolean;
+  readinessReason: string;
+  lastSuccessAt: string | null;
+};
+
 function offerDecimalOdds(offer: OpenOffer) {
   return Number(offer.oddsBps) / 10_000;
 }
@@ -261,7 +268,7 @@ function offerAmount(value: string | number, offer: OpenOffer) {
   return formatTokenAmount(BigInt(value), offerAsset(offer) === 'SUI' ? 9 : 6);
 }
 
-function OpenOfferCard({ offer, accepting, onAccept }: { offer: OpenOffer; accepting: boolean; onAccept: (offer: OpenOffer) => void }) {
+function OpenOfferCard({ offer, accepting, enabled, onAccept }: { offer: OpenOffer; accepting: boolean; enabled: boolean; onAccept: (offer: OpenOffer) => void }) {
   const asset = offerAsset(offer);
 
   return (
@@ -281,10 +288,11 @@ function OpenOfferCard({ offer, accepting, onAccept }: { offer: OpenOffer; accep
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <span className="mono text-[9px] text-[#73878b]">MATCH {formatFixtureTime(new Date(Number(offer.matchStartMs)).toISOString())}</span>
-        <button type="button" onClick={() => onAccept(offer)} disabled={accepting} className="lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">
-          {accepting ? 'Checking offer' : 'Accept bet'} <ArrowUpRight size={14} />
+        <button type="button" onClick={() => onAccept(offer)} disabled={!enabled || accepting} className="lime-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">
+          {!enabled ? 'Settlement locked' : accepting ? 'Checking offer' : 'Accept bet'} <ArrowUpRight size={14} />
         </button>
       </div>
+      {!enabled && <p className="mt-3 text-xs text-[#9eadaf]">Acceptance stays locked until the settlement service is verified and ready.</p>}
     </article>
   );
 }
@@ -329,10 +337,10 @@ function OpenOffersSection({
           : error
             ? <div className="betting-offer-empty"><CircleAlert size={24} className="text-[#ff6955]" /><div><span className="mono text-[9px] text-[#ff6955]">OPEN OFFERS / ERROR</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">Board unavailable.</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{error}</p></div></div>
             : offers.length > 0
-              ? <div className="grid gap-4">{offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} onAccept={onAccept} />)}</div>
+              ? <div className="grid gap-4">{offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} enabled={enabled} onAccept={onAccept} />)}</div>
               : <div className="betting-offer-empty">
                 <div className="betting-offer-empty-mark"><WalletCards size={24} className="text-[#67c7ff]" /></div>
-                <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{enabled ? 'No open offers yet.' : 'Offers are not live yet.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{enabled ? 'New wallet-signed fixture offers will appear here as soon as they are published.' : 'The fixture board is live, but funded offers stay locked until the sports settlement contract is published and configured.'}</p></div>
+                <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{enabled ? 'No open offers yet.' : 'Offers are safety-locked.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{enabled ? 'New wallet-signed fixture offers will appear here as soon as they are published.' : 'Fixtures remain visible, but offers stay locked until the settlement service completes a fresh verified cycle.'}</p></div>
                 <button type="button" disabled={!enabled || visibleFixturesCount === 0} onClick={onOpenBet} className="outline-button mt-6 inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-bet-empty">{enabled ? 'Open a Bet' : 'Open bet unavailable'} <ArrowUpRight size={14} /></button>
               </div>}
         <div className="betting-offer-steps">
@@ -492,8 +500,8 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
           </div>
 
            <div className="betting-slip-disclaimer"><Info size={13} /><span>{accumulatorMode ? 'Combined odds multiply each leg. The published v1 sports package still accepts one fixture per offer.' : 'No house line. Your custom odds become the terms another wallet accepts on-chain.'}</span></div>
-            <button type="button" onClick={onStage} disabled={!validOdds || !validStake || isSubmitting || (accumulatorMode && !accumulatorValid)} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">
-              {isSubmitting ? 'Waiting for confirmation' : accumulatorMode ? 'Accumulator rail not live yet' : account ? 'Publish this P2P offer' : 'Connect wallet to continue'} <WalletCards size={15} />
+            <button type="button" onClick={onStage} disabled={!enabled || !validOdds || !validStake || isSubmitting || (accumulatorMode && !accumulatorValid)} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">
+              {!enabled ? 'Sports settlement locked' : isSubmitting ? 'Waiting for confirmation' : accumulatorMode ? 'Accumulator rail not live yet' : account ? 'Publish this P2P offer' : 'Connect wallet to continue'} <WalletCards size={15} />
           </button>
            {!enabled && <p className="betting-slip-readonly mt-3"><Shield size={12} /> Live signing is safety-locked until the SuiBets Royale sports rail is verified.</p>}
           {notice && <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[#ffdf5d]" role="status"><CircleAlert size={14} className="mt-0.5 shrink-0" />{notice}</p>}
@@ -530,6 +538,8 @@ export default function JasonBetting() {
   const [offersLoading, setOffersLoading] = useState(true);
   const [offersRefreshing, setOffersRefreshing] = useState(false);
   const [offersError, setOffersError] = useState('');
+  const [settlementStatus, setSettlementStatus] = useState<SportsSettlementStatus | null>(null);
+  const [settlementStatusError, setSettlementStatusError] = useState('');
   const [acceptingOfferId, setAcceptingOfferId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
@@ -586,14 +596,37 @@ export default function JasonBetting() {
     }
   };
 
+  const loadSettlementStatus = async () => {
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/sports/settlement-status`, { cache: 'no-store' });
+      const payload = await response.json() as Partial<SportsSettlementStatus>;
+      if (!response.ok || typeof payload.ready !== 'boolean') {
+        throw new Error('The settlement service did not return a valid readiness status.');
+      }
+      setSettlementStatus({
+        enabled: payload.enabled === true,
+        ready: payload.ready,
+        readinessReason: payload.readinessReason || 'not_verified',
+        lastSuccessAt: payload.lastSuccessAt || null,
+      });
+      setSettlementStatusError('');
+    } catch {
+      setSettlementStatus(null);
+      setSettlementStatusError('The settlement service status could not be verified.');
+    }
+  };
+
   useEffect(() => {
     void loadFixtures();
     void loadOffers();
+    void loadSettlementStatus();
     const interval = window.setInterval(() => void loadFixtures(true), refreshMs);
     const offersInterval = window.setInterval(() => void loadOffers(true), refreshMs);
+    const settlementStatusInterval = window.setInterval(() => void loadSettlementStatus(), refreshMs);
     return () => {
       window.clearInterval(interval);
       window.clearInterval(offersInterval);
+      window.clearInterval(settlementStatusInterval);
       requestRef.current?.abort();
       requestRef.current = null;
     };
@@ -669,6 +702,14 @@ export default function JasonBetting() {
     if (league) setActiveSport(league.sportLabel);
   };
   const isMainnet = network === mainnet;
+  const sportsRailReady = jasonSportsConfig.enabled && settlementStatus?.ready === true;
+  const sportsRailUnavailableMessage = !jasonSportsConfig.enabled
+    ? jasonSportsConfig.error || 'The sports package is not configured.'
+    : settlementStatusError
+      ? settlementStatusError
+      : settlementStatus?.readinessReason === 'disabled'
+        ? 'The sports settlement worker is disabled. No sports wallet action is available.'
+        : 'No recent verified settlement cycle is available. Sports wallet actions remain locked.';
 
   const selectFixture = (fixture: EspnFixture) => {
     setLegs((current) => current.some((leg) => leg.fixture.id === fixture.id)
@@ -697,6 +738,10 @@ export default function JasonBetting() {
   };
 
   const stageOffer = async () => {
+    if (!sportsRailReady) {
+      setNotice(sportsRailUnavailableMessage);
+      return;
+    }
     if (accumulatorMode || legs.length > 1) {
       setNotice('Accumulator pricing is calculated correctly in the betslip, but the published sports contract only accepts one fixture per offer. No unsafe transaction was created.');
       return;
@@ -708,10 +753,6 @@ export default function JasonBetting() {
     }
     if (!isMainnet) {
       setNotice('SBR sports settlement is mainnet-only. Switch the connected wallet to Sui Mainnet.');
-      return;
-    }
-    if (!jasonSportsConfig.enabled) {
-      setNotice(jasonSportsConfig.error || 'The SuiBets Royale sports settlement contract is not ready. No wallet transaction was created.');
       return;
     }
     if (!selectedFixture) {
@@ -853,6 +894,10 @@ export default function JasonBetting() {
   };
 
   const acceptOffer = async (offer: OpenOffer) => {
+    if (!sportsRailReady) {
+      setNotice(sportsRailUnavailableMessage);
+      return;
+    }
     if (!account) {
       setWalletPickerOpen(true);
       setNotice('Connect a Sui wallet before accepting an offer.');
@@ -860,10 +905,6 @@ export default function JasonBetting() {
     }
     if (!isMainnet) {
       setNotice('Sports offers are mainnet-only. Switch the connected wallet to Sui Mainnet.');
-      return;
-    }
-    if (!jasonSportsConfig.enabled) {
-      setNotice(jasonSportsConfig.error || 'The SuiBets Royale sports rail is not verified. No wallet transaction was created.');
       return;
     }
     if (offer.creator.toLowerCase() === account.address.toLowerCase()) {

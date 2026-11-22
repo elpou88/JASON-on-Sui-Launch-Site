@@ -85,6 +85,9 @@ importers:
       '@mysten/sui':
         specifier: 2.27.1
         version: 2.27.1(typescript@5.9.3)
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
       '@replit/connectors-sdk':
         specifier: ^0.4.1
         version: 0.4.1
