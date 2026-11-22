@@ -7,3 +7,5 @@ export function SbrTokenDisclosure({ className = '' }: { className?: string }) {
     </p>
   );
 }
+
+export default SbrTokenDisclosure;
