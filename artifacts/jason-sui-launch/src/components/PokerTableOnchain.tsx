@@ -4,7 +4,6 @@ import { useDAppKit } from '@mysten/dapp-kit-react';
 import { Transaction } from '@mysten/sui/transactions';
 import { buildCasinoTarget } from '@/lib/casino-config';
 import { displayTokenSymbol } from '@/lib/brand';
-import SbrTokenDisclosure from '@/components/SbrTokenDisclosure';
 
 type PokerAsset = 'sui' | 'jason';
 
@@ -377,7 +376,6 @@ export function PokerTableOnchain({
           <div className="casino-blackjack-countdown"><span className="mono">STREET</span><strong>{table ? streetLabel : '—'}</strong><small>{table?.phase === 1 ? (canAct ? 'YOUR TURN' : `SEAT ${(table.turnSeat + 1)}`) : 'ON-CHAIN TABLE'}</small></div>
         </div>
         <div className="p-4">
-          <SbrTokenDisclosure />
           <div className="flex flex-wrap gap-2">
             <input value={tableId} onChange={(event) => setTableId(event.target.value)} placeholder="Paste a shared Poker table ID" disabled={isSubmitting} className="min-w-[240px] flex-1 border border-white/15 bg-[#050817] px-3 py-3 font-mono text-xs text-[#f7f8ff] outline-none focus:border-[#67c7ff]" />
             <button type="button" className="outline-button px-3 py-3 text-[9px] font-bold uppercase tracking-[.12em]" disabled={isSubmitting || tableLoading} onClick={() => void refresh()}><RefreshCw size={13} /> Load</button>

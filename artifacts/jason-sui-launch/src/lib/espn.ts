@@ -98,7 +98,7 @@ export async function getUpcomingEspnFixtures(signal?: AbortSignal) {
   const respondingFeeds = [...feedStates.values()].filter((state) => state.responded).length;
   const failedFeeds = [...feedStates.values()].filter((state) => state.failed).length;
   if (respondingFeeds === 0) {
-    throw new Error('No ESPN league schedules responded before the request limit. Try refreshing the fixture feed.');
+    throw new Error('No league schedules responded before the request limit. Try refreshing the fixture board.');
   }
 
   return {

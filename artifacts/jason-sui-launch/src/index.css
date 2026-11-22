@@ -8564,6 +8564,7 @@ mysten-dapp-kit-connect-modal {
 .betting-art-panel::-webkit-scrollbar-thumb { background: rgba(255,45,189,.8); }
 .betting-panel-intro {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: .8rem;
@@ -9119,6 +9120,52 @@ mysten-dapp-kit-connect-modal {
   transform: translateY(-.25rem);
   border-color: color-mix(in srgb, var(--sport-accent) 72%, white 10%);
   box-shadow: 0 1.5rem 3.5rem rgba(0,0,0,.24), 0 0 1.5rem color-mix(in srgb, var(--sport-accent) 20%, transparent);
+}
+.betting-fixture-offers {
+  display: grid;
+  gap: .55rem;
+  border: 1px solid rgba(103,199,255,.28);
+  background: rgba(103,199,255,.045);
+  padding: .65rem;
+}
+.betting-fixture-offers-head {
+  display: flex;
+  justify-content: space-between;
+  color: #67c7ff;
+  font: 700 .46rem/1.2 'Space Mono', monospace;
+  letter-spacing: .08em;
+}
+.betting-fixture-offers-head strong { color: #ddff3f; }
+.betting-fixture-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  border-top: 1px solid rgba(255,255,255,.1);
+  padding-top: .55rem;
+  color: #f7f8ff;
+  font-size: .65rem;
+}
+.betting-fixture-offer span {
+  display: block;
+  margin-top: .18rem;
+  color: #9eadaf;
+  font-size: .55rem;
+}
+.betting-fixture-offer button {
+  flex: 0 0 auto;
+  border: 1px solid rgba(221,255,63,.45);
+  padding: .4rem .55rem;
+  color: #ddff3f;
+  font: 700 .5rem/1 'Space Mono', monospace;
+  text-transform: uppercase;
+}
+.betting-fixture-offer button:disabled { opacity: .55; cursor: wait; }
+.betting-fixture-offers-more {
+  color: #67c7ff;
+  font: 700 .5rem/1.3 'Space Mono', monospace;
+  text-decoration: underline;
+  text-underline-offset: .2rem;
 }
 .betting-sport-chip, .betting-live-pill {
   font-family: 'Space Mono', monospace;

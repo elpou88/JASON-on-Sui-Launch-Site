@@ -303,7 +303,6 @@ const gameMissionBoard: Mission[] = [
 const missionFilters = ['All', 'Meme contest', 'Street missions', 'Crew challenges'];
 const xUrl = 'https://x.com/jason_sui__';
 const telegramUrl = 'https://t.me/jason_sui_2026';
-const briefUrl = `${import.meta.env.BASE_URL}jason-investor-brief.html`;
 const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const homeUrl = import.meta.env.BASE_URL;
 const casinoUrl = `${import.meta.env.BASE_URL}casino`;
@@ -1006,9 +1005,6 @@ function Nav() {
         <nav className="home-nav-links hidden items-center gap-8 md:flex" aria-label="Main navigation">
           {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link home-nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
         </nav>
-         <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_nav')} className="home-nav-cta hidden items-center gap-2 md:flex" data-testid="button-nav-join">
-           Open investor brief <ArrowUpRight size={14} />
-        </a>
         <button type="button" className="home-menu-toggle md:hidden" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} data-testid="button-mobile-menu">
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
@@ -1017,7 +1013,6 @@ function Nav() {
         <nav className="home-mobile-menu section-wrap mobile-menu py-5 md:hidden" aria-label="Main navigation">
           <div className="flex flex-col gap-5">
             {navItems.map((item) => <a key={item.href} href={item.href} onClick={closeMenu} className="nav-link home-nav-link mono text-xs" data-testid={`link-mobile-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
-             <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => { closeMenu(); trackConversion('investor_brief_view_mobile'); }} className="home-nav-cta flex w-fit items-center gap-2" data-testid="button-mobile-join">Open investor brief <ArrowUpRight size={14} /></a>
           </div>
         </nav>
       )}
@@ -3000,7 +2995,7 @@ function CityDashboard() {
   const quickLinks = [
     { label: 'Token', detail: 'Live market facts', href: tokenUrl, accent: 'cyan' },
     { label: 'Casino', detail: 'Play on Sui', href: casinoUrl, accent: 'blue' },
-    { label: 'Betting', detail: 'Follow the board', href: bettingUrl, accent: 'blue' },
+    { label: 'Betting', detail: 'Fixtures & open offers', href: bettingUrl, accent: 'blue' },
   ];
 
   return (
@@ -3065,7 +3060,7 @@ function CityDashboard() {
         </div>
         <div className="jason-hero-quick-links">
           {quickLinks.map((link) => (
-            <a key={link.label} href={link.href} className={`jason-hero-quick-link ${link.accent}`}>
+            <a key={link.label} href={link.href} className={`jason-hero-quick-link ${link.accent}`} data-testid={link.label === 'Betting' ? 'dashboard-betting-link' : undefined}>
               <span>
                 <strong>{link.label}</strong>
                 <small>{link.detail}</small>
@@ -3141,7 +3136,7 @@ function Home() {
     <main className="jason-page min-h-[100dvh]" data-campaign={campaign || 'direct'}>
       {campaignNotice && (
         <div className="fixed inset-x-0 top-[74px] z-20 border-b border-[#67c7ff]/25 bg-[#0b1230]/95 px-4 py-2 text-center backdrop-blur-md">
-          <span className="mono text-[9px] text-[#67c7ff]">{campaignNotice} / <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('campaign_brief_view')} className="text-[#ddff3f] underline-offset-4 hover:underline">open investor brief</a></span>
+          <span className="mono text-[9px] text-[#67c7ff]">{campaignNotice}</span>
         </div>
       )}
 
@@ -3353,7 +3348,6 @@ function Home() {
             <h2 className="display mt-5 text-7xl leading-[.82] text-[#f5efd9] sm:text-9xl">WELCOME TO<br /><span className="text-[#ddff3f]">SUIBETS ROYALE.</span></h2>
              <p className="mx-auto mt-7 max-w-lg text-sm leading-relaxed text-[#9eadaf]">No roadmap cosplay. No promises dressed as facts. Just a community, a character, and a public launch sequence you can verify.</p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
-               <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_crew')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-file">Read the brief <FileText size={16} /></a>
               <a href="#top" className="outline-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-top">Back to the top <ArrowUpRight size={16} /></a>
             </div>
           </div>
@@ -3876,7 +3870,7 @@ function MissionHQ() {
                     <Clock3 className="mt-0.5 shrink-0 text-[#67c7ff]" size={18} />
                    <div>
                       <span className="mono text-[9px] text-[#67c7ff]">GTA RUN / ACTIVATION PENDING</span>
-                      <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">This future run is locked until the official game release and mission launch announcement. Read the brief now, keep your crew ready, and only play or submit after that announcement.</p>
+                       <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">This future run is locked until the official game release and mission launch announcement. Keep your crew ready, and only play or submit after that announcement.</p>
                    </div>
                  </div>
                   {!walletAddress && <button type="button" onClick={connectWallet} className="outline-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-connect-wallet-modal">Get wallet-ready <ArrowUpRight size={14} /></button>}

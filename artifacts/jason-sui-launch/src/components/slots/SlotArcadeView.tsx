@@ -14,7 +14,6 @@ import {
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { displayTokenSymbol } from "@/lib/brand";
-import SbrTokenDisclosure from "@/components/SbrTokenDisclosure";
 import afterburnWorld from "@assets/generated_images/jason-slots-afterburn-world.webp";
 import tidalVaultWorld from "@assets/generated_images/jason-slots-tidal-vault-world.webp";
 import sunforgeWorld from "@assets/generated_images/jason-slots-sunforge-world.webp";
@@ -990,7 +989,6 @@ export function SlotArcadeView({
             <span className="slot-kicker"><span /> SUIBETS ROYALE · SUI-SETTLED PLAY</span>
             <h1>{selectedGame.title}<br /><em>{selectedGame.tagline}</em></h1>
             <p>Five original reel worlds. Every displayed result comes from a confirmed chain event.</p>
-            <SbrTokenDisclosure />
           </div>
           <div className="slot-intro-stamp" aria-label="Every result is on-chain verified">
             <span>SUIBETS ROYALE / SUI</span>

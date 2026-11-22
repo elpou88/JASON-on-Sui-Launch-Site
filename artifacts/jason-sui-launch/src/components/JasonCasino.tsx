@@ -31,7 +31,6 @@ import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
 import ReleaseReadinessBoard from '@/components/ReleaseReadinessBoard';
-import SbrTokenDisclosure from '@/components/SbrTokenDisclosure';
 import './jason-casino-games.css';
 import {
   expectedStructType,
@@ -5047,7 +5046,6 @@ export default function JasonCasino() {
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
        <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
-       <div className="mx-auto w-full max-w-7xl px-5"><SbrTokenDisclosure /></div>
       <section className="casino-modern-hero">
          <div className="casino-modern-hero-copy"><span className="modern-eyebrow">SUIBETS ROYALE / PRIVATE FLOOR</span><h1>PLAY<br /><em>AFTER DARK.</em></h1><p>On-chain rooms. One round at a time. Built for the Sui night shift.</p><a href="#games" className="modern-primary-cta">Enter the floor <ArrowLeft size={16} className="rotate-180" /></a></div>
           <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><div className="modern-hero-emblem"><img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><i /></div><span className="modern-hero-tag">THE HOUSE<br /><b>IS ONLINE</b></span></div>

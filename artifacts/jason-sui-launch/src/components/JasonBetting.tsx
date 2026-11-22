@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
-  ArrowDown,
   BarChart3,
   CalendarDays,
   Check,
@@ -146,7 +145,21 @@ function TeamLogo({ src }: { src?: string }) {
   );
 }
 
-function FixtureCard({ fixture, onSelect, selected }: { fixture: EspnFixture; onSelect: (fixture: EspnFixture) => void; selected: boolean }) {
+function FixtureCard({
+  fixture,
+  onSelect,
+  selected,
+  offers,
+  acceptingOfferId,
+  onAcceptOffer,
+}: {
+  fixture: EspnFixture;
+  onSelect: (fixture: EspnFixture) => void;
+  selected: boolean;
+  offers: OpenOffer[];
+  acceptingOfferId: string;
+  onAcceptOffer: (offer: OpenOffer) => void;
+}) {
   return (
     <article className={`betting-fixture-card ${sportCardClass(fixture.sport)} ${selected ? 'is-selected' : ''}`}>
       <div className="betting-card-glow" aria-hidden="true" />
@@ -173,6 +186,31 @@ function FixtureCard({ fixture, onSelect, selected }: { fixture: EspnFixture; on
         <div><span className="mono text-[8px] text-[#73878b]">VENUE</span><p className="mt-1 truncate text-xs text-[#d8daeb]">{fixture.venue || 'Venue TBA'}</p></div>
         <div><span className="mono text-[8px] text-[#73878b]">MARKET</span><p className="mt-1 text-xs text-[#ddff3f]">SBR P2P</p></div>
       </div>
+      {offers.length > 0 && (
+        <div className="betting-fixture-offers mt-4" data-testid={`fixture-offers-${fixture.id}`}>
+          <div className="betting-fixture-offers-head">
+            <span>OPEN COMMUNITY OFFERS</span>
+            <strong>{offers.length}</strong>
+          </div>
+          {offers.slice(0, 2).map((offer) => (
+            <div key={offer.offerId} className="betting-fixture-offer">
+              <div className="min-w-0">
+                <strong className="block truncate">{offerPredictionLabel(offer)} · {offerDecimalOdds(offer).toFixed(2)}x</strong>
+                <span>Stake to accept: {offerAmount(offer.takerStakeRequired, offer)} {displayTokenSymbol(offerAsset(offer))}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onAcceptOffer(offer)}
+                disabled={acceptingOfferId === offer.offerId}
+                aria-label={`Accept offer on ${fixture.away} at ${fixture.home}`}
+              >
+                {acceptingOfferId === offer.offerId ? 'Checking' : 'Accept'}
+              </button>
+            </div>
+          ))}
+          {offers.length > 2 && <a className="betting-fixture-offers-more" href="#offers">View all {offers.length} offers</a>}
+        </div>
+      )}
       <button type="button" onClick={() => onSelect(fixture)} className="betting-card-action lime-button mt-5 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid={`button-open-fixture-${fixture.id}`}>
         {selected ? 'In betslip' : 'Build P2P line'} <ArrowUpRight size={14} />
       </button>
@@ -235,9 +273,10 @@ function OpenOfferCard({ offer, accepting, onAccept }: { offer: OpenOffer; accep
         </div>
         <span className="betting-live-pill">OPEN</span>
       </div>
-      <div className="mt-5 grid gap-3 border-y border-white/10 py-4 sm:grid-cols-3">
+      <div className="mt-5 grid gap-3 border-y border-white/10 py-4 sm:grid-cols-2 lg:grid-cols-4">
         <div><span className="mono text-[8px] text-[#73878b]">PICK</span><strong className="mt-1 block text-sm text-[#ddff3f]">{offerPredictionLabel(offer)}</strong></div>
         <div><span className="mono text-[8px] text-[#73878b]">PRICE</span><strong className="mt-1 block text-sm text-[#f7f8ff]">{offerDecimalOdds(offer).toFixed(2)}x</strong></div>
+        <div><span className="mono text-[8px] text-[#73878b]">MAKER STAKE</span><strong className="mt-1 block text-sm text-[#f7f8ff]">{offerAmount(offer.makerStake, offer)} {displayTokenSymbol(asset)}</strong></div>
         <div><span className="mono text-[8px] text-[#73878b]">TAKER STAKE</span><strong className="mt-1 block text-sm text-[#f7f8ff]">{offerAmount(offer.takerStakeRequired, offer)} {displayTokenSymbol(asset)}</strong></div>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -247,6 +286,65 @@ function OpenOfferCard({ offer, accepting, onAccept }: { offer: OpenOffer; accep
         </button>
       </div>
     </article>
+  );
+}
+
+function OpenOffersSection({
+  offers,
+  loading,
+  error,
+  refreshing,
+  acceptingOfferId,
+  enabled,
+  visibleFixturesCount,
+  onAccept,
+  onOpenBet,
+  onRefresh,
+}: {
+  offers: OpenOffer[];
+  loading: boolean;
+  error: string;
+  refreshing: boolean;
+  acceptingOfferId: string;
+  enabled: boolean;
+  visibleFixturesCount: number;
+  onAccept: (offer: OpenOffer) => void;
+  onOpenBet: () => void;
+  onRefresh: () => void;
+}) {
+  return (
+    <section id="offers" className="betting-offers-section betting-panel-section scroll-mt-24 pb-8">
+      <div className="betting-section-head">
+        <div><span className="mono text-[9px] text-[#ff2dbd]">01 / OPEN COMMUNITY OFFERS</span><h2 className="display mt-3 text-5xl text-[#f7f8ff]">TAKE A SIDE.<br /><span className="text-[#ddff3f]">SET THE TERMS.</span></h2></div>
+        <div className="flex items-center gap-3">
+          <span className="mono text-[9px] text-[#73878b]">{offers.length} OPEN</span>
+          <button type="button" onClick={onRefresh} disabled={refreshing} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" aria-label="Refresh open offers">
+            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh
+          </button>
+        </div>
+      </div>
+      <div className="betting-offers-layout mt-5">
+        {loading && !offers.length
+          ? <div className="betting-offer-empty"><RefreshCw size={24} className="animate-spin text-[#67c7ff]" /><div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">Reading the live board.</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">Checking the latest open wallet-to-wallet offers.</p></div></div>
+          : error
+            ? <div className="betting-offer-empty"><CircleAlert size={24} className="text-[#ff6955]" /><div><span className="mono text-[9px] text-[#ff6955]">OPEN OFFERS / ERROR</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">Board unavailable.</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{error}</p></div></div>
+            : offers.length > 0
+              ? <div className="grid gap-4">{offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} onAccept={onAccept} />)}</div>
+              : <div className="betting-offer-empty">
+                <div className="betting-offer-empty-mark"><WalletCards size={24} className="text-[#67c7ff]" /></div>
+                <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{enabled ? 'No open offers yet.' : 'Offers are not live yet.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{enabled ? 'New wallet-signed fixture offers will appear here as soon as they are published.' : 'The fixture board is live, but funded offers stay locked until the sports settlement contract is published and configured.'}</p></div>
+                <button type="button" disabled={!enabled || visibleFixturesCount === 0} onClick={onOpenBet} className="outline-button mt-6 inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-bet-empty">{enabled ? 'Open a Bet' : 'Open bet unavailable'} <ArrowUpRight size={14} /></button>
+              </div>}
+        <div className="betting-offer-steps">
+          <span className="mono text-[9px] text-[#ddff3f]">HOW P2P ACCEPTANCE WORKS</span>
+          <ol className="mt-5">
+            <li><strong>01</strong><span>Choose a fixture and set your pick, odds, stake, and asset.</span></li>
+            <li><strong>02</strong><span>Publish a wallet-signed offer for another user to review.</span></li>
+            <li><strong>03</strong><span>The other user accepts the exact terms in their wallet.</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -454,13 +552,13 @@ export default function JasonBetting() {
       if (result.failedFeeds) {
         setFeedWarning(true);
         const limitNote = result.deadlineReached ? ' The 10-second response limit was reached.' : '';
-        setFeedNote(`Showing available fixtures from ${result.respondingFeeds} of ${result.feedCount} ESPN leagues. Some schedule requests failed or timed out; fixtures may be missing.${limitNote}`);
+        setFeedNote(`Showing fixtures from ${result.respondingFeeds} of ${result.feedCount} league schedules. Some requests failed or timed out; fixtures may be missing.${limitNote}`);
       } else {
-        setFeedNote('All connected ESPN league feeds are responding.');
+        setFeedNote('All connected league schedules are responding.');
       }
     } catch (loadError) {
       if (isCurrentRequest(requestRef.current, controller)) {
-        setError(loadError instanceof Error ? loadError.message : 'Could not connect to ESPN. Check your connection and retry the fixture feed.');
+        setError(loadError instanceof Error ? loadError.message : 'Could not load fixtures. Check your connection and retry.');
       }
     } finally {
       if (requestRef.current === controller) {
@@ -552,6 +650,15 @@ export default function JasonBetting() {
     () => supportedLeagues.find((league) => getLeagueFilterId(league) === activeLeague),
     [activeLeague],
   );
+  const offersByFixture = useMemo(() => {
+    const grouped = new Map<string, OpenOffer[]>();
+    offers.forEach((offer) => {
+      const matching = grouped.get(offer.eventId) || [];
+      matching.push(offer);
+      grouped.set(offer.eventId, matching);
+    });
+    return grouped;
+  }, [offers]);
   const chooseSport = (sport: string) => {
     setActiveSport(sport);
     setActiveLeague('all');
@@ -628,11 +735,11 @@ export default function JasonBetting() {
     const nowMs = Date.now();
     const matchStartMs = Date.parse(selectedFixture.startTime);
     if (!Number.isFinite(matchStartMs) || matchStartMs <= nowMs + minimumFixtureLeadMs) {
-      setNotice('This fixture starts too soon or has an invalid start time. Refresh the ESPN board and choose a future fixture.');
+      setNotice('This fixture starts too soon or has an invalid start time. Refresh the fixture board and choose a future fixture.');
       return;
     }
     if (matchStartMs > nowMs + sportsWindowMs) {
-      setNotice('This fixture is outside the live seven-day offer window. Refresh the ESPN board before trying again.');
+      setNotice('This fixture is outside the live seven-day offer window. Refresh the fixture board before trying again.');
       return;
     }
     const expiresAtMs = Math.min(matchStartMs - offerExpiryBufferMs, nowMs + 24 * 60 * 60 * 1000);
@@ -735,7 +842,8 @@ export default function JasonBetting() {
       if (createdData.offer_id === undefined || createdData.offer_id === null || createdMakerStake !== makerStake || createdTakerStake !== takerStake || createdOddsBps !== oddsBps) {
         throw new Error(`Transaction ${digest} returned an OfferCreatedEvent that does not match the requested terms.`);
       }
-       setNotice(`Offer confirmed on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · creator stake ${formatTokenAmount(makerStake, assetDecimals, 6)} ${displayTokenSymbol(currency)}.`);
+      setNotice(`Offer confirmed on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · creator stake ${formatTokenAmount(makerStake, assetDecimals, 6)} ${displayTokenSymbol(currency)}.`);
+      await loadOffers(true);
     } catch (submitError) {
       setNotice(submitError instanceof Error ? submitError.message : 'The sports offer transaction did not complete.');
     } finally {
@@ -846,14 +954,28 @@ export default function JasonBetting() {
         <ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
         <div className="betting-art-panel">
           <div className="betting-panel-intro">
-            <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">SUIBETS ROYALE / P2P SPORTS BOARD</span></div>
+            <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> LIVE SPORTS</span><span className="mono text-[9px] text-[#73878b]">SUIBETS ROYALE / P2P SPORTS BOARD</span></div>
+            <a href="#offers" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-view-offers">Open offers <span className="text-[#ddff3f]">{offers.length}</span> <ArrowUpRight size={13} /></a>
             <a href="#fixtures" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-open-bet">Open a Bet <ArrowUpRight size={13} /></a>
           </div>
+
+      <OpenOffersSection
+        offers={offers}
+        loading={offersLoading}
+        error={offersError}
+        refreshing={offersRefreshing}
+        acceptingOfferId={acceptingOfferId}
+        enabled={jasonSportsConfig.enabled}
+        visibleFixturesCount={visibleFixtures.length}
+        onAccept={(offer) => void acceptOffer(offer)}
+        onOpenBet={openBet}
+        onRefresh={() => void loadOffers(true)}
+      />
 
       <section id="fixtures" className="betting-panel-section scroll-mt-24 pb-8">
         <SbrTokenDisclosure />
         <div className="betting-section-head">
-           <div><span className="mono text-[9px] text-[#ff2dbd]">01 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2><p className="betting-section-subtitle mt-3">Find a matchup, name your price, let the other side come to you.</p></div>
+           <div><span className="mono text-[9px] text-[#ff2dbd]">02 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2><p className="betting-section-subtitle mt-3">Find a matchup, name your price, let the other side come to you.</p></div>
           <button type="button" onClick={() => void loadFixtures(true)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={refreshing}><RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh</button>
         </div>
         <div className="betting-filter-toolbar mt-7">
@@ -909,42 +1031,12 @@ export default function JasonBetting() {
             {feedNote && <p className={`flex items-center gap-2 text-[11px] ${feedWarning ? 'text-[#ffdf5d]' : 'text-[#73878b]'}`} role={feedWarning ? 'status' : undefined}>{feedWarning ? <CircleAlert size={13} className="shrink-0 text-[#ffdf5d]" /> : <Check size={13} className="shrink-0 text-[#ddff3f]" />} {feedNote}</p>}
             {error && <div className="betting-state betting-state-error mt-5"><CircleAlert size={20} className="text-[#ff6955]" /><div><strong>Fixture feed offline</strong><p>{error}</p></div><button type="button" onClick={() => void loadFixtures()} className="outline-button ml-auto px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">Retry</button></div>}
             {loading && <div className="grid gap-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="betting-skeleton" />)}</div>}
-            {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5" data-testid="fixture-empty-state"><CalendarDays size={22} className="shrink-0 text-[#67c7ff]" /><div><strong>{selectedLeague ? `No upcoming ${selectedLeague.leagueLabel} fixtures in the seven-day window.` : activeSport === 'All sports' ? 'No upcoming fixtures in the seven-day window.' : `No upcoming ${activeSport} fixtures in the seven-day window.`}</strong><p>Try another league or refresh the ESPN schedule.</p></div></div>}
-            {!loading && visibleFixtures.length > 0 && <div className="betting-league-groups pt-5">{fixtureGroups.map((group) => <section key={group.id} className="betting-league-group" aria-label={`${group.leagueLabel} fixtures`} data-testid={`league-group-${group.id.replace(/[^a-z0-9]+/gi, '-')}`}><header className="betting-league-group-head"><div><span className="betting-league-sport">{group.sportLabel}</span><h3 className="betting-league-title">{group.leagueLabel}</h3></div><span className="betting-league-count">{group.fixtures.length} {group.fixtures.length === 1 ? 'fixture' : 'fixtures'}</span></header><div className="betting-fixtures-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.fixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} />)}</div></section>)}</div>}
+            {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5" data-testid="fixture-empty-state"><CalendarDays size={22} className="shrink-0 text-[#67c7ff]" /><div><strong>{selectedLeague ? `No upcoming ${selectedLeague.leagueLabel} fixtures in the seven-day window.` : activeSport === 'All sports' ? 'No upcoming fixtures in the seven-day window.' : `No upcoming ${activeSport} fixtures in the seven-day window.`}</strong><p>Try another league or refresh the fixture schedule.</p></div></div>}
+            {!loading && visibleFixtures.length > 0 && <div className="betting-league-groups pt-5">{fixtureGroups.map((group) => <section key={group.id} className="betting-league-group" aria-label={`${group.leagueLabel} fixtures`} data-testid={`league-group-${group.id.replace(/[^a-z0-9]+/gi, '-')}`}><header className="betting-league-group-head"><div><span className="betting-league-sport">{group.sportLabel}</span><h3 className="betting-league-title">{group.leagueLabel}</h3></div><span className="betting-league-count">{group.fixtures.length} {group.fixtures.length === 1 ? 'fixture' : 'fixtures'}</span></header><div className="betting-fixtures-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.fixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} offers={offersByFixture.get(fixture.id) || []} acceptingOfferId={acceptingOfferId} onAcceptOffer={(offer) => void acceptOffer(offer)} />)}</div></section>)}</div>}
           </div>
            <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={() => void stageOffer()} enabled={jasonSportsConfig.enabled} isSubmitting={isSubmitting} legs={legs} accumulatorMode={accumulatorMode} setAccumulatorMode={setAccumulatorMode} onRemoveLeg={removeLeg} onLegOddsChange={changeLegOdds} />
         </div>
       </section>
-
-       <div className="betting-board-divider" role="separator"><span className="betting-board-divider-line" /><span className="betting-board-divider-label"><ArrowDown size={13} /> Scroll down for community offers</span><span className="betting-board-divider-line" /></div>
-
-       <section id="offers" className="betting-offers-section betting-panel-section scroll-mt-24 pb-8">
-         <div className="betting-section-head">
-           <div><span className="mono text-[9px] text-[#ff2dbd]">02 / OPEN COMMUNITY OFFERS</span><h2 className="display mt-3 text-5xl text-[#f7f8ff]">TAKE A SIDE.<br /><span className="text-[#ddff3f]">SET THE TERMS.</span></h2></div>
-           <span className="mono text-[9px] text-[#73878b]">P2P / WALLET TO WALLET</span>
-         </div>
-          <div className="betting-offers-layout mt-8">
-            {offersLoading && !offers.length
-              ? <div className="betting-offer-empty"><RefreshCw size={24} className="animate-spin text-[#67c7ff]" /><div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">Reading the live board.</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">Checking the published sports events for open wallet-to-wallet offers.</p></div></div>
-              : offersError
-                ? <div className="betting-offer-empty"><CircleAlert size={24} className="text-[#ff6955]" /><div><span className="mono text-[9px] text-[#ff6955]">OPEN OFFERS / ERROR</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">Board unavailable.</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{offersError}</p></div></div>
-                : offers.length > 0
-                  ? <div className="grid gap-4">{offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} onAccept={(nextOffer) => void acceptOffer(nextOffer)} />)}</div>
-                  : <div className="betting-offer-empty">
-                    <div className="betting-offer-empty-mark"><WalletCards size={24} className="text-[#67c7ff]" /></div>
-                    <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'No open offers yet.' : 'Offers are not live yet.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'When another SuiBets Royale user creates a fixture offer, it will appear here for you to review and accept.' : 'The fixture feed is live, but the SuiBets Royale sports settlement contract still needs to be published and configured before users can create or accept funded offers.'}</p></div>
-                    <button type="button" disabled={!jasonSportsConfig.enabled || visibleFixtures.length === 0} onClick={openBet} className="outline-button mt-6 inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-bet-empty">{jasonSportsConfig.enabled ? 'Open a Bet' : 'Open bet unavailable'} <ArrowUpRight size={14} /></button>
-                  </div>}
-          <div className="betting-offer-steps">
-             <span className="mono text-[9px] text-[#ddff3f]">HOW P2P ACCEPTANCE WORKS</span>
-             <ol className="mt-5">
-               <li><strong>01</strong><span>Choose a fixture and set your pick, odds, stake, and asset.</span></li>
-                <li><strong>02</strong><span>Publish a wallet-signed offer for another SuiBets Royale user to review.</span></li>
-               <li><strong>03</strong><span>The other user accepts the exact terms in their wallet.</span></li>
-             </ol>
-           </div>
-         </div>
-       </section>
 
       <section className="betting-market-strip border-y border-white/10">
         <div className="betting-panel-section grid gap-8 py-8 lg:grid-cols-[1fr_auto] lg:items-center">

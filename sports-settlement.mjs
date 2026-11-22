@@ -279,6 +279,10 @@ function readRuntimeConfig() {
   };
 }
 
+export function isOpenSportsOfferStatus(status) {
+  return String(status) === "0";
+}
+
 async function getSigner(value, label) {
   try {
     return Ed25519Keypair.fromSecretKey(value);
@@ -348,7 +352,7 @@ async function readOffer(offerId) {
   const type = contents?.type?.repr || "";
   const value = contents?.json;
   if (!value || !type.startsWith(OFFER_TYPE_PREFIX)) return null;
-  if (String(value.status) !== "1") return null;
+  if (!isOpenSportsOfferStatus(value.status)) return null;
   const typeArgument = type.slice(OFFER_TYPE_PREFIX.length).replace(/>$/, "");
   const prediction = moveU64(value.prediction);
   const oddsBps = moveU64(value.odds_bps);

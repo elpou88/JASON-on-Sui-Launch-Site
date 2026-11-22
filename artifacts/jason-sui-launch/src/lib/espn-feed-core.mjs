@@ -5,7 +5,7 @@ function createError(message, name = 'Error') {
 }
 
 function createAbortError(reason) {
-  const message = reason instanceof Error ? reason.message : 'The ESPN fixture request was cancelled.';
+  const message = reason instanceof Error ? reason.message : 'The fixture request was cancelled.';
   return createError(message, 'AbortError');
 }
 
@@ -66,7 +66,7 @@ export async function runBoundedJobs(jobs, worker, options = {}) {
   const maxConcurrency = Math.max(1, Math.floor(concurrency));
   let nextJob = 0;
   let deadlineReached = false;
-  const deadlineError = createError('The ESPN fixture response limit was reached.', 'TimeoutError');
+  const deadlineError = createError('The fixture response limit was reached.', 'TimeoutError');
 
   const abortActive = (reason) => {
     for (const controller of activeControllers) {
@@ -95,7 +95,7 @@ export async function runBoundedJobs(jobs, worker, options = {}) {
       });
 
       timeoutTimer = setTimeout(() => {
-        controller.abort(createError('An ESPN league request timed out.', 'TimeoutError'));
+        controller.abort(createError('A league schedule request timed out.', 'TimeoutError'));
       }, timeoutMs);
 
       const value = await Promise.race([
@@ -141,7 +141,7 @@ export async function runBoundedJobs(jobs, worker, options = {}) {
 
   const skippedError = deadlineReached
     ? deadlineError
-    : createError('The ESPN league request was not completed.', 'TimeoutError');
+    : createError('The league schedule request was not completed.', 'TimeoutError');
 
   return {
     outcomes: outcomes.map((outcome) => outcome || { status: 'rejected', reason: skippedError }),

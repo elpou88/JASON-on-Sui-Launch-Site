@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSettlementDigest, parseFinalEvent } from "./sports-settlement.mjs";
+import { buildSettlementDigest, isOpenSportsOfferStatus, parseFinalEvent } from "./sports-settlement.mjs";
 
 const offer = {
   offer_id: "0x1234",
@@ -8,6 +8,13 @@ const offer = {
   home_team: "Madrid FC",
   away_team: "Barcelona FC",
 };
+
+test("recognizes only the contract's open offer status", () => {
+  assert.equal(isOpenSportsOfferStatus(0), true);
+  assert.equal(isOpenSportsOfferStatus("0"), true);
+  assert.equal(isOpenSportsOfferStatus(1), false);
+  assert.equal(isOpenSportsOfferStatus("1"), false);
+});
 
 function finalEvent(homeScore, awayScore, overrides = {}) {
   return {
