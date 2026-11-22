@@ -7,7 +7,23 @@ export function isCurrentRequest<Request extends { signal: AbortSignal }>(
   candidate: Request,
 ): boolean;
 
-export function dedupeById<Item extends { id: string }>(items: readonly Item[]): Item[];
+export function dedupeById<Item extends { id: string; sport?: string; league?: string }>(items: readonly Item[]): Item[];
+
+export function getFixtureFeedKey(sport: string, league: string, date: string): string;
+
+export function getFixtureDayKey(fixture: { sport: string; league: string; startTime: string }): string;
+
+export function mergeFixturesForFailedDays<Item extends {
+  id: string;
+  sport: string;
+  league: string;
+  startTime: string;
+}>(
+  previous: readonly Item[],
+  fresh: readonly Item[],
+  failedDayKeys: readonly string[],
+  nowMs?: number,
+): Item[];
 
 export function getLeagueFilterId(league: { sport: string; league: string }): string;
 

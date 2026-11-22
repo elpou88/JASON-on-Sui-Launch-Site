@@ -3,8 +3,8 @@ name: JASON sports settlement
 description: Boundary between ESPN fixture discovery and real mainnet sports betting.
 ---
 
-The JASON sports desk uses ESPN only for upcoming fixture discovery. It must not import SuiBets branding or API assumptions, invent live offers, or submit a sports wallet transaction until the dedicated JASON-owned sports escrow package, published mainnet package ID, settlement authority, and market source are all live.
+The JASON sports package is published on mainnet, but its deployed v1 ABI can differ from the newer local Move source. The configured package currently exposes single-offer entrypoints; accumulator entrypoints are not present in that live ABI. ESPN is only fixture discovery, not an oracle or dependable quota-backed service.
 
-**Why:** The imported project contains a deployed JASON casino contract; the separate sports escrow source now exists but has not been published or independently reviewed. Sending a casino transaction for a sports selection would be misleading and unsafe.
+**Why:** A live Sui GraphQL query confirmed that the deployed package version does not include all entrypoints in local source, and ESPN's scoreboard endpoint rejected tested multi-day date ranges. Treating local source or assumed API behavior as the deployed contract would risk invalid transactions or lost fixture coverage.
 
-**How to apply:** Keep the sports UI mainnet-oriented and wallet-aware, but fail closed on live sports actions. When the JASON sports rail is deployed, add its explicit package/object configuration, published ABI verification, offer freshness checks, transaction builder, and settlement confirmation before enabling the action.
+**How to apply:** Query the configured package's live ABI before building wallet calls; keep accumulator actions disabled until those entrypoints are actually published. Keep ESPN requests bounded and cached, preserve prior fixtures when individual league/date requests fail, and verify the on-chain oracle/revenue configuration before enabling settlement.

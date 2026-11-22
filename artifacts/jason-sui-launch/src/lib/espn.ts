@@ -1,5 +1,5 @@
 import type { EspnFixture } from '@/types/jason-betting';
-import { dedupeById, runBoundedJobs } from './espn-feed-core.mjs';
+import { dedupeById, getFixtureFeedKey, runBoundedJobs } from './espn-feed-core.mjs';
 import { espnLeagues as leagues, supportedSports } from './espn-leagues.mjs';
 import type { EspnLeague } from './espn-leagues.mjs';
 
@@ -21,6 +21,9 @@ type EspnEvent = {
 };
 
 const espnBase = 'https://site.api.espn.com/apis/site/v2/sports';
+const currentDayCacheMs = 60 * 1000;
+const futureDayCacheMs = 10 * 60 * 1000;
+const fixtureFeedCache = new Map<string, { fixtures: EspnFixture[]; fetchedAt: number }>();
 
 function dayKey(date: Date) {
   return date.toISOString().slice(0, 10).replaceAll('-', '');
@@ -65,7 +68,23 @@ export async function getUpcomingEspnFixtures(signal?: AbortSignal) {
     date.setUTCDate(date.getUTCDate() + index);
     return date;
   });
-  const jobs = dates.flatMap((date) => leagues.map((league) => ({ date, league })));
+  const allJobs = dates.flatMap((date) => leagues.map((league) => ({
+    date,
+    league,
+    key: getFixtureFeedKey(league.sport, league.league, dayKey(date)),
+  })));
+  const now = Date.now();
+  const activeKeys = new Set(allJobs.map((job) => job.key));
+  for (const key of fixtureFeedCache.keys()) {
+    if (!activeKeys.has(key)) fixtureFeedCache.delete(key);
+  }
+
+  const jobs = allJobs.filter((job) => {
+    const cached = fixtureFeedCache.get(job.key);
+    if (!cached) return true;
+    const cacheTtl = job.date.getTime() === firstDay.getTime() ? currentDayCacheMs : futureDayCacheMs;
+    return now - cached.fetchedAt >= cacheTtl;
+  });
   const { outcomes, deadlineReached } = await runBoundedJobs(
     jobs,
     async ({ date, league }, _index, requestSignal) => {
@@ -79,20 +98,28 @@ export async function getUpcomingEspnFixtures(signal?: AbortSignal) {
   );
 
   const feedStates = new Map(leagues.map((league) => [league.league, { responded: false, failed: false }]));
-  const fixtures: EspnFixture[] = [];
+  for (const job of allJobs) {
+    if (fixtureFeedCache.has(job.key)) {
+      const state = feedStates.get(job.league.league);
+      if (state) state.responded = true;
+    }
+  }
+  const failedDayKeys: string[] = [];
   outcomes.forEach((outcome, index) => {
     const league = jobs[index].league;
+    const job = jobs[index];
     const state = feedStates.get(league.league);
     if (!state) return;
     if (outcome.status === 'rejected') {
       state.failed = true;
+      failedDayKeys.push(job.key);
       return;
     }
     state.responded = true;
-    outcome.value
+    const fixtures = outcome.value
       .map((event) => parseEvent(event, league))
-      .filter((event): event is EspnFixture => Boolean(event))
-      .forEach((fixture) => fixtures.push(fixture));
+      .filter((event): event is EspnFixture => Boolean(event));
+    fixtureFeedCache.set(job.key, { fixtures, fetchedAt: Date.now() });
   });
 
   const respondingFeeds = [...feedStates.values()].filter((state) => state.responded).length;
@@ -101,12 +128,17 @@ export async function getUpcomingEspnFixtures(signal?: AbortSignal) {
     throw new Error('No league schedules responded before the request limit. Try refreshing the fixture board.');
   }
 
+  const minimumRelevantStart = Date.now() - 60 * 60 * 1000;
+  const fixtures = allJobs.flatMap((job) => fixtureFeedCache.get(job.key)?.fixtures ?? [])
+    .filter((fixture) => new Date(fixture.startTime).getTime() >= minimumRelevantStart);
+
   return {
     fixtures: dedupeById(fixtures).sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()),
     failedFeeds,
     respondingFeeds,
     feedCount: leagues.length,
     deadlineReached,
+    failedDayKeys,
   };
 }
 

@@ -14,7 +14,34 @@ export function isCurrentRequest(current, candidate) {
 }
 
 export function dedupeById(items) {
-  return [...new Map(items.map((item) => [item.id, item])).values()];
+  return [...new Map(items.map((item) => {
+    const key = item.sport && item.league
+      ? `${item.sport}:${item.league}:${item.id}`
+      : item.id;
+    return [key, item];
+  })).values()];
+}
+
+export function getFixtureFeedKey(sport, league, date) {
+  return `${sport}:${league}:${date}`;
+}
+
+export function getFixtureDayKey(fixture) {
+  const date = new Date(fixture.startTime);
+  if (Number.isNaN(date.getTime())) return '';
+  return getFixtureFeedKey(fixture.sport, fixture.league, date.toISOString().slice(0, 10).replaceAll('-', ''));
+}
+
+export function mergeFixturesForFailedDays(previous, fresh, failedDayKeys, nowMs = Date.now()) {
+  const failedDays = new Set(failedDayKeys);
+  const stillRelevantPrevious = previous.filter((fixture) => {
+    const startTime = new Date(fixture.startTime).getTime();
+    return failedDays.has(getFixtureDayKey(fixture))
+      && Number.isFinite(startTime)
+      && startTime >= nowMs - 60 * 60 * 1000;
+  });
+
+  return dedupeById([...stillRelevantPrevious, ...fresh]);
 }
 
 export function getLeagueFilterId(league) {

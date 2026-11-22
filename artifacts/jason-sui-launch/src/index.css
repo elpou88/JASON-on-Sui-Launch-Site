@@ -19787,7 +19787,7 @@ mysten-dapp-kit-connect-modal {
   outline-offset: 3px;
 }
 
-/* JASON coin: mascot on the front, custom minted portrait on the reverse. */
+/* SuiBets Royale branding on both coin faces, with a contrasting reverse. */
 .casino-modern-page .modern-coin {
   width: 13rem;
   height: 13rem;
@@ -19806,18 +19806,16 @@ mysten-dapp-kit-connect-modal {
   background: radial-gradient(circle at 35% 22%, #fff4be, #d9aa4e 65%, #9e6a1e);
   backface-visibility: hidden;
 }
-.casino-modern-page .modern-coin-mascot {
-  width: 5.8rem;
-  height: 5.65rem;
-  flex: 1 1 auto;
+.casino-modern-page .modern-coin-brand-logo {
+  width: 5.9rem;
+  height: 5.45rem;
+  flex: 0 0 auto;
   object-fit: contain;
-  object-position: center bottom;
-  filter: drop-shadow(0 .2rem .2rem rgba(35, 22, 7, .28));
+  mix-blend-mode: screen;
+  filter: saturate(1.2) brightness(1.1) drop-shadow(0 .2rem .2rem rgba(35, 22, 7, .28));
 }
-.casino-modern-page .modern-coin-tails .modern-coin-mascot {
-  width: 6.45rem;
-  height: 6.15rem;
-  margin-top: .1rem;
+.casino-modern-page .modern-coin-brand-logo-alt {
+  filter: hue-rotate(112deg) saturate(1.5) brightness(1.12) drop-shadow(0 .2rem .2rem rgba(35, 22, 7, .28));
 }
 .casino-modern-page .modern-coin-face strong {
   z-index: 1;
@@ -19978,13 +19976,9 @@ mysten-dapp-kit-connect-modal {
     width: 6.4rem;
     height: 6.4rem;
   }
-  .casino-modern-page .modern-coin-mascot {
+  .casino-modern-page .modern-coin-brand-logo {
     width: 4.7rem;
     height: 4.4rem;
-  }
-  .casino-modern-page .modern-coin-tails .modern-coin-mascot {
-    width: 5.2rem;
-    height: 4.9rem;
   }
   .casino-modern-page .modern-coinflip-readout {
     right: 2%;

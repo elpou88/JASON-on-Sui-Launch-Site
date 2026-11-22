@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeById, isCurrentRequest, runBoundedJobs } from './espn-feed-core.mjs';
+import {
+  dedupeById,
+  getFixtureFeedKey,
+  isCurrentRequest,
+  mergeFixturesForFailedDays,
+  runBoundedJobs,
+} from './espn-feed-core.mjs';
 
 test('a slow league cannot hold up a successful league beyond its timeout', async () => {
   const { outcomes } = await runBoundedJobs(
@@ -99,4 +105,45 @@ test('duplicate fixtures are collapsed by event id', () => {
     { id: 'event-1', name: 'latest response' },
     { id: 'event-2', name: 'other event' },
   ]);
+});
+
+test('fixtures from a failed date stay visible while successful dates update', () => {
+  const now = Date.parse('2026-11-22T12:00:00.000Z');
+  const fixture = (id, date) => ({
+    id,
+    sport: 'soccer',
+    league: 'eng.1',
+    startTime: `${date}T18:00:00.000Z`,
+  });
+  const failedDay = getFixtureFeedKey('soccer', 'eng.1', '20261123');
+  const previous = [fixture('keep-me', '2026-11-23'), fixture('replace-me', '2026-11-24')];
+  const fresh = [fixture('new-fixture', '2026-11-24')];
+
+  assert.deepEqual(
+    mergeFixturesForFailedDays(previous, fresh, [failedDay], now).map(({ id }) => id),
+    ['keep-me', 'new-fixture'],
+  );
+});
+
+test('successful empty dates remove old fixtures and expired fixtures are not retained', () => {
+  const now = Date.parse('2026-11-22T12:00:00.000Z');
+  const oldFixture = {
+    id: 'old',
+    sport: 'soccer',
+    league: 'eng.1',
+    startTime: '2026-11-22T10:00:00.000Z',
+  };
+  const sameDayKey = getFixtureFeedKey('soccer', 'eng.1', '20261122');
+
+  assert.deepEqual(mergeFixturesForFailedDays([oldFixture], [], [], now), []);
+  assert.deepEqual(mergeFixturesForFailedDays([oldFixture], [], [sameDayKey], now), []);
+});
+
+test('fixtures with the same ESPN id from different leagues do not hide each other', () => {
+  const fixtures = dedupeById([
+    { id: 'shared-id', sport: 'soccer', league: 'eng.1' },
+    { id: 'shared-id', sport: 'soccer', league: 'esp.1' },
+  ]);
+
+  assert.equal(fixtures.length, 2);
 });

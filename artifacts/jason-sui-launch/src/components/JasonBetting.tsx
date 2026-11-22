@@ -26,12 +26,12 @@ import {
   getLeagueFilterId,
   groupFixturesByLeague,
   isCurrentRequest,
+  mergeFixturesForFailedDays,
 } from '@/lib/espn-feed-core.mjs';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import { getWalletReadClient } from '@/lib/dapp-kit';
 import type { EspnFixture } from '@/types/jason-betting';
 import { displayTokenSymbol } from '@/lib/brand';
-import SbrTokenDisclosure from '@/components/SbrTokenDisclosure';
 import {
   computeAccumulatorOddsBps,
   computeAccumulatorTakerStake,
@@ -566,11 +566,11 @@ export default function JasonBetting() {
     try {
       const result = await getUpcomingEspnFixtures(controller.signal);
       if (!isCurrentRequest(requestRef.current, controller)) return;
-      setFixtures(result.fixtures);
+      setFixtures((current) => mergeFixturesForFailedDays(current, result.fixtures, result.failedDayKeys));
       if (result.failedFeeds) {
         setFeedWarning(true);
         const limitNote = result.deadlineReached ? ' The 10-second response limit was reached.' : '';
-        setFeedNote(`Showing fixtures from ${result.respondingFeeds} of ${result.feedCount} league schedules. Some requests failed or timed out; fixtures may be missing.${limitNote}`);
+        setFeedNote(`Showing fixtures from ${result.respondingFeeds} of ${result.feedCount} league schedules. Some requests failed or timed out; previously loaded fixtures are kept for affected dates.${limitNote}`);
       } else {
         setFeedNote('All connected league schedules are responding.');
       }
@@ -1038,7 +1038,6 @@ export default function JasonBetting() {
       />
 
       <section id="fixtures" className="betting-panel-section scroll-mt-24 pb-8">
-        <SbrTokenDisclosure />
         <div className="betting-section-head">
            <div><span className="mono text-[9px] text-[#ff2dbd]">02 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2><p className="betting-section-subtitle mt-3">Find a matchup, name your price, let the other side come to you.</p></div>
           <button type="button" onClick={() => void loadFixtures(true)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={refreshing}><RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh</button>

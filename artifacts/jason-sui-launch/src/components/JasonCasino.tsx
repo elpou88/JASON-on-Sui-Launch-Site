@@ -4756,8 +4756,8 @@ export default function JasonCasino() {
 
            {activeGame === 'coinflip' && <div className="modern-coinflip-scene">
              <div className={`modern-coin ${isSubmitting ? 'is-flipping' : ''} ${outcome !== null ? 'is-settled' : ''} ${coinFace === 0 ? 'is-heads-result' : 'is-tails-result'}`} aria-label={`Coin showing ${coinFace === 0 ? 'heads' : 'tails'}`} aria-live="polite" data-testid="status-coinflip-face">
-                <span className="modern-coin-face modern-coin-heads"><img className="modern-coin-mascot" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" /><strong>HEADS</strong><small>FRONT / 01</small><i /></span>
-                <span className="modern-coin-face modern-coin-tails"><img className="modern-coin-mascot" src={`${import.meta.env.BASE_URL}jason-coin-tails.png`} alt="" aria-hidden="true" /><strong>TAILS</strong><small>BACK / 02</small><i /></span>
+                <span className="modern-coin-face modern-coin-heads"><img className="modern-coin-brand-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" aria-hidden="true" /><strong>HEADS</strong><small>FRONT / 01</small></span>
+                <span className="modern-coin-face modern-coin-tails"><img className="modern-coin-brand-logo modern-coin-brand-logo-alt" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" aria-hidden="true" /><strong>TAILS</strong><small>BACK / 02</small></span>
              </div>
              <div className="modern-coin-edge-label" aria-hidden="true"><span>50 / 50</span><i /></div>
               <div className="modern-coinflip-readout" data-testid="status-coinflip-result"><small>THE CALL</small><strong>{choices[arcadeChoice]}</strong><span>{outcome === null ? 'WAITING FOR THE FLIP' : `RESULT / ${resultLabel(['HEADS', 'TAILS'])} · ${resultWon ? 'WIN' : 'LOSS'}`}</span></div>
@@ -5097,7 +5097,7 @@ export default function JasonCasino() {
              <p>Pick a room, set your stake, and let the House deal the next verified move.</p>
              <div className="casino-modern-category-rail" aria-label="Game categories">
                <span className="is-active">ALL GAMES</span>
-               <span>JASON ORIGINALS</span>
+               <span>ORIGINALS</span>
                <span>TABLE GAMES</span>
                <span>HIGH VOLATILITY</span>
              </div>
