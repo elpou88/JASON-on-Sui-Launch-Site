@@ -974,7 +974,6 @@ export default function JasonBetting() {
   return (
     <main className="betting-page min-h-screen bg-[#050817] text-[#f7f8ff]">
       <section className="betting-art-frame" aria-label="SuiBets Royale sports betting desk">
-        <img className="betting-artwork" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" aria-hidden="true" />
         <a href={import.meta.env.BASE_URL} className="betting-art-home" data-testid="link-betting-home" aria-label="Return to homepage" title="Return to homepage"><Home size={18} /></a>
           <button type="button" onClick={() => account ? void changeWallet() : openWalletPicker()} className="betting-art-wallet-hotspot inline-flex items-center justify-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em]" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'}>
           <WalletCards size={14} />
