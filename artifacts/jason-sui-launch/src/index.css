@@ -6879,7 +6879,7 @@ mysten-dapp-kit-connect-modal {
   border-radius: 50%;
   content: '';
 }
-.casino-chip-pink { background: #ff2dbd; transform: translateY(-.18rem); }
+.casino-chip-pink { background: #137dff; transform: translateY(-.18rem); }
 .casino-chip-white { background: #f1eee6; transform: translateY(-.42rem); }
 .casino-chip-gold { background: #ffdf5d; transform: translateY(-.75rem); }
 .casino-round-dealer-live {
@@ -14022,15 +14022,15 @@ mysten-dapp-kit-connect-modal {
   --modern-line: rgba(245, 240, 228, .13);
   --modern-copy: #f4f0e7;
   --modern-muted: #97989e;
-  --modern-pink: #f34aa7;
-  --modern-blue: #53a7ff;
-  --modern-mint: #80e3c3;
-  --modern-yellow: #f6d777;
+  --modern-pink: #137dff;
+  --modern-blue: #67c7ff;
+  --modern-mint: #ddff3f;
+  --modern-yellow: #ffdf5d;
   min-height: 100dvh;
   overflow: hidden;
   background:
-    radial-gradient(circle at 72% 15%, rgba(243, 74, 167, .13), transparent 28rem),
-    radial-gradient(circle at 15% 42%, rgba(83, 167, 255, .08), transparent 30rem),
+    radial-gradient(circle at 72% 15%, rgba(19, 125, 255, .15), transparent 28rem),
+    radial-gradient(circle at 15% 42%, rgba(103, 199, 255, .08), transparent 30rem),
     var(--modern-bg);
   color: var(--modern-copy);
   font-family: 'Space Grotesk', sans-serif;
@@ -14062,7 +14062,7 @@ mysten-dapp-kit-connect-modal {
   display: block;
   width: 2.5rem;
   height: 2.5rem;
-  border: 1px solid var(--modern-pink);
+  border: 1px solid var(--modern-blue);
   border-radius: 50%;
   object-fit: cover;
   box-shadow: 0 0 1rem rgba(83, 167, 255, .24);
@@ -14124,25 +14124,25 @@ mysten-dapp-kit-connect-modal {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(circle at 78% 46%, rgba(243, 74, 167, .19), transparent 18rem),
-    radial-gradient(circle at 66% 64%, rgba(83, 167, 255, .1), transparent 22rem),
+    radial-gradient(circle at 78% 46%, rgba(19, 125, 255, .19), transparent 18rem),
+    radial-gradient(circle at 66% 64%, rgba(103, 199, 255, .1), transparent 22rem),
     linear-gradient(90deg, rgba(7, 8, 13, .98), rgba(7, 8, 13, .78) 48%, rgba(7, 8, 13, .28));
   content: '';
   opacity: .23;
 }
 .casino-modern-hero-copy { max-width: 34rem; z-index: 2; }
-.modern-eyebrow { display: block; color: var(--modern-pink); font: .56rem/1 'Space Mono', monospace; letter-spacing: .18em; text-transform: uppercase; }
+.modern-eyebrow { display: block; color: var(--modern-blue); font: .56rem/1 'Space Mono', monospace; letter-spacing: .18em; text-transform: uppercase; }
 .casino-modern-hero h1,
 .casino-modern-section-heading h2,
 .casino-modern-floor-head h2,
 .casino-modern-ledger h2 { margin: 1.35rem 0 1rem; font: 5.9rem/.8 'Bebas Neue', sans-serif; letter-spacing: .03em; text-transform: uppercase; }
 .casino-modern-hero h1 em,
-.modern-stage-copy h2 em { color: var(--modern-pink); font-style: normal; }
+.modern-stage-copy h2 em { color: var(--modern-blue); font-style: normal; }
 .casino-modern-hero p { max-width: 22rem; margin: 1.6rem 0 2rem; color: #b9b7b2; font-size: .92rem; line-height: 1.7; }
 .modern-primary-cta { width: fit-content; }
 .casino-modern-hero-art { position: relative; align-self: stretch; min-height: 28rem; }
 .casino-modern-hero-art img { position: absolute; right: 5%; bottom: -1.5rem; z-index: 2; width: min(29rem, 70%); height: 115%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 28px rgba(83, 167, 255, .28)); }
-.modern-hero-orbit { position: absolute; right: 10%; top: 14%; width: min(29rem, 75%); aspect-ratio: 1; border: 1px solid rgba(243, 74, 167, .35); border-radius: 50%; box-shadow: inset 0 0 55px rgba(243, 74, 167, .1), 0 0 55px rgba(243, 74, 167, .08); }
+.modern-hero-orbit { position: absolute; right: 10%; top: 14%; width: min(29rem, 75%); aspect-ratio: 1; border: 1px solid rgba(19, 125, 255, .35); border-radius: 50%; box-shadow: inset 0 0 55px rgba(19, 125, 255, .1), 0 0 55px rgba(19, 125, 255, .08); }
 .modern-hero-orbit::before,
 .modern-hero-orbit::after { position: absolute; inset: 12%; border: 1px solid rgba(83, 167, 255, .18); border-radius: 50%; content: ''; }
 .modern-hero-orbit::after { inset: 25%; border-color: rgba(246, 215, 119, .16); }
@@ -14169,7 +14169,7 @@ mysten-dapp-kit-connect-modal {
 .casino-modern-game-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; margin-top: 2.5rem; }
 .casino-modern-game-card { position: relative; min-height: 14rem; overflow: hidden; border: 1px solid var(--modern-line); background: var(--modern-panel); color: var(--modern-copy); text-align: left; transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
 .casino-modern-game-card:hover,
-.casino-modern-game-card.is-active { transform: translateY(-7px); border-color: var(--modern-pink); box-shadow: 0 18px 32px rgba(0, 0, 0, .35); }
+.casino-modern-game-card.is-active { transform: translateY(-7px); border-color: var(--modern-blue); box-shadow: 0 18px 32px rgba(0, 0, 0, .35); }
 .casino-modern-game-card::after { position: absolute; inset: auto 0 0; height: 55%; background: linear-gradient(0deg, rgba(7, 8, 13, .98), transparent); content: ''; }
 .casino-modern-game-card > img { position: absolute; right: -12%; bottom: -9%; z-index: 0; width: 75%; height: 86%; object-fit: contain; object-position: bottom; opacity: .34; filter: drop-shadow(0 0 14px rgba(83, 167, 255, .22)); transition: transform .35s ease, opacity .35s ease; }
 .casino-modern-game-card:hover > img,
@@ -14192,17 +14192,17 @@ mysten-dapp-kit-connect-modal {
 .casino-modern-room { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(18rem, .5fr); gap: 1px; border: 1px solid var(--modern-line); background: var(--modern-line); }
 .casino-modern-stage { min-width: 0; min-height: 42rem; background: #10121a; }
 .casino-modern-wager { padding: 2rem; background: #131620; }
-.modern-game-stage { position: relative; display: grid; min-height: 42rem; overflow: hidden; padding: 2.2rem; background: radial-gradient(circle at 68% 45%, rgba(243, 74, 167, .1), transparent 23rem), #10121a; isolation: isolate; }
+.modern-game-stage { position: relative; display: grid; min-height: 42rem; overflow: hidden; padding: 2.2rem; background: radial-gradient(circle at 68% 45%, rgba(19, 125, 255, .12), transparent 23rem), #0b1230; isolation: isolate; }
 .modern-game-stage::before { position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px); background-size: 4rem 4rem; mask-image: linear-gradient(90deg, black, transparent); content: ''; }
 .modern-stage-copy { position: relative; z-index: 4; align-self: start; max-width: 18rem; }
 .modern-stage-copy h2 { margin: .8rem 0; font: 4rem/.8 'Bebas Neue', sans-serif; text-transform: uppercase; }
 .modern-stage-copy p { color: var(--modern-muted); font-size: .72rem; line-height: 1.6; }
 .modern-jason { position: absolute; z-index: 2; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 26px rgba(83, 167, 255, .25)); pointer-events: none; }
 .modern-jason-jackpot { right: 5%; bottom: 7%; width: 38%; height: 72%; }
-.modern-neon-sign { position: absolute; right: 8%; top: 13%; z-index: 1; color: var(--modern-pink); font: 3rem/.72 'Bebas Neue', sans-serif; letter-spacing: .08em; text-align: right; text-shadow: 0 0 18px rgba(243, 74, 167, .7); }
+.modern-neon-sign { position: absolute; right: 8%; top: 13%; z-index: 1; color: var(--modern-blue); font: 3rem/.72 'Bebas Neue', sans-serif; letter-spacing: .08em; text-align: right; text-shadow: 0 0 18px rgba(19, 125, 255, .7); }
 .modern-neon-sign span { color: var(--modern-copy); font-size: 1rem; letter-spacing: .2em; }
 .modern-reels { position: absolute; left: 8%; bottom: 18%; z-index: 4; display: flex; gap: .5rem; }
-.modern-reel { display: grid; width: clamp(4rem, 8vw, 7rem); height: clamp(5rem, 10vw, 9rem); place-items: center; border: 1px solid var(--modern-pink); background: linear-gradient(145deg, #232536, #08090e); box-shadow: 0 0 18px rgba(243, 74, 167, .18), inset 0 0 22px rgba(243, 74, 167, .12); color: var(--modern-yellow); font: 4rem/1 'Bebas Neue', sans-serif; }
+.modern-reel { display: grid; width: clamp(4rem, 8vw, 7rem); height: clamp(5rem, 10vw, 9rem); place-items: center; border: 1px solid var(--modern-blue); background: linear-gradient(145deg, #172552, #080f19); box-shadow: 0 0 18px rgba(19, 125, 255, .18), inset 0 0 22px rgba(19, 125, 255, .12); color: var(--modern-yellow); font: 4rem/1 'Bebas Neue', sans-serif; }
 .modern-reel.is-spinning { animation: modern-reel-pulse .25s linear infinite; }
 @keyframes modern-reel-pulse { 50% { transform: translateY(5px); filter: blur(1px); } }
 .modern-stage-wheel { grid-template-columns: .7fr 1.3fr; }
@@ -14210,7 +14210,7 @@ mysten-dapp-kit-connect-modal {
 .modern-wheel-scene { position: relative; min-height: 24rem; grid-column: 1 / -1; }
 .modern-wheel-wrap { position: absolute; right: 8%; top: 50%; width: min(26rem, 58vw); aspect-ratio: 1; transform: translateY(-43%); }
 .modern-wheel-pointer { position: absolute; top: -1.1rem; left: calc(50% - .6rem); z-index: 5; width: 0; height: 0; border-right: .6rem solid transparent; border-left: .6rem solid transparent; border-top: 1.4rem solid #f6d777; filter: drop-shadow(0 0 9px #f6d777); }
-.modern-wheel { position: relative; width: 100%; height: 100%; border: 1rem solid #1a2c43; border-radius: 50%; background: conic-gradient(from -15deg, #67c7ff 0 8.33%, #182b42 8.33% 16.66%, #58d7ca 16.66% 25%, #182b42 25% 33.33%, #9a8cff 33.33% 41.66%, #182b42 41.66% 50%, #ff5d6c 50% 58.33%, #182b42 58.33% 66.66%, #67c7ff 66.66% 75%, #182b42 75% 83.33%, #f6d777 83.33% 91.66%, #182b42 91.66% 100%); box-shadow: 0 0 0 .35rem rgba(103, 199, 255, .75), 0 0 0 .7rem rgba(243, 74, 167, .13), 0 0 40px rgba(103, 199, 255, .2); transition: transform 1.8s cubic-bezier(.15,.85,.2,1); will-change: transform; backface-visibility: hidden; }
+.modern-wheel { position: relative; width: 100%; height: 100%; border: 1rem solid #1a2c43; border-radius: 50%; background: conic-gradient(from -15deg, #67c7ff 0 8.33%, #182b42 8.33% 16.66%, #58d7ca 16.66% 25%, #182b42 25% 33.33%, #9a8cff 33.33% 41.66%, #182b42 41.66% 50%, #ff5d6c 50% 58.33%, #182b42 58.33% 66.66%, #67c7ff 66.66% 75%, #182b42 75% 83.33%, #f6d777 83.33% 91.66%, #182b42 91.66% 100%); box-shadow: 0 0 0 .35rem rgba(103, 199, 255, .75), 0 0 0 .7rem rgba(19, 125, 255, .13), 0 0 40px rgba(103, 199, 255, .2); transition: transform 1.8s cubic-bezier(.15,.85,.2,1); will-change: transform; backface-visibility: hidden; }
 .modern-wheel.is-spinning { transition-duration: 2.4s; filter: saturate(1.16) brightness(1.08); }
 .modern-wheel::after { position: absolute; inset: .75rem; border: 1px dashed rgba(255,255,255,.32); border-radius: 50%; content: ''; }
 .modern-wheel-core { position: absolute; inset: 31%; z-index: 3; display: grid; place-content: center; border: 3px solid #9a8cff; border-radius: 50%; background: #080f19; box-shadow: 0 0 22px rgba(154, 140, 255, .35); text-align: center; }
@@ -14227,9 +14227,9 @@ mysten-dapp-kit-connect-modal {
 @keyframes modern-dice-roll { to { transform: rotate(24deg) translateY(-12px); } }
 .modern-dice-mode { position: absolute; right: 26%; bottom: 1rem; color: var(--modern-mint); font: .55rem/1 'Space Mono', monospace; letter-spacing: .12em; }
 .modern-dice-track { display: flex; grid-column: 1 / -1; align-items: center; gap: .8rem; color: var(--modern-muted); font: .5rem/1 'Space Mono', monospace; }
-.modern-dice-track input { accent-color: var(--modern-pink); flex: 1; }
+.modern-dice-track input { accent-color: var(--modern-blue); flex: 1; }
 .modern-switch { grid-column: 1 / -1; width: fit-content; padding: .7rem .9rem; border: 1px solid var(--modern-line); background: transparent; color: var(--modern-copy); font: .55rem/1 'Space Mono', monospace; letter-spacing: .1em; }
-.modern-switch:hover { border-color: var(--modern-pink); color: var(--modern-pink); }
+.modern-switch:hover { border-color: var(--modern-blue); color: var(--modern-blue); }
 .modern-stage-plinko { grid-template-columns: .7fr 1.3fr; }
 .modern-jason-plinko { left: 2%; bottom: 4%; width: 35%; height: 65%; }
 .modern-plinko-scene { position: relative; grid-column: 1 / -1; min-height: 23rem; }
@@ -14238,7 +14238,7 @@ mysten-dapp-kit-connect-modal {
 .modern-plinko-board strong { grid-column: 1 / -1; margin-top: .5rem; color: var(--modern-yellow); font: 2rem/1 'Bebas Neue', sans-serif; text-align: center; }
 .modern-risk-picker { display: flex; grid-column: 1 / -1; gap: .5rem; }
 .modern-risk-picker button { padding: .65rem .85rem; border: 1px solid var(--modern-line); background: transparent; color: var(--modern-muted); font: .5rem/1 'Space Mono', monospace; }
-.modern-risk-picker button.is-active { border-color: var(--modern-pink); color: var(--modern-pink); }
+.modern-risk-picker button.is-active { border-color: var(--modern-blue); color: var(--modern-blue); }
 .modern-stage-footer { position: absolute; right: 2.2rem; bottom: 1.7rem; left: 2.2rem; display: flex; justify-content: space-between; padding-top: .9rem; border-top: 1px solid var(--modern-line); }
 .modern-stage-footer b { color: var(--modern-mint); font-weight: 400; }
 .modern-stage-loading { display: grid; min-height: 42rem; place-items: center; color: var(--modern-muted); font: .7rem/1 'Space Mono', monospace; }
@@ -14251,8 +14251,8 @@ mysten-dapp-kit-connect-modal {
 .modern-approval-guide p { margin: 0; color: var(--modern-muted); font-size: .62rem; line-height: 1.55; }
 .modern-approval-guide.is-reveal { border-color: rgba(119, 232, 196, .6); border-left-color: var(--modern-mint); background: rgba(119, 232, 196, .08); }
 .modern-approval-guide.is-reveal .modern-approval-guide-label { color: var(--modern-mint); }
-.modern-approval-guide.is-payout { border-color: rgba(243, 74, 167, .55); border-left-color: var(--modern-pink); background: rgba(243, 74, 167, .07); }
-.modern-approval-guide.is-payout .modern-approval-guide-label { color: var(--modern-pink); }
+.modern-approval-guide.is-payout { border-color: rgba(19, 125, 255, .55); border-left-color: var(--modern-blue); background: rgba(19, 125, 255, .07); }
+.modern-approval-guide.is-payout .modern-approval-guide-label { color: var(--modern-blue); }
 .modern-pending-commitments { display: grid; gap: .65rem; margin-top: 1rem; padding: .9rem; border: 1px solid rgba(119, 232, 196, .55); border-left: 3px solid var(--modern-mint); background: rgba(119, 232, 196, .08); }
 .modern-pending-commitments-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .modern-pending-commitments-head strong { color: var(--modern-mint); font: .55rem/1.4 'Space Mono', monospace; letter-spacing: .1em; }
@@ -14268,7 +14268,7 @@ mysten-dapp-kit-connect-modal {
 .modern-table-note button { display: inline-flex; align-items: center; gap: .4rem; margin-top: .7rem; border: 0; background: transparent; color: var(--modern-copy); font: .55rem/1 'Space Mono', monospace; text-transform: uppercase; }
 .modern-stake-field { display: grid; gap: .5rem; margin-top: 2rem; }
 .modern-stake-field small { color: var(--modern-muted); font: .5rem/1 'Space Mono', monospace; letter-spacing: .12em; }
-.modern-stake-field div { display: flex; border-bottom: 1px solid var(--modern-pink); background: #0b0d13; }
+.modern-stake-field div { display: flex; border-bottom: 1px solid var(--modern-blue); background: #0b1230; }
 .modern-stake-field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; padding: 1rem; color: var(--modern-copy); font: 1.25rem/1 'Space Mono', monospace; }
 .modern-stake-field b { align-self: center; padding-right: 1rem; color: var(--modern-mint); font: .55rem/1 'Space Mono', monospace; }
 .modern-stake-limits { display: flex; justify-content: space-between; padding-top: .65rem; }
@@ -14279,7 +14279,7 @@ mysten-dapp-kit-connect-modal {
 .modern-exact-wager small { color: var(--modern-yellow); font: .48rem/1 'Space Mono', monospace; }
 .modern-exact-wager strong { font: .82rem/1 'Space Mono', monospace; color: var(--modern-copy); }
 .modern-confirm { display: flex; gap: .6rem; margin-top: 1.4rem; color: var(--modern-muted); font-size: .65rem; line-height: 1.5; }
-.modern-confirm input { margin-top: .15rem; accent-color: var(--modern-pink); }
+.modern-confirm input { margin-top: .15rem; accent-color: var(--modern-blue); }
 .modern-sign-button { width: 100%; margin-top: 1.7rem; }
 .modern-sign-button:disabled { background: #5a5c61; border-color: #5a5c61; }
 .modern-notice { min-height: 3.5rem; margin: 1rem 0 0; padding: .85rem; border-left: 2px solid var(--modern-blue); background: rgba(83, 167, 255, .06); color: var(--modern-muted); font-size: .65rem; line-height: 1.5; }
@@ -14309,7 +14309,7 @@ mysten-dapp-kit-connect-modal {
 .casino-modern-ledger { display: grid; grid-template-columns: .65fr 1.35fr; gap: 4rem; border-top: 1px solid var(--modern-line); }
 .modern-ledger-list { display: grid; gap: .45rem; }
 .modern-ledger-list > div { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto auto; align-items: center; gap: 1rem; padding: .9rem 0; border-bottom: 1px solid var(--modern-line); }
-.modern-ledger-list span { color: var(--modern-pink); font: 1.4rem/.8 'Bebas Neue', sans-serif; }
+.modern-ledger-list span { color: var(--modern-blue); font: 1.4rem/.8 'Bebas Neue', sans-serif; }
 .modern-ledger-list b { font: .65rem/1 'Space Mono', monospace; }
 .modern-ledger-list small { color: var(--modern-muted); font-size: .6rem; }
 .modern-ledger-list strong { color: var(--modern-mint); font: .65rem/1 'Space Mono', monospace; }

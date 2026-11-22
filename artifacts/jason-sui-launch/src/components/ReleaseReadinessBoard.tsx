@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-import PracticeGamePack, { type PracticeGameId } from './PracticeGamePack';
 import './release-readiness-board.css';
 
 const sourceOnlyGames = [
@@ -67,14 +65,6 @@ export default function ReleaseReadinessBoard({
   packageVerified: boolean;
   network: string | null;
 }) {
-  const [selectedDemo, setSelectedDemo] = useState<PracticeGameId | null>(null);
-  useEffect(() => {
-    if (!selectedDemo) return;
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById('active-practice-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [selectedDemo]);
   return (
     <section
       className="release-board"
@@ -151,7 +141,6 @@ export default function ReleaseReadinessBoard({
                   <strong>{game.name}</strong>
                   <small>{game.note}</small>
                 </span>
-                <button className="release-board__demo-button" type="button" onClick={() => setSelectedDemo(game.id)} aria-label={`Try ${game.name} local practice demo`}>TRY DEMO</button>
                 <span className="release-board__lock" aria-label="Locked pending release">LOCKED</span>
               </li>
             ))}
@@ -186,7 +175,7 @@ export default function ReleaseReadinessBoard({
             <span className="release-board__state-tag release-board__state-tag--muted">7 REQUESTS</span>
           </div>
           <p className="release-board__contract-intro">
-            Practice rooms below test the game feel only. Online play and wager settlement still need the listed Move work.
+            These rooms are not available for play until their Move contracts and settlement flows are complete.
           </p>
           <ul className="release-board__request-list">
             {contractRequests.map((request, index) => (
@@ -196,7 +185,6 @@ export default function ReleaseReadinessBoard({
                   <strong>{request.name}</strong>
                   <small>{request.detail}</small>
                 </span>
-                <button className="release-board__demo-button" type="button" onClick={() => setSelectedDemo(request.id)} aria-label={`Try ${request.name} local practice demo`}>TRY DEMO</button>
                 <span className="release-board__request-state">CONTRACT WORK</span>
               </li>
             ))}
@@ -207,8 +195,6 @@ export default function ReleaseReadinessBoard({
           </aside>
         </section>
       </div>
-      {selectedDemo && <div id="active-practice-room"><PracticeGamePack key={selectedDemo} gameId={selectedDemo} onClose={() => setSelectedDemo(null)} /></div>}
-
       <footer className="release-board__footer">
         <span className="release-board__footer-line" aria-hidden="true" />
         <p><strong>WAGERABILITY STATUS</strong><span>Source code is not a release. Settlement clarity comes first.</span></p>

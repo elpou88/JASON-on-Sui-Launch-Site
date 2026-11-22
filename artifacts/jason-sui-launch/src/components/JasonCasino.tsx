@@ -1128,7 +1128,7 @@ function BlackjackStage({
           </div>
           <div className="casino-round-dealer">
             <div className="casino-round-dealer-heading">
-                <LiveAvatar accent="pink" role="dealer" active={phase === 'active'} />
+                <LiveAvatar accent="blue" role="dealer" active={phase === 'active'} />
               <div>
                 <span className="mono text-[8px] text-[#ff2dbd]">DEALER / HOUSE</span>
                 <strong>THE HOUSE</strong>
@@ -1765,7 +1765,7 @@ function JasonBlackjackTableStage({
                <div key={index} className={`casino-round-seat casino-round-seat-${index} ${isMine ? 'is-mine' : ''} ${isTurn ? 'is-turn' : ''} ${turnComplete ? 'is-turn-complete' : ''} ${resultMeta ? `is-result-${resultMeta.tone}` : ''} ${seat?.occupied ? '' : 'is-empty'}`}>
                 <div className="casino-round-seat-top flex items-start justify-between gap-2">
                    <div className="casino-round-seat-identity">
-                     {seat?.occupied && <LiveAvatar accent={isMine ? 'blue' : index % 3 === 0 ? 'pink' : index % 3 === 1 ? 'gold' : 'white'} active={isTurn} />}
+                    {seat?.occupied && <LiveAvatar accent={isMine ? 'blue' : index % 3 === 0 ? 'blue' : index % 3 === 1 ? 'gold' : 'white'} active={isTurn} />}
                      <div>
                        <span className="mono text-[8px] text-[#73878b]">SEAT {index + 1} / {seat?.occupied ? isMine ? 'YOUR WALLET' : 'PLAYER' : 'OPEN'}</span>
                        <strong className="mt-1 block text-xs text-[#f7f8ff]">{seat?.occupied ? shortenAddress(seat.player) : 'Open seat'}</strong>
@@ -4468,7 +4468,6 @@ export default function JasonCasino() {
         stakeLabel={formatTokenAmount(blackjackSession?.wager ?? tokenStake ?? 0n, assetDecimals, 6)}
         assetLabel={assetLabel}
         isSubmitting={isSubmitting}
-        demoMode={!casinoConfig.enabled || !casinoConfig.network}
         onHit={() => void (blackjackSession ? submitBlackjackAction('hit') : submitRound())}
         onStand={() => void submitBlackjackAction('stand')}
         onForfeit={() => void submitBlackjackAction('forfeit')}
@@ -5016,7 +5015,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><span><b>SuiBets Royale</b><small>CASINO / SUI</small></span></a>
-         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#practice-pack">Practice demos</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link><Link href="/admin">Admin</Link></nav>
+        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#release-board">Release status</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link><Link href="/admin">Admin</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
        <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -5102,7 +5101,7 @@ export default function JasonCasino() {
                     setNotice(payoutClaim
                       ? 'A payout claim is ready. Claim it before starting another round.'
                       : packageLocked
-                        ? 'Wagering is locked until the exact package is published, ABI-checked, and pinned. Use the local practice demo below.'
+                        ? 'Wagering is locked until the exact package is published, ABI-checked, and pinned.'
                         : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`);
                   }
                 }}
@@ -5122,11 +5121,11 @@ export default function JasonCasino() {
             );
           })}
         </div>
-        <div id="practice-pack" className="casino-modern-practice">
+        <div id="release-board" className="casino-modern-practice">
           <div className="casino-modern-practice-heading">
-            <span className="modern-eyebrow">LOCAL PRACTICE / 17 GAME ROOMS</span>
-            <h3>Try every game.</h3>
-            <p>Interactive browser-only demos. They do not connect a wallet, place wagers, or simulate online opponents.</p>
+            <span className="modern-eyebrow">RELEASE STATUS / 17 REQUESTED GAMES</span>
+            <h3>Mainnet readiness.</h3>
+            <p>Only games with a published, verified settlement contract can accept wagers. Local result simulations have been removed.</p>
           </div>
           <ReleaseReadinessBoard
             packageVerified={casinoConfig.houseGamesEnabled}
