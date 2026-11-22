@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, Radio, Send, ShieldCheck } from 'lucide-react';
+import { displayTokenSymbol } from '@/lib/brand';
 
 type LiveCasinoChatProps = {
   network: string;
@@ -47,7 +48,7 @@ export function LiveCasinoChat({ network, asset, walletAddress }: LiveCasinoChat
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const activeCallsign = callsign.trim() || defaultCallsign(walletAddress);
-  const scopeLabel = `${network.toUpperCase()} / ${asset}`;
+  const scopeLabel = `${network.toUpperCase()} / ${displayTokenSymbol(asset)}`;
   const statusLabel = lastSyncedAt ? `LIVE · SYNCED ${formatChatTime(new Date(lastSyncedAt).toISOString())}` : 'CONNECTING TO LIVE ROOM';
   const canSend = Boolean(draft.trim() && activeCallsign.length >= 2 && !sending);
 

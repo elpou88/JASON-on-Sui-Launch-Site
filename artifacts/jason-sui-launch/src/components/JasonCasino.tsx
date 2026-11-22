@@ -25,11 +25,13 @@ import slotRoomJadefireArt from '@/assets/slot-rooms/jadefire.jpg';
 import slotRoomSunforgeArt from '@/assets/slot-rooms/sunforge.jpg';
 import slotRoomTidalVaultArt from '@/assets/slot-rooms/tidal-vault.jpg';
 import { getReadClient, getWalletReadClient } from '@/lib/dapp-kit';
+import { displayTokenSymbol } from '@/lib/brand';
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
 import ReleaseReadinessBoard from '@/components/ReleaseReadinessBoard';
+import SbrTokenDisclosure from '@/components/SbrTokenDisclosure';
 import './jason-casino-games.css';
 import {
   expectedStructType,
@@ -215,7 +217,7 @@ const allGameOptions: Array<{ id: GameId; label: string; kicker: string; descrip
   { id: 'blackjack', label: 'Blackjack', kicker: '04 / full house hand', description: 'Deal a hand on-chain, then choose Hit to draw again or Stand to settle against the dealer.', icon: Spade, risk: '5% baseline edge', art: 'jason-casino-blackjack.png' },
   { id: 'plinko', label: 'Plinko', kicker: '05 / risk board', description: 'Choose a volatility lane, release the ball, and verify the landing bin on-chain.', icon: CircleDot, risk: 'Volatility', art: 'jason-casino-plinko.png' },
   { id: 'poker', label: 'Poker', kicker: '06 / no-limit arena', description: 'Open or join a shared table, fund your seat, and settle every turn through the published PokerTable contract.', icon: Spade, risk: 'Shared table', art: 'jason-casino-poker.png' },
-  { id: 'coinflip', label: 'Coinflip', kicker: '07 / binary signal', description: 'Call heads or tails, then verify the coin result from the upgraded JASON package.', icon: CircleDot, risk: '5% edge', art: 'jason-casino-coinflip.png' },
+  { id: 'coinflip', label: 'Coinflip', kicker: '07 / binary signal', description: 'Call heads or tails, then verify the coin result from the existing game package.', icon: CircleDot, risk: '5% edge', art: 'jason-casino-coinflip.png' },
   { id: 'rps', label: 'RPS', kicker: '08 / three-way duel', description: 'Choose rock, paper, or scissors. The Move event resolves the opponent and payout.', icon: Sparkles, risk: '5% edge', art: 'jason-casino-rps.png' },
   { id: 'limbo', label: 'Limbo', kicker: '09 / target run', description: 'Set a low target for a sharper multiplier and let protocol randomness pick the result.', icon: Zap, risk: 'Variable odds', art: 'jason-casino-limbo.png' },
   { id: 'mines', label: 'Mines', kicker: '10 / safe tiles', description: 'Choose one box from the 100-tile board and let the chain verify whether it is safe.', icon: ShieldAlert, risk: '25 mines / 5.5% edge', art: 'jason-casino-mines.png' },
@@ -232,7 +234,7 @@ const allGameOptions: Array<{ id: GameId; label: string; kicker: string; descrip
   { id: 'bingo', label: 'Bingo', kicker: '21 / four-cell draw', description: 'Mark one of four cells and match the chain draw.', icon: CircleDot, risk: '3.80× gross', art: 'jason-casino-keno.png' },
   { id: 'darts', label: 'Darts', kicker: '22 / target zones', description: 'Call one of four zones before the on-chain dart lands.', icon: CircleDot, risk: '3.80× gross', art: 'jason-casino-plinko.png' },
   { id: 'threeDoors', label: 'Three Doors', kicker: '23 / prize reveal', description: 'Choose a door. One pays 2.85×; the other two are busts.', icon: ShieldAlert, risk: '2.85× gross', art: 'jason-casino-jackpot.png' },
-  { id: 'teddyPicker', label: 'Teddy Picker', kicker: '24 / capsule machine', description: 'Pick a capsule and reveal a fixed token-prize tier with JASON meme-teddy artwork.', icon: Sparkles, risk: '95% gross return schedule', art: 'jason-casino-jackpot.png' },
+  { id: 'teddyPicker', label: 'Teddy Picker', kicker: '24 / capsule machine', description: 'Pick a capsule and reveal a fixed token-prize tier with collectible teddy artwork.', icon: Sparkles, risk: '95% gross return schedule', art: 'jason-casino-jackpot.png' },
   { id: 'duckRace', label: 'Duck Race', kicker: '25 / four-lane sprint', description: 'Choose a duck lane and reveal the Sui-random winner. This is a solo prediction, not a pooled race.', icon: Zap, risk: '3.80× gross', art: 'jason-casino-crash.png' },
 ];
 const modernRoomInstructions: Partial<Record<GameId, string>> = {
@@ -782,7 +784,7 @@ function BlackjackPlayingCard({
       </div>}
       <header className="jason-casino-header">
         <div className="jason-casino-header-inner">
-          <a href={import.meta.env.BASE_URL} className="jason-casino-brand" data-testid="link-casino-home"><span className="jason-casino-mark">J</span><span><b className="display">$JASON</b><small className="mono">CASINO / SUI</small></span></a>
+          <a href={import.meta.env.BASE_URL} className="jason-casino-brand" data-testid="link-casino-home"><img className="h-10 w-10 rounded-full object-cover" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" /><span><b className="display">SuiBets Royale</b><small className="mono">CASINO / SUI</small></span></a>
           <div className="jason-casino-status"><span className="jason-status-dot" /><span className="mono">{casinoConfig.network || 'OFFLINE'}</span><b>{activeHousePaused ? 'HOUSE PAUSED' : houseLoading ? 'SYNCING' : 'HOUSE LIVE'}</b><span className="jason-header-round mono">ROUND {houseStatus?.round.toString() || '—'}</span></div>
           <div className="jason-casino-wallet"><div className="jason-balance"><span className="mono">{assetLabel} BALANCE</span><strong>{walletBalanceLabel}</strong></div>{account ? <button type="button" onClick={() => void changeWallet()} className="jason-wallet-button" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change</button> : <button type="button" onClick={openWalletPicker} className="jason-wallet-button" data-testid="button-casino-connect"><WalletCards size={14} /> Connect</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
         </div>
@@ -808,11 +810,11 @@ function BlackjackPlayingCard({
         <section className="jason-support-grid">
           <details className="jason-support-card" open><summary><span><span className="mono">ROUND LOG</span><strong>Submitted rounds</strong></span><span>{submittedRounds.length}</span></summary><div className="jason-round-list">{submittedRounds.length ? submittedRounds.map((entry) => <a key={entry.digest} href={`https://suivision.xyz/txblock/${entry.digest}`} target="_blank" rel="noreferrer">{entry.game} / {entry.digest}</a>) : <p>No signed rounds in this session.</p>}</div></details>
           <details className="jason-support-card"><summary><span><span className="mono">HOUSE READ</span><strong>Settlement status</strong></span><span>{statusLabel(houseStatus, houseLoading)}</span></summary><div className="jason-house-facts"><span>Vault <b>{houseStatus ? `${formatTokenAmount(houseStatus.vaultMist, assetDecimals, 2)} ${assetLabel}` : '—'}</b></span><span>Round <b>{houseStatus?.round.toString() || '—'}</b></span><span>Network <b>{houseStatus?.checkedNetwork || casinoConfig.network || '—'}</b></span>{jasonTableError && <p className="jason-error">{jasonTableError}</p>}</div></details>
-          <div className="jason-support-card jason-chat-card"><div className="jason-support-heading"><span><span className="mono">LIVE CHAT</span><strong>Table talk</strong></span></div><LiveCasinoChat network={casinoConfig.network || currentNetwork || ''} asset={assetLabel as 'SUI' | 'JASON'} walletAddress={account?.address} /></div>
+          <div className="jason-support-card jason-chat-card"><div className="jason-support-heading"><span><span className="mono">LIVE CHAT</span><strong>Table talk</strong></span></div><LiveCasinoChat network={casinoConfig.network || currentNetwork || ''} asset={assetIsJason ? 'JASON' : 'SUI'} walletAddress={account?.address} /></div>
         </section>
         <section id="leaderboard" className="jason-leaderboard" data-testid="casino-leaderboard"><div className="jason-leaderboard-head"><div><span className="mono">SETTLED ROUNDS / {assetLabel}</span><h2>House leaderboard</h2></div><span className={`mono ${casinoSaveStatus === 'error' || casinoLeaderboardError ? 'is-error' : ''}`}>{casinoSaveStatus === 'saving' ? 'SYNCING' : casinoSaveStatus === 'saved' ? 'SYNCED' : casinoSaveStatus === 'error' ? 'SYNC ERROR' : 'LIVE LEDGER'}</span></div>{casinoLeaderboardError && <p className="jason-error">{casinoLeaderboardError}</p>}{casinoLeaderboardLoading && !casinoLeaderboard.length && <p className="jason-muted">Reading settled rounds…</p>}{!casinoLeaderboardLoading && !casinoLeaderboardError && !casinoLeaderboard.length && <p className="jason-muted">No settled {assetLabel} rounds yet.</p>}{casinoLeaderboard.length > 0 && <div className="jason-leaderboard-list">{casinoLeaderboard.map((entry) => <div key={entry.playerAddress} className="jason-leaderboard-row"><span className="display">{String(entry.rank).padStart(2, '0')}</span><div><b className="mono">{shortenAddress(entry.playerAddress)}</b><small>{entry.wins} wins / {entry.gamesPlayed} games · {entry.winRate}% win rate</small></div><strong>{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} <small>{assetLabel}</small></strong></div>)}</div>}</section>
       </div>
-      <footer className="jason-casino-footer"><span className="display">$JASON / HOUSE RULES</span><span className="mono">Every round is signed</span></footer>
+      <footer className="jason-casino-footer"><span className="display">SUIBETS ROYALE / HOUSE RULES</span><span className="mono">Every round is signed</span></footer>
     </main>
   );
   return renderCasinoShell();
@@ -1458,7 +1460,7 @@ function JasonBlackjackTableStage({
     <div className="casino-special-console casino-blackjack-console casino-v2-console">
       <div className="casino-blackjack-table-shell">
         <div className="casino-blackjack-table-header">
-            <span className="mono text-[9px] text-[#ff2dbd]">V2 / SIX-SEAT JASON TABLE / SHARED DEALER</span>
+            <span className="mono text-[9px] text-[#ff2dbd]">V2 / SIX-SEAT SUIBETS TABLE / SHARED DEALER</span>
           <span className="mono text-[9px] text-[#ffdf5d]">{phaseLabel}</span>
         </div>
         <div className={`casino-blackjack-live-strip ${lobbyExpired || turnExpired ? 'is-expired' : table?.phase === 1 ? 'is-live' : ''}`}>
@@ -1710,7 +1712,7 @@ function JasonBlackjackTableStage({
             </div>
            <div className="casino-round-table-camera-bar">
              <span className="casino-round-table-camera-brand"><i /> LIVE TABLE / CAM 07</span>
-             <span className="casino-round-table-camera-center">JASON BLACKJACK <b>•</b> {table ? `ROUND ${table.round.toString()}` : 'WAITING ROOM'}</span>
+          <span className="casino-round-table-camera-center">SUIBETS BLACKJACK <b>•</b> {table ? `ROUND ${table.round.toString()}` : 'WAITING ROOM'}</span>
              <span className="casino-round-table-camera-signal mono">{table ? 'ON-CHAIN SYNC' : 'OPEN SEATS'}</span>
            </div>
            <div className="casino-round-table-feed-stamp mono" aria-hidden="true">
@@ -2222,7 +2224,7 @@ export default function JasonCasino() {
 
   const assetIsJason = asset === 'jason';
   const jasonTableV2Enabled = assetIsJason && casinoConfig.jasonTableV2Enabled;
-  const assetLabel = assetIsJason ? 'JASON' : 'SUI';
+  const assetLabel = assetIsJason ? displayTokenSymbol('JASON') : 'SUI';
   const assetDecimals = assetIsJason ? 6 : 9;
   const activeHouseId = assetIsJason ? casinoConfig.jasonHouseId : casinoConfig.houseId;
   const activeHouseEnabled = assetIsJason ? casinoConfig.jasonEnabled : casinoConfig.enabled;
@@ -5007,26 +5009,27 @@ export default function JasonCasino() {
         <div className="casino-payout-card">
           <button type="button" className="casino-payout-close" onClick={() => setWinCelebrationOpen(false)} aria-label="Close payout celebration"><X size={18} /></button>
            <div className="casino-payout-layout">
-             <div className="casino-payout-art-wrap"><img className="casino-payout-mark" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><strong className="casino-payout-art-amount">{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</small></strong></div>
-               <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED / {availableGameOptions.find((game) => game.id === lastSettlement.game)?.label || 'CASINO'}</span><strong id="casino-payout-title">{settlementHeadline(lastSettlement)}</strong><p>{settlementOutcomeLabel(lastSettlement)}. Gross return {formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'} against a {formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} stake. {payoutClaim ? 'The winning balance is held in a separate claim object until you approve the payout.' : 'The wallet change below is the confirmed result of this round.'}</p>{payoutClaim && <button type="button" className="casino-payout-continue" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : `Claim ${formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} ${payoutClaim.asset === 'jason' ? 'JASON' : 'SUI'}`} <Check size={15} /></button>}<button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
+            <div className="casino-payout-art-wrap"><img className="casino-payout-mark" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><strong className="casino-payout-art-amount">{lastSettlement.payout > 0n ? '+' : ''}{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} <small>{displayTokenSymbol(lastSettlement.asset === 'jason' ? 'JASON' : 'SUI')}</small></strong></div>
+                <div className="casino-payout-summary"><span className="casino-payout-eyebrow mono">MOVE VERIFIED / {availableGameOptions.find((game) => game.id === lastSettlement.game)?.label || 'CASINO'}</span><strong id="casino-payout-title">{settlementHeadline(lastSettlement)}</strong><p>{settlementOutcomeLabel(lastSettlement)}. Gross return {formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {displayTokenSymbol(lastSettlement.asset === 'jason' ? 'JASON' : 'SUI')} against a {formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} stake. {payoutClaim ? 'The winning balance is held in a separate claim object until you approve the payout.' : 'The wallet change below is the confirmed result of this round.'}</p>{payoutClaim && <button type="button" className="casino-payout-continue" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : `Claim ${formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} ${displayTokenSymbol(payoutClaim.asset === 'jason' ? 'JASON' : 'SUI')}`} <Check size={15} /></button>}<button type="button" className="casino-payout-continue" onClick={() => setWinCelebrationOpen(false)}>Continue <Check size={15} /></button></div>
           </div>
         </div>
       </div>}
       <header className="casino-modern-header">
-         <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><span><b>$JASON</b><small>CASINO / SUI</small></span></a>
+         <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><span><b>SuiBets Royale</b><small>CASINO / SUI</small></span></a>
          <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#practice-pack">Practice demos</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link><Link href="/admin">Admin</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
-      <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
+       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
+       <div className="mx-auto w-full max-w-7xl px-5"><SbrTokenDisclosure /></div>
       <section className="casino-modern-hero">
-        <div className="casino-modern-hero-copy"><span className="modern-eyebrow">JASON / PRIVATE FLOOR</span><h1>PLAY<br /><em>AFTER DARK.</em></h1><p>On-chain rooms. One round at a time. Built for the Sui night shift.</p><a href="#games" className="modern-primary-cta">Enter the floor <ArrowLeft size={16} className="rotate-180" /></a></div>
-         <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><div className="modern-hero-emblem"><img src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="Blue JASON character" /><i /></div><span className="modern-hero-tag">THE HOUSE<br /><b>IS ONLINE</b></span></div>
+         <div className="casino-modern-hero-copy"><span className="modern-eyebrow">SUIBETS ROYALE / PRIVATE FLOOR</span><h1>PLAY<br /><em>AFTER DARK.</em></h1><p>On-chain rooms. One round at a time. Built for the Sui night shift.</p><a href="#games" className="modern-primary-cta">Enter the floor <ArrowLeft size={16} className="rotate-180" /></a></div>
+          <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><div className="modern-hero-emblem"><img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><i /></div><span className="modern-hero-tag">THE HOUSE<br /><b>IS ONLINE</b></span></div>
         <div className="casino-modern-hero-stats"><span><small>NETWORK</small><b>{casinoConfig.network || 'OFFLINE'}</b></span><span><small>ROUND</small><b>{houseStatus?.round.toString() || '—'}</b></span><span><small>VAULT</small><b>{houseStatus ? `${formatTokenAmount(houseStatus.vaultMist, assetDecimals, 2)} ${assetLabel}` : '—'}</b></span></div>
       </section>
       <section id="slot-rooms" className="casino-slot-collection" aria-labelledby="casino-slot-collection-title">
         <div className="casino-slot-collection-heading">
           <div>
-            <span className="modern-eyebrow">JASON ORIGINALS / FIVE REEL WORLDS</span>
+            <span className="modern-eyebrow">SUIBETS ROYALE / FIVE REEL WORLDS</span>
             <h2 id="casino-slot-collection-title">Choose your<br /><em>slot room.</em></h2>
           </div>
           <p>Five distinct worlds, one verified spin at a time. Select a room to open its reels.</p>
@@ -5279,7 +5282,7 @@ export default function JasonCasino() {
          </div>}
        </section>
        <section id="leaderboard" className="casino-modern-ledger"><div><span className="modern-eyebrow">SETTLED ROUNDS / {assetLabel}</span><h2>House ledger.</h2><p>On-chain results, saved for the floor.</p></div>{casinoLeaderboard.length > 0 ? <div className="modern-ledger-list">{casinoLeaderboard.slice(0, 5).map((entry) => <div key={entry.playerAddress}><span>{String(entry.rank).padStart(2, '0')}</span><b>{shortenAddress(entry.playerAddress)}</b><small>{entry.wins} wins / {entry.gamesPlayed} games</small><strong>{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} {assetLabel}</strong></div>)}</div> : <p className="modern-empty-ledger">No settled rounds yet.</p>}</section>
-      <footer className="casino-modern-footer"><span>$JASON / HOUSE RULES</span><small>Every round is signed on Sui.</small></footer>
+      <footer className="casino-modern-footer"><span>SUIBETS ROYALE / HOUSE RULES</span><small>Every round is signed on Sui.</small></footer>
     </main>
   );
 
@@ -5332,7 +5335,7 @@ export default function JasonCasino() {
         <div className="section-wrap flex min-h-[76px] items-center justify-between gap-5">
           <a href={import.meta.env.BASE_URL} className="flex items-center gap-3 text-[#f7f8ff]" data-testid="link-casino-home">
             <span className="grid h-10 w-10 place-items-center border border-[#ff2dbd] text-[#ff2dbd]"><ArrowLeft size={18} /></span>
-            <span><span className="mono block text-[8px] text-[#67c7ff]">Jason Labs / Sui on-chain</span><span className="display text-3xl tracking-wide">$JASON CASINO</span></span>
+            <span><span className="mono block text-[8px] text-[#67c7ff]">SuiBets Royale / Sui on-chain</span><span className="display text-3xl tracking-wide">SUIBETS CASINO</span></span>
           </a>
            <nav className="casino-top-nav" aria-label="Casino sections">
              <a href="#tables">Games</a>
@@ -5541,7 +5544,7 @@ export default function JasonCasino() {
 
         </div>
       </section>
-      <footer className="border-t border-white/10 bg-[#050817] py-7"><div className="section-wrap flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left"><div><span className="display text-2xl text-[#f7f8ff]">$JASON <span className="text-[#ff2dbd]">/</span> HOUSE RULES</span><span className="mono mt-1 block text-[8px] text-[#73878b]">Jason Labs · Sui · every round is signed</span></div><div className="flex items-center gap-2 text-[#67c7ff]"><Sparkles size={15} /><span className="mono text-[9px]">Verify the package before you play</span></div></div></footer>
+      <footer className="border-t border-white/10 bg-[#050817] py-7"><div className="section-wrap flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left"><div><span className="display text-2xl text-[#f7f8ff]">SUIBETS ROYALE <span className="text-[#ff2dbd]">/</span> HOUSE RULES</span><span className="mono mt-1 block text-[8px] text-[#73878b]">SuiBets Royale · Sui · every round is signed</span></div><div className="flex items-center gap-2 text-[#67c7ff]"><Sparkles size={15} /><span className="mono text-[9px]">Verify the package before you play</span></div></div></footer>
     </main>
   );
   */

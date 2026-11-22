@@ -10,7 +10,7 @@ export default function NotFound() {
               <span className="grid h-9 w-9 place-items-center rounded-full border border-[#ddff3f] text-[#ddff3f]">
                 <CarFront size={18} strokeWidth={2.5} />
               </span>
-              <span className="display text-2xl tracking-wide text-[#f5efd9]">$JASON</span>
+              <span className="display text-2xl tracking-wide text-[#f5efd9]">SuiBets Royale</span>
             </a>
             <span className="mono text-[9px] text-[#67c7ff]">CITY / SIGNAL LOST</span>
           </div>

@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
+import { displayTokenSymbol } from "@/lib/brand";
+import SbrTokenDisclosure from "@/components/SbrTokenDisclosure";
 import afterburnWorld from "@assets/generated_images/jason-slots-afterburn-world.webp";
 import tidalVaultWorld from "@assets/generated_images/jason-slots-tidal-vault-world.webp";
 import sunforgeWorld from "@assets/generated_images/jason-slots-sunforge-world.webp";
@@ -948,10 +950,10 @@ export function SlotArcadeView({
         <div className="slot-brand">
           <Link href="/casino" className="slot-casino-link" aria-label="Back to casino">← CASINO</Link>
           <span className="slot-brand-mark" aria-hidden="true">
-            <img src={`${import.meta.env.BASE_URL}jason-mascot-mark.png`} alt="" draggable="false" />
+            <img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" draggable="false" />
           </span>
           <div>
-            <strong>JASON</strong>
+            <strong>SUIBETS ROYALE</strong>
             <span>SUI ARCADE / SLOTS</span>
           </div>
         </div>
@@ -985,12 +987,13 @@ export function SlotArcadeView({
       <div className="slot-content">
         <section className="slot-intro">
           <div>
-            <span className="slot-kicker"><span /> JASON ORIGINALS · SUI-SETTLED PLAY</span>
+            <span className="slot-kicker"><span /> SUIBETS ROYALE · SUI-SETTLED PLAY</span>
             <h1>{selectedGame.title}<br /><em>{selectedGame.tagline}</em></h1>
             <p>Five original reel worlds. Every displayed result comes from a confirmed chain event.</p>
+            <SbrTokenDisclosure />
           </div>
           <div className="slot-intro-stamp" aria-label="Every result is on-chain verified">
-            <span>JASON / SUI</span>
+            <span>SUIBETS ROYALE / SUI</span>
             <ShieldCheck size={21} />
             <b>ON-CHAIN<br />CONFIRMED</b>
           </div>
@@ -1051,7 +1054,7 @@ export function SlotArcadeView({
                 <span className="slot-world-submark">{selectedGame.subtitle}</span>
               </div>
               <div className="slot-scene-topline">
-                <span>JASON ORIGINAL / 5 × 3</span>
+                <span>SUIBETS ROYALE / 5 × 3</span>
                 <span>
                   <i /> {reelsMoving || pendingMatchesGame
                     ? reelStatus
@@ -1062,7 +1065,7 @@ export function SlotArcadeView({
               </div>
               <div className="slot-machine-bezel">
                 <div className="slot-machine-brandline">
-                  <span>JASON</span>
+                  <span>SBR</span>
                   <span className="slot-bezel-center">SUI • VERIFIED PLAY</span>
                   <span>VOL. 01</span>
                 </div>
@@ -1114,7 +1117,7 @@ export function SlotArcadeView({
                   <span>ROW 01—03</span>
                 </div>
               </div>
-              <div className="slot-cabinet-plinth"><span>JASON</span><b>FORTUNE FAVOURS THE VERIFIED</b><span>№ 01</span></div>
+              <div className="slot-cabinet-plinth"><span>SUIBETS ROYALE</span><b>FORTUNE FAVOURS THE VERIFIED</b><span>№ 01</span></div>
               <div className="slot-scene-reflection" />
               {!enabled && (
                 <div className="slot-config-overlay">
@@ -1129,8 +1132,8 @@ export function SlotArcadeView({
               <div className="slot-config-note" role="status">
                 <LockKeyhole size={17} />
                 <p>
-                  <strong>Standalone slots package required.</strong> Configure the new package
-                  and its separately funded SUI and JASON houses before play is enabled.
+                  <strong>Standalone slots package required.</strong> Configure the existing package
+                  and its separately funded SUI and SBR houses before play is enabled.
                 </p>
               </div>
             )}
@@ -1292,7 +1295,7 @@ export function SlotArcadeView({
               </div>
               <div className="slot-balance-line">
                 <span>Available balance</span>
-                <strong>{balance === null ? "—" : balance} <small>{token}</small></strong>
+                    <strong>{balance === null ? "—" : balance} <small>{displayTokenSymbol(token)}</small></strong>
               </div>
               <fieldset className="slot-token-picker" disabled={actionBusy}>
                 <legend>PLAY WITH</legend>
@@ -1305,7 +1308,7 @@ export function SlotArcadeView({
                     onClick={() => onSelectToken(asset)}
                   >
                     <span className={`slot-token-emblem slot-token-emblem--${asset.toLowerCase()}`}>{asset === "SUI" ? "S" : "J"}</span>
-                    {asset}
+                    {displayTokenSymbol(asset)}
                     {token === asset && <Check size={14} />}
                   </button>
                 ))}
@@ -1318,21 +1321,21 @@ export function SlotArcadeView({
                     inputMode="decimal"
                     value={stake}
                     onChange={(event) => onStakeChange(event.currentTarget.value)}
-                    aria-label={`Stake amount in ${token}`}
+                    aria-label={`Stake amount in ${displayTokenSymbol(token)}`}
                     disabled={!enabled || housePaused || wrongNetwork || actionBusy}
                   />
-                  <span>{token}</span>
+                  <span>{displayTokenSymbol(token)}</span>
                 </div>
               </label>
               <p className="slot-stake-limit" data-testid="slot-stake-limit">
-                MAX BET / {maximumStake ?? "—"} {token} PER SPIN
+                MAX BET / {maximumStake ?? "—"} {displayTokenSymbol(token)} PER SPIN
                 {token === "JASON" && liveMaximumStake && (
-                  <small>LIVE HOUSE LIMIT / {liveMaximumStake} JASON</small>
+                  <small>LIVE HOUSE LIMIT / {liveMaximumStake} SBR</small>
                 )}
               </p>
               {token === "JASON" && jasonLiveCapExceeded && (
                 <p className="slot-limit-warning" role="alert" data-testid="slot-live-cap-warning">
-                  JASON spins are locked because the live house maximum exceeds the shared ceiling of 2,500 JASON. The live configured maximum may be lower; an admin must lower the on-chain limit before play.
+                  SBR spins are locked because the live house maximum exceeds the shared ceiling of 2,500 SBR. The live configured maximum may be lower; an admin must lower the on-chain limit before play.
                 </p>
               )}
               <div className="slot-wager-info">

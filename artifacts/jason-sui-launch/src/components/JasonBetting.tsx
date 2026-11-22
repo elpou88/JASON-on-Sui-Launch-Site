@@ -25,6 +25,8 @@ import { getUpcomingEspnFixtures, supportedSports } from '@/lib/espn';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import { getWalletReadClient } from '@/lib/dapp-kit';
 import type { EspnFixture } from '@/types/jason-betting';
+import { displayTokenSymbol } from '@/lib/brand';
+import SbrTokenDisclosure from '@/components/SbrTokenDisclosure';
 
 const refreshMs = 45_000;
 const mainnet = 'mainnet';
@@ -163,7 +165,7 @@ function FixtureCard({ fixture, onSelect, selected }: { fixture: EspnFixture; on
       </div>
       <div className="betting-card-meta mt-6 grid grid-cols-2 gap-3 border-y border-white/10 py-4">
         <div><span className="mono text-[8px] text-[#73878b]">VENUE</span><p className="mt-1 truncate text-xs text-[#d8daeb]">{fixture.venue || 'Venue TBA'}</p></div>
-        <div><span className="mono text-[8px] text-[#73878b]">MARKET</span><p className="mt-1 text-xs text-[#ddff3f]">JASON P2P</p></div>
+        <div><span className="mono text-[8px] text-[#73878b]">MARKET</span><p className="mt-1 text-xs text-[#ddff3f]">SBR P2P</p></div>
       </div>
       <button type="button" onClick={() => onSelect(fixture)} className="betting-card-action lime-button mt-5 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid={`button-open-fixture-${fixture.id}`}>
         {selected ? 'In betslip' : 'Build P2P line'} <ArrowUpRight size={14} />
@@ -230,7 +232,7 @@ function OpenOfferCard({ offer, accepting, onAccept }: { offer: OpenOffer; accep
       <div className="mt-5 grid gap-3 border-y border-white/10 py-4 sm:grid-cols-3">
         <div><span className="mono text-[8px] text-[#73878b]">PICK</span><strong className="mt-1 block text-sm text-[#ddff3f]">{offerPredictionLabel(offer)}</strong></div>
         <div><span className="mono text-[8px] text-[#73878b]">PRICE</span><strong className="mt-1 block text-sm text-[#f7f8ff]">{offerDecimalOdds(offer).toFixed(2)}x</strong></div>
-        <div><span className="mono text-[8px] text-[#73878b]">TAKER STAKE</span><strong className="mt-1 block text-sm text-[#f7f8ff]">{offerAmount(offer.takerStakeRequired, offer)} {asset}</strong></div>
+        <div><span className="mono text-[8px] text-[#73878b]">TAKER STAKE</span><strong className="mt-1 block text-sm text-[#f7f8ff]">{offerAmount(offer.takerStakeRequired, offer)} {displayTokenSymbol(asset)}</strong></div>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <span className="mono text-[9px] text-[#73878b]">MATCH {formatFixtureTime(new Date(Number(offer.matchStartMs)).toISOString())}</span>
@@ -375,21 +377,21 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
             <div className="betting-slip-label-row"><span>03 / YOUR STAKE</span><span className="text-[#9eadaf]">MAKER</span></div>
             <div className="betting-stake-row mt-2">
               <input value={stake} onChange={(event) => setStake(event.target.value)} type="number" min="0.001" step="0.001" inputMode="decimal" aria-label="Your maker stake" className="betting-stake-input" />
-              <div className="betting-currency-toggle">{(['SUI', 'JASON'] as const).map((asset) => <button key={asset} type="button" onClick={() => setCurrency(asset)} className={currency === asset ? 'is-selected' : ''}>{asset}</button>)}</div>
+              <div className="betting-currency-toggle">{(['SUI', 'JASON'] as const).map((asset) => <button key={asset} type="button" onClick={() => setCurrency(asset)} className={currency === asset ? 'is-selected' : ''}>{displayTokenSymbol(asset)}</button>)}</div>
             </div>
            </div>}
 
           <div className="betting-slip-math">
-             <div><span>Taker stake required</span><strong>{(accumulatorMode ? accumulatorTakerStake : takerStake).toFixed(3)} {currency}</strong></div>
-             <div><span>Matched pot</span><strong>{(accumulatorMode ? accumulatorMatchedPot : matchedPot).toFixed(3)} {currency}</strong></div>
-             <div className="is-highlight"><span>Projected payout after 2.5%</span><strong>{((accumulatorMode ? accumulatorMatchedPot : matchedPot) * 0.975).toFixed(3)} {currency}</strong></div>
+              <div><span>Taker stake required</span><strong>{(accumulatorMode ? accumulatorTakerStake : takerStake).toFixed(3)} {displayTokenSymbol(currency)}</strong></div>
+              <div><span>Matched pot</span><strong>{(accumulatorMode ? accumulatorMatchedPot : matchedPot).toFixed(3)} {displayTokenSymbol(currency)}</strong></div>
+              <div className="is-highlight"><span>Projected payout after 2.5%</span><strong>{((accumulatorMode ? accumulatorMatchedPot : matchedPot) * 0.975).toFixed(3)} {displayTokenSymbol(currency)}</strong></div>
           </div>
 
            <div className="betting-slip-disclaimer"><Info size={13} /><span>{accumulatorMode ? 'Combined odds multiply each leg. The published v1 sports package still accepts one fixture per offer.' : 'No house line. Your custom odds become the terms another wallet accepts on-chain.'}</span></div>
             <button type="button" onClick={onStage} disabled={!validOdds || !validStake || isSubmitting || (accumulatorMode && !accumulatorValid)} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]">
               {isSubmitting ? 'Waiting for confirmation' : accumulatorMode ? 'Accumulator rail not live yet' : account ? 'Publish this P2P offer' : 'Connect wallet to continue'} <WalletCards size={15} />
           </button>
-          {!enabled && <p className="betting-slip-readonly mt-3"><Shield size={12} /> Live signing is safety-locked until the JASON sports rail is verified.</p>}
+           {!enabled && <p className="betting-slip-readonly mt-3"><Shield size={12} /> Live signing is safety-locked until the SuiBets Royale sports rail is verified.</p>}
           {notice && <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[#ffdf5d]" role="status"><CircleAlert size={14} className="mt-0.5 shrink-0" />{notice}</p>}
         </>
       )}
@@ -530,15 +532,15 @@ export default function JasonBetting() {
     }
     if (!account) {
       openWalletPicker();
-      setNotice('Connect a Sui wallet before staging a JASON P2P offer.');
+      setNotice('Connect a Sui wallet before staging an SBR P2P offer.');
       return;
     }
     if (!isMainnet) {
-      setNotice('JASON sports settlement is mainnet-only. Switch the connected wallet to Sui Mainnet.');
+      setNotice('SBR sports settlement is mainnet-only. Switch the connected wallet to Sui Mainnet.');
       return;
     }
     if (!jasonSportsConfig.enabled) {
-      setNotice(jasonSportsConfig.error || 'The JASON sports settlement contract is not ready. No wallet transaction was created.');
+      setNotice(jasonSportsConfig.error || 'The SuiBets Royale sports settlement contract is not ready. No wallet transaction was created.');
       return;
     }
     if (!selectedFixture) {
@@ -555,7 +557,7 @@ export default function JasonBetting() {
       return;
     }
     if (makerStake === null || makerStake <= 0n) {
-      setNotice(`Enter a positive ${currency} maker stake with at most ${assetDecimals} decimal places.`);
+      setNotice(`Enter a positive ${displayTokenSymbol(currency)} maker stake with at most ${assetDecimals} decimal places.`);
       return;
     }
 
@@ -578,7 +580,7 @@ export default function JasonBetting() {
     const oddsDelta = oddsBps - 10_000n;
     const takerNumerator = makerStake * oddsDelta;
     if (takerNumerator % 10_000n !== 0n) {
-      setNotice(`This stake and odds pair does not produce a whole ${currency} base-unit taker amount. Adjust the stake or odds slightly.`);
+      setNotice(`This stake and odds pair does not produce a whole ${displayTokenSymbol(currency)} base-unit taker amount. Adjust the stake or odds slightly.`);
       return;
     }
     const takerStake = takerNumerator / 10_000n;
@@ -591,7 +593,7 @@ export default function JasonBetting() {
     const client = getWalletReadClient(mainnet);
     submittingRef.current = true;
     setIsSubmitting(true);
-    setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(makerStake, assetDecimals, 6)} ${currency}.`);
+    setNotice(`Preparing wallet approval for exactly ${formatTokenAmount(makerStake, assetDecimals, 6)} ${displayTokenSymbol(currency)}.`);
 
     try {
       const freshSuiBalance = BigInt((await client.getBalance({ owner: account.address, coinType: suiCoinType })).balance.balance);
@@ -669,7 +671,7 @@ export default function JasonBetting() {
       if (createdData.offer_id === undefined || createdData.offer_id === null || createdMakerStake !== makerStake || createdTakerStake !== takerStake || createdOddsBps !== oddsBps) {
         throw new Error(`Transaction ${digest} returned an OfferCreatedEvent that does not match the requested terms.`);
       }
-      setNotice(`Offer confirmed on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · creator stake ${formatTokenAmount(makerStake, assetDecimals, 6)} ${currency}.`);
+       setNotice(`Offer confirmed on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · creator stake ${formatTokenAmount(makerStake, assetDecimals, 6)} ${displayTokenSymbol(currency)}.`);
     } catch (submitError) {
       setNotice(submitError instanceof Error ? submitError.message : 'The sports offer transaction did not complete.');
     } finally {
@@ -689,7 +691,7 @@ export default function JasonBetting() {
       return;
     }
     if (!jasonSportsConfig.enabled) {
-      setNotice(jasonSportsConfig.error || 'The JASON sports rail is not verified. No wallet transaction was created.');
+      setNotice(jasonSportsConfig.error || 'The SuiBets Royale sports rail is not verified. No wallet transaction was created.');
       return;
     }
     if (offer.creator.toLowerCase() === account.address.toLowerCase()) {
@@ -709,7 +711,7 @@ export default function JasonBetting() {
       const current = await client.getObject({ objectId: offer.offerId, include: { json: true } });
       const currentJson = current.object.json as Record<string, unknown> | null | undefined;
       if (!currentJson || current.object.type !== `${jasonSportsConfig.packageId}::sports::Offer<${offer.offerType}>`) {
-        throw new Error('This offer changed or is no longer a JASON sports offer. Refresh the board.');
+        throw new Error('This offer changed or is no longer a SuiBets Royale sports offer. Refresh the board.');
       }
       if (String(currentJson.status) !== '0') throw new Error('This offer is no longer open.');
       if (BigInt(String(currentJson.taker_stake_required)) !== takerStake) throw new Error('The required taker stake changed. Refresh the board.');
@@ -748,7 +750,7 @@ export default function JasonBetting() {
       if (!acceptedData || String(acceptedData.offer_id).toLowerCase() !== offer.offerId.toLowerCase() || parseEventBigInt(acceptedData.taker_stake) !== takerStake) {
         throw new Error(`Transaction ${digest} confirmed without matching acceptance terms.`);
       }
-      setNotice(`Offer accepted on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · ${formatTokenAmount(takerStake, assetDecimals, 6)} ${asset}.`);
+      setNotice(`Offer accepted on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)} · ${formatTokenAmount(takerStake, assetDecimals, 6)} ${displayTokenSymbol(asset)}.`);
       await loadOffers(true);
     } catch (acceptError) {
       setNotice(acceptError instanceof Error ? acceptError.message : 'The offer acceptance did not complete.');
@@ -770,8 +772,8 @@ export default function JasonBetting() {
 
   return (
     <main className="betting-page min-h-screen bg-[#050817] text-[#f7f8ff]">
-      <section className="betting-art-frame" aria-label="JASON sports betting desk">
-        <img className="betting-artwork" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" aria-hidden="true" />
+      <section className="betting-art-frame" aria-label="SuiBets Royale sports betting desk">
+        <img className="betting-artwork" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" aria-hidden="true" />
         <a href={import.meta.env.BASE_URL} className="betting-art-home" data-testid="link-betting-home" aria-label="Return to homepage" title="Return to homepage"><Home size={18} /></a>
           <button type="button" onClick={() => account ? void changeWallet() : openWalletPicker()} className="betting-art-wallet-hotspot inline-flex items-center justify-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.1em]" data-testid="button-betting-connect" aria-label={account ? `Change wallet ${shortenAddress(account.address)}` : 'Connect wallet'}>
           <WalletCards size={14} />
@@ -780,11 +782,12 @@ export default function JasonBetting() {
         <ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} />
         <div className="betting-art-panel">
           <div className="betting-panel-intro">
-            <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">JASON / P2P SPORTS BOARD</span></div>
+            <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> ESPN fixtures</span><span className="mono text-[9px] text-[#73878b]">SUIBETS ROYALE / P2P SPORTS BOARD</span></div>
             <a href="#fixtures" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-open-bet">Open a Bet <ArrowUpRight size={13} /></a>
           </div>
 
       <section id="fixtures" className="betting-panel-section scroll-mt-24 pb-8">
+        <SbrTokenDisclosure />
         <div className="betting-section-head">
            <div><span className="mono text-[9px] text-[#ff2dbd]">01 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2><p className="betting-section-subtitle mt-3">Find a matchup, name your price, let the other side come to you.</p></div>
           <div className="flex items-center gap-3"><span className="hidden mono text-[9px] text-[#73878b] sm:inline">{fixtures.length} upcoming / 7 day window</span><button type="button" onClick={() => void loadFixtures(true)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" disabled={refreshing}><RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh</button></div>
@@ -818,14 +821,14 @@ export default function JasonBetting() {
                   ? <div className="grid gap-4">{offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} onAccept={(nextOffer) => void acceptOffer(nextOffer)} />)}</div>
                   : <div className="betting-offer-empty">
                     <div className="betting-offer-empty-mark"><WalletCards size={24} className="text-[#67c7ff]" /></div>
-                    <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'No open offers yet.' : 'Offers are not live yet.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'When another JASON user creates a fixture offer, it will appear here for you to review and accept.' : 'The fixture feed is live, but the JASON sports settlement contract still needs to be published and configured before users can create or accept funded offers.'}</p></div>
+                    <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'No open offers yet.' : 'Offers are not live yet.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'When another SuiBets Royale user creates a fixture offer, it will appear here for you to review and accept.' : 'The fixture feed is live, but the SuiBets Royale sports settlement contract still needs to be published and configured before users can create or accept funded offers.'}</p></div>
                     <button type="button" disabled={!jasonSportsConfig.enabled || visibleFixtures.length === 0} onClick={openBet} className="outline-button mt-6 inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-bet-empty">{jasonSportsConfig.enabled ? 'Open a Bet' : 'Open bet unavailable'} <ArrowUpRight size={14} /></button>
                   </div>}
           <div className="betting-offer-steps">
              <span className="mono text-[9px] text-[#ddff3f]">HOW P2P ACCEPTANCE WORKS</span>
              <ol className="mt-5">
                <li><strong>01</strong><span>Choose a fixture and set your pick, odds, stake, and asset.</span></li>
-               <li><strong>02</strong><span>Publish a wallet-signed offer for another JASON user to review.</span></li>
+                <li><strong>02</strong><span>Publish a wallet-signed offer for another SuiBets Royale user to review.</span></li>
                <li><strong>03</strong><span>The other user accepts the exact terms in their wallet.</span></li>
              </ol>
            </div>
@@ -834,8 +837,8 @@ export default function JasonBetting() {
 
       <section className="betting-market-strip border-y border-white/10">
         <div className="betting-panel-section grid gap-8 py-8 lg:grid-cols-[1fr_auto] lg:items-center">
-           <div><span className="mono text-[9px] text-[#67c7ff]">03 / JASON P2P MARKETS</span><h2 className="display mt-3 text-5xl text-[#f7f8ff]">YOUR CALL.<br /><span className="text-[#ff2dbd]">YOUR TERMS.</span></h2><p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">This desk is connected to the real fixture feed, but no sports offer is invented here. The separate JASON sports contract supports native SUI and JASON escrow; the wallet flow stays safely read-only until its published mainnet package is configured.</p></div>
-          <div className="betting-market-status"><Sparkles size={24} className="text-[#ddff3f]" /><div><span className="mono text-[9px] text-[#ddff3f]">MARKET STATUS</span><strong className="mt-2 block text-2xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'Mainnet rail configured' : 'Contract publish required'}</strong><span className="mt-2 block text-xs leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'JASON sports package detected / verify ABI before signing' : '0 live sports offers / no funds at risk'}</span></div></div>
+            <div><span className="mono text-[9px] text-[#67c7ff]">03 / SBR P2P MARKETS</span><h2 className="display mt-3 text-5xl text-[#f7f8ff]">YOUR CALL.<br /><span className="text-[#ff2dbd]">YOUR TERMS.</span></h2><p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">This desk is connected to the real fixture feed, but no sports offer is invented here. The existing sports contract supports native SUI and the same SBR-labeled token; the wallet flow stays safely read-only until its published mainnet package is configured.</p></div>
+           <div className="betting-market-status"><Sparkles size={24} className="text-[#ddff3f]" /><div><span className="mono text-[9px] text-[#ddff3f]">MARKET STATUS</span><strong className="mt-2 block text-2xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'Mainnet rail configured' : 'Contract publish required'}</strong><span className="mt-2 block text-xs leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'SuiBets Royale sports package detected / verify ABI before signing' : '0 live sports offers / no funds at risk'}</span></div></div>
         </div>
       </section>
         </div>

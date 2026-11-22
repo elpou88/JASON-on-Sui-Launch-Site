@@ -1,9 +1,9 @@
 import { type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
-import jasonLogo from '@assets/image_1787753128912.png';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { SbrTokenDisclosure } from '@/components/SbrTokenDisclosure';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
 import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';
@@ -29,7 +29,7 @@ const navItems = [
   { label: 'Fairness', href: `${import.meta.env.BASE_URL}fairness` },
 ];
 
-const launchTransmission = 'THE SUI DRIVER JUST PULLED UP. $JASON is live on the SuiPump bonding curve.';
+const launchTransmission = 'SUIBETS ROYALE IS LIVE ON SUI. PLAY, BET, AND WIN.';
 const suiPumpUrl = 'https://suipump.org/token/0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
 const tokenAddress = '0x278af8e56c193dde4b088466de96326882de9d970e466f62da286d195116f2f9';
 const contractAddress = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
@@ -91,7 +91,7 @@ const communityMissionItems = [
   {
     label: 'Unlock the game layer',
     title: 'NFT holders go deeper',
-    copy: 'When the Q5 utility layer is activated, eligible JASON NFT holders can connect a Sui wallet, verify ownership, and access holder-only missions or game-linked content. Final benefits will be published before activation.',
+    copy: 'When the Q5 utility layer is activated, eligible collection holders can connect a Sui wallet, verify ownership, and access holder-only missions or game-linked content. Final benefits will be published before activation.',
     color: '#ff2dbd',
   },
 ];
@@ -161,10 +161,10 @@ const missionBoard: Mission[] = [
     category: 'Meme contest',
     status: 'OPEN',
     title: 'The Passenger Seat Meme Run',
-    description: 'Create an original $JASON meme that captures the driver, the crew, or the chaos of the open world.',
-    objective: 'Make one original meme and publish it with #JASON and #Sui.',
+    description: 'Create an original $SBR meme that captures the tables, the crew, or the excitement of the game.',
+    objective: 'Make one original meme and publish it with #SBR and #Sui.',
     requirements: ['Original work only', 'Tag the official account', 'Keep it safe for work'],
-    reward: '1,000 $JASON + crew feature',
+    reward: '1,000 $SBR + crew feature',
     access: 'Open to everyone',
     difficulty: 'Easy run',
     due: 'Rolling drop',
@@ -176,10 +176,10 @@ const missionBoard: Mission[] = [
     category: 'Crew challenges',
     status: 'OPEN',
     title: 'Bring One Passenger',
-    description: 'Share your personal crew link with one new person and help them find the official $JASON story, token page, and community channels.',
+    description: 'Share your personal crew link with one new person and help them find SuiBets Royale, the token page, and community channels.',
     objective: 'Bring one new passenger through your referral link, then submit both Sui wallet addresses as proof of the introduction.',
     requirements: ['Connect a Sui wallet to create your link', 'New passenger must use a different wallet', 'Share official links only', 'Submit the referral proof packet through Telegram'],
-    reward: '3,000 $JASON + crew feature',
+    reward: '3,000 $SBR + crew feature',
     access: 'Open to everyone',
     difficulty: 'Crew run',
     due: 'Rolling drop',
@@ -191,10 +191,10 @@ const missionBoard: Mission[] = [
     category: 'Street missions',
     status: 'OPEN',
     title: 'Wanted: The Sui Driver',
-    description: 'Turn the JASON case file into a wanted poster, cover art, short video, or street-style transmission.',
+    description: 'Turn the SuiBets Royale story into a poster, cover art, short video, or community transmission.',
     objective: 'Create a visual piece that makes someone want to join the crew.',
-    requirements: ['Use the JASON identity', 'Post publicly', 'Share the proof link'],
-    reward: '2,500 $JASON + creator spotlight',
+    requirements: ['Use the SuiBets Royale identity', 'Post publicly', 'Share the proof link'],
+    reward: '2,500 $SBR + creator spotlight',
     access: 'Open to everyone',
     difficulty: 'Medium run',
     due: 'Rolling drop',
@@ -207,9 +207,9 @@ const missionBoard: Mission[] = [
     status: 'OPEN',
     title: 'Bring Three Passengers',
     description: 'Introduce three real people to the official community and help them find the verified token page and channels.',
-    objective: 'Grow the crew with context, not spam. Explain what JASON is and where the official information lives.',
+    objective: 'Grow the crew with context, not spam. Explain what SuiBets Royale is and where the official information lives.',
     requirements: ['No spam or mass DMs', 'Share official links only', 'Tell us what you improved'],
-    reward: '5,000 $JASON + crew role consideration',
+    reward: '5,000 $SBR + crew role consideration',
     access: 'Open to everyone',
     difficulty: 'Crew run',
     due: 'Rolling drop',
@@ -221,10 +221,10 @@ const missionBoard: Mission[] = [
     category: 'Street missions',
     status: 'OPEN',
     title: 'Scout the New City',
-    description: 'Find a real-world location, phrase, sound, or visual that feels like it belongs in the JASON open world.',
+    description: 'Find a real-world location, phrase, sound, or visual that feels like it belongs in the SuiBets Royale world.',
     objective: 'Submit one location or creative reference that can inspire a future mission.',
     requirements: ['Explain the connection', 'Submit one photo, sketch, or note', 'Respect privacy and local rules'],
-    reward: '1,500 $JASON + mission board credit',
+    reward: '1,500 $SBR + mission board credit',
     access: 'Open to everyone',
     difficulty: 'Scout run',
     due: 'Rolling drop',
@@ -236,10 +236,10 @@ const missionBoard: Mission[] = [
     category: 'Street missions',
     status: 'OPEN',
     title: 'Build the Starter Pack',
-    description: 'Make a simple, useful explainer that helps a new passenger understand what $JASON is, where the official links are, and how to avoid copycats.',
+    description: 'Make a simple, useful explainer that helps a new player understand SuiBets Royale, find official links, and avoid copycats.',
     objective: 'Publish one original 3-slide graphic, short thread, or one-page guide that a new passenger can follow in under a minute.',
     requirements: ['Use the current official links', 'Explain the project in your own words', 'Include a clear scam warning', 'Share the public proof link'],
-    reward: '2,000 $JASON + creator spotlight',
+    reward: '2,000 $SBR + creator spotlight',
     access: 'Open to everyone',
     difficulty: 'Medium run',
     due: 'Rolling drop',
@@ -254,7 +254,7 @@ const missionBoard: Mission[] = [
     description: 'Help keep the community clean: check a public post, page, or profile against the official links and report a broken or impersonating source.',
     objective: 'Submit one useful safety check or verified-links card that makes it easier for a new passenger to find the real channels.',
     requirements: ['Check against the official X, Telegram, and token links', 'Do not accuse private individuals', 'Share the public proof link or screenshot', 'Keep the report factual'],
-    reward: '1,000 $JASON + scout credit',
+    reward: '1,000 $SBR + scout credit',
     access: 'Open to everyone',
     difficulty: 'Scout run',
     due: 'Rolling drop',
@@ -266,9 +266,9 @@ const missionBoard: Mission[] = [
     category: 'NFT missions',
     status: 'SOON',
     title: 'Q5 Recon: Find the Route',
-    description: 'A holder-layer mission for the future game experience. Connect an eligible JASON NFT and follow the clues.',
+    description: 'A holder-layer mission for the future game experience. Connect an eligible collection NFT and follow the clues.',
     objective: 'Complete a game-connected route and unlock the next piece of the story.',
-    requirements: ['Eligible JASON NFT', 'Verified Sui wallet', 'Official activation'],
+    requirements: ['Eligible collection NFT', 'Verified Sui wallet', 'Official activation'],
     reward: 'Future game-linked access',
     access: 'NFT holders when activated',
     difficulty: 'Locked run',
@@ -283,7 +283,7 @@ const missionBoard: Mission[] = [
     title: 'Holder Checkpoint',
     description: 'The first wallet-verification mission: prove you hold the pass and enter the holder layer.',
     objective: 'Connect your wallet, sign the ownership check, and create your crew identity.',
-    requirements: ['Eligible JASON NFT', 'Sui wallet connection', 'Activation announcement'],
+    requirements: ['Eligible collection NFT', 'Sui wallet connection', 'Activation announcement'],
     reward: 'Holder mission access',
     access: 'NFT holders when activated',
     difficulty: 'Locked run',
@@ -301,7 +301,7 @@ const gameMissionBoard: Mission[] = [
     description: 'Load into the new GTA-style mission, complete the getaway, and show the crew you can keep the car moving when the city gets loud.',
     objective: 'Finish the First Ride mission and submit a gameplay clip or end-screen screenshot with your player name visible.',
     requirements: ['Complete the mission in-game', 'Submit a clip or end-screen screenshot', 'Use the same wallet for your reward claim'],
-    reward: '25,000 $JASON at launch',
+    reward: '25,000 $SBR at launch',
     access: 'Opens with the GTA release',
     difficulty: 'Readiness gate',
     due: 'GTA 6 release / activation gate',
@@ -316,7 +316,7 @@ const gameMissionBoard: Mission[] = [
     description: 'Run the new mission without getting caught. Fast decisions, clean driving, and a screenshot that proves the job is done.',
     objective: 'Complete the mission under the target time shown in the mission brief and submit your final result screen.',
     requirements: ['Beat the published target time', 'Submit an unedited result screen', 'Link your verified Sui wallet'],
-    reward: '50,000 $JASON at launch',
+    reward: '50,000 $SBR at launch',
     access: 'Opens with the GTA release',
     difficulty: 'Readiness gate',
     due: 'GTA 6 release / activation gate',
@@ -331,7 +331,7 @@ const gameMissionBoard: Mission[] = [
     description: 'Bring three players into one coordinated run. The city is more fun when the passenger seat is full.',
     objective: 'Complete the new GTA-style mission as a three-player crew and submit one clip showing the squad finish.',
     requirements: ['Finish as a three-player crew', 'List all three player names', 'One wallet per eligible reward claim'],
-    reward: '15,000 $JASON each at launch',
+    reward: '15,000 $SBR each at launch',
     access: 'Opens with the GTA release',
     difficulty: 'Readiness gate',
     due: 'GTA 6 release / activation gate',
@@ -991,7 +991,7 @@ const newsItems: NewsItem[] = [
     category: 'Official',
     date: 'AWAITING SYNC',
     title: 'THE X DISPATCH IS LOADING.',
-    excerpt: 'Verified Jason/GTA posts will appear here when the X source responds.',
+    excerpt: 'SuiBets Royale community updates will appear here when the configured X source responds.',
     detail: 'The feed only displays public posts returned by the connected X source. No placeholder, rumor, or private message is presented as news.',
     source: 'Connected X feed',
     sourceUrl: xUrl,
@@ -1001,12 +1001,12 @@ const newsItems: NewsItem[] = [
 
 const worldDestinations = [
   { label: 'Trailer', kicker: 'Start here', title: 'The signal', copy: 'See the world in one dispatch.', href: '#top', icon: Radio, color: '#ddff3f' },
-  { label: 'Characters', kicker: 'Meet the cast', title: 'The driver', copy: 'Get to know Jason and the crew.', href: '#story', icon: Users, color: '#67c7ff' },
-  { label: 'Token', kicker: 'Evidence locker', title: 'The Jason File', copy: 'Check the live Sui market facts.', href: '#file', icon: Disc3, color: '#ff2dbd' },
+  { label: 'Characters', kicker: 'Meet the cast', title: 'The players', copy: 'Meet the SuiBets Royale community.', href: '#story', icon: Users, color: '#67c7ff' },
+  { label: 'Token', kicker: 'On-chain asset', title: 'The SBR token', copy: 'Check the live Sui market facts.', href: '#file', icon: Disc3, color: '#ff2dbd' },
   { label: 'News', kicker: 'Daily dispatch', title: 'The latest', copy: 'Catch up before the next run.', href: '#news', icon: FileText, color: '#f5efd9' },
   { label: 'Community', kicker: 'Find your crew', title: 'Mission Control', copy: 'Pick a public run and join in.', href: missionUrl, icon: Sparkles, color: '#ddff3f' },
   { label: 'Generator', kicker: 'Make something', title: 'Signal Generator', copy: 'Generate a transmission worth sharing.', href: '#generator', icon: Gamepad2, color: '#67c7ff' },
-  { label: 'Casino', kicker: 'Sui on-chain', title: '$JASON Casino', copy: 'Sign a real testnet round.', href: casinoUrl, icon: Gamepad2, color: '#ff2dbd' },
+  { label: 'Casino', kicker: 'Sui on-chain', title: 'SuiBets Royale Casino', copy: 'Explore Sui-powered casino games.', href: casinoUrl, icon: Gamepad2, color: '#ff2dbd' },
 ];
 
 function trackConversion(event: string) {
@@ -1043,8 +1043,8 @@ function Nav() {
     <header className="fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-[#08131f]/85 backdrop-blur-md">
       <div className="section-wrap flex h-[74px] items-center justify-between">
         <a href="#" onClick={closeMenu} className="group flex items-center gap-3" data-testid="link-brand-home">
-          <span className="grid h-9 w-9 place-items-center rounded-full border border-[#ddff3f] text-[#ddff3f] transition-transform group-hover:rotate-[-18deg]"><CarFront size={18} strokeWidth={2.5} /></span>
-          <span className="display text-3xl tracking-wide text-[#f5efd9]">$JASON</span>
+          <img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" className="h-12 w-12 rounded-full object-cover" />
+          <span className="display text-2xl tracking-wide text-[#f5efd9]">SuiBets Royale</span>
         </a>
         <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
              {navItems.map((item) => <a key={item.href} href={item.href} className="nav-link mono text-[10px]" data-testid={`link-nav-${item.label.replace(' ', '-')}`}>{item.label}</a>)}
@@ -1073,16 +1073,16 @@ function Nav() {
 }
 
 const storyBeginnings = [
-  'At 2:17 a.m., Jason parked beneath the pink glow of the Vice City overpass and checked the Sui wallet on his burner phone.',
-  'Jason found a dusty payphone ringing behind a closed Little Haiti laundromat; the caller ID was a SuiNS name nobody had registered.',
-  'The rain had just started when Jason pulled into the last open gas station and saw a Move object glowing in the puddle.',
-  'Jason noticed a hand-drawn route taped to the windshield, marked with three validator icons and one warning: do not bridge alone.',
-  'A stranger left Jason a silver key at the night market, along with a hardware wallet sealed in a fake candy wrapper.',
-  'Jason was halfway across the bridge when every radio in the car went silent and his wallet flashed a new object from an unknown sender.',
-  'Outside the club, Jason spotted his own car idling with nobody behind the wheel and a DeepBook order ticking down on the dashboard.',
-  'Jason took the long route home and saw a green flare burning by the marina, the exact color of the crew’s encrypted Sui signal.',
-  'The crew texted Jason one sentence: “Do not trust the next turn.” Then a zkLogin alert appeared from a phone he had never used.',
-  'Jason opened the glove box and found a photograph dated ten years in the future, stamped with a Walrus archive reference.',
+  'At 2:17 a.m., the driver parked beneath the pink glow of the Vice City overpass and checked a Sui wallet.',
+  'A dusty payphone rang behind a closed Little Haiti laundromat; the caller ID was a SuiNS name nobody had registered.',
+  'The rain had just started when the driver pulled into the last open gas station and saw a Move object glowing in the puddle.',
+  'A hand-drawn route was taped to the windshield, marked with three validator icons and one warning: do not bridge alone.',
+  'A stranger left a silver key at the night market, along with a hardware wallet sealed in a fake candy wrapper.',
+  'Halfway across the bridge, every radio went silent and the wallet flashed a new object from an unknown sender.',
+  'Outside the club, a car idled with nobody behind the wheel and a DeepBook order ticked down on the dashboard.',
+  'The long route home passed a green flare burning by the marina, the exact color of the crew’s encrypted Sui signal.',
+  'The crew texted one sentence: “Do not trust the next turn.” Then a zkLogin alert appeared from an unknown phone.',
+  'The glove box held a photograph dated ten years in the future, stamped with a Walrus archive reference.',
  ];
 
 const storyMiddles = [
@@ -1093,21 +1093,21 @@ const storyMiddles = [
   'A small boat waited at the dock with the engine warm and a single envelope on the seat, its contents backed up to a Walrus blob nobody could delete.',
   'He recognized the handwriting immediately: it belonged to someone who disappeared after the last run and left behind a wallet full of impossible provenance.',
   'The street cameras turned toward him one by one as a validator outage made the whole city feel half a second behind reality.',
-  'The clue made no sense until Jason noticed the same SuiNS symbol scratched into the curb beside him, pointing toward a hidden Cetus liquidity route.',
+  'The clue made no sense until the driver noticed the same SuiNS symbol scratched into the curb, pointing toward a hidden Cetus liquidity route.',
   'He had five minutes to decide whether the signal was a trap or the cleanest lead they had ever seen; the crew’s multisig was already waiting for one final approval.',
   'The crew arrived from three different directions, each carrying a different version of the same story and the same unclaimed object from the chain.',
 ];
 
 const storyEndings = [
-  'Jason smiled, started the engine, and chose the exit nobody else had noticed before locking the object safely to his wallet.',
+  'The driver started the engine and chose the exit nobody else had noticed before locking the object safely to a wallet.',
   'He pocketed the key and told the crew to keep the lights off until the city blinked first; the Move call could wait for a safer block.',
   'By dawn, the story was already moving through every back room in Vice City, copied across the crew’s encrypted archive.',
-  'Jason left the envelope unopened; some secrets were more useful when they stayed dangerous and permanently verifiable.',
+  'The envelope stayed unopened; some secrets were more useful when they stayed dangerous and permanently verifiable.',
   'The crew disappeared before the sirens arrived, leaving tire marks, a clean transaction trail, and a fresh route on the map.',
   'He made the call, took the risk, and turned a quiet night into the beginning of a new mission for every passenger in the crew.',
-  'Jason looked at the skyline and realized the next chapter had been waiting on-chain all along, hidden in an object nobody thought to inspect.',
-  'The signal cut out, but not before it gave Jason one final instruction: keep driving and never sign a blind transaction.',
-  'Nobody got the whole truth that night, but everybody knew Jason had found something real—and the chain remembered who found it first.',
+  'The skyline revealed that the next chapter had been waiting on-chain all along, hidden in an object nobody thought to inspect.',
+  'The signal cut out, leaving one final instruction: keep driving and never sign a blind transaction.',
+  'Nobody got the whole truth that night, but the chain remembered who found the object first.',
   'He drove into the sunrise with the crew behind him, the open world ahead, and one last Sui confirmation glowing on the dash.',
 ];
 
@@ -1139,7 +1139,7 @@ function MemeLab() {
     usedStoryKeys.current.add(nextStory.key);
     setStory(nextStory.text);
     trackConversion('generator_story_generate');
-    showNotice('Fresh Jason story generated.');
+    showNotice('Fresh SuiBets Royale story generated.');
   };
   const copyStory = async () => {
     try {
@@ -1183,7 +1183,7 @@ function MemeLab() {
             </div>
             <div className="mt-6 flex flex-col justify-between gap-6 md:flex-row md:items-end">
              <div className="max-w-2xl">
-               <h3 className="display mt-4 text-5xl leading-[.85] text-[#f5efd9] sm:text-7xl">JASON<br /><span className="text-[#74d5e8]">AFTER DARK.</span></h3>
+               <h3 className="display mt-4 text-5xl leading-[.85] text-[#f5efd9] sm:text-7xl">SUIBETS<br /><span className="text-[#74d5e8]">AFTER DARK.</span></h3>
                <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">Generate a short Vice City transmission with Sui objects, wallets, validators, and crew missions woven into the plot. Stories are built from 1,000 combinations and do not repeat until the full pool has been used.</p>
              </div>
              <div className="flex w-full flex-col gap-2 md:max-w-xs">
@@ -1199,7 +1199,7 @@ function MemeLab() {
             <div className="story-card mt-5 border border-[#74d5e8]/30 p-6 sm:p-8">
               <div className="story-card-scan" aria-hidden="true" />
               <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-                <span className="mono text-[9px] text-[#ddff3f]">Jason / field note</span>
+                <span className="mono text-[9px] text-[#ddff3f]">SuiBets Royale / field note</span>
                 <span className="mono text-[8px] text-[#74d5e8]">Open channel / verified signal</span>
               </div>
               <div className="relative z-10 mt-6 flex gap-4 sm:gap-6">
@@ -1258,7 +1258,7 @@ function BatchTransactionLab() {
       .then((data) => {
         if (controller.signal.aborted) return;
         const json = data.object?.asMoveObject?.contents?.json;
-        if (!json || typeof json !== 'object') throw new Error('The JASON curve object did not return readable state.');
+        if (!json || typeof json !== 'object') throw new Error('The SBR token curve did not return readable state.');
         const state = json as Record<string, unknown>;
         const snapshot: JasonCurveSnapshot = {
           name: typeof state.name === 'string' ? state.name : undefined,
@@ -1329,7 +1329,7 @@ function BatchTransactionLab() {
             </div>
             <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">1,000 TRADES.<br /><span className="text-[#ff2dbd]">ONE BLOCK?</span></h2>
             <p className="mt-7 max-w-lg text-sm leading-relaxed text-[#a8b2d0]">
-              Test the meme against the live JASON bonding curve. This builds a local batch plan and measures packing time; it does not connect a wallet, send a transaction, or spend SUI.
+              Test a transaction batch against the live SBR token curve. This builds a local batch plan and measures packing time; it does not connect a wallet, send a transaction, or spend SUI.
             </p>
             <div className="mt-7 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-batch-lab-disclosure">
               <strong className="text-[#ff6955]">Important:</strong> all commands target one shared bonding curve, so they are not truly independent parallel trades. Sui can batch them, but the curve state still creates contention and price impact.
@@ -1351,8 +1351,8 @@ function BatchTransactionLab() {
           <div className="border border-[#ff2dbd]/35 bg-[#0b1230] p-5 sm:p-7">
             <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-start">
               <div>
-                <span className="mono text-[9px] text-[#ddff3f]">LIVE TARGET / {snapshot?.symbol || 'JASON'}</span>
-                <h3 className="mt-2 text-2xl text-[#f7f8ff]">{snapshot?.name || 'Jason bonding curve'}</h3>
+                <span className="mono text-[9px] text-[#ddff3f]">LIVE TARGET / SBR</span>
+                <h3 className="mt-2 text-2xl text-[#f7f8ff]">SuiBets Royale token</h3>
               </div>
               <a href={`https://suipump.org/token/${jasonCurveId}`} target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] underline-offset-4 hover:underline" data-testid="link-batch-lab-token">Open token page <ArrowUpRight size={13} className="inline" /></a>
             </div>
@@ -1661,10 +1661,10 @@ function JasonsLabs() {
         }
       `, { object: jasonCurveId });
       const latestDigest = data.transactions?.nodes?.[0]?.digest;
-      if (!latestDigest) throw new Error('No recent JASON curve transaction was returned.');
+      if (!latestDigest) throw new Error('No recent SBR token curve transaction was returned.');
       await runCrimeScene(latestDigest);
     } catch (graphqlError) {
-      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not find a recent JASON transaction through GraphQL.');
+      setError(graphqlError instanceof Error ? graphqlError.message : 'Could not find a recent SBR token transaction through GraphQL.');
       setLoading(false);
     }
   };
@@ -1973,7 +1973,7 @@ function JasonsLabs() {
       <div className="section-wrap">
         <header className="labs-console-header" data-testid="panel-labs-console-header">
           <div className="labs-console-heading">
-            <div className="labs-console-kicker"><span className="labs-console-signal" /> JASON / FIELD OPERATIONS / 06</div>
+            <div className="labs-console-kicker"><span className="labs-console-signal" /> SUIBETS / FIELD OPERATIONS / 06</div>
             <h1 className="labs-console-title">FORENSIC<br /><span>CONTROL.</span></h1>
             <p className="labs-console-lede">A read-only evidence desk for the Sui mainnet. Inspect execution, object history, consumed state, published modules, and public address signals without guessing past the chain response.</p>
           </div>
@@ -1987,7 +1987,7 @@ function JasonsLabs() {
             </div>
             <div className="labs-console-status-foot"><span>PUBLIC DATA ONLY</span><span className="labs-console-status-rule" /><span>NO WALLET CONNECT</span></div>
           </div>
-          <div className="labs-console-rail" aria-hidden="true"><span>CASEWORK / LIVE SURFACE</span><span>OBJECTS · EFFECTS · PROVENANCE</span><span>JASON.SUI / LABS</span></div>
+          <div className="labs-console-rail" aria-hidden="true"><span>CASEWORK / LIVE SURFACE</span><span>OBJECTS · EFFECTS · PROVENANCE</span><span>SBR / LABS</span></div>
         </header>
 
         <div className="crew-ledger labs-crew-ledger mb-12 border border-[#ddff3f]/35 bg-[#0b1230]/95 p-5 sm:p-7" data-testid="panel-crew-ledger">
@@ -2058,7 +2058,7 @@ function JasonsLabs() {
           <div className="labs-intro">
             <div className="flex items-center gap-3">
               <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-               <p className="mono text-[10px] text-[#ddff3f]">JASON'S LABS / SUI GRAPHQL READS</p>
+               <p className="mono text-[10px] text-[#ddff3f]">SUIBETS ROYALE LABS / SUI GRAPHQL READS</p>
             </div>
             <h2 className="display mt-4 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE CHAIN<br /><span className="text-[#ddff3f]">LEAVES</span><br />CLUES.</h2>
             <p className="mt-7 max-w-lg text-sm leading-relaxed text-[#a8b2d0]">
@@ -2083,7 +2083,7 @@ function JasonsLabs() {
           </div>
 
           <div className="labs-shell">
-            <div className="labs-tabs" role="tablist" aria-label="JASON Labs">
+            <div className="labs-tabs" role="tablist" aria-label="SuiBets Royale Labs">
               {([
                 ['crime', 'Move Crime Scene'],
                 ['autopsy', 'Object Autopsy'],
@@ -2135,7 +2135,7 @@ function JasonsLabs() {
                   </button>
                 </div>
                 <button type="button" onClick={loadLatestJasonTransaction} disabled={loading} className="mt-3 text-left text-[10px] uppercase tracking-[.1em] text-[#67c7ff] hover:text-[#ddff3f] disabled:opacity-60" data-testid="button-labs-latest-jason">
-                  Use latest transaction touching the JASON curve <ArrowUpRight size={13} className="inline" />
+                  Use latest transaction touching the SBR token curve <ArrowUpRight size={13} className="inline" />
                 </button>
                 {crimeScene && (
                   <div className="mt-6 border border-[#67c7ff]/35 bg-[#67c7ff]/[.04] p-4" data-testid="panel-labs-crime-result">
@@ -2593,7 +2593,7 @@ function NewsFeed() {
           <div>
             <p className="mono text-[10px] text-[#67c7ff]">Daily dispatch</p>
             <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#67c7ff]">LATEST.</span></h2>
-            <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Live posts from the official Jason X account and public community posts about Jason in GTA and Sui. No invented entries or private messages.</p>
+            <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#9eadaf]">Live posts from the configured community account and public SuiBets Royale updates. No invented entries or private messages.</p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <span className="mono text-[9px] text-[#ddff3f]">AUTO-SYNC / EVERY 6 HOURS</span>
               <span className="mono text-[9px] text-[#73878b]">LAST: {formattedLastUpdated}</span>
@@ -2663,7 +2663,7 @@ function NewsFeed() {
               </button>
             )) : (
               <div className="border border-white/10 p-5 text-sm leading-relaxed text-[#9eadaf] sm:col-span-2 lg:col-span-4">
-                No verified Jason/GTA posts matched this lane yet. Check back after the next X sync.
+                No verified SuiBets Royale posts matched this lane yet. Check back after the next X sync.
               </div>
             )}
         </div>
@@ -2677,12 +2677,12 @@ function DashboardDestinationHeader({ label }: { label: string }) {
     <header className="destination-header sticky top-0 z-30">
       <div className="section-wrap destination-header-inner">
         <a href={homeUrl} className="destination-brand" data-testid="link-destination-home">
-          <span className="destination-brand-mark">$</span>
-          <span className="display text-2xl tracking-wide text-[#f5efd9]">JASON</span>
+          <img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" className="h-10 w-10 rounded-full object-cover" />
+          <span className="display text-xl tracking-wide text-[#f5efd9]">SuiBets Royale</span>
         </a>
         <span className="destination-header-label mono text-[9px] text-[#67c7ff]">{label}</span>
         <a href={homeUrl} className="destination-back outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">
-          <ArrowLeft size={13} /> Back to city
+          <ArrowLeft size={13} /> Back home
         </a>
       </div>
     </header>
@@ -2700,13 +2700,13 @@ function TokenPage() {
 
   return (
     <main className="destination-page min-h-[100dvh] text-[#f7f8ff]">
-      <DashboardDestinationHeader label="JASON / TOKEN INFO" />
+      <DashboardDestinationHeader label="SUIBETS ROYALE / TOKEN INFO" />
       <section className="section-wrap py-14 sm:py-24">
         <div className="max-w-5xl border border-[#ddff3f]/35 bg-[#0b1230]/90 p-5 shadow-[0_0_45px_rgba(221,255,63,.06)] sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-5 border-b border-white/10 pb-6">
             <div>
               <p className="mono text-[10px] text-[#ddff3f]">Official token information</p>
-              <h1 className="display mt-3 text-6xl leading-[.82] text-[#f5efd9] sm:text-8xl">$JASON</h1>
+              <h1 className="display mt-3 text-6xl leading-[.82] text-[#f5efd9] sm:text-8xl">$SBR</h1>
               <p className="mt-4 text-sm text-[#a8b2d0]">Sui Mainnet / SuiPump bonding curve</p>
             </div>
             <span className="mono border border-[#ddff3f]/40 px-3 py-2 text-[9px] text-[#ddff3f]">NETWORK / SUI MAINNET</span>
@@ -2737,9 +2737,10 @@ function TokenPage() {
               </div>
             ))}
           </div>
-          <div className="mt-6 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]">
+          <SbrTokenDisclosure className="mt-6 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.06] p-4 text-xs text-[#d8daeb]" />
+          <div className="mt-3 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]">
             <strong className="block text-[#ffb6a8]">Speculative crypto warning.</strong>
-            $JASON is a community project on Sui. Token prices and utility can change. Do your own research and never risk what you cannot afford to lose.
+            The SBR display label refers to the existing community token on Sui. Prices and utility can change. Do your own research and never risk what you cannot afford to lose.
           </div>
           <div className="mt-7 flex flex-wrap gap-3">
             <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('official_suipump_click')} className="lime-button inline-flex items-center gap-2 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.12em]">
@@ -2758,7 +2759,7 @@ function TokenPage() {
 function NewsPage() {
   return (
     <main className="destination-page min-h-[100dvh] text-[#f7f8ff]">
-      <DashboardDestinationHeader label="JASON / NEWS FEED" />
+      <DashboardDestinationHeader label="SUIBETS ROYALE / NEWS FEED" />
       <NewsFeed />
     </main>
   );
@@ -2939,7 +2940,7 @@ function AdminPage() {
               <LockKeyhole size={16} />
               <span className="mono text-[10px]">Private dispatch desk</span>
             </div>
-            <h1 className="display mt-6 text-6xl leading-[.82] text-[#f5efd9] sm:text-8xl">JASON<br /><span className="text-[#67c7ff]">ADMIN.</span></h1>
+            <h1 className="display mt-6 text-6xl leading-[.82] text-[#f5efd9] sm:text-8xl">SUIBETS<br /><span className="text-[#67c7ff]">ADMIN.</span></h1>
             <p className="mt-6 text-sm leading-relaxed text-[#9eadaf]">Publish a verified dispatch manually when the X feed is unavailable. Posts appear in the public Latest section immediately.</p>
             <label className="mono mt-8 block text-[9px] text-[#73878b]" htmlFor="admin-password">Admin password</label>
             <input id="admin-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="meme-input mt-2" autoComplete="current-password" required data-testid="input-admin-password" />
@@ -2960,7 +2961,7 @@ function AdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3 text-[#ddff3f]">
             <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
-            <span className="mono text-[10px]">Jason City / private dispatch desk</span>
+            <span className="mono text-[10px]">SuiBets Royale / private admin desk</span>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]"><ArrowLeft size={12} /> View site</Link>
@@ -3058,14 +3059,14 @@ function AdminPage() {
 function CityDashboard() {
   const quickLinks = [
     { label: 'Token', detail: 'Live market facts', href: tokenUrl, accent: 'pink' },
-    { label: 'NFT', detail: 'Alien Driver Crew', href: nftUrl, accent: 'pink' },
+    { label: 'NFT', detail: 'Community collection', href: nftUrl, accent: 'pink' },
     { label: 'Casino', detail: 'Play on Sui', href: casinoUrl, accent: 'blue' },
     { label: 'Betting', detail: 'Follow the board', href: bettingUrl, accent: 'lime' },
     { label: 'News', detail: 'Latest dispatches', href: newsUrl, accent: 'blue' },
   ];
 
   return (
-    <section id="top" className="jason-hero" aria-label="JASON home">
+    <section id="top" className="jason-hero" aria-label="SuiBets Royale home">
       <div className="jason-hero-orbit jason-hero-orbit-one" aria-hidden="true" />
       <div className="jason-hero-orbit jason-hero-orbit-two" aria-hidden="true" />
       <div className="jason-hero-inner">
@@ -3075,22 +3076,22 @@ function CityDashboard() {
             <span>SUI MAINNET / NEW SIGNAL</span>
           </div>
           <h1 className="jason-hero-title">
-            <span className="jason-hero-title-small">THE NEXT</span>
-            <strong>JASON</strong>
-            <em>IS IN MOTION.</em>
+            <span className="jason-hero-title-small">WELCOME TO</span>
+            <strong>SUIBETS</strong>
+            <em>ROYALE.</em>
           </h1>
           <p className="jason-hero-lede">
-            The driver is back. $JASON is building its next chapter on Sui — a growing crew, a live market, and an open world ready for the next move.
+            SuiBets Royale brings Sui-powered casino games, sports information, community updates, and on-chain fairness tools together in one place.
           </p>
           <div className="jason-hero-actions">
             <a href={tokenUrl} className="jason-hero-primary" onClick={() => trackConversion('hero_token_view')}>
-              Explore $JASON <ArrowUpRight size={17} />
+              Explore SuiBets Royale <ArrowUpRight size={17} />
             </a>
             <a href={missionUrl} className="jason-hero-secondary">
               Join the crew <ArrowUpRight size={17} />
             </a>
           </div>
-          <div className="jason-hero-stats" aria-label="JASON status">
+          <div className="jason-hero-stats" aria-label="SuiBets Royale status">
             <div>
               <span>NETWORK</span>
               <strong>SUI MAINNET</strong>
@@ -3109,19 +3110,20 @@ function CityDashboard() {
         <div className="jason-hero-character">
           <div className="jason-hero-character-glow" aria-hidden="true" />
           <div className="jason-hero-character-frame">
-            <span className="jason-hero-frame-label">JASON / 001</span>
+            <span className="jason-hero-frame-label">SUIBETS ROYALE</span>
             <span className="jason-hero-frame-line" aria-hidden="true" />
             <img
-              src={`${import.meta.env.BASE_URL}jason-style-hero.png`}
-              alt="JASON character in a black hoodie with neon lighting"
+              src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`}
+              alt="SuiBets Royale logo"
               className="jason-hero-character-image"
+              style={{ objectFit: 'contain' }}
             />
           </div>
           <div className="jason-hero-character-note">
             <span className="jason-hero-note-index">01</span>
             <span>
-                <strong>JASON / NEXT MOVE</strong>
-                <small>Built for the next move.</small>
+                <strong>SUIBETS ROYALE</strong>
+                <small>Play · Bet · Win</small>
             </span>
           </div>
         </div>
@@ -3175,14 +3177,14 @@ function Home() {
   };
   const shareSignal = async () => {
     const shareData = {
-      title: '$JASON on Sui',
+      title: 'SuiBets Royale on Sui',
       text: launchTransmission,
       url: window.location.href,
     };
     if (navigator.share) {
       try {
         await navigator.share(shareData);
-        setShareNotice('Signal shared. Jason is on the move.');
+        setShareNotice('SuiBets Royale shared.');
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
           setShareNotice('Share cancelled. The signal is still live.');
@@ -3216,7 +3218,7 @@ function Home() {
 
       <CityDashboard />
 
-      <div className="overflow-hidden border-y border-white/10 bg-[#ddff3f] py-3 text-[#08131f]" aria-label="JASON ticker">
+      <div className="overflow-hidden border-y border-white/10 bg-[#ddff3f] py-3 text-[#08131f]" aria-label="SuiBets Royale ticker">
         <div className="ticker-track flex w-max items-center gap-10 whitespace-nowrap">
           {Array.from({ length: 8 }, (_, index) => <span key={index} className="display flex items-center gap-10 text-2xl"><span>BAD DECISIONS. FAST CARS. BIG CHARTS.</span><Zap size={17} fill="currentColor" /></span>)}
         </div>
@@ -3251,9 +3253,9 @@ function Home() {
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
               <p className="mono text-[10px] text-[#ff2dbd]">Choose your destination</p>
-              <h2 className="display mt-3 text-6xl leading-[.82] text-[#f5efd9] sm:text-7xl">EXPLORE<br /><span className="text-[#ff2dbd]">JASON CITY.</span></h2>
+              <h2 className="display mt-3 text-6xl leading-[.82] text-[#f5efd9] sm:text-7xl">EXPLORE<br /><span className="text-[#ff2dbd]">SUIBETS ROYALE.</span></h2>
             </div>
-            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Six stops. One clear route into the $JASON world. Start with the trailer, then choose what you want to discover.</p>
+            <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">Six stops. One clear route into the SuiBets Royale experience. Start with the casino, then choose what you want to discover.</p>
           </div>
           <div className="destination-grid mt-10">
             {worldDestinations.map((destination, index) => {
@@ -3281,15 +3283,15 @@ function Home() {
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
           <div>
              <p className="mono text-[10px] text-[#ff6955]">Enter the open world</p>
-             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">WELCOME<br /><span className="text-[#74d5e8]">TO THE</span><br />JASON WORLD.</h2>
+             <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">WELCOME<br /><span className="text-[#74d5e8]">TO THE</span><br />SUIBETS WORLD.</h2>
           </div>
           <div className="max-w-[620px]">
              <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">GTA energy. Sui speed. A game-layer NFT with a reason to play.</p>
-             <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">$JASON brings open-world chaos, crew culture, and on-chain ownership to Sui. The JASON NFT is designed as a future game credential: a Sui-verifiable pass for Q5 missions, holder progression, and game-linked rewards once the official activation gate is live.</p>
+             <p className="mt-7 text-sm leading-relaxed text-[#9eadaf]">SuiBets Royale brings casino games, sports information, and on-chain ownership to Sui. The existing community collection may connect to future game content once its activation gate is live.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {[
                  ['The world', 'GTA-style open-world energy', '#74d5e8'],
-                 ['The key', 'Sui-verified JASON NFT', '#ff6955'],
+                 ['The key', 'Sui-verified community NFT', '#ff6955'],
                   ['The mission', 'Community missions in a new open world', '#ddff3f'],
                  ['The reward', 'Game-linked on-chain utility', '#f5efd9'],
               ].map(([label, value, color]) => (
@@ -3311,7 +3313,7 @@ function Home() {
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
           <div>
             <p className="mono text-[10px] text-[#ff6955]">The driver</p>
-            <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">MEET<br /><span className="text-[#74d5e8]">JASON.</span></h2>
+            <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">MEET<br /><span className="text-[#74d5e8]">THE CREW.</span></h2>
           </div>
           <div className="max-w-[620px]">
             <p className="text-2xl leading-tight text-[#f5efd9] sm:text-4xl">A reckless, charismatic driver with one setting: full send.</p>
@@ -3319,7 +3321,7 @@ function Home() {
               <p className="text-sm leading-relaxed text-[#9eadaf]">He knows every shortcut, never checks the map, and somehow always arrives exactly when the chart starts moving. This is an unofficial community project built for the people in the passenger seat.</p>
               <div className="border-l-2 border-[#ff6955] pl-5">
                 <p className="display text-3xl leading-none text-[#ff6955]">No permission.<br />No brakes.</p>
-                <p className="mono mt-4 text-[9px] text-[#73878b]">— Jason, probably</p>
+                <p className="mono mt-4 text-[9px] text-[#73878b]">— The SuiBets Royale crew</p>
               </div>
             </div>
           </div>
@@ -3341,16 +3343,16 @@ function Home() {
         <div className="section-wrap grid gap-12 lg:grid-cols-[.92fr_1.08fr] lg:gap-20">
           <div>
             <p className="mono text-[10px] text-[#74d5e8]">Evidence locker</p>
-            <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#ff6955]">JASON</span><br />FILE.</h2>
+            <h2 className="display mt-4 text-7xl leading-[.82] text-[#f5efd9] sm:text-8xl">THE<br /><span className="text-[#ff6955]">SBR</span><br />TOKEN FILE.</h2>
              <p className="mt-7 max-w-sm text-sm leading-relaxed text-[#9eadaf]">A public token file for market context, ownership facts, and the questions that still need proof. Live-looking numbers are labeled as a snapshot; unknowns stay unknown.</p>
             <div className="stamp mt-10 inline-block px-4 py-3 text-center"><span className="display text-3xl leading-none">CLASSIFIED</span><span className="mono block text-[8px]">SUI COMMUNITY ARCHIVE</span></div>
           </div>
           <div className="border border-white/15 bg-[#0d1c2b] p-5 sm:p-8">
             <div className="mb-7 flex items-center justify-between">
-              <span className="flex items-center gap-2 text-[#f5efd9]"><FileText size={17} className="text-[#ddff3f]" /><span className="mono text-[10px]">jason_file_001.txt</span></span>
+              <span className="flex items-center gap-2 text-[#f5efd9]"><FileText size={17} className="text-[#ddff3f]" /><span className="mono text-[10px]">sbr_token_001.txt</span></span>
               <span className="mono text-[9px] text-[#73878b]">CONFIDENTIAL</span>
             </div>
-            <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Ticker</span><strong className="text-sm text-[#ddff3f]">$JASON</strong></div>
+            <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Display ticker</span><strong className="text-sm text-[#ddff3f]">$SBR</strong></div>
             <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Network</span><strong className="text-sm text-[#74d5e8]">Sui</strong></div>
              <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Supply</span><strong className="text-right text-sm text-[#f5efd9]">Published before launch</strong></div>
               <div className="file-row flex items-center justify-between gap-4 py-5"><span className="mono text-[10px] text-[#73878b]">Liquidity</span><strong className="text-right text-sm text-[#74d5e8]">{marketSnapshot.venue} · {marketSnapshot.raised} raised</strong></div>
@@ -3402,30 +3404,30 @@ function Home() {
           <div>
              <p className="mono text-[10px] text-[#ff2dbd]">Q5 utility / activation pending</p>
             <h2 className="display mt-4 text-7xl leading-[.78] text-[#f7f8ff] sm:text-8xl">NOT A<br /><span className="text-[#ff2dbd]">JPEG.</span><br /><span className="text-[#67c7ff]">YOUR KEY<br />TO Q5.</span></h2>
-             <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">GTA 6 release + official JASON/Q5 activation</span></div>
+             <div className="mt-8 flex items-center gap-3"><span className="planned-pip h-2 w-2 rounded-full bg-[#ff2dbd]" /><span className="mono text-[10px] text-[#c7cbe1]">Game release + official collection activation</span></div>
           </div>
              <div className="utility-pass border border-[#67c7ff]/35 bg-[#0b1230]/90 p-5 sm:p-8">
             <div className="flex items-start justify-between gap-5 border-b border-white/10 pb-6">
               <div className="flex items-center gap-4">
                 <div className="utility-mini-logo h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[#ff2dbd]/70">
-                  <img src={jasonLogo} alt="JASON NFT utility pass mark" className="h-full w-full object-cover" data-testid="img-nft-logo" />
+                  <img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" className="h-full w-full object-cover" data-testid="img-nft-logo" />
                 </div>
                 <div>
-                  <span className="mono block text-[9px] text-[#67c7ff]">JASON NFT / Q5</span>
+                  <span className="mono block text-[9px] text-[#67c7ff]">COMMUNITY NFT / Q5</span>
                    <span className="mt-1 block text-xs font-semibold text-[#f7f8ff]">Activation pending</span>
                 </div>
               </div>
                  <span className="utility-ticket-mark display hidden text-3xl text-[#ff2dbd] sm:block">PASS / Q5</span>
             </div>
              <p className="mt-7 max-w-xl text-2xl leading-[1.05] text-[#f7f8ff] sm:text-4xl">THE PASS ACTIVATES WITH THE GTA 6 ERA.</p>
-             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The JASON NFT can be used after the official GTA 6 release and the separate JASON/Q5 activation announcement. Until both signals are live, the NFT is not an active game credential. Community rewards are live now on Mission Control and do not require an NFT.</p>
+             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#a8b2d0]">The existing community NFT can be used after the official game release and activation announcement. Until both signals are live, it is not an active game credential. Community rewards are live now on Mission Control and do not require an NFT.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
                <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-coming-soon"><span className="mono text-[9px] text-[#ff2dbd]">Before release</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Watch the official channels. The NFT is not usable in the game yet.</p></div>
-               <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Activation</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">After GTA 6 releases, wait for the official JASON/Q5 activation signal.</p></div>
+                <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-upcoming"><span className="mono text-[9px] text-[#67c7ff]">Activation</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Wait for the official game and collection activation signal.</p></div>
                <div className="utility-detail border border-white/10 p-4 transition-transform duration-200 hover:-translate-y-1" data-testid="card-nft-details"><span className="mono text-[9px] text-[#f7f8ff]">Holder access</span><p className="mt-4 text-sm leading-snug text-[#f7f8ff]">Connect the holding Sui wallet to verify ownership and enter Q5.</p></div>
             </div>
             <div className="utility-note mt-7 border-l-2 border-[#ff2dbd] bg-[#ff2dbd]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-nft-utility">
-               <strong className="text-[#ff2dbd]">Activation gate.</strong> NFT utility opens only after the official GTA 6 release and JASON/Q5 activation announcement. Never send funds or approve a claim before that signal.
+               <strong className="text-[#ff2dbd]">Activation gate.</strong> NFT utility opens only after the official game release and collection activation announcement. Never send funds or approve a claim before that signal.
             </div>
              <div className="mt-4 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.05] p-4 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-token-lock-visibility">
                <strong className="text-[#67c7ff]">Token lock visibility.</strong> No vesting contract, lock object, or allocation schedule is returned in this public snapshot. The NFT activation gate is separate from token lock status; neither should be inferred from the other.
@@ -3475,7 +3477,7 @@ function Home() {
         <div className="section-wrap">
           <div className="mx-auto max-w-3xl text-center">
             <Sparkles className="mx-auto text-[#ddff3f]" size={24} />
-            <h2 className="display mt-5 text-7xl leading-[.82] text-[#f5efd9] sm:text-9xl">WELCOME TO<br /><span className="text-[#ddff3f]">THE JASON CREW.</span></h2>
+            <h2 className="display mt-5 text-7xl leading-[.82] text-[#f5efd9] sm:text-9xl">WELCOME TO<br /><span className="text-[#ddff3f]">SUIBETS ROYALE.</span></h2>
              <p className="mx-auto mt-7 max-w-lg text-sm leading-relaxed text-[#9eadaf]">No roadmap cosplay. No promises dressed as facts. Just a community, a character, and a public launch sequence you can verify.</p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
                <a href={briefUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('investor_brief_view_crew')} className="lime-button inline-flex items-center gap-3 px-5 py-3.5 text-xs font-bold uppercase tracking-[.12em]" data-testid="button-crew-file">Read the brief <FileText size={16} /></a>
@@ -3485,8 +3487,8 @@ function Home() {
           <div className="mt-20 hairline" />
           <div className="mt-7 grid gap-7 text-xs text-[#73878b] md:grid-cols-[1fr_auto_1fr] md:items-end">
             <p className="max-w-sm leading-relaxed"><ShieldAlert className="mb-3 text-[#ff6955]" size={19} /><strong className="block font-semibold text-[#c5cdca]">Independent / unofficial community project.</strong> Not affiliated with any game studio, publisher, or existing fictional character franchise.</p>
-            <p className="mono text-[9px] text-[#ddff3f] md:text-center">SUI / 2026 / JASON</p>
-             <p className="max-w-sm leading-relaxed md:text-right"><strong className="block font-semibold text-[#c5cdca]">Speculative crypto warning.</strong> $JASON is a pre-launch community project. Do your own research. Never risk what you cannot afford to lose.</p>
+            <p className="mono text-[9px] text-[#ddff3f] md:text-center">SUI / 2026 / SUIBETS ROYALE</p>
+             <p className="max-w-sm leading-relaxed md:text-right"><strong className="block font-semibold text-[#c5cdca]">Speculative crypto warning.</strong> SBR is the app label for the existing token. Do your own research. Never risk what you cannot afford to lose.</p>
           </div>
         </div>
       </section>
@@ -3500,15 +3502,15 @@ function Home() {
              </div>
              <div>
                <p className="max-w-2xl text-2xl leading-tight text-[#f5efd9] sm:text-4xl">Own the pass. Prove it on Sui. Play the mission. Claim what you unlock.</p>
-               <p className="mt-6 max-w-2xl text-sm leading-relaxed text-[#9eadaf]">The JASON NFT is designed to connect ownership with the Q5 game layer. Sui handles the verifiable wallet credential; Q5 handles the mission experience; the holder stays in control of the wallet and the assets attached to it.</p>
+               <p className="mt-6 max-w-2xl text-sm leading-relaxed text-[#9eadaf]">The existing community NFT can connect ownership with the Q5 game layer. Sui handles the verifiable wallet credential; Q5 handles the mission experience; the holder stays in control of the wallet and the assets attached to it.</p>
              </div>
            </div>
            <div className="mt-12 grid gap-3 md:grid-cols-2">
              {[
                ['Benefits', 'What holders get', 'NFT-gated access to Q5 missions, holder-only game content, crew progression, and eligible game-linked rewards. Your NFT is the pass that unlocks the holder layer instead of sitting as a static profile image.'],
-               ['Mechanics', 'How Sui connects to the game', 'Connect a Sui wallet and sign a verification message. Q5 checks the JASON NFT object on-chain, unlocks the correct missions, and records eligible completions against the connected player account. Rewards and access claims are delivered back through that wallet.'],
-               ['Eligibility', 'Who can use the utility', 'Any wallet holding an eligible JASON NFT can enter the holder layer after verification. The wallet must remain connected for access and claims; transfers update eligibility because the NFT itself is the game credential.'],
-               ['Activation', 'How to start playing', 'Connect the Sui wallet that holds your JASON NFT, sign the ownership check, link or create your Q5 player profile, and enter the unlocked mission hub. Complete an eligible mission, then claim the resulting reward or access item from the same wallet.'],
+                ['Mechanics', 'How Sui connects to the game', 'Connect a Sui wallet and sign a verification message. Q5 checks the NFT object on-chain, unlocks the correct missions, and records eligible completions against the connected player account. Rewards and access claims are delivered back through that wallet.'],
+                ['Eligibility', 'Who can use the utility', 'Any wallet holding an eligible NFT can enter the holder layer after verification. The wallet must remain connected for access and claims; transfers update eligibility because the NFT itself is the game credential.'],
+                ['Activation', 'How to start playing', 'Connect the Sui wallet that holds an eligible NFT, sign the ownership check, link or create your Q5 player profile, and enter the unlocked mission hub. Complete an eligible mission, then claim the resulting reward or access item from the same wallet.'],
              ].map(([label, title, copy], index) => (
                <div key={label} className="border border-white/15 bg-[#0d1c2b] p-6 sm:p-7" data-testid={`card-utility-detail-${index}`}>
                  <span className="mono text-[9px] text-[#ff2dbd]">{label}</span>
@@ -3525,14 +3527,14 @@ function Home() {
 
       <footer className="border-t border-white/10 bg-[#06101a] py-6">
         <div className="section-wrap flex flex-col items-center justify-between gap-4 sm:flex-row">
-          <span className="display text-2xl text-[#f5efd9]">$JASON <span className="text-[#ddff3f]">/</span> NO BRAKES</span>
+          <span className="display text-2xl text-[#f5efd9]">SUIBETS ROYALE <span className="text-[#ddff3f]">/</span> PLAY · BET · WIN</span>
           <div className="flex items-center gap-4" aria-label="Social links">
             <a
                href={telegramUrl}
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]"
-              aria-label="Join Jason on Telegram"
+              aria-label="Join the SuiBets Royale community on Telegram"
               data-testid="link-social-telegram"
             >
               <Send size={14} />
@@ -3543,7 +3545,7 @@ function Home() {
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]"
-              aria-label="Follow Jason on X"
+              aria-label="Follow the SuiBets Royale community on X"
               data-testid="link-social-x"
             >
               <X size={14} />
@@ -3551,8 +3553,8 @@ function Home() {
             </a>
           </div>
            <div className="flex items-center gap-3">
-             <a href={xShareUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('share_x')} className="text-[#74d5e8] transition-colors hover:text-[#ddff3f]" aria-label="Share Jason on X"><span className="mono text-[9px]">Share on X</span></a>
-             <a href={telegramShareUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('share_telegram')} className="text-[#74d5e8] transition-colors hover:text-[#ddff3f]" aria-label="Share Jason on Telegram"><span className="mono text-[9px]">Share on Telegram</span></a>
+             <a href={xShareUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('share_x')} className="text-[#74d5e8] transition-colors hover:text-[#ddff3f]" aria-label="Share SuiBets Royale on X"><span className="mono text-[9px]">Share on X</span></a>
+             <a href={telegramShareUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('share_telegram')} className="text-[#74d5e8] transition-colors hover:text-[#ddff3f]" aria-label="Share SuiBets Royale on Telegram"><span className="mono text-[9px]">Share on Telegram</span></a>
            </div>
            <span className="mono text-[9px] text-[#536b70]">Built for the passenger seat.</span>
           <a href="#top" className="flex items-center gap-2 text-[#74d5e8] transition-colors hover:text-[#ddff3f]" data-testid="link-footer-top"><span className="mono text-[9px]">Back up</span><ArrowUpRight size={14} /></a>
@@ -3599,7 +3601,7 @@ function buildReferralLink(address: string) {
 function MissionHQ() {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'Mission Control | $JASON on Sui';
+    document.title = 'Mission Control | SuiBets Royale';
     return () => {
       document.title = previousTitle;
     };
@@ -3695,8 +3697,8 @@ function MissionHQ() {
       return;
     }
     const shareData = {
-      title: '$JASON / Bring One Passenger',
-      text: 'Join the $JASON crew on Sui. Use this invite to open Mission Control:',
+      title: 'SuiBets Royale / Bring One Passenger',
+      text: 'Join the SuiBets Royale community on Sui. Use this invite to open Mission Control:',
       url: referralLink,
     };
     if (navigator.share) {
@@ -3730,7 +3732,7 @@ function MissionHQ() {
       return;
     }
     const packet = [
-      '$JASON / REFERRAL PROOF PACKET',
+      'SUIBETS ROYALE / REFERRAL PROOF PACKET',
       'Mission: Bring One Passenger',
       `Referrer wallet: ${walletAddress}`,
       `Passenger wallet: ${guestWallet}`,
@@ -3778,8 +3780,8 @@ function MissionHQ() {
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050817]/90 backdrop-blur-md">
         <div className="section-wrap flex h-[74px] items-center justify-between gap-4">
           <a href={import.meta.env.BASE_URL} className="group flex items-center gap-3" data-testid="link-mission-home">
-            <span className="grid h-9 w-9 place-items-center rounded-full border border-[#ddff3f] text-[#ddff3f] transition-transform group-hover:rotate-[-18deg]"><CarFront size={18} strokeWidth={2.5} /></span>
-            <span className="display text-3xl tracking-wide text-[#f5efd9]">$JASON</span>
+             <img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" className="h-10 w-10 rounded-full object-cover" />
+            <span className="display text-2xl tracking-wide text-[#f5efd9]">SuiBets Royale</span>
           </a>
           <div className="hidden items-center gap-3 sm:flex">
             <span className="status-dot h-2 w-2 rounded-full bg-[#ddff3f]" />
@@ -3797,7 +3799,7 @@ function MissionHQ() {
         <div className="absolute right-[-14vw] top-52 -z-10 h-px w-[56vw] rotate-[12deg] bg-[#67c7ff]/35" />
         <div className="section-wrap grid gap-12 lg:grid-cols-[1fr_.86fr] lg:items-center lg:gap-20">
           <div>
-            <p className="mono text-[10px] text-[#ddff3f]">JASON / COMMUNITY OPERATIONS / 001</p>
+            <p className="mono text-[10px] text-[#ddff3f]">SUIBETS ROYALE / COMMUNITY OPERATIONS / 001</p>
             <h1 className="display mt-5 text-8xl leading-[.76] text-[#f5efd9] sm:text-[9.5rem]">MISSION<br /><span className="text-[#ff2dbd]">CONTROL.</span></h1>
             <p className="mt-7 max-w-xl text-lg leading-relaxed text-[#a8b2d0]">This is where the crew turns the new open-world story into action. Pick a run, make something, bring in a passenger, and build a reputation that can carry into the future game layer.</p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -3826,7 +3828,7 @@ function MissionHQ() {
                     <p className="display mt-2 text-4xl text-[#f7f8ff]">06</p>
                 </div>
               </div>
-                <p className="mt-6 text-sm leading-relaxed text-[#a8b2d0]">Community rewards are live now on Mission Control. The GTA-style game lane unlocks only after the official GTA 6 release and JASON/Q5 activation. Start a community brief free, then submit proof for review; no automatic payout contract is implied.</p>
+                <p className="mt-6 text-sm leading-relaxed text-[#a8b2d0]">Community rewards are live now on Mission Control. The future game lane opens only after its official release and activation. Start a community brief free, then submit proof for review; no automatic payout contract is implied.</p>
               <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5">
                  <span className="mono text-[9px] text-[#73878b]">COMMUNITY / SEASON 01</span>
                  <span className="mono text-[9px] text-[#ddff3f]">ACTIVATED</span>
@@ -3852,7 +3854,8 @@ function MissionHQ() {
               <p className="mono text-[10px] text-[#67c7ff]">Public mission board</p>
               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">PICK YOUR<br /><span className="text-[#67c7ff]">NEXT RUN.</span></h2>
             </div>
-             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">The community lane is activated and designed to be understandable without a wallet. Start a brief, complete the public work, submit proof, and connect a Sui wallet only when you are ready to receive a reviewed $JASON reward.</p>
+             <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">The community lane is activated and designed to be understandable without a wallet. Start a brief, complete the public work, submit proof, and connect a Sui wallet only when you are ready to receive a reviewed $SBR reward.</p>
+             <SbrTokenDisclosure />
           </div>
 
           <div className="mt-9 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Mission categories">
@@ -3880,7 +3883,7 @@ function MissionHQ() {
                <p className="mono text-[9px] text-[#ddff3f]">COMMUNITY LANE / ACTIVATED</p>
                <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">Choose any OPEN RUN, start it, complete the brief, and submit proof. Everyone can participate today.</p>
              </div>
-             <a href="#game-missions" className="outline-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.13em]">Play for $JASON <ArrowDownRight size={14} /></a>
+             <a href="#game-missions" className="outline-button inline-flex items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.13em]">Play for $SBR <ArrowDownRight size={14} /></a>
            </div>
         </div>
       </section>
@@ -3895,7 +3898,7 @@ function MissionHQ() {
                </div>
                 <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">GET READY<br /><span className="text-[#67c7ff]">FOR THE GAME.</span></h2>
              </div>
-              <p className="max-w-lg text-sm leading-relaxed text-[#9eadaf]">The new GTA-style runs are not live yet. Get your crew, wallet, and proof workflow ready; this lane opens after the official GTA 6 release and the JASON/Q5 activation announcement.</p>
+              <p className="max-w-lg text-sm leading-relaxed text-[#9eadaf]">The future game runs are not live yet. Get your crew, wallet, and proof workflow ready; this lane opens after its official release and activation announcement.</p>
            </div>
 
            <div className="mt-10 grid gap-3 border border-[#67c7ff]/35 bg-[#0b1230] p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
@@ -3903,7 +3906,7 @@ function MissionHQ() {
                 <span className="grid h-11 w-11 shrink-0 place-items-center border border-[#67c7ff]/50 text-[#67c7ff]"><Clock3 size={20} /></span>
                <div>
                   <p className="mono text-[9px] text-[#67c7ff]">GTA 6 / ACTIVATION GATE</p>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d8daeb]">These cards are previews, not live missions. Review the future objectives now, then wait for the GTA 6 release and the official JASON/Q5 activation before playing or approving any reward transaction.</p>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d8daeb]">These cards are previews, not live missions. Review the future objectives now, then wait for the official game release and collection activation before playing or approving any reward transaction.</p>
                </div>
              </div>
              {walletAddress ? (
@@ -3926,7 +3929,7 @@ function MissionHQ() {
            <div className="mt-10 grid gap-3 md:grid-cols-3">
              {[
                 ['PREPARE', 'Read the future brief', 'Know the objective and proof requirements before the GTA 6 release goes live.'],
-                ['VERIFY', 'Watch the official channels', 'The JASON/Q5 activation announcement is the signal that unlocks these runs.'],
+                 ['VERIFY', 'Watch the official channels', 'The collection activation announcement is the signal that unlocks these runs.'],
                 ['PLAY LATER', 'Submit after activation', 'Complete an eligible run, then follow the published review and claim instructions.'],
              ].map(([label, title, copy]) => (
                <div key={label} className="border border-white/15 bg-[#0b1230] p-5" data-testid={`card-game-step-${label.slice(0, 2)}`}>
@@ -3938,7 +3941,7 @@ function MissionHQ() {
            </div>
 
            <div className="mt-7 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-5 text-xs leading-relaxed text-[#d8daeb]" data-testid="status-game-reward-disclosure">
-              <strong className="text-[#ff6955]">Readiness disclosure.</strong> This GTA/NFT lane is locked until the official GTA 6 release and JASON/Q5 activation. Reward amounts shown on preview cards are planned mission targets, subject to final rules, proof review, and a published on-chain payout contract. This page never requests seed phrases, private keys, or a transfer from you.
+               <strong className="text-[#ff6955]">Readiness disclosure.</strong> This future-game/NFT lane is locked until the official game release and collection activation. Reward amounts shown on preview cards are planned mission targets, subject to final rules, proof review, and a published on-chain payout contract. This page never requests seed phrases, private keys, or a transfer from you.
            </div>
          </div>
        </section>
@@ -3998,7 +4001,7 @@ function MissionHQ() {
 
       <footer className="border-t border-white/10 bg-[#030511] py-8">
         <div className="section-wrap flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
-          <div><span className="display text-3xl text-[#f5efd9]">$JASON <span className="text-[#ddff3f]">/</span> MISSION CONTROL</span><p className="mono mt-2 text-[8px] text-[#73878b]">Independent community project / Sui chain</p></div>
+          <div><span className="display text-3xl text-[#f5efd9]">SUIBETS ROYALE <span className="text-[#ddff3f]">/</span> MISSION CONTROL</span><p className="mono mt-2 text-[8px] text-[#73878b]">Sui community / Sui chain</p></div>
           <div className="flex flex-wrap gap-4">
             <a href={telegramUrl} target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] hover:text-[#ddff3f]">Telegram</a>
             <a href={xUrl} target="_blank" rel="noreferrer" className="mono text-[9px] text-[#67c7ff] hover:text-[#ddff3f]">Official X</a>
@@ -4033,7 +4036,7 @@ function MissionHQ() {
                     <Clock3 className="mt-0.5 shrink-0 text-[#67c7ff]" size={18} />
                    <div>
                       <span className="mono text-[9px] text-[#67c7ff]">GTA RUN / ACTIVATION PENDING</span>
-                      <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">This future run is locked until the official GTA 6 release and JASON/Q5 activation. Read the brief now, keep your crew and wallet ready, and only play or submit after that announcement.</p>
+                      <p className="mt-2 text-sm leading-relaxed text-[#d8daeb]">This future run is locked until the official game release and collection activation. Read the brief now, keep your crew and wallet ready, and only play or submit after that announcement.</p>
                    </div>
                  </div>
                   {!walletAddress && <button type="button" onClick={connectWallet} className="outline-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-connect-wallet-modal">Get wallet-ready <ArrowUpRight size={14} /></button>}
@@ -4083,7 +4086,7 @@ function MissionHQ() {
                   <a href={`${homeUrl}#generator`} className="lime-button mt-4 inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-open-meme-lab">Open Meme Lab <ArrowUpRight size={14} /></a>
                 </div>
               )}
-             {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This lane opens after the official GTA 6 release and JASON/Q5 activation announcement.</p>}
+             {selectedMission.status === 'SOON' && <p className="mt-6 flex items-center gap-2 text-xs text-[#73878b]"><Clock3 size={14} />This lane opens after the official game release and collection activation announcement.</p>}
             {missionNotice && <p className="mt-5 text-xs text-[#ddff3f]" role="status">{missionNotice}</p>}
             <div className="mt-7 flex flex-wrap gap-3">
               {selectedMission.status === 'OPEN' && <button type="button" onClick={() => startMission(selectedMission.id)} className="lime-button inline-flex items-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]">{startedMissions.includes(selectedMission.id) ? 'Mission started' : 'Start this mission'} <ArrowDownRight size={15} /></button>}

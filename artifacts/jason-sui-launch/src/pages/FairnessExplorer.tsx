@@ -19,6 +19,7 @@ import { loadCasinoConfig } from '@/lib/casino-config';
 import { loadJasonSlotsConfig } from '@/lib/jason-slots-config';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import ConsistencySection from '@/pages/ConsistencyPage';
+import SbrTokenDisclosure from '@/components/SbrTokenDisclosure';
 import './fairness-explorer.css';
 
 const casinoConfig = loadCasinoConfig();
@@ -127,8 +128,8 @@ function matchingPackage(type: string, packageIds: string[]) {
 
 function amountToken(type: string, preferredJasonType?: string) {
   if (normalizeId(type) === normalizeId(SUI_COIN_TYPE)) return { token: 'SUI', decimals: 9 };
-  if (preferredJasonType && normalizeId(type) === normalizeId(preferredJasonType)) return { token: '$JASON', decimals: 6 };
-  if (type.toLowerCase().includes('::suipump::suipump')) return { token: '$JASON', decimals: 6 };
+  if (preferredJasonType && normalizeId(type) === normalizeId(preferredJasonType)) return { token: '$SBR', decimals: 6 };
+  if (type.toLowerCase().includes('::suipump::suipump')) return { token: '$SBR', decimals: 6 };
   return { token: 'TOKEN UNITS', decimals: 0 };
 }
 
@@ -625,7 +626,7 @@ export default function FairnessExplorer() {
   }, [network]);
 
   useEffect(() => {
-    document.title = 'Fairness Explorer — JASON on Sui';
+    document.title = 'Fairness Explorer — SuiBets Royale';
     void reload();
   }, [reload]);
 
@@ -775,9 +776,9 @@ export default function FairnessExplorer() {
       <div className="fx-glow fx-glow-one" aria-hidden="true" />
       <div className="fx-glow fx-glow-two" aria-hidden="true" />
       <header className="fx-topbar" id="top">
-        <a className="fx-brand" href="/" aria-label="JASON on Sui home">
-          <span className="fx-logo-frame"><img className="fx-logo" src={`${import.meta.env.BASE_URL}jason-style-hero.png`} alt="" /></span>
-          <span>JASON<span className="fx-brand-muted"> / FAIRNESS</span></span>
+        <a className="fx-brand" href="/" aria-label="SuiBets Royale home">
+          <span className="fx-logo-frame"><img className="fx-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" /></span>
+          <span>SUIBETS ROYALE<span className="fx-brand-muted"> / FAIRNESS</span></span>
         </a>
         <nav aria-label="Fairness explorer navigation">
           <a href="/casino">CASINO</a><a className="fx-nav-active" href="/fairness">EXPLORER</a><a href="#usage">USAGE</a><a href="#sdk">SDK</a>
@@ -790,6 +791,7 @@ export default function FairnessExplorer() {
           <div className="fx-kicker"><span className="fx-kicker-line" /> PUBLIC ROUND LEDGER <span className="fx-live-indicator"><i /> LIVE CHAIN DATA</span></div>
           <h1>DON’T TRUST<br />THE CASINO.<br /><em>VERIFY IT.</em></h1>
           <p>Every spin has a receipt. Follow casino rounds from wager to Sui protocol randomness, computation, result, payout, and transaction. Sports bets show their signed settlement separately.</p>
+          <SbrTokenDisclosure />
           <a className="fx-hero-button" href="#rounds">EXPLORE ROUND RECEIPTS <ArrowDownRight size={16} /></a>
           <div className="fx-hero-foot"><ShieldCheck size={14} /> Independently re-read from Sui. No wallet connection required.</div>
         </div>
@@ -852,7 +854,7 @@ export default function FairnessExplorer() {
             <div className="fx-round-list">
               {filteredRounds.map((round) => (
                 <button type="button" className={`fx-round-row ${selectedId === round.id ? 'is-selected' : ''}`} key={round.id} onClick={() => setSelectedId(round.id)}>
-                  <span className={`fx-game-mark ${round.kind === 'slots' ? 'is-slot' : round.kind === 'sports' ? 'is-sports' : ''}`}>{round.kind === 'slots' ? 'S' : round.kind === 'sports' ? 'B' : 'J'}</span>
+                   <span className={`fx-game-mark ${round.kind === 'slots' ? 'is-slot' : round.kind === 'sports' ? 'is-sports' : ''}`}>{round.kind === 'slots' ? 'S' : round.kind === 'sports' ? 'B' : 'C'}</span>
                   <span className="fx-round-game"><b>{round.game}</b><small>ROUND #{shortId(round.round, 10, 6)} · {round.kind === 'slots' ? 'SLOTS' : round.kind === 'sports' ? 'SPORTS BET' : 'CASINO'}</small></span>
                   <span className="fx-round-player"><b>{shortId(round.player)}</b><small>{timeAgo(round.timestamp)}</small></span>
                   <span className="fx-round-payout"><b className={round.won ? 'is-win' : ''}>{amountText(round.payout, round.decimals)} {round.token}</b><small>{round.status === 'awaiting-result' ? 'COMMIT / RESULT NOT LOADED' : round.status === 'unlinked' ? 'COMMIT / RESULT UNLINKED' : round.status === 'expired' ? 'EXPIRED / NO RESULT' : round.status === 'closed' ? 'OFFER CLOSED' : round.status === 'open' ? 'OPEN OFFER' : round.status === 'matched' ? 'MATCHED / AWAITING RESULT' : round.kind === 'sports' ? 'WINNER / SETTLED' : round.won ? 'PAID / CLAIMABLE' : 'NO PAYOUT'}</small></span>
@@ -880,13 +882,13 @@ export default function FairnessExplorer() {
         <p>VERIFY THIS ROUND fetches each linked transaction again from Sui, locates the exact Move events, and compares every recorded field. Casino wins also check for later activity on the payout object. Sports settlement events are oracle-signed rather than random; the Sui random seed remains private to the protocol.</p>
       </section>
       <ConsistencySection />
-      <footer className="fx-footer"><a href="/">JASON ON SUI</a><span>PUBLIC DATA · READ ONLY · {network.toUpperCase()}</span><a href="#top" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>BACK TO TOP ↑</a></footer>
+      <footer className="fx-footer"><a href="/">SUIBETS ROYALE</a><span>PUBLIC DATA · READ ONLY · {network.toUpperCase()}</span><a href="#top" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>BACK TO TOP ↑</a></footer>
     </main>
   );
 }
 
 function ReceiptDetail({ round, verifying, onVerify }: { round: RoundReceipt; verifying: boolean; onVerify: () => void }) {
-  const mark = round.kind === 'slots' ? 'S' : round.kind === 'sports' ? 'B' : 'J';
+  const mark = round.kind === 'slots' ? 'S' : round.kind === 'sports' ? 'B' : 'C';
   const markerClass = round.kind === 'slots' ? 'is-slot' : round.kind === 'sports' ? 'is-sports' : '';
   const sportCreated = receiptEvidence(round, 'OfferCreatedEvent');
   const sportAccepted = receiptEvidence(round, 'OfferAcceptedEvent');
