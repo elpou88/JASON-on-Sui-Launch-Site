@@ -149,16 +149,10 @@ function FixtureCard({
   fixture,
   onSelect,
   selected,
-  offers,
-  acceptingOfferId,
-  onAcceptOffer,
 }: {
   fixture: EspnFixture;
   onSelect: (fixture: EspnFixture) => void;
   selected: boolean;
-  offers: OpenOffer[];
-  acceptingOfferId: string;
-  onAcceptOffer: (offer: OpenOffer) => void;
 }) {
   return (
     <article className={`betting-fixture-card ${sportCardClass(fixture.sport)} ${selected ? 'is-selected' : ''}`}>
@@ -186,31 +180,6 @@ function FixtureCard({
         <div><span className="mono text-[8px] text-[#73878b]">VENUE</span><p className="mt-1 truncate text-xs text-[#d8daeb]">{fixture.venue || 'Venue TBA'}</p></div>
         <div><span className="mono text-[8px] text-[#73878b]">MARKET</span><p className="mt-1 text-xs text-[#ddff3f]">SBR P2P</p></div>
       </div>
-      {offers.length > 0 && (
-        <div className="betting-fixture-offers mt-4" data-testid={`fixture-offers-${fixture.id}`}>
-          <div className="betting-fixture-offers-head">
-            <span>OPEN COMMUNITY OFFERS</span>
-            <strong>{offers.length}</strong>
-          </div>
-          {offers.slice(0, 2).map((offer) => (
-            <div key={offer.offerId} className="betting-fixture-offer">
-              <div className="min-w-0">
-                <strong className="block truncate">{offerPredictionLabel(offer)} · {offerDecimalOdds(offer).toFixed(2)}x</strong>
-                <span>Stake to accept: {offerAmount(offer.takerStakeRequired, offer)} {displayTokenSymbol(offerAsset(offer))}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onAcceptOffer(offer)}
-                disabled={acceptingOfferId === offer.offerId}
-                aria-label={`Accept offer on ${fixture.away} at ${fixture.home}`}
-              >
-                {acceptingOfferId === offer.offerId ? 'Checking' : 'Accept'}
-              </button>
-            </div>
-          ))}
-          {offers.length > 2 && <a className="betting-fixture-offers-more" href="#offers">View all {offers.length} offers</a>}
-        </div>
-      )}
       <button type="button" onClick={() => onSelect(fixture)} className="betting-card-action lime-button mt-5 flex w-full items-center justify-center gap-2 px-4 py-3 text-[10px] font-bold uppercase tracking-[.14em]" data-testid={`button-open-fixture-${fixture.id}`}>
         {selected ? 'In betslip' : 'Build P2P line'} <ArrowUpRight size={14} />
       </button>
@@ -337,7 +306,11 @@ function OpenOffersSection({
           : error
             ? <div className="betting-offer-empty"><CircleAlert size={24} className="text-[#ff6955]" /><div><span className="mono text-[9px] text-[#ff6955]">OPEN OFFERS / ERROR</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">Board unavailable.</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{error}</p></div></div>
             : offers.length > 0
-              ? <div className="grid gap-4">{offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} enabled={enabled} onAccept={onAccept} />)}</div>
+              ? <div className="betting-offers-list" role="region" aria-label="Open offers. Scroll to browse the list." tabIndex={0} data-testid="open-offers-scroll">
+                <div className="grid gap-3">
+                  {offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} enabled={enabled} onAccept={onAccept} />)}
+                </div>
+              </div>
               : <div className="betting-offer-empty">
                 <div className="betting-offer-empty-mark"><WalletCards size={24} className="text-[#67c7ff]" /></div>
                 <div><span className="mono text-[9px] text-[#67c7ff]">OPEN OFFERS</span><h3 className="display mt-3 text-3xl text-[#f7f8ff]">{enabled ? 'No open offers yet.' : 'Offers are safety-locked.'}</h3><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9eadaf]">{enabled ? 'New wallet-signed fixture offers will appear here as soon as they are published.' : 'Fixtures remain visible, but offers stay locked until the settlement service completes a fresh verified cycle.'}</p></div>
@@ -683,15 +656,7 @@ export default function JasonBetting() {
     () => supportedLeagues.find((league) => getLeagueFilterId(league) === activeLeague),
     [activeLeague],
   );
-  const offersByFixture = useMemo(() => {
-    const grouped = new Map<string, OpenOffer[]>();
-    offers.forEach((offer) => {
-      const matching = grouped.get(offer.eventId) || [];
-      matching.push(offer);
-      grouped.set(offer.eventId, matching);
-    });
-    return grouped;
-  }, [offers]);
+  
   const chooseSport = (sport: string) => {
     setActiveSport(sport);
     setActiveLeague('all');
