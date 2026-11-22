@@ -9270,17 +9270,133 @@ mysten-dapp-kit-connect-modal {
 }
 .betting-offers-section {
   border-top: 1px solid rgba(255,255,255,.1);
-  padding-top: 2rem;
+  padding: 1rem 0 1.1rem;
 }
 .betting-offers-layout {
+  min-width: 0;
+}
+.betting-offers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .65rem;
+}
+.betting-offers-head h2 {
+  margin-top: .2rem;
+  color: #f7f8ff;
+  font: 400 clamp(1.35rem, 2vw, 1.8rem)/.95 'Bebas Neue', Impact, sans-serif;
+  letter-spacing: .04em;
+}
+.betting-offers-list {
+  display: flex;
+  min-width: 0;
+  gap: .65rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 0 .45rem;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-color: rgba(103,199,255,.7) rgba(5,8,23,.5);
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.betting-offers-list::-webkit-scrollbar { height: .35rem; }
+.betting-offers-list::-webkit-scrollbar-track { background: rgba(255,255,255,.06); }
+.betting-offers-list::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #67c7ff, #ddff3f); }
+.betting-offers-list:focus-visible {
+  outline: 2px solid #67c7ff;
+  outline-offset: 3px;
+}
+.betting-open-offer-card {
+  display: flex;
+  flex: 0 0 clamp(17rem, 29vw, 21.5rem);
+  min-width: 0;
+  flex-direction: column;
+  gap: .55rem;
+  border: 1px solid rgba(103,199,255,.3);
+  background: linear-gradient(145deg, rgba(12,18,48,.97), rgba(7,12,29,.96));
+  padding: .75rem;
+  scroll-snap-align: start;
+}
+.betting-open-offer-heading,
+.betting-open-offer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.betting-open-offer-league {
+  overflow: hidden;
+  color: #67c7ff;
+  font: 700 .46rem/1.3 'Space Mono', monospace;
+  letter-spacing: .07em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.betting-open-offer-match {
+  display: -webkit-box;
+  min-height: 2.25rem;
+  overflow: hidden;
+  color: #f7f8ff;
+  font: 400 1.18rem/.98 'Bebas Neue', Impact, sans-serif;
+  letter-spacing: .025em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.betting-open-offer-match span { color: #73878b; }
+.betting-open-offer-details {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem .65rem;
+  border-top: 1px solid rgba(255,255,255,.1);
+  padding-top: .5rem;
+}
+.betting-open-offer-details div { min-width: 0; }
+.betting-open-offer-details span {
+  display: block;
+  color: #73878b;
+  font: 700 .42rem/1.2 'Space Mono', monospace;
+  letter-spacing: .07em;
+}
+.betting-open-offer-details strong {
+  display: block;
+  overflow: hidden;
+  margin-top: .18rem;
+  color: #f7f8ff;
+  font-size: .68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.betting-open-offer-details div:first-child strong { color: #ddff3f; }
+.betting-open-offer-footer { margin-top: auto; }
+.betting-open-offer-time {
+  overflow: hidden;
+  color: #73878b;
+  font: 700 .43rem/1.3 'Space Mono', monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.betting-open-offer-footer .lime-button {
+  flex: 0 0 auto;
+  padding: .5rem .7rem;
+  font-size: .5rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 .betting-offer-empty,
 .betting-offer-steps {
   border: 1px solid rgba(255,255,255,.13);
   background: linear-gradient(145deg, rgba(12,18,48,.97), rgba(7,12,29,.92));
-  padding: 1.25rem;
+  padding: .7rem .8rem;
+}
+.betting-offer-empty {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 3.4rem;
 }
 .betting-offer-empty-mark {
   display: grid;
@@ -9421,14 +9537,10 @@ mysten-dapp-kit-connect-modal {
     display: none;
   }
   .betting-section-head { align-items: start; flex-direction: column; }
-  .betting-offers-layout { gap: .75rem; }
+  .betting-open-offer-card { flex-basis: min(82vw, 21.5rem); }
+  .betting-offers-head { align-items: flex-end; }
+  .betting-offer-empty { flex-wrap: wrap; }
   .betting-drawer { padding: 1.15rem; }
-}
-
-@media (min-width: 900px) {
-  .betting-offers-layout {
-    grid-template-columns: minmax(0, 1.15fr) minmax(18rem, .85fr);
-  }
 }
 
 /* P2P creator betslip */
