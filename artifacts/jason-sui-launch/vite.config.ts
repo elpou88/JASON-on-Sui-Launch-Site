@@ -11,7 +11,7 @@ import { loadScamCasesForCrew, upsertScamCase } from '../../scam-case-store.mjs'
 import { getCrew, joinCrew, loadCrewRegistry, publicCrewSummary, recordCrewProof } from '../../crew-store.mjs';
 import { handleCasinoApi } from '../../casino-store.mjs';
 import { resolveTwitterPost } from '../../twitter-post.mjs';
-import { listOpenSportsOffers } from '../../sports-settlement.mjs';
+import { listOpenSportsAccumulatorOffers, listOpenSportsOffers } from '../../sports-settlement.mjs';
 
 function suiBetsBrandColorPlugin(): Plugin {
   const sourceRoot = `${path.resolve(import.meta.dirname, 'src')}${path.sep}`;
@@ -790,11 +790,16 @@ const sportsOffersDevApi: Plugin = {
       try {
         const requestUrl = new URL(request.url || '/', 'http://localhost');
         const rawLimit = requestUrl.searchParams.get('limit');
-        const offers = await listOpenSportsOffers(rawLimit ? Number(rawLimit) : 50);
+        const limit = rawLimit ? Number(rawLimit) : 50;
+        const [offers, accumulators] = await Promise.all([
+          listOpenSportsOffers(limit),
+          listOpenSportsAccumulatorOffers(limit),
+        ]);
         sendJson(response, 200, {
           network: 'mainnet',
           source: 'sui-mainnet',
           offers,
+          accumulators,
           fetchedAt: new Date().toISOString(),
         });
       } catch (error) {
@@ -817,6 +822,8 @@ const sportsSettlementStatusDevApi: Plugin = {
       sendJson(response, 200, {
         enabled: false,
         ready: false,
+        accumulatorReady: false,
+        accumulatorReadinessReason: 'development_worker_not_running',
         readinessReason: 'development_worker_not_running',
         lastSuccessAt: null,
       });

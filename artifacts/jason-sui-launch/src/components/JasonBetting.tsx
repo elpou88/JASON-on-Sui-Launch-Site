@@ -32,6 +32,11 @@ import { getWalletReadClient } from '@/lib/dapp-kit';
 import type { EspnFixture } from '@/types/jason-betting';
 import { displayTokenSymbol } from '@/lib/brand';
 import SbrTokenDisclosure from '@/components/SbrTokenDisclosure';
+import {
+  computeAccumulatorOddsBps,
+  computeAccumulatorTakerStake,
+  encodeAccumulatorLegs,
+} from '../../../../sports-accumulator.mjs';
 
 const refreshMs = 45_000;
 const mainnet = 'mainnet';
@@ -195,7 +200,8 @@ type BetLeg = {
   odds: string;
 };
 
-type OpenOffer = {
+type SingleOpenOffer = {
+  kind: 'single';
   offerId: string;
   creator: string;
   eventId: string;
@@ -214,15 +220,45 @@ type OpenOffer = {
   offerType: string;
 };
 
+type AccumulatorOfferLeg = {
+  eventId: string;
+  eventName: string;
+  homeTeam: string;
+  awayTeam: string;
+  leagueName: string;
+  sportName: string;
+  marketType: string;
+  prediction: number;
+  oddsBps: string | number;
+  matchStartMs: string | number;
+};
+
+type AccumulatorOpenOffer = {
+  kind: 'accumulator';
+  offerId: string;
+  creator: string;
+  legs: AccumulatorOfferLeg[];
+  combinedOddsBps: string | number;
+  makerStake: string | number;
+  takerStakeRequired: string | number;
+  matchStartMs: string | number;
+  expiresAtMs: string | number;
+  offerType: string;
+};
+
+type OpenOffer = SingleOpenOffer | AccumulatorOpenOffer;
+
 type SportsSettlementStatus = {
   enabled: boolean;
   ready: boolean;
+  accumulatorReady: boolean;
+  accumulatorReadinessReason: string;
   readinessReason: string;
   lastSuccessAt: string | null;
 };
 
 function offerDecimalOdds(offer: OpenOffer) {
-  return Number(offer.oddsBps) / 10_000;
+  return Number(offer.kind === 'accumulator' ? offer.combinedOddsBps : offer.oddsBps) / 10_000;
 }
 
 function offerAsset(offer: OpenOffer) {
@@ -230,6 +266,7 @@ function offerAsset(offer: OpenOffer) {
 }
 
 function offerPredictionLabel(offer: OpenOffer) {
+  if (offer.kind === 'accumulator') return 'Every leg must win';
   return offer.prediction === 0 ? offer.homeTeam : offer.prediction === 1 ? offer.awayTeam : 'Draw';
 }
 

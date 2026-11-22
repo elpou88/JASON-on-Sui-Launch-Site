@@ -12,6 +12,7 @@ import { getCrew, joinCrew, publicCrewSummary, recordCrewProof } from "./crew-st
 import { resolveTwitterPost } from "./twitter-post.mjs";
 import {
   getSportsSettlementStatus,
+  listOpenSportsAccumulatorOffers,
   listOpenSportsOffers,
   startSportsSettlementWorker,
 } from "./sports-settlement.mjs";
@@ -888,11 +889,16 @@ const server = createServer(async (request, response) => {
     }
     try {
       const rawLimit = new URL(request.url || "/", "http://localhost").searchParams.get("limit");
-      const offers = await listOpenSportsOffers(rawLimit ? Number(rawLimit) : 50);
+      const limit = rawLimit ? Number(rawLimit) : 50;
+      const [offers, accumulators] = await Promise.all([
+        listOpenSportsOffers(limit),
+        listOpenSportsAccumulatorOffers(limit),
+      ]);
       sendJson(response, 200, {
         network: "mainnet",
         source: "sui-mainnet",
         offers,
+        accumulators,
         fetchedAt: new Date().toISOString(),
       });
     } catch (error) {

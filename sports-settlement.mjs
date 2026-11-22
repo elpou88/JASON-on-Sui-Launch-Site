@@ -7,6 +7,14 @@ import {
   getDatabasePool,
   withDatabaseTransaction,
 } from "./db-store.mjs";
+import {
+  ACCUMULATOR_VOID_GRACE_MS,
+  ACCUMULATOR_VOID_REASON,
+  buildAccumulatorSettlementDigest,
+  buildAccumulatorVoidDigest,
+  computeAccumulatorOddsBps,
+  computeAccumulatorTakerStake,
+} from "./sports-accumulator.mjs";
 
 function integerEnv(name, fallback, minimum, maximum = Number.MAX_SAFE_INTEGER) {
   const parsed = Number(process.env[name]);
@@ -31,6 +39,10 @@ const REVENUE_CONFIG_ID = (
 const ORACLE_PRIVATE_KEY = (process.env.JASON_SPORTS_ORACLE_PRIVATE_KEY || "").trim();
 const SETTLEMENT_PRIVATE_KEY = (process.env.JASON_SPORTS_SETTLEMENT_PRIVATE_KEY || "").trim();
 const SETTLEMENT_ENABLED = process.env.JASON_SPORTS_SETTLEMENT_ENABLED === "true";
+const ACCUMULATOR_SETTLEMENT_ENABLED =
+  process.env.JASON_SPORTS_ACCUMULATOR_SETTLEMENT_ENABLED === "true";
+const ACCUMULATOR_PACKAGE_ABI_VERIFIED =
+  process.env.JASON_SPORTS_ACCUMULATOR_ABI_VERIFIED === "true";
 const SETTLEMENT_INTERVAL_MS = integerEnv(
   "JASON_SPORTS_SETTLEMENT_INTERVAL_MS",
   60 * 60 * 1000,
@@ -49,6 +61,12 @@ const EXPECTED_FEE_BPS = 250;
 const OFFER_ACCEPTED_EVENT = `${PACKAGE_ID}::sports::OfferAcceptedEvent`;
 const OFFER_CREATED_EVENT = `${PACKAGE_ID}::sports::OfferCreatedEvent`;
 const OFFER_TYPE_PREFIX = `${PACKAGE_ID}::sports::Offer<`;
+const ACCUMULATOR_OFFER_ACCEPTED_EVENT =
+  `${PACKAGE_ID}::sports::AccumulatorOfferAcceptedEvent`;
+const ACCUMULATOR_OFFER_CREATED_EVENT =
+  `${PACKAGE_ID}::sports::AccumulatorOfferCreatedEvent`;
+const ACCUMULATOR_OFFER_TYPE_PREFIX =
+  `${PACKAGE_ID}::sports::AccumulatorOffer<`;
 const SETTLEMENT_DOMAIN = Buffer.from("JASON_SPORTS_SETTLEMENT_V1", "utf8");
 
 const leagues = [
@@ -228,6 +246,17 @@ function moveU64(value) {
   return Number.isSafeInteger(number) ? number : null;
 }
 
+function moveU64String(value) {
+  const text = String(value ?? "");
+  if (!/^\d+$/.test(text)) return null;
+  try {
+    const parsed = BigInt(text);
+    return parsed <= 0xffffffffffffffffn ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function eventOutcome(homeScore, awayScore) {
   if (homeScore === awayScore) return 2;
   return homeScore > awayScore ? 0 : 1;
@@ -261,6 +290,53 @@ function parseFinalEvent(event, offer) {
     status: "FINAL",
     eventName: event.name || `${awayName} at ${homeName}`,
   };
+}
+
+export function parseAccumulatorVoidEvent(event, leg, nowMs = Date.now()) {
+  if (!event?.id || String(event.id) !== String(leg.eventId ?? leg.event_id)) return null;
+  const competitors = event.competitions?.[0]?.competitors || [];
+  const home = competitors.find((competitor) => competitor.homeAway === "home") || competitors[0];
+  const away = competitors.find((competitor) => competitor.homeAway === "away") || competitors[1];
+  const homeName = home?.team?.displayName || home?.athlete?.displayName || "";
+  const awayName = away?.team?.displayName || away?.athlete?.displayName || "";
+  if (
+    !sameTeam(homeName, leg.homeTeam ?? leg.home_team)
+    || !sameTeam(awayName, leg.awayTeam ?? leg.away_team)
+  ) {
+    return null;
+  }
+
+  const competitionStatus = event.competitions?.[0]?.status?.type || {};
+  const eventStatus = event.status?.type || {};
+  const detail = [
+    competitionStatus.name,
+    competitionStatus.shortDetail,
+    eventStatus.name,
+    eventStatus.shortDetail,
+  ].filter(Boolean).join(" ").toLowerCase();
+  const stateValue = competitionStatus.state || eventStatus.state;
+  const completed = competitionStatus.completed === true || eventStatus.completed === true;
+  if (/cancelled|canceled/.test(detail)) {
+    return { reason: "cancelled", reasonCode: ACCUMULATOR_VOID_REASON.cancelled, status: detail };
+  }
+  if (/abandon/.test(detail) && (completed || stateValue === "post")) {
+    return { reason: "abandoned", reasonCode: ACCUMULATOR_VOID_REASON.abandoned, status: detail };
+  }
+  if (/postpon|delay|resched/.test(detail)) {
+    const matchStartMs = Number(leg.matchStartMs ?? leg.match_start_ms);
+    if (
+      Number.isFinite(matchStartMs)
+      && nowMs >= matchStartMs
+      && nowMs - matchStartMs >= ACCUMULATOR_VOID_GRACE_MS
+    ) {
+      return {
+        reason: "postponed_timeout",
+        reasonCode: ACCUMULATOR_VOID_REASON.postponedTimeout,
+        status: detail,
+      };
+    }
+  }
+  return null;
 }
 
 async function graphQl(query, variables) {
@@ -399,11 +475,102 @@ export function parseSportsOfferObject(offerId, type, value, expectedStatus) {
   };
 }
 
+export function parseAccumulatorOfferObject(offerId, type, value, expectedStatus) {
+  if (expectedStatus !== STATUS_OPEN && expectedStatus !== STATUS_FILLED) return null;
+  if (!value || !type.startsWith(ACCUMULATOR_OFFER_TYPE_PREFIX)) return null;
+  const statusMatches = expectedStatus === STATUS_OPEN
+    ? isOpenSportsOfferStatus(value.status)
+    : isFilledSportsOfferStatus(value.status);
+  if (!statusMatches || !Array.isArray(value.legs)) return null;
+  const typeArgument = type
+    .slice(ACCUMULATOR_OFFER_TYPE_PREFIX.length)
+    .replace(/>$/, "");
+  const legs = value.legs.map((valueLeg) => {
+    if (!valueLeg || typeof valueLeg !== "object") return null;
+    const prediction = moveU64(valueLeg.prediction);
+    const oddsBps = moveU64String(valueLeg.odds_bps);
+    const matchStartMs = moveU64(valueLeg.match_start_ms);
+    const leg = {
+      eventId: moveText(valueLeg.event_id),
+      eventName: moveText(valueLeg.event_name),
+      homeTeam: moveText(valueLeg.home_team),
+      awayTeam: moveText(valueLeg.away_team),
+      leagueName: moveText(valueLeg.league_name),
+      sportName: moveText(valueLeg.sport_name),
+      marketType: moveText(valueLeg.market_type),
+      prediction,
+      oddsBps,
+      matchStartMs,
+    };
+    if (
+      !leg.eventId
+      || !leg.eventName
+      || !leg.homeTeam
+      || !leg.awayTeam
+      || leg.marketType !== "match_winner"
+      || prediction === null
+      || prediction > 2
+      || oddsBps === null
+      || BigInt(oddsBps) < 10_100n
+      || BigInt(oddsBps) > 100_000n
+      || matchStartMs === null
+    ) {
+      return null;
+    }
+    return leg;
+  });
+  if (legs.length < 2 || legs.length > 10 || legs.some((leg) => !leg)) return null;
+  const eventIds = legs.map((leg) => leg.eventId);
+  if (new Set(eventIds).size !== eventIds.length) return null;
+
+  const combinedOddsBps = moveU64String(value.combined_odds_bps);
+  const recomputedOddsBps = computeAccumulatorOddsBps(legs.map((leg) => leg.oddsBps));
+  const makerStake = moveU64String(value.maker_stake);
+  const takerStakeRequired = moveU64String(value.taker_stake_required);
+  const expiresAtMs = moveU64(value.expires_at_ms);
+  const matchStartMs = Math.min(...legs.map((leg) => leg.matchStartMs));
+  const expectedTakerStake = makerStake === null || combinedOddsBps === null
+    ? null
+    : computeAccumulatorTakerStake(makerStake, combinedOddsBps);
+  if (
+    combinedOddsBps === null
+    || recomputedOddsBps === null
+    || recomputedOddsBps.toString() !== combinedOddsBps
+    || makerStake === null
+    || takerStakeRequired === null
+    || expiresAtMs === null
+    || expectedTakerStake === null
+    || expectedTakerStake.toString() !== takerStakeRequired
+    || expiresAtMs > matchStartMs
+  ) {
+    return null;
+  }
+  return {
+    kind: "accumulator",
+    offerId: normalizedId(offerId),
+    creator: normalizedId(value.creator || ZERO_ADDRESS),
+    legs,
+    combinedOddsBps,
+    makerStake,
+    takerStakeRequired,
+    matchStartMs,
+    expiresAtMs,
+    offerType: typeArgument,
+  };
+}
+
 async function readOffer(offerId, expectedStatus) {
   const data = await graphQl(OBJECT_QUERY, { address: offerId });
   const contents = data.object?.asMoveObject?.contents;
   const type = contents?.type?.repr || "";
   return parseSportsOfferObject(offerId, type, contents?.json, expectedStatus);
+}
+
+async function readAccumulatorOffer(offerId, expectedStatus) {
+  const data = await graphQl(OBJECT_QUERY, { address: offerId });
+  const contents = data.object?.asMoveObject?.contents;
+  const type = contents?.type?.repr || "";
+  return parseAccumulatorOfferObject(offerId, type, contents?.json, expectedStatus);
 }
 
 /**
@@ -431,6 +598,33 @@ export async function listOpenSportsOffers(limit = 50) {
     }),
   );
   return offers.filter(Boolean).sort((left, right) => Number(left.matchStartMs) - Number(right.matchStartMs));
+}
+
+export async function listOpenSportsAccumulatorOffers(limit = 50) {
+  const boundedLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const data = await graphQl(OPEN_OFFER_EVENTS_QUERY, {
+    last: boundedLimit,
+    type: ACCUMULATOR_OFFER_CREATED_EVENT,
+  });
+  const eventNodes = data.events?.nodes || [];
+  const offers = await Promise.all(
+    eventNodes.map(async (node) => {
+      const offerId = normalizedId(node.contents?.json?.offer_id || "");
+      if (!isSuiId(offerId)) return null;
+      try {
+        return await readAccumulatorOffer(offerId, STATUS_OPEN);
+      } catch (error) {
+        console.warn(`Unable to read accumulator offer ${offerId}: ${error.message}`);
+        return null;
+      }
+    }),
+  );
+  const nowMs = Date.now();
+  return offers
+    .filter((offer) => offer
+      && Number(offer.matchStartMs) > nowMs
+      && Number(offer.expiresAtMs) > nowMs)
+    .sort((left, right) => Number(left.matchStartMs) - Number(right.matchStartMs));
 }
 
 async function persistOffer(offer) {
@@ -500,8 +694,84 @@ async function discoverAcceptedOffers() {
   return discovered;
 }
 
+async function loadAccumulatorCursor() {
+  const result = await getDatabasePool().query(
+    "SELECT event_cursor FROM sports_accumulator_settlement_cursor WHERE id = 1",
+  );
+  return result.rows[0]?.event_cursor || null;
+}
+
+async function saveAccumulatorCursor(cursor) {
+  await getDatabasePool().query(
+    `INSERT INTO sports_accumulator_settlement_cursor (id, event_cursor, updated_at)
+     VALUES (1, $1, NOW())
+     ON CONFLICT (id) DO UPDATE
+       SET event_cursor = EXCLUDED.event_cursor, updated_at = NOW()`,
+    [cursor],
+  );
+}
+
+async function persistAccumulatorOffer(offer) {
+  await getDatabasePool().query(
+    `INSERT INTO sports_settlement_accumulator_offers (
+       offer_id, legs, offer_type, combined_odds_bps, maker_stake,
+       taker_stake_required, match_start_ms, expires_at_ms,
+       first_seen_at, last_seen_at
+     ) VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+     ON CONFLICT (offer_id) DO UPDATE SET
+       legs = EXCLUDED.legs,
+       offer_type = EXCLUDED.offer_type,
+       combined_odds_bps = EXCLUDED.combined_odds_bps,
+       maker_stake = EXCLUDED.maker_stake,
+       taker_stake_required = EXCLUDED.taker_stake_required,
+       match_start_ms = EXCLUDED.match_start_ms,
+       expires_at_ms = EXCLUDED.expires_at_ms,
+       last_seen_at = NOW(),
+       last_error = NULL
+     WHERE sports_settlement_accumulator_offers.status NOT IN ('settled', 'refunded')`,
+    [
+      offer.offerId,
+      JSON.stringify(offer.legs),
+      offer.offerType,
+      offer.combinedOddsBps,
+      offer.makerStake,
+      offer.takerStakeRequired,
+      offer.matchStartMs,
+      offer.expiresAtMs,
+    ],
+  );
+}
+
+async function discoverAcceptedAccumulatorOffers() {
+  let cursor = await loadAccumulatorCursor();
+  let pages = 0;
+  let discovered = 0;
+  do {
+    const data = await graphQl(EVENTS_QUERY, {
+      first: 100,
+      after: cursor,
+      type: ACCUMULATOR_OFFER_ACCEPTED_EVENT,
+    });
+    const connection = data.events;
+    for (const node of connection.nodes || []) {
+      const accepted = parseAcceptedEvent(node);
+      if (!accepted) continue;
+      const offer = await readAccumulatorOffer(accepted.offerId, STATUS_FILLED);
+      if (offer) {
+        await persistAccumulatorOffer(offer);
+        discovered += 1;
+      }
+    }
+    cursor = connection.pageInfo?.endCursor || cursor;
+    pages += 1;
+    if (!connection.pageInfo?.hasNextPage) break;
+  } while (pages < 5);
+  if (cursor) await saveAccumulatorCursor(cursor);
+  return discovered;
+}
+
 function leagueForOffer(offer) {
-  const leagueName = normalizedText(offer.league_name);
+  const leagueName = normalizedText(offer.league_name ?? offer.leagueName);
   return leagues.find((league) =>
     normalizedText(league.label) === leagueName
     || normalizedText(league.league) === leagueName,
@@ -576,6 +846,103 @@ async function loadFinalResults(offers) {
   return { byEventId, failures };
 }
 
+async function loadAccumulatorResults(offers, nowMs = Date.now()) {
+  const statesByOffer = new Map();
+  const legLookup = new Map();
+  const groups = new Map();
+  for (const offer of offers) {
+    statesByOffer.set(offer.offer_id, Array(offer.legs.length).fill(null));
+    offer.legs.forEach((leg, index) => {
+      const league = leagueForOffer(leg);
+      if (!league) return;
+      const key = `${league.sport}/${league.league}`;
+      const group = groups.get(key) || { league, legs: [] };
+      group.legs.push({ offer, leg, index });
+      groups.set(key, group);
+      const targets = legLookup.get(String(leg.eventId)) || [];
+      targets.push({ offer, leg, index });
+      legLookup.set(String(leg.eventId), targets);
+    });
+  }
+
+  const failures = new Set();
+  const tasks = [...groups.entries()].map(async ([key, group]) => {
+    const start = new Date(Math.min(...group.legs.map(({ leg }) => Number(leg.matchStartMs))) - 2 * 86400000);
+    const end = new Date(Math.max(...group.legs.map(({ leg }) => Number(leg.matchStartMs))) + 2 * 86400000);
+    try {
+      return { key, events: await fetchLeagueEvents(group.league, start, end) };
+    } catch {
+      failures.add(key);
+      return { key, events: [] };
+    }
+  });
+  const feeds = await Promise.all(tasks);
+  for (const { events } of feeds) {
+    for (const event of events) {
+      const targets = legLookup.get(String(event.id)) || [];
+      for (const { offer, leg, index } of targets) {
+        const final = parseFinalEvent(event, {
+          event_id: leg.eventId,
+          home_team: leg.homeTeam,
+          away_team: leg.awayTeam,
+        });
+        if (final) {
+          statesByOffer.get(offer.offer_id)[index] = {
+            kind: "final",
+            ...final,
+          };
+          continue;
+        }
+        const voidResult = parseAccumulatorVoidEvent(event, leg, nowMs);
+        if (voidResult) {
+          statesByOffer.get(offer.offer_id)[index] = {
+            kind: "void",
+            ...voidResult,
+          };
+        }
+      }
+    }
+  }
+
+  const byOfferId = new Map();
+  for (const [offerId, legStates] of statesByOffer) {
+    const voidIndex = legStates.findIndex((state) => state?.kind === "void");
+    if (voidIndex !== -1) {
+      const voidLeg = legStates[voidIndex];
+      const result = {
+        kind: "void",
+        voidLegIndex: voidIndex,
+        voidReason: voidLeg.reasonCode,
+        fingerprint: JSON.stringify({
+          kind: "void",
+          voidLegIndex: voidIndex,
+          voidReason: voidLeg.reasonCode,
+          status: voidLeg.status,
+        }),
+      };
+      byOfferId.set(offerId, result);
+      continue;
+    }
+    if (legStates.length > 0 && legStates.every((state) => state?.kind === "final")) {
+      const outcomes = legStates.map((state) => state.outcome);
+      byOfferId.set(offerId, {
+        kind: "final",
+        outcomes,
+        fingerprint: JSON.stringify({
+          kind: "final",
+          legs: legStates.map((state) => ({
+            outcome: state.outcome,
+            homeScore: state.homeScore,
+            awayScore: state.awayScore,
+            status: state.status,
+          })),
+        }),
+      });
+    }
+  }
+  return { byOfferId, failures };
+}
+
 async function recordObservation(offer, result) {
   return withDatabaseTransaction(async (client) => {
     const existing = await client.query(
@@ -612,9 +979,59 @@ async function recordObservation(offer, result) {
   });
 }
 
+async function recordAccumulatorObservation(offer, result) {
+  return withDatabaseTransaction(async (client) => {
+    const existing = await client.query(
+      `SELECT confirmations, last_result_fingerprint, status
+       FROM sports_settlement_accumulator_offers
+       WHERE offer_id = $1 FOR UPDATE`,
+      [offer.offer_id],
+    );
+    if (!existing.rows[0] || ["settled", "refunded"].includes(existing.rows[0].status)) {
+      return existing.rows[0] || null;
+    }
+    const row = existing.rows[0];
+    const confirmations = row.last_result_fingerprint === result.fingerprint
+      ? Number(row.confirmations || 0) + 1
+      : 1;
+    const updated = await client.query(
+      `UPDATE sports_settlement_accumulator_offers
+       SET confirmations = $2,
+           last_result_fingerprint = $3,
+           last_outcomes = $4::jsonb,
+           last_void_leg_index = $5,
+           last_void_reason = $6,
+           last_seen_at = NOW(),
+           status = CASE WHEN $2 >= $7 THEN 'confirmed' ELSE 'pending' END,
+           last_error = NULL
+       WHERE offer_id = $1
+       RETURNING *`,
+      [
+        offer.offer_id,
+        confirmations,
+        result.fingerprint,
+        result.outcomes ? JSON.stringify(result.outcomes) : null,
+        result.kind === "void" ? result.voidLegIndex : null,
+        result.kind === "void" ? result.voidReason : null,
+        MIN_CONFIRMATIONS,
+      ],
+    );
+    return updated.rows[0];
+  });
+}
+
 async function saveOfferError(offerId, message) {
   await getDatabasePool().query(
     "UPDATE sports_settlement_offers SET last_error = $2, last_seen_at = NOW() WHERE offer_id = $1",
+    [offerId, message.slice(0, 1000)],
+  );
+}
+
+async function saveAccumulatorOfferError(offerId, message) {
+  await getDatabasePool().query(
+    `UPDATE sports_settlement_accumulator_offers
+     SET last_error = $2, last_seen_at = NOW()
+     WHERE offer_id = $1`,
     [offerId, message.slice(0, 1000)],
   );
 }
@@ -660,6 +1077,83 @@ async function executeSettlement(offer, result, oracleKeypair, settlementKeypair
   return digestValue;
 }
 
+async function executeAccumulatorTransaction(tx, settlementKeypair, client) {
+  tx.setSender(settlementKeypair.toSuiAddress());
+  tx.setGasBudget(GAS_BUDGET);
+  const bytes = await tx.build({ client });
+  const simulation = await client.simulateTransaction({
+    transaction: bytes,
+    checksEnabled: true,
+    doGasSelection: true,
+    include: { effects: true },
+  });
+  if (simulation.$kind === "FailedTransaction") {
+    throw new Error("Sui simulation rejected accumulator settlement before payment.");
+  }
+  const resultPayload = await settlementKeypair.signAndExecuteTransaction({ transaction: tx, client });
+  if (resultPayload.$kind === "FailedTransaction") {
+    throw new Error("Sui accumulator settlement transaction failed.");
+  }
+  const transaction = resultPayload.Transaction;
+  const digestValue = transaction?.digest || transaction?.effects?.digest;
+  if (!digestValue) {
+    throw new Error("Accumulator settlement transaction returned without a digest.");
+  }
+  return digestValue;
+}
+
+async function executeAccumulatorSettlement(offer, result, oracleKeypair, settlementKeypair, client) {
+  const digest = buildAccumulatorSettlementDigest(offer.offer_id, result.outcomes);
+  const signature = await oracleKeypair.sign(digest);
+  if (!await oracleKeypair.getPublicKey().verify(digest, signature)) {
+    throw new Error("Local accumulator oracle signature verification failed.");
+  }
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${PACKAGE_ID}::sports::settle_accumulator_offer`,
+    typeArguments: [offer.offer_type],
+    arguments: [
+      tx.object(offer.offer_id),
+      tx.pure.vector("u8", result.outcomes),
+      tx.pure.vector("u8", signature),
+      tx.object(ORACLE_CONFIG_ID),
+      tx.object(REVENUE_CONFIG_ID),
+      tx.object(CLOCK_ID),
+    ],
+  });
+  return executeAccumulatorTransaction(tx, settlementKeypair, client);
+}
+
+async function executeAccumulatorVoid(offer, result, oracleKeypair, settlementKeypair, client) {
+  const leg = offer.legs[result.voidLegIndex];
+  if (!leg) throw new Error("Accumulator void refers to an unknown fixture leg.");
+  const digest = buildAccumulatorVoidDigest(
+    offer.offer_id,
+    result.voidLegIndex,
+    result.voidReason,
+    leg.matchStartMs,
+    leg.eventId,
+  );
+  const signature = await oracleKeypair.sign(digest);
+  if (!await oracleKeypair.getPublicKey().verify(digest, signature)) {
+    throw new Error("Local accumulator void signature verification failed.");
+  }
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${PACKAGE_ID}::sports::void_accumulator_offer`,
+    typeArguments: [offer.offer_type],
+    arguments: [
+      tx.object(offer.offer_id),
+      tx.pure.u64(BigInt(result.voidLegIndex)),
+      tx.pure.u8(result.voidReason),
+      tx.pure.vector("u8", signature),
+      tx.object(ORACLE_CONFIG_ID),
+      tx.object(CLOCK_ID),
+    ],
+  });
+  return executeAccumulatorTransaction(tx, settlementKeypair, client);
+}
+
 async function markSettled(offerId, digest) {
   await getDatabasePool().query(
     `UPDATE sports_settlement_offers
@@ -682,6 +1176,30 @@ async function loadPendingOffers() {
   return result.rows;
 }
 
+async function loadPendingAccumulatorOffers() {
+  const result = await getDatabasePool().query(
+    `SELECT * FROM sports_settlement_accumulator_offers
+     WHERE status IN ('pending', 'confirmed')
+     ORDER BY match_start_ms::numeric ASC
+     LIMIT $1`,
+    [MAX_OFFERS_PER_RUN],
+  );
+  return result.rows;
+}
+
+async function markAccumulatorSettled(offerId, digest, status) {
+  if (status !== "settled" && status !== "refunded") {
+    throw new Error("Accumulator settlement status is invalid.");
+  }
+  await getDatabasePool().query(
+    `UPDATE sports_settlement_accumulator_offers
+     SET status = $3, settlement_tx_digest = $2, settled_at = NOW(),
+         last_error = NULL, last_seen_at = NOW()
+     WHERE offer_id = $1 AND status NOT IN ('settled', 'refunded')`,
+    [offerId, digest, status],
+  );
+}
+
 export async function runSportsSettlementCycle() {
   if (state.running) return { skipped: true, reason: "A settlement cycle is already running." };
   state.running = true;
@@ -701,8 +1219,19 @@ export async function runSportsSettlementCycle() {
     await discoverAcceptedOffers();
     const offers = await loadPendingOffers();
     const { byEventId } = await loadFinalResults(offers);
+    const accumulatorReady = ACCUMULATOR_SETTLEMENT_ENABLED && ACCUMULATOR_PACKAGE_ABI_VERIFIED;
+    let accumulatorOffers = [];
+    let accumulatorResults = new Map();
+    if (accumulatorReady) {
+      await discoverAcceptedAccumulatorOffers();
+      accumulatorOffers = await loadPendingAccumulatorOffers();
+      const loaded = await loadAccumulatorResults(accumulatorOffers);
+      accumulatorResults = loaded.byOfferId;
+    }
     const client = new SuiGraphQLClient({ url: GRAPHQL_URL, network: "mainnet" });
     let settled = 0;
+    let accumulatorsSettled = 0;
+    let accumulatorsRefunded = 0;
     for (const offer of offers) {
       const result = byEventId.get(offer.offer_id);
       if (!result || result.unavailable) continue;
@@ -716,11 +1245,57 @@ export async function runSportsSettlementCycle() {
         await saveOfferError(offer.offer_id, error instanceof Error ? error.message : "Settlement failed.");
       }
     }
+    for (const offer of accumulatorOffers) {
+      const result = accumulatorResults.get(offer.offer_id);
+      if (!result) continue;
+      const observed = await recordAccumulatorObservation(offer, result);
+      if (
+        !observed
+        || Number(observed.confirmations) < MIN_CONFIRMATIONS
+        || observed.status !== "confirmed"
+      ) {
+        continue;
+      }
+      try {
+        if (result.kind === "void") {
+          const digest = await executeAccumulatorVoid(
+            offer,
+            result,
+            oracleKeypair,
+            settlementKeypair,
+            client,
+          );
+          await markAccumulatorSettled(offer.offer_id, digest, "refunded");
+          accumulatorsRefunded += 1;
+        } else {
+          const digest = await executeAccumulatorSettlement(
+            offer,
+            result,
+            oracleKeypair,
+            settlementKeypair,
+            client,
+          );
+          await markAccumulatorSettled(offer.offer_id, digest, "settled");
+          accumulatorsSettled += 1;
+        }
+      } catch (error) {
+        await saveAccumulatorOfferError(
+          offer.offer_id,
+          error instanceof Error ? error.message : "Accumulator settlement failed.",
+        );
+      }
+    }
     state.lastSuccessAt = new Date().toISOString();
     state.lastError = null;
-    state.lastSettled = settled;
-    state.totalSettled += settled;
-    state.lastResult = { offersChecked: offers.length, settled };
+    state.lastSettled = settled + accumulatorsSettled + accumulatorsRefunded;
+    state.totalSettled += state.lastSettled;
+    state.lastResult = {
+      offersChecked: offers.length,
+      settled,
+      accumulatorsChecked: accumulatorOffers.length,
+      accumulatorsSettled,
+      accumulatorsRefunded,
+    };
     return state.lastResult;
   } catch (error) {
     state.lastError = error instanceof Error ? error.message : "Settlement cycle failed.";
@@ -739,9 +1314,19 @@ export function getSportsSettlementStatus() {
     && Date.now() >= lastSuccessMs
     && Date.now() - lastSuccessMs <= SETTLEMENT_INTERVAL_MS * 2;
   const ready = SETTLEMENT_ENABLED && runtime.valid && recentSuccess && !state.lastError;
+  const accumulatorReady =
+    ready && ACCUMULATOR_SETTLEMENT_ENABLED && ACCUMULATOR_PACKAGE_ABI_VERIFIED;
   return {
     enabled: SETTLEMENT_ENABLED,
     ready,
+    accumulatorReady,
+    accumulatorReadinessReason: !ACCUMULATOR_SETTLEMENT_ENABLED
+      ? "accumulator_worker_disabled"
+      : !ACCUMULATOR_PACKAGE_ABI_VERIFIED
+        ? "accumulator_package_abi_unverified"
+        : !ready
+          ? "sports_settlement_not_ready"
+          : "ready",
     readinessReason: ready
       ? "ready"
       : !SETTLEMENT_ENABLED

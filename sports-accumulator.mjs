@@ -1,0 +1,189 @@
+import { blake2b } from "@noble/hashes/blake2.js";
+import { bcs } from "@mysten/sui/bcs";
+
+export const MIN_ACCUMULATOR_LEGS = 2;
+export const MAX_ACCUMULATOR_LEGS = 10;
+export const ACCUMULATOR_VOID_GRACE_MS = 24 * 60 * 60 * 1000;
+export const ACCUMULATOR_VOID_REASON = Object.freeze({
+  cancelled: 0,
+  abandoned: 1,
+  postponedTimeout: 2,
+});
+
+const BASIS_POINTS = 10_000n;
+const MIN_ODDS_BPS = 10_100n;
+const MAX_ODDS_BPS = 100_000n;
+const MAX_U64 = 0xffff_ffff_ffff_ffffn;
+const encoder = new TextEncoder();
+
+const accumulatorLegBcs = bcs.struct("AccumulatorLeg", {
+  event_id: bcs.byteVector(),
+  event_name: bcs.byteVector(),
+  home_team: bcs.byteVector(),
+  away_team: bcs.byteVector(),
+  league_name: bcs.byteVector(),
+  sport_name: bcs.byteVector(),
+  market_type: bcs.byteVector(),
+  prediction: bcs.u8(),
+  odds_bps: bcs.u64(),
+  match_start_ms: bcs.u64(),
+});
+
+const accumulatorLegsBcs = bcs.vector(accumulatorLegBcs);
+
+function textBytes(value) {
+  return encoder.encode(String(value ?? ""));
+}
+
+function normalizeOfferId(offerId) {
+  if (!/^0x[0-9a-fA-F]{1,64}$/.test(String(offerId))) {
+    throw new Error("Accumulator offer ID must be a valid Sui object ID.");
+  }
+  const hex = String(offerId).slice(2).toLowerCase().padStart(64, "0");
+  return Uint8Array.from(hex.match(/.{2}/g), (byte) => Number.parseInt(byte, 16));
+}
+
+function concatBytes(...parts) {
+  const length = parts.reduce((total, part) => total + part.length, 0);
+  const output = new Uint8Array(length);
+  let offset = 0;
+  for (const part of parts) {
+    output.set(part, offset);
+    offset += part.length;
+  }
+  return output;
+}
+
+function isUint64(value) {
+  try {
+    const integer = BigInt(value);
+    return integer >= 0n && integer <= MAX_U64;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Uses the same per-leg basis-point truncation as the Move package.
+ * Returns null when any price or leg count is outside the contract bounds.
+ */
+export function computeAccumulatorOddsBps(oddsValues) {
+  if (!Array.isArray(oddsValues)
+    || oddsValues.length < MIN_ACCUMULATOR_LEGS
+    || oddsValues.length > MAX_ACCUMULATOR_LEGS) {
+    return null;
+  }
+
+  let combinedOddsBps = BASIS_POINTS;
+  for (const value of oddsValues) {
+    let oddsBps;
+    try {
+      oddsBps = BigInt(value);
+    } catch {
+      return null;
+    }
+    if (oddsBps < MIN_ODDS_BPS || oddsBps > MAX_ODDS_BPS) return null;
+    combinedOddsBps = combinedOddsBps * oddsBps / BASIS_POINTS;
+    if (combinedOddsBps > MAX_U64) return null;
+  }
+  return combinedOddsBps;
+}
+
+/**
+ * The taker amount must be an exact whole token base unit, matching Move.
+ */
+export function computeAccumulatorTakerStake(makerStake, combinedOddsBps) {
+  let maker;
+  let odds;
+  try {
+    maker = BigInt(makerStake);
+    odds = BigInt(combinedOddsBps);
+  } catch {
+    return null;
+  }
+  if (maker <= 0n || maker > MAX_U64 || odds <= BASIS_POINTS || odds > MAX_U64) return null;
+  const numerator = maker * (odds - BASIS_POINTS);
+  if (numerator % BASIS_POINTS !== 0n) return null;
+  const takerStake = numerator / BASIS_POINTS;
+  return takerStake > 0n && takerStake <= MAX_U64 ? takerStake : null;
+}
+
+export function encodeAccumulatorLegs(legs) {
+  if (!Array.isArray(legs)
+    || legs.length < MIN_ACCUMULATOR_LEGS
+    || legs.length > MAX_ACCUMULATOR_LEGS) {
+    throw new Error(`An accumulator must contain ${MIN_ACCUMULATOR_LEGS} to ${MAX_ACCUMULATOR_LEGS} legs.`);
+  }
+  const eventIds = new Set();
+  const serializedLegs = legs.map((leg) => {
+    const eventId = String(leg.eventId ?? "");
+    const prediction = Number(leg.prediction);
+    const oddsBps = BigInt(leg.oddsBps);
+    const matchStartMs = BigInt(leg.matchStartMs);
+    if (!eventId || eventIds.has(eventId)) {
+      throw new Error("Accumulator fixtures must have unique, non-empty event IDs.");
+    }
+    if (![0, 1, 2].includes(prediction)) {
+      throw new Error("Each accumulator leg must select home, away, or draw.");
+    }
+    if (!isUint64(oddsBps) || oddsBps < MIN_ODDS_BPS || oddsBps > MAX_ODDS_BPS) {
+      throw new Error("Each accumulator price must be between 1.01 and 10.00.");
+    }
+    if (!isUint64(matchStartMs)) {
+      throw new Error("Each accumulator fixture must have a valid start time.");
+    }
+    eventIds.add(eventId);
+    return {
+      event_id: textBytes(eventId),
+      event_name: textBytes(leg.eventName),
+      home_team: textBytes(leg.homeTeam),
+      away_team: textBytes(leg.awayTeam),
+      league_name: textBytes(leg.leagueName),
+      sport_name: textBytes(leg.sportName),
+      market_type: textBytes("match_winner"),
+      prediction,
+      odds_bps: oddsBps,
+      match_start_ms: matchStartMs,
+    };
+  });
+  return accumulatorLegsBcs.serialize(serializedLegs).toBytes();
+}
+
+export function decodeAccumulatorLegs(bytes) {
+  return accumulatorLegsBcs.parse(bytes);
+}
+
+export function buildAccumulatorSettlementDigest(offerId, outcomes) {
+  if (!Array.isArray(outcomes)
+    || outcomes.length < MIN_ACCUMULATOR_LEGS
+    || outcomes.length > MAX_ACCUMULATOR_LEGS
+    || outcomes.some((outcome) => ![0, 1, 2].includes(Number(outcome)))) {
+    throw new Error("Accumulator settlement outcomes do not match the supported leg format.");
+  }
+  const payload = concatBytes(
+    textBytes("JASON_SPORTS_ACCUMULATOR_SETTLEMENT_V1"),
+    normalizeOfferId(offerId),
+    bcs.vector(bcs.u8()).serialize(outcomes.map(Number)).toBytes(),
+  );
+  return blake2b(payload, { dkLen: 32 });
+}
+
+export function buildAccumulatorVoidDigest(offerId, legIndex, reason, matchStartMs, eventId) {
+  const index = BigInt(legIndex);
+  const start = BigInt(matchStartMs);
+  if (index < 0n || index >= BigInt(MAX_ACCUMULATOR_LEGS)
+    || !Object.values(ACCUMULATOR_VOID_REASON).includes(Number(reason))
+    || !isUint64(start)
+    || !String(eventId ?? "")) {
+    throw new Error("Accumulator void attestation fields are invalid.");
+  }
+  const payload = concatBytes(
+    textBytes("JASON_SPORTS_ACCUMULATOR_VOID_V1"),
+    normalizeOfferId(offerId),
+    bcs.u64().serialize(index).toBytes(),
+    Uint8Array.of(Number(reason)),
+    bcs.u64().serialize(start).toBytes(),
+    textBytes(eventId),
+  );
+  return blake2b(payload, { dkLen: 32 });
+}
