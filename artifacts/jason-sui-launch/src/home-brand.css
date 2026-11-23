@@ -1,9 +1,9 @@
 /* SuiBets brand cleanup for the home page only */
 .home-page {
   background:
-    radial-gradient(circle at 78% 20%, rgba(19, 125, 255, .14), transparent 31rem),
-    radial-gradient(circle at 12% 62%, rgba(0, 215, 247, .07), transparent 28rem),
-    #071522;
+    radial-gradient(circle at 78% 20%, rgba(19, 125, 255, .15), transparent 31rem),
+    radial-gradient(circle at 12% 62%, rgba(103, 199, 255, .08), transparent 28rem),
+    #07080d;
 }
 
 .home-page::before {
@@ -11,13 +11,13 @@
 }
 
 .home-page .home-nav {
-  border-bottom: 1px solid rgba(0, 215, 247, .18);
-  background: rgba(5, 16, 29, .92);
+  border-bottom: 1px solid rgba(245, 240, 228, .13);
+  background: rgba(7, 8, 13, .92);
 }
 
 .home-page .home-brand-lockup {
   flex: 0 0 auto;
-  color: #f2f7fb;
+  color: #f4f0e7;
   text-decoration: none;
 }
 
@@ -26,9 +26,9 @@
   width: 48px;
   height: 48px;
   flex: none;
-  border: 1px solid rgba(0, 215, 247, .38);
+  border: 1px solid rgba(103, 199, 255, .38);
   border-radius: 10px;
-  background: #03101d;
+  background: #11131b;
   object-fit: contain;
   padding: 2px;
 }
@@ -41,13 +41,13 @@
 }
 
 .home-page .home-brand-wordmark strong {
-  color: #f2f7fb;
+  color: #f4f0e7;
   font: 700 1.1rem/1 'Space Grotesk', sans-serif;
   letter-spacing: .015em;
 }
 
 .home-page .home-brand-wordmark small {
-  color: #58cfff;
+  color: #97989e;
   font: 700 .52rem/1 'Space Mono', monospace;
   letter-spacing: .24em;
 }
@@ -57,30 +57,30 @@
 }
 
 .home-page .home-nav-link {
-  color: rgba(242, 247, 251, .72);
+  color: rgba(244, 240, 231, .72);
 }
 
 .home-page .home-nav-link:hover,
 .home-page .home-nav-link:focus-visible {
-  color: #00d7f7;
+  color: #ddff3f;
 }
 
 .home-page .home-nav-cta {
   min-height: 40px;
   padding: .7rem 1rem;
-  background: linear-gradient(115deg, #00d7f7, #58cfff);
-  color: #04101d;
+  background: linear-gradient(115deg, #ddff3f, #ffdf5d);
+  color: #071014;
   font: 700 .59rem/1.2 'Space Mono', monospace;
   letter-spacing: .1em;
   text-transform: uppercase;
-  box-shadow: 0 5px 18px rgba(0, 215, 247, .16);
+  box-shadow: 0 5px 18px rgba(221, 255, 63, .12);
   transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
 }
 
 .home-page .home-nav-cta:hover,
 .home-page .home-nav-cta:focus-visible {
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 215, 247, .26);
+  box-shadow: 0 8px 24px rgba(221, 255, 63, .2);
   filter: brightness(1.05);
 }
 
@@ -89,35 +89,35 @@
   width: 42px;
   height: 42px;
   place-items: center;
-  border: 1px solid rgba(88, 207, 255, .34);
-  background: rgba(0, 215, 247, .06);
-  color: #f2f7fb;
+  border: 1px solid rgba(103, 199, 255, .34);
+  background: rgba(103, 199, 255, .06);
+  color: #f4f0e7;
 }
 
 .home-page .home-mobile-menu {
-  border-top: 1px solid rgba(0, 215, 247, .18);
-  background: rgba(5, 16, 29, .97);
+  border-top: 1px solid rgba(245, 240, 228, .13);
+  background: rgba(7, 8, 13, .97);
 }
 
 .home-page .jason-hero {
   min-height: min(820px, 100dvh);
-  border-color: rgba(88, 207, 255, .16);
+  border-color: rgba(245, 240, 228, .13);
   background:
     radial-gradient(circle at 72% 42%, rgba(19, 125, 255, .16), transparent 27rem),
-    radial-gradient(circle at 16% 60%, rgba(0, 215, 247, .08), transparent 25rem),
-    linear-gradient(115deg, #071522 0%, #0a1c2e 52%, #081522 100%);
+    radial-gradient(circle at 16% 60%, rgba(103, 199, 255, .08), transparent 25rem),
+    #07080d;
 }
 
 .home-page .jason-hero::before {
   opacity: .14;
   background-image:
-    linear-gradient(rgba(88, 207, 255, .055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(88, 207, 255, .055) 1px, transparent 1px);
+    linear-gradient(rgba(103, 199, 255, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103, 199, 255, .045) 1px, transparent 1px);
   mask-image: linear-gradient(90deg, black, transparent 82%);
 }
 
 .home-page .jason-hero::after {
-  background: linear-gradient(90deg, rgba(4, 16, 29, .08), transparent 48%, rgba(4, 16, 29, .16));
+  background: linear-gradient(90deg, rgba(7, 8, 13, .08), transparent 48%, rgba(7, 8, 13, .16));
 }
 
 .home-page .jason-hero-inner {
@@ -127,66 +127,66 @@
 }
 
 .home-page .jason-hero-kicker {
-  color: #58cfff;
+  color: #67c7ff;
 }
 
 .home-page .jason-hero-kicker .status-dot {
-  background: #00d7f7;
-  box-shadow: 0 0 12px rgba(0, 215, 247, .5);
+  background: #ddff3f;
+  box-shadow: 0 0 12px rgba(221, 255, 63, .5);
 }
 
 .home-page .jason-hero-title strong {
-  color: #58cfff;
+  color: #67c7ff;
   text-shadow: 0 0 26px rgba(19, 125, 255, .17);
 }
 
 .home-page .jason-hero-title em {
-  color: #bfcbd7;
+  color: #f4f0e7;
   text-shadow: none;
 }
 
 .home-page .jason-hero-lede {
-  color: #c2cfda;
+  color: #b9b7b2;
 }
 
 .home-page .jason-hero-primary {
-  background: linear-gradient(115deg, #00d7f7, #58cfff);
-  color: #04101d;
-  box-shadow: 0 6px 20px rgba(0, 215, 247, .16);
+  background: linear-gradient(115deg, #ddff3f, #ffdf5d);
+  color: #071014;
+  box-shadow: 0 6px 20px rgba(221, 255, 63, .14);
 }
 
 .home-page .jason-hero-primary:hover,
 .home-page .jason-hero-primary:focus-visible {
-  background: #f2f7fb;
-  color: #071522;
+  background: #f4f0e7;
+  color: #07080d;
 }
 
 .home-page .jason-hero-secondary {
-  border-color: rgba(88, 207, 255, .4);
-  color: #e7f2f8;
+  border-color: rgba(103, 199, 255, .4);
+  color: #f4f0e7;
 }
 
 .home-page .jason-hero-secondary:hover,
 .home-page .jason-hero-secondary:focus-visible {
-  border-color: #00d7f7;
-  color: #00d7f7;
+  border-color: #67c7ff;
+  color: #67c7ff;
 }
 
 .home-page .jason-hero-stats {
-  border-color: rgba(88, 207, 255, .2);
+  border-color: rgba(245, 240, 228, .13);
 }
 
 .home-page .jason-hero-stats > div {
-  border-color: rgba(88, 207, 255, .13);
+  border-color: rgba(245, 240, 228, .1);
 }
 
 .home-page .jason-hero-live {
-  color: #00d7f7 !important;
+  color: #ddff3f !important;
 }
 
 .home-page .jason-hero-live i {
-  background: #00d7f7;
-  box-shadow: 0 0 10px rgba(0, 215, 247, .58);
+  background: #ddff3f;
+  box-shadow: 0 0 10px rgba(221, 255, 63, .58);
 }
 
 .home-page .jason-hero-character {
@@ -195,22 +195,22 @@
 
 .home-page .jason-hero-character-glow {
   width: min(70%, 420px);
-  background: radial-gradient(circle, rgba(19, 125, 255, .2), rgba(0, 215, 247, .08) 48%, transparent 72%);
+  background: radial-gradient(circle, rgba(19, 125, 255, .2), rgba(103, 199, 255, .08) 48%, transparent 72%);
   filter: blur(12px);
 }
 
 .home-page .jason-hero-character-frame {
   inset: 3% 4% 1%;
-  border: 1px solid rgba(88, 207, 255, .24);
+  border: 1px solid rgba(245, 240, 228, .18);
   border-radius: 18px;
   background:
-    linear-gradient(145deg, rgba(8, 25, 42, .22), rgba(4, 13, 24, .18)),
-    radial-gradient(circle at 50% 40%, rgba(0, 215, 247, .06), transparent 54%);
+    linear-gradient(145deg, rgba(17, 19, 27, .28), rgba(7, 8, 13, .42)),
+    radial-gradient(circle at 50% 40%, rgba(103, 199, 255, .06), transparent 54%);
 }
 
 .home-page .jason-hero-character-frame::before {
   inset: 12px;
-  border-color: rgba(191, 203, 215, .09);
+  border-color: rgba(245, 240, 228, .09);
   border-radius: 10px;
 }
 
@@ -225,7 +225,7 @@
   height: 90%;
   object-fit: contain;
   object-position: center;
-  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .27)) drop-shadow(0 0 18px rgba(0, 215, 247, .12));
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .27)) drop-shadow(0 0 18px rgba(103, 199, 255, .12));
   animation: home-logo-float 7s ease-in-out infinite;
 }
 
@@ -235,26 +235,26 @@
 }
 
 .home-page .jason-hero-orbit {
-  border-color: rgba(88, 207, 255, .09);
+  border-color: rgba(103, 199, 255, .09);
 }
 
 .home-page .jason-hero-orbit-two {
-  border-color: rgba(19, 125, 255, .12);
+  border-color: rgba(19, 125, 255, .18);
 }
 
 .home-page .jason-hero-quick-access {
-  border-color: rgba(88, 207, 255, .18);
+  border-color: rgba(245, 240, 228, .13);
 }
 
 .home-page .jason-hero-quick-link {
-  border-color: rgba(88, 207, 255, .14);
-  color: #e5edf3;
+  border-color: rgba(245, 240, 228, .1);
+  color: #f4f0e7;
 }
 
 .home-page .jason-hero-quick-link:hover,
 .home-page .jason-hero-quick-link:focus-visible {
-  background: rgba(0, 215, 247, .06);
-  color: #00d7f7;
+  background: rgba(103, 199, 255, .06);
+  color: #67c7ff;
 }
 
 .home-page .jason-hero-quick-link.cyan:hover,
@@ -263,7 +263,7 @@
 .home-page .jason-hero-quick-link.blue:focus-visible,
 .home-page .jason-hero-quick-link.community:hover,
 .home-page .jason-hero-quick-link.community:focus-visible {
-  color: #00d7f7;
+  color: #67c7ff;
 }
 
 @media (max-width: 900px) {
@@ -310,7 +310,7 @@
   }
 
   .home-page .jason-hero-quick-link:nth-child(n) {
-    border-color: rgba(88, 207, 255, .14);
+    border-color: rgba(245, 240, 228, .1);
   }
 }
 
