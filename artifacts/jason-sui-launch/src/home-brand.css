@@ -68,7 +68,7 @@
 .home-page .home-nav-cta {
   min-height: 40px;
   padding: .7rem 1rem;
-  background: linear-gradient(115deg, #ddff3f, #ffdf5d);
+  background: linear-gradient(115deg, #ddff3f, #bfcbd7);
   color: #071014;
   font: 700 .59rem/1.2 'Space Mono', monospace;
   letter-spacing: .1em;
@@ -150,7 +150,7 @@
 }
 
 .home-page .jason-hero-primary {
-  background: linear-gradient(115deg, #ddff3f, #ffdf5d);
+  background: linear-gradient(115deg, #ddff3f, #bfcbd7);
   color: #071014;
   box-shadow: 0 6px 20px rgba(221, 255, 63, .14);
 }
