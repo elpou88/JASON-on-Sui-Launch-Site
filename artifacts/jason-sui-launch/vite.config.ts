@@ -33,7 +33,12 @@ function suiBetsBrandColorPlugin(): Plugin {
     enforce: 'pre',
     transform(source, id) {
       const filePath = id.split('?')[0];
-      if (!filePath.endsWith('.css') || !path.resolve(filePath).startsWith(sourceRoot)) {
+      // The home page has its own black, silver, and pink palette.
+      if (
+        !filePath.endsWith('.css')
+        || !path.resolve(filePath).startsWith(sourceRoot)
+        || path.basename(filePath) === 'home-brand.css'
+      ) {
         return null;
       }
 
