@@ -263,6 +263,7 @@ function SlotReelColumn({
   winningRows,
   expandedWild,
   fastStop,
+  concealed = false,
 }: {
   gameId: SlotGameId;
   reelIndex: number;
@@ -270,7 +271,23 @@ function SlotReelColumn({
   winningRows: Set<number>;
   expandedWild: boolean;
   fastStop: boolean;
+  concealed?: boolean;
 }) {
+  if (concealed) {
+    return (
+      <div
+        className="slot-spinning-reel slot-reel-concealed"
+        aria-hidden="true"
+        style={{ "--reel-column": reelIndex + 1 } as CSSProperties}
+      >
+        {Array.from({ length: 3 }, (_, row) => (
+          <div className="slot-symbol slot-reel-concealed-cell" key={row}>
+            <span className="slot-reel-concealed-mark">?</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
   const hasResult = resultSymbols !== null;
   return (
     <div
@@ -332,6 +349,8 @@ function SymbolGrid({
   spinning = false,
   status = null,
   fastStop = false,
+  interactiveReveal = false,
+  revealedReels = [],
 }: {
   values: number[];
   gameId: SlotGameId;
@@ -341,8 +360,13 @@ function SymbolGrid({
   spinning?: boolean;
   status?: string | null;
   fastStop?: boolean;
+  interactiveReveal?: boolean;
+  revealedReels?: number[];
 }) {
   const resultAvailable = !spinning && values.length >= 15;
+  const hiddenReelCount = interactiveReveal
+    ? Math.max(0, 5 - revealedReels.length)
+    : 0;
   const winningRowsByReel = Array.from({ length: 5 }, (_, reel) => {
     const rows = new Set<number>();
     winningLines.forEach((line) => {
@@ -357,21 +381,28 @@ function SymbolGrid({
       role={spinning ? "status" : "img"}
       aria-label={spinning
         ? `${status ?? "Reels spinning"}. No result is shown.`
-        : `${label}, 5 reels by 3 rows${winningLines.length ? `, winning paylines ${formatPaylineLabels(winningLines)}` : ""}${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
+        : hiddenReelCount > 0
+          ? `${label}, 5 reels by 3 rows. ${hiddenReelCount} confirmed reels are still covered.`
+          : `${label}, 5 reels by 3 rows${winningLines.length ? `, winning paylines ${formatPaylineLabels(winningLines)}` : ""}${expandedReel === null ? "" : `, reel ${expandedReel + 1} expanded to wilds`}`}
     >
-      {Array.from({ length: 5 }, (_, reel) => (
-        <SlotReelColumn
-          key={`reel-${reel}`}
-          gameId={gameId}
-          reelIndex={reel}
-          resultSymbols={resultAvailable
-            ? Array.from({ length: 3 }, (_, row) => values[reel * 3 + row])
-            : null}
-          winningRows={winningRowsByReel[reel]}
-          expandedWild={expandedReel === reel}
-          fastStop={fastStop}
-        />
-      ))}
+      {Array.from({ length: 5 }, (_, reel) => {
+        const reelRevealed = !interactiveReveal || revealedReels.includes(reel);
+        const hasConfirmedReel = resultAvailable && reelRevealed;
+        return (
+          <SlotReelColumn
+            key={`reel-${reel}`}
+            gameId={gameId}
+            reelIndex={reel}
+            resultSymbols={hasConfirmedReel
+              ? Array.from({ length: 3 }, (_, row) => values[reel * 3 + row])
+              : null}
+            winningRows={winningRowsByReel[reel]}
+            expandedWild={expandedReel === reel}
+            fastStop={fastStop}
+            concealed={resultAvailable && interactiveReveal && !reelRevealed}
+          />
+        );
+      })}
       {status && <span className="slot-spinning-caption">{status}</span>}
     </div>
   );
@@ -914,10 +945,31 @@ export function SlotArcadeView({
   const claimToken = claim?.token ?? token;
   const reelsMoving = isReelSpinning && !resultMatchesGame;
   const slotMachineSceneRef = useRef<HTMLDivElement>(null);
+  const [revealState, setRevealState] = useState<{ digest: string; reels: number[] }>({
+    digest: "",
+    reels: [],
+  });
+  const revealedReels = revealState.digest === lastResult?.digest
+    ? revealState.reels
+    : [];
+  const allConfirmedReelsRevealed = revealedReels.length === 5;
   const vaultBonusSteps = resultMatchesGame && gameId === "tidal-vault" && lastResult?.bonusTriggered
     ? lastResult.bonusSteps.filter((step) => step.kind === "vault-pick")
     : [];
   const [dismissedVaultDigest, setDismissedVaultDigest] = useState<string | null>(null);
+  const revealConfirmedReel = (reel: number) => {
+    const digest = lastResult?.digest;
+    if (!digest || reel < 0 || reel > 4) return;
+    setRevealState((current) => {
+      const currentReels = current.digest === digest ? current.reels : [];
+      if (currentReels.includes(reel)) return current;
+      return { digest, reels: [...currentReels, reel] };
+    });
+  };
+  const revealAllConfirmedReels = () => {
+    if (!lastResult) return;
+    setRevealState({ digest: lastResult.digest, reels: [0, 1, 2, 3, 4] });
+  };
   useEffect(() => {
     if (!reelsMoving || !window.matchMedia("(max-width: 760px)").matches) return;
 
@@ -932,7 +984,8 @@ export function SlotArcadeView({
   const showVaultReveal = Boolean(
     vaultBonusSteps.length > 0
     && lastResult?.digest
-    && dismissedVaultDigest !== lastResult.digest,
+    && dismissedVaultDigest !== lastResult.digest
+    && allConfirmedReelsRevealed
   );
   const reelStatus = pendingMatchesGame
     ? isReelSpinning
@@ -1081,6 +1134,8 @@ export function SlotArcadeView({
                     gameId={gameId}
                     label="Confirmed base-game result"
                     winningLines={lastResult.winningLines}
+                    interactiveReveal
+                    revealedReels={revealedReels}
                   />
                 ) : (
                   <div className="slot-idle-grid">
@@ -1108,7 +1163,7 @@ export function SlotArcadeView({
                 <div className="slot-machine-foot">
                   <span>REEL 01—05</span>
                   <span>
-                    {resultMatchesGame && lastResult?.winningLines.length
+                    {resultMatchesGame && allConfirmedReelsRevealed && lastResult?.winningLines.length
                       ? `WINNING LINES ${formatPaylineLabels(lastResult.winningLines)}`
                       : selectedGame.feature.toUpperCase()}
                   </span>
@@ -1125,6 +1180,43 @@ export function SlotArcadeView({
                 </div>
               )}
             </div>
+
+            {resultMatchesGame && lastResult && !allConfirmedReelsRevealed && (
+              <section className="slot-reel-reveal-control" aria-label="Choose the slot reel reveal order">
+                <div className="slot-reel-reveal-copy">
+                  <span className="slot-eyebrow">RESULT CONFIRMED / YOUR REVEAL</span>
+                  <strong>Choose which reel to uncover next.</strong>
+                  <p>The result and payout are already fixed on Sui. Your reveal order only changes the presentation.</p>
+                </div>
+                <div className="slot-reel-reveal-buttons">
+                  {Array.from({ length: 5 }, (_, reel) => {
+                    const revealed = revealedReels.includes(reel);
+                    return (
+                      <button
+                        key={reel}
+                        className={`slot-reel-reveal-choice${revealed ? " is-revealed" : ""}`}
+                        type="button"
+                        aria-pressed={revealed}
+                        disabled={revealed}
+                        onClick={() => revealConfirmedReel(reel)}
+                      >
+                        {revealed ? `Reel ${reel + 1} revealed` : `Reveal reel ${reel + 1}`}
+                      </button>
+                    );
+                  })}
+                  <button
+                    className="slot-reel-reveal-all"
+                    type="button"
+                    onClick={revealAllConfirmedReels}
+                  >
+                    Reveal remaining reels
+                  </button>
+                </div>
+                <span className="slot-reel-reveal-progress" role="status" aria-live="polite">
+                  {revealedReels.length} of 5 reels revealed
+                </span>
+              </section>
+            )}
 
             {!enabled && (
               <div className="slot-config-note" role="status">
@@ -1184,7 +1276,7 @@ export function SlotArcadeView({
               </div>
             )}
 
-            {resultMatchesGame && lastResult && (
+            {resultMatchesGame && lastResult && allConfirmedReelsRevealed && (
               <>
               <section className="slot-result" aria-labelledby="slot-result-title">
                 <div className="slot-result-heading">

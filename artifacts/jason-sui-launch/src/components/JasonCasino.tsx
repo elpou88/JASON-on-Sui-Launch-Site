@@ -710,6 +710,10 @@ function settlementOutcomeLabel(settlement: PlaySettlement) {
   return arcadeOutcomeLabel(settlement.game, settlement.outcome, settlement.target);
 }
 
+function settlementTokenSymbol(settlement: Pick<PlaySettlement, 'asset'>) {
+  return displayTokenSymbol(settlement.asset === 'jason' ? 'JASON' : 'SUI');
+}
+
 function decodePlinkoOutcome(outcome: number) {
   return {
     risk: Math.floor(outcome / 10),
@@ -3611,7 +3615,7 @@ export default function JasonCasino() {
              setCasinoSaveStatus('error');
              setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled shared Blackjack hand could not be saved.');
            }
-          settlementNotice = `Shared Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `Payout claim ready: ${formatTokenAmount(parsedPayout, 6, 6)} JASON. Approve the separate claim when ready.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was created.'}`;
+          settlementNotice = `Shared Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `Payout claim ready: ${formatTokenAmount(parsedPayout, 6, 6)} ${displayTokenSymbol('JASON')}. Approve the separate claim when ready.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was created.'}`;
          }
         await refreshJasonBlackjackTable(tableId);
          await refreshJasonBlackjackLobbies();
@@ -3667,7 +3671,7 @@ export default function JasonCasino() {
     setIsSubmitting(true);
     setSubmitPhase('claiming');
     setWalletApprovalStep('payout');
-    const claimAssetLabel = payoutClaim.asset === 'jason' ? 'JASON' : 'SUI';
+    const claimAssetLabel = displayTokenSymbol(payoutClaim.asset === 'jason' ? 'JASON' : 'SUI');
     const claimDecimals = payoutClaim.asset === 'jason' ? 6 : 9;
     setNotice(`Preparing the separate ${formatTokenAmount(payoutClaim.amount, claimDecimals, 6)} ${claimAssetLabel} payout claim.`);
     try {
@@ -5262,7 +5266,7 @@ export default function JasonCasino() {
             </>}
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (plinkoCapMismatch ? 'Plinko cap review required' : casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
-              {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{availableGameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{payoutClaim ? 'PAYOUT READY TO CLAIM' : `${formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}`}</strong>{payoutClaim && <div className="modern-payout-claim"><span>SEPARATE CLAIM / WALLET PREVIEW SAFE</span><b>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {payoutClaim.asset === 'jason' ? 'JASON' : 'SUI'}</b><button type="button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={14} /></button></div>}<a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
+              {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{availableGameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{payoutClaim ? 'PAYOUT READY TO CLAIM' : `${formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${settlementTokenSymbol(lastSettlement)}`}</strong>{payoutClaim && <div className="modern-payout-claim"><span>SEPARATE CLAIM / WALLET PREVIEW SAFE</span><b>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {displayTokenSymbol(payoutClaim.asset === 'jason' ? 'JASON' : 'SUI')}</b><button type="button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={14} /></button></div>}<a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
           </aside>
         </div>
       </section>
@@ -5507,10 +5511,10 @@ export default function JasonCasino() {
                  </div>
                  <div className="mt-3 grid grid-cols-1 gap-3 text-[10px] sm:grid-cols-2">
                      <span className="text-[#b4bdbe]">On-chain outcome <strong className="ml-1 text-[#f7f8ff]">{lastSettlement.outcome}{lastSettlement.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? ` / ${wheelSegments[lastSettlement.outcome].label}` : ''}</strong></span>
-                    <span className="text-right text-[#b4bdbe]">Stake sent (verified) <strong className="ml-1 text-[#ff8e8e]">−{formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
-                    <span className="text-[#b4bdbe]">House return (gross) <strong className="ml-1 text-[#f7f8ff]">+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
-                    <span className="text-right text-[#b4bdbe]">Wallet net change <strong className={`ml-1 ${lastSettlement.payout >= lastSettlement.stake ? 'text-[#ddff3f]' : 'text-[#ff8e8e]'}`}>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
-                    <span className="text-[#b4bdbe]">Revenue fee (house) <strong className="ml-1 text-[#ffdf5d]">+{formatTokenAmount(lastSettlement.fee, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</strong></span>
+                    <span className="text-right text-[#b4bdbe]">Stake sent (verified) <strong className="ml-1 text-[#ff8e8e]">−{formatTokenAmount(lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {settlementTokenSymbol(lastSettlement)}</strong></span>
+                    <span className="text-[#b4bdbe]">House return (gross) <strong className="ml-1 text-[#f7f8ff]">+{formatTokenAmount(lastSettlement.payout, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {settlementTokenSymbol(lastSettlement)}</strong></span>
+                    <span className="text-right text-[#b4bdbe]">Wallet net change <strong className={`ml-1 ${lastSettlement.payout >= lastSettlement.stake ? 'text-[#ddff3f]' : 'text-[#ff8e8e]'}`}>{formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {settlementTokenSymbol(lastSettlement)}</strong></span>
+                    <span className="text-[#b4bdbe]">Revenue fee (house) <strong className="ml-1 text-[#ffdf5d]">+{formatTokenAmount(lastSettlement.fee, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {settlementTokenSymbol(lastSettlement)}</strong></span>
                  </div>
                    <details className="casino-proof-details mt-3">
                      <summary className="mono">On-chain proof</summary>
