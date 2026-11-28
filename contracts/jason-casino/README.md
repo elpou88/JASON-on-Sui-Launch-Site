@@ -2,6 +2,20 @@
 
 This package is the on-chain settlement layer for the Jason Labs casino. The active mainnet deployment is standalone package v2 `0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde`, upgraded from original package `0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0`. It includes the SUI and JASON game paths, Blackjack V2, staged commit/reveal entrypoints, payout claims, corrected payout schedules, and Poker. The browser must have the latest package, original package lineage, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The JASON path creates a separate shared `JasonHouse` so the SUI `House` layout is not changed.
 
+## Selective-abort security boundary
+
+The source now declares all transaction entrypoints as private `entry fun`
+functions, not `public entry fun`. Wallets can still call these functions
+directly as transaction targets, but other Move packages cannot compose them
+into wrappers that inspect a settlement and abort selectively. This applies to
+the casino, shared games, and Poker. Slots remain a separate package, with the
+same boundary applied independently there.
+
+This is a source change, not a live mitigation. Existing published package IDs
+and their public entrypoints remain callable. Releasing this boundary requires
+fresh standalone casino and slots packages and verified new houses; a frontend
+change alone cannot secure the old houses.
+
 ## Contract guarantees
 
 - Outcomes are generated inside Move with Sui's protocol `Random` object. The browser never supplies a roll, wheel slot, reel, payout, or settlement result.

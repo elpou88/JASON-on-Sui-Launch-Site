@@ -4,6 +4,12 @@ This is a new package for five slots only. It does not upgrade or call into the
 existing `jason-casino` package. Its SUI and JASON houses are new, independent
 reserves and begin paused.
 
+All transaction entrypoints are private `entry fun` functions rather than
+`public entry fun` functions. Wallets call them directly as transaction
+targets; other Move packages cannot compose the random reveal into a wrapper
+that inspects the house and aborts selectively. This source change does not
+change any already-published slots package or protect its existing houses.
+
 ## Games and verified bonus rules
 
 The package exposes one `commit_slot_spin` / `reveal_slot_spin` rail with five

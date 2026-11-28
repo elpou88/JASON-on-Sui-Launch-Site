@@ -4,6 +4,23 @@ This release must be a **fresh package publish**, not an upgrade. The old
 v10-v12 package lineage remains callable on Sui, so a new House created by an
 upgrade is not an isolation boundary.
 
+## Selective-abort fix and no-pause migration
+
+All casino, shared-game, and Poker transaction entrypoints in source are
+private `entry fun` functions. The separate slots package uses the same rule.
+Wallets still submit these functions directly; another Move package cannot
+call them as composable functions and wrap settlement in an outcome-dependent
+abort.
+
+This change does not alter any package already published on mainnet. Publish
+two fresh packages: one for slots and one for the casino and all other games.
+Create and verify their own objects, then route new play to those package IDs.
+The new packages can run while the existing service remains available; do not
+treat this source change as protection for the old houses, which remain
+callable until their funds and traffic are fully migrated or retired. Do not
+broadcast either publish or house-funding transaction until the exact packages,
+object IDs, custody, and cutover plan have been independently checked.
+
 The existing source in this directory is the complete casino surface. Do not
 copy only the JASON functions or remove the SUI paths: the package includes:
 

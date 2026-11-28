@@ -145,15 +145,15 @@ public struct SharedPayoutCreatedEvent has copy, drop {
 
 /// Create a two-minute horse-race pool. Entries are accepted until the
 /// deadline; after that, anyone can settle or refund it.
-public entry fun create_sui_horse_race_pool(clock: &Clock, ctx: &mut TxContext) {
+entry fun create_sui_horse_race_pool(clock: &Clock, ctx: &mut TxContext) {
     create_horse_race_pool<SUI>(clock, ctx);
 }
 
-public entry fun create_jason_horse_race_pool(clock: &Clock, ctx: &mut TxContext) {
+entry fun create_jason_horse_race_pool(clock: &Clock, ctx: &mut TxContext) {
     create_horse_race_pool<SUIPUMP>(clock, ctx);
 }
 
-public entry fun enter_sui_horse_race_pool(
+entry fun enter_sui_horse_race_pool(
     pool: &mut HorseRacePool<SUI>,
     runner: u8,
     stake: Coin<SUI>,
@@ -163,7 +163,7 @@ public entry fun enter_sui_horse_race_pool(
     enter_horse_race_pool<SUI>(pool, runner, stake, clock, ctx);
 }
 
-public entry fun enter_jason_horse_race_pool(
+entry fun enter_jason_horse_race_pool(
     pool: &mut HorseRacePool<SUIPUMP>,
     runner: u8,
     stake: Coin<SUIPUMP>,
@@ -175,7 +175,7 @@ public entry fun enter_jason_horse_race_pool(
 
 /// Any participant or relayer may finalize a closed pool. The contract selects
 /// one runner with protocol randomness and distributes only the pool balance.
-public entry fun settle_sui_horse_race_pool(
+entry fun settle_sui_horse_race_pool(
     pool: &mut HorseRacePool<SUI>,
     randomness: &Random,
     clock: &Clock,
@@ -184,7 +184,7 @@ public entry fun settle_sui_horse_race_pool(
     settle_horse_race_pool<SUI>(pool, randomness, clock, ctx);
 }
 
-public entry fun settle_jason_horse_race_pool(
+entry fun settle_jason_horse_race_pool(
     pool: &mut HorseRacePool<SUIPUMP>,
     randomness: &Random,
     clock: &Clock,
@@ -194,7 +194,7 @@ public entry fun settle_jason_horse_race_pool(
 }
 
 /// If fewer than two wallets entered, refund the pool after its close time.
-public entry fun refund_sui_horse_race_pool(
+entry fun refund_sui_horse_race_pool(
     pool: &mut HorseRacePool<SUI>,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -202,7 +202,7 @@ public entry fun refund_sui_horse_race_pool(
     refund_horse_race_pool<SUI>(pool, clock, ctx);
 }
 
-public entry fun refund_jason_horse_race_pool(
+entry fun refund_jason_horse_race_pool(
     pool: &mut HorseRacePool<SUIPUMP>,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -210,7 +210,7 @@ public entry fun refund_jason_horse_race_pool(
     refund_horse_race_pool<SUIPUMP>(pool, clock, ctx);
 }
 
-public entry fun create_sui_tic_tac_toe(
+entry fun create_sui_tic_tac_toe(
     stake: Coin<SUI>,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -218,7 +218,7 @@ public entry fun create_sui_tic_tac_toe(
     create_tic_tac_toe<SUI>(stake, clock, ctx);
 }
 
-public entry fun create_jason_tic_tac_toe(
+entry fun create_jason_tic_tac_toe(
     stake: Coin<SUIPUMP>,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -226,7 +226,7 @@ public entry fun create_jason_tic_tac_toe(
     create_tic_tac_toe<SUIPUMP>(stake, clock, ctx);
 }
 
-public entry fun join_sui_tic_tac_toe(
+entry fun join_sui_tic_tac_toe(
     table: &mut TicTacToeTable<SUI>,
     stake: Coin<SUI>,
     clock: &Clock,
@@ -235,7 +235,7 @@ public entry fun join_sui_tic_tac_toe(
     join_tic_tac_toe<SUI>(table, stake, clock, ctx);
 }
 
-public entry fun join_jason_tic_tac_toe(
+entry fun join_jason_tic_tac_toe(
     table: &mut TicTacToeTable<SUIPUMP>,
     stake: Coin<SUIPUMP>,
     clock: &Clock,
@@ -244,7 +244,7 @@ public entry fun join_jason_tic_tac_toe(
     join_tic_tac_toe<SUIPUMP>(table, stake, clock, ctx);
 }
 
-public entry fun play_sui_tic_tac_toe(
+entry fun play_sui_tic_tac_toe(
     table: &mut TicTacToeTable<SUI>,
     cell: u8,
     expected_action_seq: u64,
@@ -254,7 +254,7 @@ public entry fun play_sui_tic_tac_toe(
     play_tic_tac_toe<SUI>(table, cell, expected_action_seq, clock, ctx);
 }
 
-public entry fun play_jason_tic_tac_toe(
+entry fun play_jason_tic_tac_toe(
     table: &mut TicTacToeTable<SUIPUMP>,
     cell: u8,
     expected_action_seq: u64,
@@ -266,7 +266,7 @@ public entry fun play_jason_tic_tac_toe(
 
 /// Anyone can settle a missed turn after its deadline; the inactive player
 /// receives the pot less the fixed protocol fee.
-public entry fun timeout_sui_tic_tac_toe(
+entry fun timeout_sui_tic_tac_toe(
     table: &mut TicTacToeTable<SUI>,
     expected_action_seq: u64,
     clock: &Clock,
@@ -275,7 +275,7 @@ public entry fun timeout_sui_tic_tac_toe(
     timeout_tic_tac_toe<SUI>(table, expected_action_seq, clock, ctx);
 }
 
-public entry fun timeout_jason_tic_tac_toe(
+entry fun timeout_jason_tic_tac_toe(
     table: &mut TicTacToeTable<SUIPUMP>,
     expected_action_seq: u64,
     clock: &Clock,
@@ -286,7 +286,7 @@ public entry fun timeout_jason_tic_tac_toe(
 
 /// Refund a one-player lobby after its deadline. The caller cannot cancel an
 /// active match after seeing either player's moves.
-public entry fun refund_expired_sui_tic_tac_toe(
+entry fun refund_expired_sui_tic_tac_toe(
     table: &mut TicTacToeTable<SUI>,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -294,7 +294,7 @@ public entry fun refund_expired_sui_tic_tac_toe(
     refund_expired_tic_tac_toe<SUI>(table, clock, ctx);
 }
 
-public entry fun refund_expired_jason_tic_tac_toe(
+entry fun refund_expired_jason_tic_tac_toe(
     table: &mut TicTacToeTable<SUIPUMP>,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -302,7 +302,7 @@ public entry fun refund_expired_jason_tic_tac_toe(
     refund_expired_tic_tac_toe<SUIPUMP>(table, clock, ctx);
 }
 
-public entry fun claim_shared_game_payout<T>(
+entry fun claim_shared_game_payout<T>(
     payout: SharedGamePayout<T>,
     ctx: &mut TxContext,
 ) {

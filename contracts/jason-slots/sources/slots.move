@@ -173,7 +173,7 @@ fun init(ctx: &mut TxContext) {
 }
 
 /// Create the new SUI house while it is safely paused.
-public entry fun create_sui_house(_cap: &AdminCap, ctx: &mut TxContext) {
+entry fun create_sui_house(_cap: &AdminCap, ctx: &mut TxContext) {
     let house = SlotHouse<SUI> {
         id: object::new(ctx),
         vault: balance::zero<SUI>(),
@@ -194,7 +194,7 @@ public entry fun create_sui_house(_cap: &AdminCap, ctx: &mut TxContext) {
 }
 
 /// Create the separate JASON house while it is safely paused.
-public entry fun create_jason_house(_cap: &AdminCap, ctx: &mut TxContext) {
+entry fun create_jason_house(_cap: &AdminCap, ctx: &mut TxContext) {
     let house = SlotHouse<SUIPUMP> {
         id: object::new(ctx),
         vault: balance::zero<SUIPUMP>(),
@@ -214,7 +214,7 @@ public entry fun create_jason_house(_cap: &AdminCap, ctx: &mut TxContext) {
     transfer::share_object(house);
 }
 
-public entry fun deposit_sui(
+entry fun deposit_sui(
     house: &mut SlotHouse<SUI>,
     _cap: &AdminCap,
     funds: Coin<SUI>,
@@ -228,7 +228,7 @@ public entry fun deposit_sui(
     });
 }
 
-public entry fun deposit_jason(
+entry fun deposit_jason(
     house: &mut SlotHouse<SUIPUMP>,
     _cap: &AdminCap,
     funds: Coin<SUIPUMP>,
@@ -242,7 +242,7 @@ public entry fun deposit_jason(
     });
 }
 
-public entry fun set_paused<T>(
+entry fun set_paused<T>(
     house: &mut SlotHouse<T>,
     _cap: &AdminCap,
     paused: bool,
@@ -254,7 +254,7 @@ public entry fun set_paused<T>(
     });
 }
 
-public entry fun set_sui_limits(
+entry fun set_sui_limits(
     house: &mut SlotHouse<SUI>,
     _cap: &AdminCap,
     min_bet: u64,
@@ -271,7 +271,7 @@ public entry fun set_sui_limits(
     });
 }
 
-public entry fun set_jason_limits(
+entry fun set_jason_limits(
     house: &mut SlotHouse<SUIPUMP>,
     _cap: &AdminCap,
     min_bet: u64,
@@ -288,7 +288,7 @@ public entry fun set_jason_limits(
     });
 }
 
-public entry fun withdraw<T>(
+entry fun withdraw<T>(
     house: &mut SlotHouse<T>,
     _cap: &AdminCap,
     amount: u64,
@@ -313,7 +313,7 @@ public entry fun withdraw<T>(
 
 /// Lock a wager and its worst-case payout reserve before any randomness is
 /// consumed. The reserve uses the immutable 25x payout ceiling plus the fee.
-public entry fun commit_slot_spin<T>(
+entry fun commit_slot_spin<T>(
     house: &mut SlotHouse<T>,
     game: u8,
     stake: Coin<T>,
@@ -360,7 +360,7 @@ public entry fun commit_slot_spin<T>(
 
 /// Resolve base reels and the entire bonus sequence with Sui protocol
 /// randomness. Only a payout claim object can be created by this transaction.
-public entry fun reveal_slot_spin<T>(
+entry fun reveal_slot_spin<T>(
     commitment: SlotCommitment<T>,
     house: &mut SlotHouse<T>,
     randomness: &Random,
@@ -451,7 +451,7 @@ public entry fun reveal_slot_spin<T>(
 
 /// Anyone can expire an unrevealed commitment after five minutes. Its stake is
 /// settled as a loss and its unused reserve is released without a player veto.
-public entry fun expire_slot_spin<T>(
+entry fun expire_slot_spin<T>(
     commitment: SlotCommitment<T>,
     house: &mut SlotHouse<T>,
     clock: &Clock,
@@ -488,7 +488,7 @@ public entry fun expire_slot_spin<T>(
     });
 }
 
-public entry fun claim_slot_payout<T>(
+entry fun claim_slot_payout<T>(
     payout: SlotPayout<T>,
     ctx: &mut TxContext,
 ) {
