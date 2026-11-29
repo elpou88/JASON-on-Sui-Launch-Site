@@ -7,6 +7,8 @@ The standalone JASON slots package is deployed on mainnet at `0x44771c8023d37bbe
 
 The local checkout may lack `Published.toml` even when these objects exist on mainnet.
 
-**Why:** The user supplied the deployment record after the assistant incorrectly inferred no deployment from missing local metadata; mainnet GraphQL then confirmed the package, capabilities, and houses.
+The v1 live slots package is vulnerable to selective reveal abort-and-retry. The transaction-only reveal and reserve/House-binding protections in the current source are not deployed to that package. A frontend change alone cannot stop direct calls to the legacy House.
 
-**How to apply:** Query mainnet GraphQL immediately before any transaction to verify current package, capability ownership, and each house's pause, vault, and reserve state. Never infer deployment absence from local metadata alone; house state is mutable.
+**Why:** Mainnet GraphQL confirmed that the older package and its active House remain deployed; local source changes do not alter published Move code.
+
+**How to apply:** Query mainnet GraphQL immediately before any transaction to verify current package, capability ownership, and each house's pause, vault, and reserve state. For a no-service-pause remediation, bring up fresh package and house objects in parallel, cut over only after verification, then pause and secure the legacy House. Never infer deployment absence from local metadata alone; house state is mutable.

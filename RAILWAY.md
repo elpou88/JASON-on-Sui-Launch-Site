@@ -4,16 +4,23 @@ The Railway deployment uses the root `railway.json`, `Dockerfile`, and `railway-
 
 ## Mainnet slots
 
-Slots use a separate deployed package and separate SUI and JASON houses. Add these public build variables to the same Railway website service and production environment:
+Do not use the previously documented mainnet slots configuration. It pointed
+to the legacy v1 slots package and houses, whose published reveal path is
+vulnerable to selective abort-and-retry. The local Move source now has
+transaction-only reveal entrypoints and reserve/House-binding checks, but local
+source changes do not alter the already-published package.
 
-```text
-VITE_JASON_SLOTS_ENABLED=true
-VITE_JASON_SLOTS_PACKAGE_ID=0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd
-VITE_JASON_SLOTS_SUI_HOUSE_ID=0xc3df0ca2239da0c1e7c853d60e79ecf8e9d8c13daaeaa5b02185753c4d7bbe0e
-VITE_JASON_SLOTS_JASON_HOUSE_ID=0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716
-```
+For a no-service-pause cutover, publish the corrected slots source as a fresh
+package, create and verify fresh SUI and JASON houses, and switch the website
+build variables to those new IDs only after a funded test round succeeds. The
+legacy house remains directly callable until it is paused and its remaining
+funds are secured; changing the website configuration alone does not protect it.
+Use the runbook in `contracts/jason-casino/STANDALONE_MAINNET_RELEASE.md` and
+the slots package's README before any on-chain action.
 
-`VITE_JASON_SLOTS_ENABLED` must be the literal value `true`; values such as `1` do not enable the feature. These `VITE_` values are compiled into the browser bundle, so redeploy the website service after changing them. The root Dockerfile declares each as a build argument. A runtime-only restart cannot update an already-built bundle.
+The `VITE_JASON_SLOTS_*` values are compiled into the browser bundle. Redeploy
+the website service after changing them; a runtime-only restart cannot update
+an already-built bundle.
 
 ## Required variable for the live X feed
 

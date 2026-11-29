@@ -30,7 +30,7 @@
 - [Sui approved transaction bytes](sui-approved-transaction-bytes.md) — Preserve and sign the exact serialized bytes from the approved dry run; rebuilding can change transaction and object IDs.
 - [Live v11 casino safety boundary](casino-v11-safety-boundary.md) — Mainnet casino targets are forced to v11; direct-payout Poker stays locked until its published settlement is claim-safe.
 - [JASON slots RTP funding gate](jason-slots-rtp-gate.md) — The user confirmed the schedule correction lowered RTP; internal estimates still need independent review before funding or unpausing.
-- [JASON slots mainnet deployment](jason-slots-mainnet.md) — The standalone package and both houses exist on mainnet despite missing local Published.toml; verify live state before acting.
+- [JASON slots mainnet deployment](jason-slots-mainnet.md) — Legacy v1 remains drainable; local fixes need fresh package/houses and a cutover before they protect live funds.
 - [Slot result presentation](slot-result-presentation.md) — Show confirmed reels/paylines on the machine and explain gross payout, stake, fee, net result, and claim together.
 - [Standalone casino upgrade authority](standalone-casino-upgrade-authority.md) — Verify the active UpgradeCap and owner before every upgrade; do not use historical Published.toml caps.
 - [Filtered workspace dependency recovery](filtered-workspace-dependency-recovery.md) — Filtered frozen installs can build the target artifact when unrelated workspace dependencies are blocked.
