@@ -31,6 +31,7 @@ import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
 import ReleaseReadinessBoard from '@/components/ReleaseReadinessBoard';
+import { BROWSER_WAGERING_ENABLED } from '@/lib/browser-wagering';
 import './jason-casino-games.css';
 import './jason-casino-premium.css';
 import {
@@ -207,7 +208,7 @@ const casinoMainnetWageringPaused = casinoConfig.network === 'mainnet';
 // separate payout claim are explicitly configured. The live package must be
 // checked independently because a package can expose reveal_* without the
 // payout-neutral claim_* entrypoints.
-const casinoWalletPreviewPlayPaused = casinoMainnetWageringPaused || (casinoConfig.claimablePlayEnabled
+const casinoWalletPreviewPlayPaused = !BROWSER_WAGERING_ENABLED || casinoMainnetWageringPaused || (casinoConfig.claimablePlayEnabled
   ? !casinoConfig.payoutClaimEnabled
   : !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled);
 const casinoFairOddsPlayPaused = !casinoConfig.fairOddsEnabled;
@@ -794,7 +795,7 @@ function BlackjackPlayingCard({
       <header className="jason-casino-header">
         <div className="jason-casino-header-inner">
           <a href={import.meta.env.BASE_URL} className="jason-casino-brand" data-testid="link-casino-home"><img className="h-10 w-10 rounded-full object-cover" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="" /><span><b className="display">SuiBets Royale</b><small className="mono">CASINO / SUI</small></span></a>
-          <div className="jason-casino-status"><span className="jason-status-dot" /><span className="mono">{casinoConfig.network || 'OFFLINE'}</span><b>{activeHousePaused ? 'HOUSE PAUSED' : houseLoading ? 'SYNCING' : 'HOUSE LIVE'}</b><span className="jason-header-round mono">ROUND {houseStatus?.round.toString() || '—'}</span></div>
+          <div className="jason-casino-status"><span className="jason-status-dot" /><span className="mono">{casinoConfig.network || 'OFFLINE'}</span><b>{casinoRailPaused ? 'BROWSER PAUSED' : activeHousePaused ? 'HOUSE PAUSED' : houseLoading ? 'SYNCING' : 'HOUSE LIVE'}</b><span className="jason-header-round mono">ROUND {houseStatus?.round.toString() || '—'}</span></div>
           <div className="jason-casino-wallet"><div className="jason-balance"><span className="mono">{assetLabel} BALANCE</span><strong>{walletBalanceLabel}</strong></div>{account ? <button type="button" onClick={() => void changeWallet()} className="jason-wallet-button" data-testid="button-casino-change-wallet"><WalletCards size={14} /> Change</button> : <button type="button" onClick={openWalletPicker} className="jason-wallet-button" data-testid="button-casino-connect"><WalletCards size={14} /> Connect</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
         </div>
       </header>
@@ -2550,6 +2551,15 @@ export default function JasonCasino() {
     const network = casinoConfig.network;
     const storageKey = casinoCommitmentStorageKey(network, casinoConfig.packageId, account.address);
     let intent = readStoredCasinoCommitment(storageKey);
+    const revealAlreadySubmitted = Boolean(
+      intent?.commitmentId
+      && sameSuiAddress(intent.commitmentId, commitment.id)
+      && intent.revealDigest,
+    );
+    if (casinoWalletPreviewPlayPaused && !revealAlreadySubmitted) {
+      setNotice('Casino reveals are paused in the browser until the package and wallet-preview flow are verified. No transaction was created.');
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
     setSubmitPhase('preparing');
@@ -5051,7 +5061,7 @@ export default function JasonCasino() {
         <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a>{casinoConfig.houseGamesEnabled && <a href="#release-board">Release status</a>}<a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
-       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
+       <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>{casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
       <section className="casino-modern-hero">
          <div className="casino-modern-hero-copy"><span className="modern-eyebrow">SUIBETS ROYALE / PRIVATE FLOOR</span><h1>PLAY<br /><em>AFTER DARK.</em></h1><p>On-chain rooms. One round at a time. Built for the Sui night shift.</p><a href="#games" className="modern-primary-cta">Enter the floor <ArrowLeft size={16} className="rotate-180" /></a></div>
           <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><div className="modern-hero-emblem"><img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><i /></div><span className="modern-hero-tag">THE HOUSE<br /><b>IS ONLINE</b></span></div>
@@ -5110,7 +5120,7 @@ export default function JasonCasino() {
          </div>
          <div className="casino-modern-game-toolbar">
            <span><b>{availableGameOptions.length}</b> ROOMS AVAILABLE</span>
-           <span className="casino-modern-toolbar-live"><i /> HOUSE STATUS / {activeHousePaused ? 'PAUSED' : 'LIVE'}</span>
+           <span className="casino-modern-toolbar-live"><i /> {casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE STATUS / ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span>
            <span>SWIPE TO EXPLORE</span>
          </div>
         <div className="casino-modern-game-grid">
@@ -5223,14 +5233,16 @@ export default function JasonCasino() {
                       {commitment.id ? (
                         <button
                           type="button"
-                          disabled={isSubmitting}
+                          disabled={isSubmitting || (casinoWalletPreviewPlayPaused && !revealIsSubmitted)}
                           onClick={() => void settlePendingCasinoCommitment(commitment)}
                         >
                           {isSubmitting
                             ? 'Checking…'
                             : revealIsSubmitted
                               ? 'Check reveal status'
-                              : 'Reveal & settle'}
+                              : casinoWalletPreviewPlayPaused
+                                ? 'Reveal paused'
+                                : 'Reveal & settle'}
                         </button>
                       ) : (
                         <button
@@ -5376,7 +5388,7 @@ export default function JasonCasino() {
       <div className="casino-live-rail" aria-label="Live casino status">
         <div className="section-wrap flex gap-2 overflow-x-auto py-2">
           <span className="casino-status-pill casino-status-pill-live"><i /> {casinoConfig.network || 'OFFLINE'}</span>
-          <span className="casino-status-pill"><i className={activeHousePaused ? 'is-warning' : ''} /> HOUSE {activeHousePaused ? 'PAUSED' : 'LIVE'}</span>
+          <span className="casino-status-pill"><i className={activeHousePaused || casinoRailPaused ? 'is-warning' : ''} /> {casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span>
           <span className="casino-status-pill">ROUND {houseStatus?.round.toString() || '—'}</span>
           <span className="casino-status-pill">FEE 2.5%</span>
           <span className="casino-status-pill">STATE {wagerState}</span>

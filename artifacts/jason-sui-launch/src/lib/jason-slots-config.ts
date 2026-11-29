@@ -1,4 +1,5 @@
 import { loadCasinoConfig, type CasinoNetwork } from "@/lib/casino-config";
+import { BROWSER_WAGERING_ENABLED, BROWSER_WAGERING_LOCK_REASON } from "@/lib/browser-wagering";
 
 export type JasonSlotsConfig = {
   network: CasinoNetwork | null;
@@ -7,6 +8,8 @@ export type JasonSlotsConfig = {
   jasonHouseId: string;
   jasonCoinType: string;
   enabled: boolean;
+  wageringEnabled: boolean;
+  wageringLockReason: string;
   error: string | null;
 };
 
@@ -17,6 +20,7 @@ const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> 
 function readEnv(env: Record<string, unknown>, name: string) {
   return typeof env[name] === "string" ? env[name].trim() : "";
 }
+
 
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
@@ -88,6 +92,8 @@ export function loadJasonSlotsConfig(
     jasonHouseId,
     jasonCoinType: casino.jasonCoinType,
     enabled,
+    wageringEnabled: BROWSER_WAGERING_ENABLED,
+    wageringLockReason: BROWSER_WAGERING_LOCK_REASON,
     error,
   };
 }

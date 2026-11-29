@@ -30,6 +30,7 @@ import {
 } from '@/lib/espn-feed-core.mjs';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import { getWalletReadClient } from '@/lib/dapp-kit';
+import { BROWSER_WAGERING_ENABLED, BROWSER_WAGERING_LOCK_REASON } from '@/lib/browser-wagering';
 import type { EspnFixture } from '@/types/jason-betting';
 import { displayTokenSymbol } from '@/lib/brand';
 import {
@@ -716,8 +717,10 @@ export default function JasonBetting() {
     if (league) setActiveSport(league.sportLabel);
   };
   const isMainnet = network === mainnet;
-  const sportsRailReady = jasonSportsConfig.enabled && settlementStatus?.ready === true;
-  const sportsRailUnavailableMessage = !jasonSportsConfig.enabled
+  const sportsRailReady = BROWSER_WAGERING_ENABLED && jasonSportsConfig.enabled && settlementStatus?.ready === true;
+  const sportsRailUnavailableMessage = !BROWSER_WAGERING_ENABLED
+    ? BROWSER_WAGERING_LOCK_REASON
+    : !jasonSportsConfig.enabled
     ? jasonSportsConfig.error || 'The sports package is not configured.'
     : settlementStatusError
       ? settlementStatusError
@@ -1030,7 +1033,7 @@ export default function JasonBetting() {
         error={offersError}
         refreshing={offersRefreshing}
         acceptingOfferId={acceptingOfferId}
-        enabled={jasonSportsConfig.enabled}
+        enabled={sportsRailReady}
         visibleFixturesCount={visibleFixtures.length}
         onAccept={(offer) => void acceptOffer(offer)}
         onOpenBet={openBet}
@@ -1098,14 +1101,14 @@ export default function JasonBetting() {
             {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5" data-testid="fixture-empty-state"><CalendarDays size={22} className="shrink-0 text-[#67c7ff]" /><div><strong>{selectedLeague ? `No upcoming ${selectedLeague.leagueLabel} fixtures in the seven-day window.` : activeSport === 'All sports' ? 'No upcoming fixtures in the seven-day window.' : `No upcoming ${activeSport} fixtures in the seven-day window.`}</strong><p>Try another league or refresh the fixture schedule.</p></div></div>}
             {!loading && visibleFixtures.length > 0 && <div className="betting-league-groups pt-5">{fixtureGroups.map((group) => <section key={group.id} className="betting-league-group" aria-label={`${group.leagueLabel} fixtures`} data-testid={`league-group-${group.id.replace(/[^a-z0-9]+/gi, '-')}`}><header className="betting-league-group-head"><div><span className="betting-league-sport">{group.sportLabel}</span><h3 className="betting-league-title">{group.leagueLabel}</h3></div><span className="betting-league-count">{group.fixtures.length} {group.fixtures.length === 1 ? 'fixture' : 'fixtures'}</span></header><div className="betting-fixtures-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.fixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} />)}</div></section>)}</div>}
           </div>
-           <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={() => void stageOffer()} enabled={jasonSportsConfig.enabled} isSubmitting={isSubmitting} legs={legs} accumulatorMode={accumulatorMode} setAccumulatorMode={setAccumulatorMode} onRemoveLeg={removeLeg} onLegOddsChange={changeLegOdds} />
+           <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={() => void stageOffer()} enabled={sportsRailReady} isSubmitting={isSubmitting} legs={legs} accumulatorMode={accumulatorMode} setAccumulatorMode={setAccumulatorMode} onRemoveLeg={removeLeg} onLegOddsChange={changeLegOdds} />
         </div>
       </section>
 
       <section className="betting-market-strip border-y border-white/10">
         <div className="betting-panel-section grid gap-8 py-8 lg:grid-cols-[1fr_auto] lg:items-center">
-            <div><span className="mono text-[9px] text-[#67c7ff]">03 / SBR P2P MARKETS</span><h2 className="display mt-3 text-5xl text-[#f7f8ff]">YOUR CALL.<br /><span className="text-[#ff2dbd]">YOUR TERMS.</span></h2><p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">This desk is connected to the real fixture feed, but no sports offer is invented here. The existing sports contract supports native SUI and the same SBR-labeled token; the wallet flow stays safely read-only until its published mainnet package is configured.</p></div>
-           <div className="betting-market-status"><Sparkles size={24} className="text-[#ddff3f]" /><div><span className="mono text-[9px] text-[#ddff3f]">MARKET STATUS</span><strong className="mt-2 block text-2xl text-[#f7f8ff]">{jasonSportsConfig.enabled ? 'Mainnet rail configured' : 'Contract publish required'}</strong><span className="mt-2 block text-xs leading-relaxed text-[#9eadaf]">{jasonSportsConfig.enabled ? 'SuiBets Royale sports package detected / verify ABI before signing' : '0 live sports offers / no funds at risk'}</span></div></div>
+           <div><span className="mono text-[9px] text-[#67c7ff]">03 / SBR P2P MARKETS</span><h2 className="display mt-3 text-5xl text-[#f7f8ff]">YOUR CALL.<br /><span className="text-[#ff2dbd]">YOUR TERMS.</span></h2><p className="mt-5 max-w-xl text-sm leading-relaxed text-[#9eadaf]">This desk is connected to the real fixture feed. New offers and offer acceptance stay read-only in the browser until the package and settlement flow pass release review.</p></div>
+           <div className="betting-market-status"><Sparkles size={24} className="text-[#ddff3f]" /><div><span className="mono text-[9px] text-[#ddff3f]">MARKET STATUS</span><strong className="mt-2 block text-2xl text-[#f7f8ff]">{sportsRailReady ? 'Mainnet rail configured' : 'Browser signing paused'}</strong><span className="mt-2 block text-xs leading-relaxed text-[#9eadaf]">{sportsRailReady ? 'SuiBets Royale sports package verified for wallet actions' : sportsRailUnavailableMessage}</span></div></div>
         </div>
       </section>
         </div>

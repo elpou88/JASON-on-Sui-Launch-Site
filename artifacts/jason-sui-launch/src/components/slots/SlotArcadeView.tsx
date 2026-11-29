@@ -89,6 +89,8 @@ export type SlotArcadeViewProps = {
   walletAddress: string | null;
   network: string | null;
   enabled: boolean;
+  wageringEnabled: boolean;
+  wageringLockReason: string;
   housePaused: boolean;
   maximumStake: string | null;
   liveMaximumStake: string | null;
@@ -896,6 +898,8 @@ export function SlotArcadeView({
   walletAddress,
   network,
   enabled,
+  wageringEnabled,
+  wageringLockReason,
   housePaused,
   maximumStake,
   liveMaximumStake,
@@ -929,9 +933,11 @@ export function SlotArcadeView({
   const selectedGame = GAMES.find((game) => game.id === gameId) ?? GAMES[0];
   const GameIcon = selectedGame.icon;
   const wrongNetwork = networkReady === false;
-  const locked = !enabled || housePaused || !walletAddress || wrongNetwork || isBusy || Boolean(actionLockReason);
+  const locked = !enabled || !wageringEnabled || housePaused || !walletAddress || wrongNetwork || isBusy || Boolean(actionLockReason);
   const lockReason = !enabled
     ? "Slots are not configured"
+    : !wageringEnabled
+      ? wageringLockReason
     : housePaused
       ? "House is paused"
       : !walletAddress
@@ -990,7 +996,9 @@ export function SlotArcadeView({
   const reelStatus = pendingMatchesGame
     ? isReelSpinning
       ? "REVEAL IN PROGRESS · NO RESULT SHOWN"
-      : pendingRound?.revealAvailable ? "RESULT LOCKED · RETRY REVEAL" : "RESULT LOCKED · EXPIRED"
+      : pendingRound?.revealAvailable
+        ? wageringEnabled ? "RESULT LOCKED · RETRY REVEAL" : "RESULT LOCKED · REVEAL PAUSED"
+        : "RESULT LOCKED · EXPIRED"
     : "CONFIRMING ON SUI · NO RESULT SHOWN";
   const actionBusy = walletActionBusy || isBusy;
   const canClaim = Boolean(claim && enabled && walletAddress && !wrongNetwork && !claimBusy && !actionBusy);
@@ -1111,7 +1119,8 @@ export function SlotArcadeView({
                     ? reelStatus
                     : resultMatchesGame
                       ? "RESULT CONFIRMED"
-                      : enabled ? "DEPLOYMENT READY" : "CONFIGURATION REQUIRED"}
+                      : !enabled ? "CONFIGURATION REQUIRED"
+                        : wageringEnabled ? "DEPLOYMENT READY" : "BROWSER WAGERING PAUSED"}
                 </span>
               </div>
               <div className="slot-machine-bezel">
@@ -1227,6 +1236,11 @@ export function SlotArcadeView({
                 </p>
               </div>
             )}
+            {enabled && !wageringEnabled && (
+              <div className="slot-paused-note" role="status">
+                <LockKeyhole size={16} /> Browser spins and random-result approvals are paused. Existing payout claims and expired-round recovery remain available.
+              </div>
+            )}
             {housePaused && enabled && (
               <div className="slot-paused-note" role="status">
                 <Clock3 size={16} /> The house is paused. New spins are locked; confirmed payouts and committed rounds remain available.
@@ -1241,7 +1255,7 @@ export function SlotArcadeView({
                 <div className="slot-pending-copy">
                   <span className="slot-eyebrow">COMMITTED · AWAITING REVEAL</span>
                   <h3 id="slot-pending-title">Your result is locked</h3>
-                  <p>The stake is committed. Only a confirmed on-chain reveal can produce a result; these placeholders are not reel outcomes.</p>
+                  <p>The stake is committed. Browser reveals are paused until the package and wallet-preview flow are verified; these placeholders are not reel outcomes.</p>
                 </div>
                 <div className="slot-pending-data">
                   <Meta label="Round">{pendingRound.round}</Meta>
@@ -1252,8 +1266,8 @@ export function SlotArcadeView({
                 </div>
                 <div className="slot-pending-actions">
                   {onRevealRound && (
-                    <button type="button" className="slot-reveal-button" onClick={onRevealRound} disabled={!enabled || !walletAddress || wrongNetwork || actionBusy || !pendingRound.revealAvailable}>
-                      Reveal committed round <ArrowUpRight size={15} />
+                    <button type="button" className="slot-reveal-button" onClick={onRevealRound} disabled={!enabled || !wageringEnabled || !walletAddress || wrongNetwork || actionBusy || !pendingRound.revealAvailable}>
+                      {wageringEnabled ? "Reveal committed round" : "Reveal paused"} <ArrowUpRight size={15} />
                     </button>
                   )}
                   {onExpireRound && (
@@ -1412,7 +1426,7 @@ export function SlotArcadeView({
                     value={stake}
                     onChange={(event) => onStakeChange(event.currentTarget.value)}
                     aria-label={`Stake amount in ${displayTokenSymbol(token)}`}
-                    disabled={!enabled || housePaused || wrongNetwork || actionBusy}
+                    disabled={!enabled || !wageringEnabled || housePaused || wrongNetwork || actionBusy}
                   />
                   <span>{displayTokenSymbol(token)}</span>
                 </div>

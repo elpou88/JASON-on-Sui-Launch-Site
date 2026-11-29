@@ -711,6 +711,7 @@ export default function JasonSlotsArcade() {
 
   const revealPendingRound = async (round: SlotPendingRound) => {
     setLastResult((current) => current?.gameId === round.gameId ? null : current);
+    if (!slotsConfig.wageringEnabled) throw new Error(slotsConfig.wageringLockReason);
     if (!account || !slotsConfig.enabled || !slotsConfig.network) throw new Error("Connect a wallet and configure the new slots package first.");
     if (currentNetwork !== slotsConfig.network) {
       dAppKit.switchNetwork(slotsConfig.network);
@@ -770,6 +771,10 @@ export default function JasonSlotsArcade() {
 
   const spin = async () => {
     if (submittingRef.current) return;
+    if (!slotsConfig.wageringEnabled) {
+      setErrorMessage(slotsConfig.wageringLockReason);
+      return;
+    }
     if (!slotsConfig.enabled || !slotsConfig.network || !enabled) {
       setErrorMessage(houseError || slotsConfig.error || "The separate slots package and both houses must be configured.");
       return;
@@ -906,6 +911,10 @@ export default function JasonSlotsArcade() {
 
   const resolvePending = async (round: SlotPendingRound) => {
     if (submittingRef.current) return;
+    if (!slotsConfig.wageringEnabled) {
+      setErrorMessage(slotsConfig.wageringLockReason);
+      return;
+    }
     submittingRef.current = true;
     setIsBusy(true);
     setIsReelSpinning(true);
@@ -990,7 +999,9 @@ export default function JasonSlotsArcade() {
   };
 
   const balanceLabel = selectedBalance === null ? null : formatUnits(selectedBalance, TOKEN_DECIMALS[token]);
-  const spinLockReason = !pendingScanReady
+  const spinLockReason = !slotsConfig.wageringEnabled
+    ? slotsConfig.wageringLockReason
+    : !pendingScanReady
     ? pendingScanError ? "Wallet state could not be verified" : "Checking this wallet for pending rounds"
     : pendingRounds.length > 0
       ? "Finish the already committed round"
@@ -1019,6 +1030,8 @@ export default function JasonSlotsArcade() {
         walletAddress={walletAddress}
         network={networkLabel}
         enabled={enabled}
+        wageringEnabled={slotsConfig.wageringEnabled}
+        wageringLockReason={slotsConfig.wageringLockReason}
         housePaused={housePaused}
         maximumStake={maximumStake}
         liveMaximumStake={liveMaximumStake}
