@@ -10,3 +10,5 @@ The casino browser must fail closed while a wallet approval can expose a random 
 **How to apply:** Keep all frontend wager handlers guarded, including SUI/JASON one-shot rounds, Blackjack sessions, and shared Blackjack actions. Re-enable only after the upgraded package and wallet flow are verified against the published ABI and a real wallet shows no payout delta before the separate claim approval. A rejected reveal must not imply a refund; the commitment remains locked until expiry.
 
 The unified casino-and-slots package must use one shared House object with separate typed SUI and JASON balances and reserves. Keep commit and reveal as separate finalized transactions; the app may present one Play flow, but must not combine random settlement into one PTB.
+
+The requested unified package includes Poker and shared-game modules while preserving their player-to-player escrow model. Sports remains in its existing package.
