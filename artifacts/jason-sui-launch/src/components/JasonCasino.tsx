@@ -202,13 +202,14 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
+const casinoMainnetWageringPaused = casinoConfig.network === 'mainnet';
 // The browser only enables this rail when both staged settlement and the
 // separate payout claim are explicitly configured. The live package must be
 // checked independently because a package can expose reveal_* without the
 // payout-neutral claim_* entrypoints.
-const casinoWalletPreviewPlayPaused = casinoConfig.claimablePlayEnabled
+const casinoWalletPreviewPlayPaused = casinoMainnetWageringPaused || (casinoConfig.claimablePlayEnabled
   ? !casinoConfig.payoutClaimEnabled
-  : !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled;
+  : !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled);
 const casinoFairOddsPlayPaused = !casinoConfig.fairOddsEnabled;
 const allGameOptions: Array<{ id: GameId; label: string; kicker: string; description: string; icon: typeof Dices; risk: string; art: string }> = [
   { id: 'jackpot', label: 'Jackpot', kicker: '01 / slot machine', description: 'Three reels. One clean pull. Every payout is disclosed before signing.', icon: Gamepad2, risk: '6.04% edge', art: 'jason-casino-jackpot.png' },
