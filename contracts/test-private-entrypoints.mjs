@@ -20,8 +20,14 @@ const packages = [
     required: ["start_sui_poker_table", "start_jason_poker_table"],
   },
   {
-    path: new URL("./jason-slots/sources/slots.move", import.meta.url),
-    required: ["commit_slot_spin", "reveal_slot_spin", "claim_slot_payout"],
+    path: new URL("./jason-casino/sources/slots.move", import.meta.url),
+    required: [
+      "commit_sui_slot_spin",
+      "commit_jason_slot_spin",
+      "reveal_sui_slot_spin",
+      "reveal_jason_slot_spin",
+      "claim_slot_payout",
+    ],
   },
 ];
 
@@ -42,4 +48,4 @@ for (const { path, required } of packages) {
   }
 }
 
-console.log("Casino, shared-game, Poker, and slots entrypoints are transaction-only.");
+console.log("Casino, Poker, shared-game, and unified slots entrypoints are transaction-only.");

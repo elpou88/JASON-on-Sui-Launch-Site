@@ -112,6 +112,9 @@ const JASON_MIN_BET: u64 = 1_000_000;
 const JASON_DEFAULT_MAX_BET: u64 = 10_000_000_000;
 const JASON_MAX_BET: u64 = 1_000_000_000_000;
 const DEFAULT_JASON_MAX_PAYOUT_BPS: u64 = 500;
+const SLOTS_MAX_BET_SUI: u64 = 100_000_000;
+const SLOTS_MAX_BET_JASON: u64 = 2_500_000_000;
+const SLOTS_MAX_PAYOUT_X100: u64 = 2_500;
 const MINES_FIXED_MINE_COUNT: u64 = 25;
 const MINES_FIXED_PAYOUT_BPS: u64 = 126;
 /// Plinko's published prize map includes a 5.00x gross-return edge bin.
@@ -741,6 +744,131 @@ entry fun set_jason_limits(
         new_max_bet: max_bet,
         new_max_payout_bps: max_payout_bps,
     });
+}
+
+/// Slots share the casino vaults and locked-reserve accounting. These package-
+/// scoped helpers let the slots module use the existing Houses without exposing
+/// their balances or reserve mutation to external packages.
+public(package) fun reserve_sui_slot(house: &mut House, amount: u64, reserve: u64): object::ID {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        amount >= house.min_bet && amount <= house.max_bet && amount <= SLOTS_MAX_BET_SUI,
+        E_INVALID_STAKE,
+    );
+    let fee = amount * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    assert!(reserve == amount * SLOTS_MAX_PAYOUT_X100 / 100 + fee, E_INVALID_STAKE);
+    assert!(
+        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        E_INSUFFICIENT_VAULT,
+    );
+    house.locked_reserve = house.locked_reserve + reserve;
+    object::uid_to_inner(&house.id)
+}
+
+public(package) fun reserve_jason_slot(
+    house: &mut JasonHouse,
+    amount: u64,
+    reserve: u64,
+): object::ID {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        amount >= house.min_bet && amount <= house.max_bet && amount <= SLOTS_MAX_BET_JASON,
+        E_INVALID_STAKE,
+    );
+    let fee = amount * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    assert!(reserve == amount * SLOTS_MAX_PAYOUT_X100 / 100 + fee, E_INVALID_STAKE);
+    assert!(
+        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        E_INSUFFICIENT_VAULT,
+    );
+    house.locked_reserve = house.locked_reserve + reserve;
+    object::uid_to_inner(&house.id)
+}
+
+public(package) fun assert_sui_slot_house(house: &House, house_id: object::ID) {
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+}
+
+public(package) fun assert_jason_slot_house(house: &JasonHouse, house_id: object::ID) {
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+}
+
+public(package) fun settle_sui_slot(
+    house: &mut House,
+    stake: Balance<SUI>,
+    reserve: u64,
+    payout: u64,
+    fee: u64,
+    ctx: &mut TxContext,
+): (Balance<SUI>, u64) {
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
+    balance::join(&mut house.vault, stake);
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    let payout_balance = balance::split(&mut house.vault, payout);
+    let fee_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(fee_coin, REVENUE_RECIPIENT);
+    (payout_balance, house.round)
+}
+
+public(package) fun settle_jason_slot(
+    house: &mut JasonHouse,
+    stake: Balance<SUIPUMP>,
+    reserve: u64,
+    payout: u64,
+    fee: u64,
+    ctx: &mut TxContext,
+): (Balance<SUIPUMP>, u64) {
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
+    balance::join(&mut house.vault, stake);
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    let payout_balance = balance::split(&mut house.vault, payout);
+    let fee_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(fee_coin, REVENUE_RECIPIENT);
+    (payout_balance, house.round)
+}
+
+public(package) fun expire_sui_slot(
+    house: &mut House,
+    stake: Balance<SUI>,
+    reserve: u64,
+    fee: u64,
+    ctx: &mut TxContext,
+): u64 {
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
+    balance::join(&mut house.vault, stake);
+    assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    let fee_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(fee_coin, REVENUE_RECIPIENT);
+    house.round
+}
+
+public(package) fun expire_jason_slot(
+    house: &mut JasonHouse,
+    stake: Balance<SUIPUMP>,
+    reserve: u64,
+    fee: u64,
+    ctx: &mut TxContext,
+): u64 {
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
+    balance::join(&mut house.vault, stake);
+    assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    let fee_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(fee_coin, REVENUE_RECIPIENT);
+    house.round
 }
 
 /// The legacy direct-payout entry point is intentionally disabled. Keeping the

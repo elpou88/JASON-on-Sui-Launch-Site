@@ -5,7 +5,6 @@ import jasonLabsBackground from '@assets/image_1788186485926.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { SbrTokenDisclosure } from '@/components/SbrTokenDisclosure';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
-import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
 import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';
 import JasonCasino from '@/components/JasonCasino';
 import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
@@ -2905,7 +2904,6 @@ function AdminPage() {
         </div>
         <SuiHouseAdminControl />
         <JasonHouseAdminControl />
-        <JasonSlotsHouseAdminControl />
         <div className="mt-10 grid gap-8 lg:grid-cols-[.86fr_1.14fr] lg:items-start">
           <section>
             <p className="mono text-[10px] text-[#ff2dbd]">{editingId ? 'Edit dispatch' : 'New dispatch'}</p>

@@ -7,7 +7,7 @@ async function readMove(path) {
 
 function functionBody(source, name) {
   const declaration = new RegExp(
-    `(?:^|\\n)\\s*(?:(?:public)\\s+)?(?:entry\\s+)?fun\\s+${name}\\b`,
+    `(?:^|\\n)\\s*(?:(?:public(?:\\([^)]*\\))?)\\s+)?(?:entry\\s+)?fun\\s+${name}\\b`,
   );
   const match = declaration.exec(source);
   assert.ok(match, `Missing Move function ${name}.`);
@@ -37,39 +37,67 @@ function assertHouseCheckBeforeRandomness(body, name) {
   );
 }
 
-const slots = await readMove("./jason-slots/sources/slots.move");
+const slots = await readMove("./jason-casino/sources/slots.move");
 const casino = await readMove("./jason-casino/sources/jason_casino.move");
+const manifest = await readMove("./jason-casino/Move.toml");
 
 assert.match(slots, /const MAX_PAYOUT_X100: u64 = 2_500;/);
-assert.match(slots, /^entry fun reveal_slot_spin\b/m);
-assert.doesNotMatch(slots, /^public\s+(?:entry\s+)?fun\s+reveal_slot_spin\b/m);
+assert.match(slots, /^module jason_casino::slots;/m);
+assert.match(manifest, /name\s*=\s*"jason_casino"/);
+assert.doesNotMatch(slots, /public struct SlotHouse\b/);
 assert.match(slots, /house_id: object::ID,/);
 
-const slotCommit = functionBody(slots, "commit_slot_spin");
-assert.match(slotCommit, /assert!\(!house\.paused, E_PAUSED\);/);
-assert.match(slotCommit, /let reserve = amount \* MAX_PAYOUT_X100 \/ 100 \+ fee;/);
-assert.match(
-  slotCommit,
-  /balance::value\(&house\.vault\) >= house\.locked_reserve \+ reserve/,
-);
-assert.match(slotCommit, /house\.locked_reserve = house\.locked_reserve \+ reserve;/);
-assert.match(slotCommit, /house_id,/);
+for (const name of ["commit_sui_slot_spin", "commit_jason_slot_spin"]) {
+  const commit = functionBody(slots, name);
+  assert.match(commit, /casino::reserve_(?:sui|jason)_slot\(house, amount, reserve\)/);
+  assert.match(commit, /let reserve = amount \* MAX_PAYOUT_X100 \/ 100 \+ fee;/);
+}
 
-const slotReveal = functionBody(slots, "reveal_slot_spin");
-assertHouseCheckBeforeRandomness(slotReveal, "reveal_slot_spin");
-assert.match(slotReveal, /reserve <= house\.locked_reserve/);
-assert.match(slotReveal, /house\.locked_reserve = house\.locked_reserve - reserve;/);
-assert.match(slotReveal, /balance::join\(&mut house\.vault, stake\);/);
-assert.match(slotReveal, /payout <= reserve && fee <= reserve - payout/);
-assert.match(slotReveal, /payout_cap - base_payout/);
+for (const [name, asset] of [
+  ["reserve_sui_slot", "SUI"],
+  ["reserve_jason_slot", "JASON"],
+]) {
+  const reserve = functionBody(casino, name);
+  assert.match(reserve, /assert!\(!house\.paused, E_PAUSED\);/);
+  assert.match(reserve, /amount <= SLOTS_MAX_BET_/);
+  assert.match(reserve, /reserve == amount \* SLOTS_MAX_PAYOUT_X100 \/ 100 \+ fee/);
+  assert.match(reserve, /balance::value\(&house\.vault\) >= house\.locked_reserve \+ reserve/);
+  assert.match(reserve, /house\.locked_reserve = house\.locked_reserve \+ reserve/);
+  assert.ok(asset === "SUI" || asset === "JASON");
+}
 
-const slotExpire = functionBody(slots, "expire_slot_spin");
-assert.match(slotExpire, /house_id == object::uid_to_inner\(&house\.id\)/);
-assert.match(slotExpire, /house\.locked_reserve = house\.locked_reserve - reserve;/);
+for (const [name, check] of [
+  ["reveal_sui_slot_spin", "assert_sui_slot_house"],
+  ["reveal_jason_slot_spin", "assert_jason_slot_house"],
+]) {
+  const reveal = functionBody(slots, name);
+  const houseCheck = reveal.indexOf(`casino::${check}(house, commitment.house_id)`);
+  const resolution = reveal.indexOf("resolve_commitment(commitment, randomness, ctx)");
+  assert.ok(houseCheck >= 0 && resolution > houseCheck, `${name} must validate its House before randomness.`);
+}
+assert.match(functionBody(slots, "resolve_commitment"), /random::new_generator\(randomness, ctx\)/);
+assert.match(functionBody(slots, "resolve_commitment"), /payout_cap - base_payout/);
 
-const slotWithdraw = functionBody(slots, "withdraw");
-assert.match(slotWithdraw, /assert!\(house\.paused, E_HOUSE_NOT_PAUSED\);/);
-assert.match(slotWithdraw, /balance::value\(&house\.vault\) - amount >= house\.locked_reserve/);
+for (const name of ["settle_sui_slot", "settle_jason_slot"]) {
+  const settle = functionBody(casino, name);
+  assert.match(settle, /reserve <= house\.locked_reserve/);
+  assert.match(settle, /house\.locked_reserve = house\.locked_reserve - reserve/);
+  assert.match(settle, /balance::join\(&mut house\.vault, stake\)/);
+  assert.match(settle, /payout <= reserve && fee <= reserve - payout/);
+}
+
+for (const name of ["expire_sui_slot", "expire_jason_slot"]) {
+  const expire = functionBody(casino, name);
+  assert.match(expire, /reserve <= house\.locked_reserve/);
+  assert.match(expire, /house\.locked_reserve = house\.locked_reserve - reserve/);
+  assert.match(expire, /balance::join\(&mut house\.vault, stake\)/);
+}
+
+for (const name of ["expire_sui_slot_spin", "expire_jason_slot_spin"]) {
+  const expire = functionBody(slots, name);
+  assert.match(expire, /clock::timestamp_ms\(clock\) > commitment\.reveal_deadline_ms/);
+  assert.match(expire, /casino::assert_(?:sui|jason)_slot_house\(house, commitment\.house_id\)/);
+}
 
 assert.match(casino, /house_id: object::ID,/);
 for (const name of ["commit_sui_round", "commit_jason_round"]) {
@@ -96,5 +124,5 @@ for (const name of ["withdraw", "withdraw_jason"]) {
 }
 
 console.log(
-  "Vault drain guards verified: transaction-only reveals, House-bound commitments, reserved liquidity, and protected withdrawals.",
+  "Unified casino/slots safety verified: shared House reserves, House-bound commit/reveal, payout caps, expiry settlement, and protected withdrawals.",
 );

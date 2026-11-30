@@ -19,6 +19,7 @@ const slotsConfig = loadJasonSlotsConfig();
 const casinoConfig = loadCasinoConfig();
 const SUI_TYPE = "0x2::sui::SUI";
 const GAS_BUDGET = 50_000_000n;
+const SUI_SLOTS_MAX_BET_MIST = 100_000_000n;
 const GAME_IDS: SlotGameId[] = [
   "afterburn",
   "tidal-vault",
@@ -37,7 +38,13 @@ type SlotHouseState = {
   lockedReserve: bigint;
 };
 
-type SlotClaim = { id: string; amount: bigint; token: SlotToken };
+type SlotClaim = { id: string; amount: bigint; token: SlotToken; packageId: string };
+type SlotDeployment = {
+  packageId: string;
+  suiHouseId: string;
+  jasonHouseId: string;
+  unifiedPackage: boolean;
+};
 type OwnedSlotState = { pending: SlotPendingRound[]; claims: SlotClaim[] };
 type EventRecord = {
   eventType?: string;
@@ -54,6 +61,32 @@ function coinTypeFor(token: SlotToken) {
 
 function houseIdFor(token: SlotToken) {
   return token === "SUI" ? slotsConfig.suiHouseId : slotsConfig.jasonHouseId;
+}
+
+function slotDeployments(): SlotDeployment[] {
+  const deployments: SlotDeployment[] = [];
+  if (slotsConfig.packageId && slotsConfig.suiHouseId && slotsConfig.jasonHouseId) {
+    deployments.push({
+      packageId: slotsConfig.packageId,
+      suiHouseId: slotsConfig.suiHouseId,
+      jasonHouseId: slotsConfig.jasonHouseId,
+      unifiedPackage: slotsConfig.unifiedPackage,
+    });
+  }
+  if (
+    slotsConfig.legacyPackageId
+    && slotsConfig.legacySuiHouseId
+    && slotsConfig.legacyJasonHouseId
+    && !deployments.some((deployment) => normalizeType(deployment.packageId) === normalizeType(slotsConfig.legacyPackageId))
+  ) {
+    deployments.push({
+      packageId: slotsConfig.legacyPackageId,
+      suiHouseId: slotsConfig.legacySuiHouseId,
+      jasonHouseId: slotsConfig.legacyJasonHouseId,
+      unifiedPackage: false,
+    });
+  }
+  return deployments;
 }
 
 function normalizeType(value: string) {
@@ -205,12 +238,20 @@ function expectedBonusStepCount(gameId: SlotGameId, count: number) {
   return count === expected;
 }
 
-function formatPending(objectId: string, fields: Record<string, unknown>, token: SlotToken): SlotPendingRound {
+function formatPending(
+  objectId: string,
+  fields: Record<string, unknown>,
+  token: SlotToken,
+  deployment: SlotDeployment,
+): SlotPendingRound {
   const gameId = normalizeGameCode(fields.game);
   const deadlineMs = bigintField(fields.reveal_deadline_ms, "reveal deadline");
   const now = Date.now();
   return {
     id: objectId,
+    packageId: deployment.packageId,
+    houseId: token === "SUI" ? deployment.suiHouseId : deployment.jasonHouseId,
+    unifiedPackage: deployment.unifiedPackage,
     round: "Pending",
     gameId,
     stake: formatUnits(bigintField(fields.wager, "wager"), TOKEN_DECIMALS[token]),
@@ -244,6 +285,10 @@ async function loadOwnedSlots(network: NonNullable<typeof slotsConfig.network>, 
   const client = getWalletReadClient(network);
   const pending: SlotPendingRound[] = [];
   const claims: SlotClaim[] = [];
+  const deployments = slotDeployments();
+  if (deployments.length === 0) {
+    throw new Error("No configured casino slots package is available to inspect.");
+  }
   let cursor: string | null = null;
 
   do {
@@ -256,26 +301,30 @@ async function loadOwnedSlots(network: NonNullable<typeof slotsConfig.network>, 
     for (const owned of page.objects) {
       const type = normalizeType(owned.type);
       const fields = record(owned.json);
-      for (const token of ["SUI", "JASON"] as const) {
-        const pendingType = normalizeType(`${slotsConfig.packageId}::slots::SlotCommitment<${coinTypeFor(token)}>`);
-        const payoutType = normalizeType(`${slotsConfig.packageId}::slots::SlotPayout<${coinTypeFor(token)}>`);
-        if (type === pendingType) {
-          if (
-            addressField(fields.player) !== addressField(owner) ||
-            addressField(fields.house_id) !== addressField(houseIdFor(token))
-          ) {
-            throw new Error("A wallet-owned slot commitment does not match its owner or configured house.");
+      for (const deployment of deployments) {
+        for (const token of ["SUI", "JASON"] as const) {
+          const pendingType = normalizeType(`${deployment.packageId}::slots::SlotCommitment<${coinTypeFor(token)}>`);
+          const payoutType = normalizeType(`${deployment.packageId}::slots::SlotPayout<${coinTypeFor(token)}>`);
+          const expectedHouseId = token === "SUI" ? deployment.suiHouseId : deployment.jasonHouseId;
+          if (type === pendingType) {
+            if (
+              addressField(fields.player) !== addressField(owner) ||
+              addressField(fields.house_id) !== addressField(expectedHouseId)
+            ) {
+              throw new Error("A wallet-owned slot commitment does not match its owner or configured house.");
+            }
+            pending.push({
+              ...formatPending(owned.objectId, fields, token, deployment),
+              objectRef: { objectId: owned.objectId, version: owned.version, digest: owned.digest },
+            });
+          } else if (type === payoutType) {
+            claims.push({
+              id: owned.objectId,
+              amount: bigintField(fields.amount, "payout"),
+              token,
+              packageId: deployment.packageId,
+            });
           }
-          pending.push({
-            ...formatPending(owned.objectId, fields, token),
-            objectRef: { objectId: owned.objectId, version: owned.version, digest: owned.digest },
-          });
-        } else if (type === payoutType) {
-          claims.push({
-            id: owned.objectId,
-            amount: bigintField(fields.amount, "payout"),
-            token,
-          });
         }
       }
     }
@@ -302,9 +351,11 @@ async function readSlotHouse(
     object?: { type?: string; json?: unknown };
   }).object;
   if (!object?.type || !object.json) throw new Error(`${token} slot house type and fields were not returned by the Sui read service.`);
-  const expectedType = normalizeType(`${slotsConfig.packageId}::slots::SlotHouse<${coinTypeFor(token)}>`);
+  const expectedType = normalizeType(slotsConfig.unifiedPackage
+    ? `${slotsConfig.packageId}::casino::${token === "SUI" ? "House" : "JasonHouse"}`
+    : `${slotsConfig.packageId}::slots::SlotHouse<${coinTypeFor(token)}>`);
   if (object.type && normalizeType(object.type) !== expectedType) {
-    throw new Error(`${token} house ID is not a SlotHouse from the new slots package.`);
+    throw new Error(`${token} House ID does not match the configured ${slotsConfig.unifiedPackage ? "unified casino" : "legacy slots"} package.`);
   }
   const fields = record(object.json);
   const vault = bigintField(fields.vault, "house reserve");
@@ -331,7 +382,7 @@ async function waitForSlotCommitment(
 ): Promise<SlotObjectRef> {
   const client = getWalletReadClient(network);
   const expectedType = normalizeType(
-    `${slotsConfig.packageId}::slots::SlotCommitment<${coinTypeFor(round.token)}>`,
+    `${round.packageId || slotsConfig.packageId}::slots::SlotCommitment<${coinTypeFor(round.token)}>`,
   );
   const expectedStake = parseUnits(round.stake, TOKEN_DECIMALS[round.token]);
   let lastReadError = "";
@@ -354,7 +405,7 @@ async function waitForSlotCommitment(
         if (
           addressField(object.objectId) !== addressField(round.id) ||
           addressField(fields.player) !== addressField(player) ||
-          addressField(fields.house_id) !== addressField(houseIdFor(round.token)) ||
+          addressField(fields.house_id) !== addressField(round.houseId || houseIdFor(round.token)) ||
           numberField(fields.game, "game") !== GAME_IDS.indexOf(round.gameId) ||
           expectedStake === null ||
           bigintField(fields.wager, "wager") !== expectedStake
@@ -576,18 +627,16 @@ export default function JasonSlotsArcade() {
   const enabled = slotsConfig.enabled && houseReady;
   const housePaused = !selectedHouse || selectedHouse.paused;
   const jasonLiveCapExceeded = Boolean(
-    houses.JASON && houses.JASON.maxBet > JASON_SLOTS_MAX_BET_MIST,
+    !slotsConfig.unifiedPackage && houses.JASON && houses.JASON.maxBet > JASON_SLOTS_MAX_BET_MIST,
   );
-  const maximumStake = token === "JASON"
+  const maximumStake = selectedHouse
     ? formatUnits(
-      selectedHouse && selectedHouse.maxBet < JASON_SLOTS_MAX_BET_MIST
+      selectedHouse.maxBet < (token === "SUI" ? SUI_SLOTS_MAX_BET_MIST : JASON_SLOTS_MAX_BET_MIST)
         ? selectedHouse.maxBet
-        : JASON_SLOTS_MAX_BET_MIST,
-      TOKEN_DECIMALS.JASON,
+        : token === "SUI" ? SUI_SLOTS_MAX_BET_MIST : JASON_SLOTS_MAX_BET_MIST,
+      TOKEN_DECIMALS[token],
     )
-    : selectedHouse
-      ? formatUnits(selectedHouse.maxBet, TOKEN_DECIMALS[token])
-      : null;
+    : null;
   const liveMaximumStake = selectedHouse
     ? formatUnits(selectedHouse.maxBet, TOKEN_DECIMALS[token])
     : null;
@@ -724,16 +773,26 @@ export default function JasonSlotsArcade() {
     const tx = new Transaction();
     tx.setSender(account.address);
     tx.setGasBudget(GAS_BUDGET);
-    tx.moveCall({
-      target: `${slotsConfig.packageId}::slots::reveal_slot_spin`,
-      typeArguments: [coinType],
-      arguments: [
-        tx.objectRef(commitmentRef),
-        tx.object(houseIdFor(round.token)),
-        tx.object("0x8"),
-        tx.object("0x6"),
-      ],
-    });
+    tx.moveCall(round.unifiedPackage
+      ? {
+          target: `${round.packageId || slotsConfig.packageId}::slots::reveal_${round.token.toLowerCase()}_slot_spin`,
+          arguments: [
+            tx.objectRef(commitmentRef),
+            tx.object(round.houseId || houseIdFor(round.token)),
+            tx.object("0x8"),
+            tx.object("0x6"),
+          ],
+        }
+      : {
+          target: `${round.packageId || slotsConfig.packageId}::slots::reveal_slot_spin`,
+          typeArguments: [coinType],
+          arguments: [
+            tx.objectRef(commitmentRef),
+            tx.object(round.houseId || houseIdFor(round.token)),
+            tx.object("0x8"),
+            tx.object("0x6"),
+          ],
+        });
     const { digest, events, effects } = await signAndConfirm(tx, client);
     let validated: ReturnType<typeof validateSlotResult>;
     try {
@@ -757,7 +816,12 @@ export default function JasonSlotsArcade() {
     setLastResult(result);
     if (payoutObject) {
       setClaims((current) => [
-        { id: payoutObject.id, amount: parseUnits(payoutObject.amount, TOKEN_DECIMALS[round.token]) ?? 0n, token: round.token },
+        {
+          id: payoutObject.id,
+          amount: parseUnits(payoutObject.amount, TOKEN_DECIMALS[round.token]) ?? 0n,
+          token: round.token,
+          packageId: round.packageId || slotsConfig.packageId,
+        },
         ...current.filter((item) => item.id !== payoutObject.id),
       ]);
     }
@@ -776,7 +840,7 @@ export default function JasonSlotsArcade() {
       return;
     }
     if (!slotsConfig.enabled || !slotsConfig.network || !enabled) {
-      setErrorMessage(houseError || slotsConfig.error || "The separate slots package and both houses must be configured.");
+      setErrorMessage(houseError || slotsConfig.error || "The casino slots package and both asset Houses must be configured.");
       return;
     }
     if (!account) {
@@ -801,7 +865,7 @@ export default function JasonSlotsArcade() {
       setErrorMessage(`${token} slot house is paused or unavailable.`);
       return;
     }
-    if (token === "JASON" && selected.maxBet > JASON_SLOTS_MAX_BET_MIST) {
+    if (!slotsConfig.unifiedPackage && token === "JASON" && selected.maxBet > JASON_SLOTS_MAX_BET_MIST) {
       setErrorMessage(
         `JASON spins are locked because the live house maximum exceeds the shared ceiling of 2,500 JASON. The live configured maximum may be lower; an admin must lower the on-chain limit before play.`,
       );
@@ -812,9 +876,8 @@ export default function JasonSlotsArcade() {
       setErrorMessage(`Enter a positive ${token} amount with no more than ${TOKEN_DECIMALS[token]} decimal places.`);
       return;
     }
-    const effectiveMaxBet = token === "JASON" && selected.maxBet > JASON_SLOTS_MAX_BET_MIST
-      ? JASON_SLOTS_MAX_BET_MIST
-      : selected.maxBet;
+    const immutableMaxBet = token === "SUI" ? SUI_SLOTS_MAX_BET_MIST : JASON_SLOTS_MAX_BET_MIST;
+    const effectiveMaxBet = selected.maxBet < immutableMaxBet ? selected.maxBet : immutableMaxBet;
     if (amount < selected.minBet || amount > effectiveMaxBet) {
       setErrorMessage(`The ${token} house accepts stakes from ${formatUnits(selected.minBet, TOKEN_DECIMALS[token])} to ${formatUnits(effectiveMaxBet, TOKEN_DECIMALS[token])}${token === "JASON" ? " JASON per spin" : " SUI"}.`);
       return;
@@ -849,16 +912,26 @@ export default function JasonSlotsArcade() {
       const wager = token === "SUI"
         ? commitTx.splitCoins(commitTx.gas, [amount])[0]
         : commitTx.coin({ balance: amount, type: coinTypeFor(token) });
-      commitTx.moveCall({
-        target: `${slotsConfig.packageId}::slots::commit_slot_spin`,
-        typeArguments: [coinTypeFor(token)],
-        arguments: [
-          commitTx.object(houseIdFor(token)),
-          commitTx.pure.u8(GAME_IDS.indexOf(gameId)),
-          wager,
-          commitTx.object("0x6"),
-        ],
-      });
+      commitTx.moveCall(slotsConfig.unifiedPackage
+        ? {
+            target: `${slotsConfig.packageId}::slots::commit_${token.toLowerCase()}_slot_spin`,
+            arguments: [
+              commitTx.object(houseIdFor(token)),
+              commitTx.pure.u8(GAME_IDS.indexOf(gameId)),
+              wager,
+              commitTx.object("0x6"),
+            ],
+          }
+        : {
+            target: `${slotsConfig.packageId}::slots::commit_slot_spin`,
+            typeArguments: [coinTypeFor(token)],
+            arguments: [
+              commitTx.object(houseIdFor(token)),
+              commitTx.pure.u8(GAME_IDS.indexOf(gameId)),
+              wager,
+              commitTx.object("0x6"),
+            ],
+          });
       const { digest: commitDigest, events, effects } = await signAndConfirm(commitTx, client);
       const committedData = eventData(findEvent(events, "SlotRoundCommittedEvent"));
       if (
@@ -944,15 +1017,24 @@ export default function JasonSlotsArcade() {
       const tx = new Transaction();
       tx.setSender(account.address);
       tx.setGasBudget(GAS_BUDGET);
-      tx.moveCall({
-        target: `${slotsConfig.packageId}::slots::expire_slot_spin`,
-        typeArguments: [coinTypeFor(round.token)],
-        arguments: [
-          tx.object(round.id),
-          tx.object(houseIdFor(round.token)),
-          tx.object("0x6"),
-        ],
-      });
+      tx.moveCall(round.unifiedPackage
+        ? {
+            target: `${round.packageId || slotsConfig.packageId}::slots::expire_${round.token.toLowerCase()}_slot_spin`,
+            arguments: [
+              tx.object(round.id),
+              tx.object(round.houseId || houseIdFor(round.token)),
+              tx.object("0x6"),
+            ],
+          }
+        : {
+            target: `${round.packageId || slotsConfig.packageId}::slots::expire_slot_spin`,
+            typeArguments: [coinTypeFor(round.token)],
+            arguments: [
+              tx.object(round.id),
+              tx.object(round.houseId || houseIdFor(round.token)),
+              tx.object("0x6"),
+            ],
+          });
       const { events } = await signAndConfirm(tx, getWalletReadClient(slotsConfig.network));
       const expired = eventData(findEvent(events, "SlotRoundExpiredEvent"));
       if (!expired || scalar(expired.commitment_id).toLowerCase() !== round.id.toLowerCase()) {
@@ -981,7 +1063,7 @@ export default function JasonSlotsArcade() {
       tx.setSender(account.address);
       tx.setGasBudget(GAS_BUDGET);
       tx.moveCall({
-        target: `${slotsConfig.packageId}::slots::claim_slot_payout`,
+        target: `${item.packageId || slotsConfig.packageId}::slots::claim_slot_payout`,
         typeArguments: [coinTypeFor(item.token)],
         arguments: [tx.object(item.id)],
       });

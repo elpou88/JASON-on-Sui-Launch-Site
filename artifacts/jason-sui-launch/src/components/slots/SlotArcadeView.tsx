@@ -70,6 +70,9 @@ export type SlotLastResult = {
 export type SlotPendingRound = {
   id: string;
   objectRef?: { objectId: string; version: string; digest: string };
+  packageId?: string;
+  houseId?: string;
+  unifiedPackage?: boolean;
   round: string;
   gameId: SlotGameId;
   stake: string;
