@@ -106,7 +106,7 @@ public struct SlotRoundExpiredEvent has copy, drop {
     round: u64,
 }
 
-struct SlotResolution<T> {
+public struct SlotResolution<phantom T> {
     id: UID,
     player: address,
     wager: u64,
@@ -128,7 +128,7 @@ struct SlotResolution<T> {
     bonus_prize_codes: vector<u8>,
 }
 
-struct ExpiredSlot<T> {
+public struct ExpiredSlot<phantom T> {
     id: UID,
     commitment_id: object::ID,
     player: address,

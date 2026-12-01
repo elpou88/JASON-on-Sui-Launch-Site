@@ -95,6 +95,7 @@ const E_TABLE_NOT_AVAILABLE: u64 = 8;
 const E_TABLE_NOT_HOST: u64 = 9;
 const E_TABLE_INVALID_SEAT: u64 = 10;
 const E_TABLE_NOT_READY: u64 = 11;
+const E_INVALID_HOUSE: u64 = 12;
 
 const MIN_ALLOWED_BET: u64 = 1_000_000;
 const MAX_ALLOWED_BET: u64 = 100_000_000_000;
@@ -111,6 +112,9 @@ const JASON_MIN_BET: u64 = 1_000_000;
 const JASON_DEFAULT_MAX_BET: u64 = 10_000_000_000;
 const JASON_MAX_BET: u64 = 1_000_000_000_000;
 const DEFAULT_JASON_MAX_PAYOUT_BPS: u64 = 500;
+const SLOTS_MAX_BET_SUI: u64 = 100_000_000;
+const SLOTS_MAX_BET_JASON: u64 = 2_500_000_000;
+const SLOTS_MAX_PAYOUT_X100: u64 = 2_500;
 const MINES_FIXED_MINE_COUNT: u64 = 25;
 const MINES_FIXED_PAYOUT_BPS: u64 = 126;
 /// Plinko's published prize map includes a 5.00x gross-return edge bin.
@@ -124,6 +128,7 @@ const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc8101
 public struct House has key {
     id: UID,
     vault: Balance<SUI>,
+    locked_reserve: u64,
     min_bet: u64,
     max_bet: u64,
     max_payout_bps: u64,
@@ -136,6 +141,7 @@ public struct House has key {
 public struct JasonHouse has key {
     id: UID,
     vault: Balance<SUIPUMP>,
+    locked_reserve: u64,
     min_bet: u64,
     max_bet: u64,
     max_payout_bps: u64,
@@ -162,6 +168,7 @@ public struct RevenueConfig has key {
 /// preview of the losing reveal cannot undo the wager itself.
 public struct RoundCommitment<phantom T> has key {
     id: UID,
+    house_id: object::ID,
     player: address,
     stake: Balance<T>,
     wager: u64,
@@ -169,6 +176,7 @@ public struct RoundCommitment<phantom T> has key {
     target: u8,
     above: bool,
     max_payout_bps: u64,
+    reserve: u64,
     reveal_deadline_ms: u64,
 }
 
@@ -186,6 +194,8 @@ public struct RoundPayout<phantom T> has key {
 /// object until stand, bust, or forfeit; the browser never owns settlement.
 public struct BlackjackSession has key {
     id: UID,
+    house_id: object::ID,
+    reserve: u64,
     player: address,
     stake: Balance<SUI>,
     wager: u64,
@@ -197,6 +207,8 @@ public struct BlackjackSession has key {
 /// JASON uses a separate session type because Sui Move balances are typed.
 public struct JasonBlackjackSession has key {
     id: UID,
+    house_id: object::ID,
+    reserve: u64,
     player: address,
     stake: Balance<SUIPUMP>,
     wager: u64,
@@ -549,10 +561,11 @@ fun init(ctx: &mut TxContext) {
     let house = House {
         id: object::new(ctx),
         vault: balance::zero<SUI>(),
+        locked_reserve: 0,
         min_bet: MIN_ALLOWED_BET,
         max_bet: 10_000_000_000,
         max_payout_bps: 1_960,
-        paused: false,
+        paused: true,
         round: 0,
     };
     transfer::share_object(house);
@@ -575,8 +588,9 @@ public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
 public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxContext) {
     assert!(house.paused, E_HOUSE_NOT_PAUSED);
     let vault_balance = balance::value(&house.vault);
-    let reserve = house.max_bet * house.max_payout_bps / 100
+    let minimum_reserve = house.max_bet * house.max_payout_bps / 100
         + house.max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
+    let reserve = house.locked_reserve + minimum_reserve;
     assert!(vault_balance >= reserve && amount <= vault_balance - reserve, E_INSUFFICIENT_VAULT);
     let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
     transfer::public_transfer(funds, REVENUE_RECIPIENT);
@@ -648,6 +662,7 @@ public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
     transfer::share_object(JasonHouse {
         id: object::new(ctx),
         vault: balance::zero<SUIPUMP>(),
+        locked_reserve: 0,
         min_bet: JASON_MIN_BET,
         max_bet: JASON_DEFAULT_MAX_BET,
         max_payout_bps: DEFAULT_JASON_MAX_PAYOUT_BPS,
@@ -677,8 +692,9 @@ public entry fun withdraw_jason(
 ) {
     assert!(house.paused, E_HOUSE_NOT_PAUSED);
     let vault_balance = balance::value(&house.vault);
-    let reserve = house.max_bet * house.max_payout_bps / 100
+    let minimum_reserve = house.max_bet * house.max_payout_bps / 100
         + house.max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
+    let reserve = house.locked_reserve + minimum_reserve;
     assert!(vault_balance >= reserve && amount <= vault_balance - reserve, E_INSUFFICIENT_VAULT);
     let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
     transfer::public_transfer(funds, REVENUE_RECIPIENT);
@@ -730,6 +746,131 @@ public entry fun set_jason_limits(
     });
 }
 
+/// Slots share the casino vaults and locked-reserve accounting. These package-
+/// scoped helpers let the slots module use the existing Houses without exposing
+/// their balances or reserve mutation to external packages.
+public(package) fun reserve_sui_slot(house: &mut House, amount: u64, reserve: u64): object::ID {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        amount >= house.min_bet && amount <= house.max_bet && amount <= SLOTS_MAX_BET_SUI,
+        E_INVALID_STAKE,
+    );
+    let fee = amount * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    assert!(reserve == amount * SLOTS_MAX_PAYOUT_X100 / 100 + fee, E_INVALID_STAKE);
+    assert!(
+        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        E_INSUFFICIENT_VAULT,
+    );
+    house.locked_reserve = house.locked_reserve + reserve;
+    object::uid_to_inner(&house.id)
+}
+
+public(package) fun reserve_jason_slot(
+    house: &mut JasonHouse,
+    amount: u64,
+    reserve: u64,
+): object::ID {
+    assert!(!house.paused, E_PAUSED);
+    assert!(
+        amount >= house.min_bet && amount <= house.max_bet && amount <= SLOTS_MAX_BET_JASON,
+        E_INVALID_STAKE,
+    );
+    let fee = amount * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(fee > 0, E_INVALID_STAKE);
+    assert!(reserve == amount * SLOTS_MAX_PAYOUT_X100 / 100 + fee, E_INVALID_STAKE);
+    assert!(
+        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        E_INSUFFICIENT_VAULT,
+    );
+    house.locked_reserve = house.locked_reserve + reserve;
+    object::uid_to_inner(&house.id)
+}
+
+public(package) fun assert_sui_slot_house(house: &House, house_id: object::ID) {
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+}
+
+public(package) fun assert_jason_slot_house(house: &JasonHouse, house_id: object::ID) {
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+}
+
+public(package) fun settle_sui_slot(
+    house: &mut House,
+    stake: Balance<SUI>,
+    reserve: u64,
+    payout: u64,
+    fee: u64,
+    ctx: &mut TxContext,
+): (Balance<SUI>, u64) {
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
+    balance::join(&mut house.vault, stake);
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    let payout_balance = balance::split(&mut house.vault, payout);
+    let fee_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(fee_coin, REVENUE_RECIPIENT);
+    (payout_balance, house.round)
+}
+
+public(package) fun settle_jason_slot(
+    house: &mut JasonHouse,
+    stake: Balance<SUIPUMP>,
+    reserve: u64,
+    payout: u64,
+    fee: u64,
+    ctx: &mut TxContext,
+): (Balance<SUIPUMP>, u64) {
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
+    balance::join(&mut house.vault, stake);
+    let vault_value = balance::value(&house.vault);
+    assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
+    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    let payout_balance = balance::split(&mut house.vault, payout);
+    let fee_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(fee_coin, REVENUE_RECIPIENT);
+    (payout_balance, house.round)
+}
+
+public(package) fun expire_sui_slot(
+    house: &mut House,
+    stake: Balance<SUI>,
+    reserve: u64,
+    fee: u64,
+    ctx: &mut TxContext,
+): u64 {
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
+    balance::join(&mut house.vault, stake);
+    assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    let fee_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(fee_coin, REVENUE_RECIPIENT);
+    house.round
+}
+
+public(package) fun expire_jason_slot(
+    house: &mut JasonHouse,
+    stake: Balance<SUIPUMP>,
+    reserve: u64,
+    fee: u64,
+    ctx: &mut TxContext,
+): u64 {
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
+    balance::join(&mut house.vault, stake);
+    assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    house.round = house.round + 1;
+    let fee_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
+    transfer::public_transfer(fee_coin, REVENUE_RECIPIENT);
+    house.round
+}
+
 /// The legacy direct-payout entry point is intentionally disabled. Keeping the
 /// signature prevents callers from using the old wallet-previewable path after
 /// upgrade; use play_jason_round_claimable or commit_jason_round instead.
@@ -764,10 +905,12 @@ public entry fun open_blackjack(
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
+    let reserve = amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee;
     assert!(
-        balance::value(&house.vault) >= amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee,
+        balance::value(&house.vault) >= house.locked_reserve + reserve,
         E_INSUFFICIENT_VAULT,
     );
+    house.locked_reserve = house.locked_reserve + reserve;
 
     let sender = tx_context::sender(ctx);
     let mut generator = random::new_generator(randomness, ctx);
@@ -780,6 +923,8 @@ public entry fun open_blackjack(
     let player_total = blackjack_hand_total(&player_cards);
     let session = BlackjackSession {
         id: object::new(ctx),
+        house_id: object::uid_to_inner(&house.id),
+        reserve,
         player: sender,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -809,6 +954,7 @@ public entry fun hit_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let mut session = session;
     let mut generator = random::new_generator(randomness, ctx);
     let card = blackjack_draw(&mut generator);
@@ -862,6 +1008,7 @@ public entry fun stand_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let mut session = session;
     let player_total = blackjack_hand_total(&session.player_cards);
     let mut generator = random::new_generator(randomness, ctx);
@@ -907,6 +1054,7 @@ public entry fun forfeit_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let mut session = session;
     let player_total = blackjack_hand_total(&session.player_cards);
     let dealer_total = blackjack_hand_total(&session.dealer_cards);
@@ -938,10 +1086,12 @@ public entry fun open_jason_blackjack(
     assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
+    let reserve = amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee;
     assert!(
-        balance::value(&house.vault) >= amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee,
+        balance::value(&house.vault) >= house.locked_reserve + reserve,
         E_INSUFFICIENT_VAULT,
     );
+    house.locked_reserve = house.locked_reserve + reserve;
 
     let sender = tx_context::sender(ctx);
     let mut generator = random::new_generator(randomness, ctx);
@@ -954,6 +1104,8 @@ public entry fun open_jason_blackjack(
     let player_total = blackjack_hand_total(&player_cards);
     let session = JasonBlackjackSession {
         id: object::new(ctx),
+        house_id: object::uid_to_inner(&house.id),
+        reserve,
         player: sender,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -981,6 +1133,7 @@ public entry fun hit_jason_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let mut session = session;
     let mut generator = random::new_generator(randomness, ctx);
     let card = blackjack_draw(&mut generator);
@@ -1024,6 +1177,7 @@ public entry fun stand_jason_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let mut session = session;
     let player_total = blackjack_hand_total(&session.player_cards);
     let mut generator = random::new_generator(randomness, ctx);
@@ -1067,8 +1221,11 @@ public entry fun forfeit_jason_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
+    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let JasonBlackjackSession {
         id,
+        house_id,
+        reserve,
         player,
         stake,
         wager,
@@ -1076,6 +1233,9 @@ public entry fun forfeit_jason_blackjack(
         dealer_cards,
         status: _,
     } = session;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
     let result = BLACKJACK_RESULT_FORFEIT;
     let session_id = object::uid_to_inner(&id);
     balance::join(&mut house.vault, stake);
@@ -1130,164 +1290,33 @@ entry fun play_with_revenue(
     abort E_PAUSED
 }
 
-/// Play one SUI round in a single approval while keeping the random payout
-/// out of the wallet's simulated token delta. A winning round transfers an
-/// owned RoundPayout object; the player must approve claim_sui_payout later.
+/// Keep the published one-transaction ABI, but fail closed: the simulated
+/// outcome and payout must never be exposed before a player can choose to sign.
 public entry fun play_sui_round_claimable(
-    house: &mut House,
-    revenue: &RevenueConfig,
-    game: u8,
-    target: u8,
-    above: bool,
-    stake: Coin<SUI>,
-    randomness: &Random,
-    ctx: &mut TxContext,
+    _house: &mut House,
+    _revenue: &RevenueConfig,
+    _game: u8,
+    _target: u8,
+    _above: bool,
+    _stake: Coin<SUI>,
+    _randomness: &Random,
+    _ctx: &mut TxContext,
 ) {
-    assert!(!house.paused, E_PAUSED);
-    assert!(
-        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
-        E_INVALID_REVENUE_CONFIG,
-    );
-    let amount = coin::value(&stake);
-    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    validate_round(game, target, above, house.max_payout_bps);
-    let fee = amount * revenue.fee_bps / BASIS_POINTS;
-    assert!(fee > 0, E_INVALID_STAKE);
-    let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
-    assert!(
-        balance::value(&house.vault) >= amount * worst_case / 100 + fee,
-        E_INSUFFICIENT_VAULT,
-    );
-
-    balance::join(&mut house.vault, coin::into_balance(stake));
-    let mut generator = random::new_generator(randomness, ctx);
-    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
-    let payout_bps = if (payout_bps > house.max_payout_bps) {
-        house.max_payout_bps
-    } else {
-        payout_bps
-    };
-    let payout = if (won) { amount * payout_bps / 100 } else { 0 };
-    let vault_value = balance::value(&house.vault);
-    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
-
-    let player = tx_context::sender(ctx);
-    house.round = house.round + 1;
-    if (payout > 0) {
-        let payout_uid = object::new(ctx);
-        let payout_id = object::uid_to_inner(&payout_uid);
-        let payout_balance = balance::split(&mut house.vault, payout);
-        transfer::transfer(RoundPayout {
-            id: payout_uid,
-            player,
-            amount: payout,
-            payout: payout_balance,
-        }, player);
-        event::emit(RoundPayoutCreatedEvent {
-            payout_id,
-            player,
-            amount: payout,
-            round: house.round,
-        });
-    };
-    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
-    transfer::public_transfer(revenue_coin, revenue.recipient);
-    event::emit(PlayEvent {
-        player,
-        game,
-        outcome,
-        stake: amount,
-        payout,
-        won,
-        round: house.round,
-    });
-    event::emit(RevenueEvent {
-        player,
-        recipient: revenue.recipient,
-        game,
-        stake: amount,
-        fee,
-        round: house.round,
-    });
+    abort E_PAUSED
 }
 
-/// JASON equivalent of play_sui_round_claimable.
+/// JASON one-transaction play remains callable only to abort consistently.
 public entry fun play_jason_round_claimable(
-    house: &mut JasonHouse,
-    revenue: &RevenueConfig,
-    game: u8,
-    target: u8,
-    above: bool,
-    stake: Coin<SUIPUMP>,
-    randomness: &Random,
-    ctx: &mut TxContext,
+    _house: &mut JasonHouse,
+    _revenue: &RevenueConfig,
+    _game: u8,
+    _target: u8,
+    _above: bool,
+    _stake: Coin<SUIPUMP>,
+    _randomness: &Random,
+    _ctx: &mut TxContext,
 ) {
-    assert!(!house.paused, E_PAUSED);
-    assert!(
-        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
-        E_INVALID_REVENUE_CONFIG,
-    );
-    let amount = coin::value(&stake);
-    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    validate_round(game, target, above, house.max_payout_bps);
-    let fee = amount * revenue.fee_bps / BASIS_POINTS;
-    assert!(fee > 0, E_INVALID_STAKE);
-    let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
-    assert!(
-        balance::value(&house.vault) >= amount * worst_case / 100 + fee,
-        E_INSUFFICIENT_VAULT,
-    );
-
-    balance::join(&mut house.vault, coin::into_balance(stake));
-    let mut generator = random::new_generator(randomness, ctx);
-    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
-    let payout_bps = if (payout_bps > house.max_payout_bps) {
-        house.max_payout_bps
-    } else {
-        payout_bps
-    };
-    let payout = if (won) { amount * payout_bps / 100 } else { 0 };
-    let vault_value = balance::value(&house.vault);
-    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
-
-    let player = tx_context::sender(ctx);
-    house.round = house.round + 1;
-    if (payout > 0) {
-        let payout_uid = object::new(ctx);
-        let payout_id = object::uid_to_inner(&payout_uid);
-        let payout_balance = balance::split(&mut house.vault, payout);
-        transfer::transfer(RoundPayout {
-            id: payout_uid,
-            player,
-            amount: payout,
-            payout: payout_balance,
-        }, player);
-        event::emit(RoundPayoutCreatedEvent {
-            payout_id,
-            player,
-            amount: payout,
-            round: house.round,
-        });
-    };
-    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
-    transfer::public_transfer(revenue_coin, revenue.recipient);
-    event::emit(PlayEvent {
-        player,
-        game,
-        outcome,
-        stake: amount,
-        payout,
-        won,
-        round: house.round,
-    });
-    event::emit(RevenueEvent {
-        player,
-        recipient: revenue.recipient,
-        game,
-        stake: amount,
-        fee,
-        round: house.round,
-    });
+    abort E_PAUSED
 }
 
 /// Commit a SUI wager without resolving it. The stake is moved into an owned
@@ -1313,14 +1342,17 @@ public entry fun commit_sui_round(
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
+    let reserve = amount * worst_case / 100 + fee;
     assert!(
-        balance::value(&house.vault) >= amount * worst_case / 100 + fee,
+        balance::value(&house.vault) >= house.locked_reserve + reserve,
         E_INSUFFICIENT_VAULT,
     );
+    house.locked_reserve = house.locked_reserve + reserve;
 
     let player = tx_context::sender(ctx);
     let commitment = RoundCommitment<SUI> {
         id: object::new(ctx),
+        house_id: object::uid_to_inner(&house.id),
         player,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -1328,6 +1360,7 @@ public entry fun commit_sui_round(
         target,
         above,
         max_payout_bps: house.max_payout_bps,
+        reserve,
         reveal_deadline_ms: clock::timestamp_ms(clock) + ROUND_REVEAL_WINDOW_MS,
     };
     let commitment_id = object::uid_to_inner(&commitment.id);
@@ -1341,9 +1374,22 @@ public entry fun commit_sui_round(
     transfer::transfer(commitment, player);
 }
 
-/// Reveal and settle a previously committed SUI wager. Protocol randomness is
-/// only consumed here, after the stake is already locked in RoundCommitment.
+/// Preserve the published reveal name as a fail-closed compatibility stub.
+/// The transaction-only target below is used after a compatible upgrade.
 public entry fun reveal_sui_round(
+    _commitment: RoundCommitment<SUI>,
+    _house: &mut House,
+    _revenue: &RevenueConfig,
+    _randomness: &Random,
+    _clock: &Clock,
+    _ctx: &mut TxContext,
+) {
+    abort E_PAUSED
+}
+
+/// Reveal and settle a previously committed SUI wager through a direct
+/// transaction target, not a composable public function.
+entry fun reveal_sui_round_safe(
     commitment: RoundCommitment<SUI>,
     house: &mut House,
     revenue: &RevenueConfig,
@@ -1394,6 +1440,7 @@ public entry fun expire_sui_round(
     );
     let RoundCommitment {
         id,
+        house_id,
         player,
         stake,
         wager,
@@ -1401,8 +1448,12 @@ public entry fun expire_sui_round(
         target: _,
         above: _,
         max_payout_bps: _,
+        reserve,
         reveal_deadline_ms: _,
     } = commitment;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     balance::join(&mut house.vault, stake);
     assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
@@ -1460,14 +1511,17 @@ public entry fun commit_jason_round(
     let fee = amount * revenue.fee_bps / BASIS_POINTS;
     assert!(fee > 0, E_INVALID_STAKE);
     let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
+    let reserve = amount * worst_case / 100 + fee;
     assert!(
-        balance::value(&house.vault) >= amount * worst_case / 100 + fee,
+        balance::value(&house.vault) >= house.locked_reserve + reserve,
         E_INSUFFICIENT_VAULT,
     );
+    house.locked_reserve = house.locked_reserve + reserve;
 
     let player = tx_context::sender(ctx);
     let commitment = RoundCommitment<SUIPUMP> {
         id: object::new(ctx),
+        house_id: object::uid_to_inner(&house.id),
         player,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -1475,6 +1529,7 @@ public entry fun commit_jason_round(
         target,
         above,
         max_payout_bps: house.max_payout_bps,
+        reserve,
         reveal_deadline_ms: clock::timestamp_ms(clock) + ROUND_REVEAL_WINDOW_MS,
     };
     let commitment_id = object::uid_to_inner(&commitment.id);
@@ -1488,9 +1543,22 @@ public entry fun commit_jason_round(
     transfer::transfer(commitment, player);
 }
 
-/// Reveal and settle a previously committed JASON wager using protocol
-/// randomness after the stake has already been locked.
+/// Preserve the published JASON reveal name as a fail-closed compatibility
+/// stub; wallets use the private transaction target below after an upgrade.
 public entry fun reveal_jason_round(
+    _commitment: RoundCommitment<SUIPUMP>,
+    _house: &mut JasonHouse,
+    _revenue: &RevenueConfig,
+    _randomness: &Random,
+    _clock: &Clock,
+    _ctx: &mut TxContext,
+) {
+    abort E_PAUSED
+}
+
+/// Reveal and settle a previously committed JASON wager through a direct
+/// transaction target, not a composable public function.
+entry fun reveal_jason_round_safe(
     commitment: RoundCommitment<SUIPUMP>,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -1541,6 +1609,7 @@ public entry fun expire_jason_round(
     );
     let RoundCommitment {
         id,
+        house_id,
         player,
         stake,
         wager,
@@ -1548,8 +1617,12 @@ public entry fun expire_jason_round(
         target: _,
         above: _,
         max_payout_bps: _,
+        reserve,
         reveal_deadline_ms: _,
     } = commitment;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     balance::join(&mut house.vault, stake);
     assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
@@ -1631,6 +1704,7 @@ fun settle_sui_commitment(
 ) {
     let RoundCommitment {
         id,
+        house_id,
         player,
         stake,
         wager,
@@ -1638,8 +1712,10 @@ fun settle_sui_commitment(
         target,
         above,
         max_payout_bps,
+        reserve,
         reveal_deadline_ms: _,
     } = commitment;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let mut generator = random::new_generator(randomness, ctx);
     let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
     let payout_bps = if (payout_bps > max_payout_bps) {
@@ -1649,6 +1725,9 @@ fun settle_sui_commitment(
     };
     let payout = if (won) { wager * payout_bps / 100 } else { 0 };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -1712,6 +1791,7 @@ fun settle_jason_commitment(
 ) {
     let RoundCommitment {
         id,
+        house_id,
         player,
         stake,
         wager,
@@ -1719,8 +1799,10 @@ fun settle_jason_commitment(
         target,
         above,
         max_payout_bps,
+        reserve,
         reveal_deadline_ms: _,
     } = commitment;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let mut generator = random::new_generator(randomness, ctx);
     let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
     let payout_bps = if (payout_bps > max_payout_bps) {
@@ -1730,6 +1812,9 @@ fun settle_jason_commitment(
     };
     let payout = if (won) { wager * payout_bps / 100 } else { 0 };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -2975,6 +3060,8 @@ fun settle_blackjack_sui(
 ) {
     let BlackjackSession {
         id,
+        house_id,
+        reserve,
         player,
         stake,
         wager,
@@ -2982,10 +3069,14 @@ fun settle_blackjack_sui(
         dealer_cards,
         status: _,
     } = session;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let session_id = object::uid_to_inner(&id);
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -3046,6 +3137,8 @@ fun forfeit_blackjack_sui(
 ) {
     let BlackjackSession {
         id,
+        house_id,
+        reserve,
         player,
         stake,
         wager,
@@ -3053,7 +3146,10 @@ fun forfeit_blackjack_sui(
         dealer_cards,
         status: _,
     } = session;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let session_id = object::uid_to_inner(&id);
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
     balance::join(&mut house.vault, stake);
     house.round = house.round + 1;
     object::delete(id);
@@ -3087,6 +3183,8 @@ fun settle_blackjack_jason(
 ) {
     let JasonBlackjackSession {
         id,
+        house_id,
+        reserve,
         player,
         stake,
         wager,
@@ -3094,10 +3192,14 @@ fun settle_blackjack_jason(
         dealer_cards,
         status: _,
     } = session;
+    assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let session_id = object::uid_to_inner(&id);
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
+    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
+    assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
+    house.locked_reserve = house.locked_reserve - reserve;
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);

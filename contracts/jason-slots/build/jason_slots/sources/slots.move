@@ -28,6 +28,9 @@ const MAX_BONUS_SPINS: u8 = 10;
 const PAY_THREE: u64 = 18;
 const PAY_FOUR: u64 = 60;
 const PAY_FIVE: u64 = 300;
+const BONUS_STAKE_AFTERBURN_SUNFORGE_PERCENT: u64 = 11;
+const BONUS_STAKE_CHRONODRIFT_PERCENT: u64 = 20;
+const BONUS_STAKE_JADEFIRE_PERCENT: u64 = 9;
 const MAX_PAYOUT_X100: u64 = 2_500;
 const FEE_BPS: u64 = 250;
 const BASIS_POINTS: u64 = 10_000;
@@ -35,7 +38,7 @@ const REVEAL_WINDOW_MS: u64 = 300_000;
 const MIN_SUI_BET: u64 = 1_000_000;
 const MAX_SUI_BET: u64 = 100_000_000;
 const MIN_JASON_BET: u64 = 1_000_000;
-const MAX_JASON_BET: u64 = 10_000_000_000;
+const MAX_JASON_BET: u64 = 2_500_000_000;
 const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4;
 
 const E_INVALID_STAKE: u64 = 0;
@@ -355,9 +358,21 @@ public entry fun commit_slot_spin<T>(
     transfer::transfer(commitment, player);
 }
 
-/// Resolve base reels and the entire bonus sequence with Sui protocol
-/// randomness. Only a payout claim object can be created by this transaction.
+/// Preserve the published reveal ABI, but never let a public Move call expose
+/// a result that a wrapper could selectively abort and retry.
 public entry fun reveal_slot_spin<T>(
+    _commitment: SlotCommitment<T>,
+    _house: &mut SlotHouse<T>,
+    _randomness: &Random,
+    _clock: &Clock,
+    _ctx: &mut TxContext,
+) {
+    abort E_PAUSED
+}
+
+/// Resolve reels through a wallet transaction target. The reserve remains
+/// locked until this private entrypoint consumes the commitment.
+entry fun reveal_slot_spin_safe<T>(
     commitment: SlotCommitment<T>,
     house: &mut SlotHouse<T>,
     randomness: &Random,
@@ -669,17 +684,7 @@ fun resolve_bonus(
         let mut paid = 0;
         while (pick < 3) {
             let code = random::generate_u8_in_range(generator, 0, 7);
-            let reward_x100 = if (code < 2) {
-                0
-            } else if (code < 4) {
-                10
-            } else if (code < 6) {
-                20
-            } else if (code == 6) {
-                30
-            } else {
-                50
-            };
+            let reward_x100 = tidal_reward_x100(code);
             let raw = wager * reward_x100 / 100;
             let prize = min_u64(raw, remaining_cap - paid);
             paid = paid + prize;
@@ -717,11 +722,11 @@ fun resolve_bonus(
                 1
             };
             let virtual_stake_percent = if (game == GAME_CHRONODRIFT) {
-                20
+                BONUS_STAKE_CHRONODRIFT_PERCENT
             } else if (game == GAME_JADEFIRE) {
-                15
+                BONUS_STAKE_JADEFIRE_PERCENT
             } else {
-                25
+                BONUS_STAKE_AFTERBURN_SUNFORGE_PERCENT
             };
             let virtual_stake = wager * virtual_stake_percent / 100;
             let multiplier_x100 = (multiplier as u64) * 100;
@@ -744,6 +749,20 @@ fun resolve_bonus(
     (bonus_kind, grids, lines, payouts, multipliers, expanded_reels, prize_codes)
 }
 
+fun tidal_reward_x100(code: u8): u64 {
+    if (code < 2) {
+        0
+    } else if (code < 4) {
+        20
+    } else if (code < 6) {
+        30
+    } else if (code == 6) {
+        50
+    } else {
+        80
+    }
+}
+
 fun min_u64(left: u64, right: u64): u64 {
     if (left < right) { left } else { right }
 }
@@ -762,15 +781,32 @@ fun paylines_cover_all_rows_and_have_ten_lines() {
 
 #[test]
 fun payout_schedule_and_hard_cap_are_explicit() {
-    assert!(PAY_THREE < PAY_FOUR && PAY_FOUR < PAY_FIVE, 104);
+    assert!(PAY_THREE == 18 && PAY_FOUR == 60 && PAY_FIVE == 300, 104);
+    assert!(
+        BONUS_STAKE_AFTERBURN_SUNFORGE_PERCENT == 11
+            && BONUS_STAKE_CHRONODRIFT_PERCENT == 20
+            && BONUS_STAKE_JADEFIRE_PERCENT == 9,
+        141,
+    );
     assert!(MAX_PAYOUT_X100 == 2_500, 105);
     assert!(FEE_BPS == 250, 106);
 }
 
 #[test]
 fun tidal_pick_schedule_is_bounded_by_stake() {
-    assert!(10 < 20 && 20 < 30 && 30 < 50, 107);
-    assert!(50 <= MAX_PAYOUT_X100, 108);
+    assert!(
+        tidal_reward_x100(0) == 0
+            && tidal_reward_x100(1) == 0
+            && tidal_reward_x100(2) == 20
+            && tidal_reward_x100(3) == 20
+            && tidal_reward_x100(4) == 30
+            && tidal_reward_x100(5) == 30
+            && tidal_reward_x100(6) == 50
+            && tidal_reward_x100(7) == 80,
+        107,
+    );
+    assert!(tidal_reward_x100(7) < 100, 108);
+    assert!(tidal_reward_x100(7) <= MAX_PAYOUT_X100, 142);
 }
 
 #[test_only]
@@ -809,11 +845,11 @@ fun assert_free_spin_bonus(
         };
         assert!(*vector::borrow(prize_codes, index) == 255, 115);
         let virtual_stake_percent = if (game == GAME_CHRONODRIFT) {
-            20
+            BONUS_STAKE_CHRONODRIFT_PERCENT
         } else if (game == GAME_JADEFIRE) {
-            15
+            BONUS_STAKE_JADEFIRE_PERCENT
         } else {
-            25
+            BONUS_STAKE_AFTERBURN_SUNFORGE_PERCENT
         };
         let virtual_stake = wager * virtual_stake_percent / 100;
         let (raw_payout, expected_lines) = grid_payout(
@@ -886,17 +922,7 @@ fun all_five_games_have_their_bonus_path() {
         assert!(*vector::borrow(&tidal_expanded, pick) == 255, 123);
         let code = *vector::borrow(&tidal_codes, pick);
         assert!(code < 8, 124);
-        let reward_x100 = if (code < 2) {
-            0
-        } else if (code < 4) {
-            10
-        } else if (code < 6) {
-            20
-        } else if (code == 6) {
-            30
-        } else {
-            50
-        };
+        let reward_x100 = tidal_reward_x100(code);
         assert!(*vector::borrow(&tidal_payouts, pick) == wager * reward_x100 / 100, 135);
         tidal_total = tidal_total + *vector::borrow(&tidal_payouts, pick);
         pick = pick + 1;

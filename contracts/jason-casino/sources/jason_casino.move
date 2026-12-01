@@ -574,7 +574,7 @@ fun init(ctx: &mut TxContext) {
 
 /// Fund the shared vault. This is deliberately capability-gated so users
 /// cannot accidentally deposit into an unverified house.
-entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
+public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
     let amount = coin::value(&funds);
     balance::join(&mut house.vault, coin::into_balance(funds));
     event::emit(DepositEvent {
@@ -585,7 +585,7 @@ entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
 
 /// Withdraw only an explicit amount. This does not bypass the play limits;
 /// operators should keep enough liquidity in the vault for advertised payouts.
-entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxContext) {
+public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxContext) {
     assert!(house.paused, E_HOUSE_NOT_PAUSED);
     let vault_balance = balance::value(&house.vault);
     let minimum_reserve = house.max_bet * house.max_payout_bps / 100
@@ -600,7 +600,7 @@ entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxCon
     });
 }
 
-entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
+public entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
     let old_paused = house.paused;
     house.paused = paused;
     if (old_paused != paused) {
@@ -614,7 +614,7 @@ entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
 /// Limits are bounded by immutable safety ceilings. The package upgrade
 /// policy should remain compatible/additive and the UpgradeCap should be held
 /// outside the application hot path.
-entry fun set_limits(
+public entry fun set_limits(
     house: &mut House,
     min_bet: u64,
     max_bet: u64,
@@ -648,7 +648,7 @@ entry fun set_limits(
 /// Create the on-chain configuration required by the fee-enabled play path.
 /// The recipient and fee are fixed in package bytecode and cannot be supplied
 /// by a browser or changed through a public function.
-entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
+public entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
     transfer::share_object(RevenueConfig {
         id: object::new(ctx),
         recipient: REVENUE_RECIPIENT,
@@ -658,7 +658,7 @@ entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
 
 /// Create the JASON House after this package is upgraded. It starts paused so
 /// funding, limits, and custody can be reviewed before the first round.
-entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
+public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
     transfer::share_object(JasonHouse {
         id: object::new(ctx),
         vault: balance::zero<SUIPUMP>(),
@@ -671,7 +671,7 @@ entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
     });
 }
 
-entry fun deposit_jason(
+public entry fun deposit_jason(
     house: &mut JasonHouse,
     funds: Coin<SUIPUMP>,
     _: &AdminCap,
@@ -684,7 +684,7 @@ entry fun deposit_jason(
     });
 }
 
-entry fun withdraw_jason(
+public entry fun withdraw_jason(
     house: &mut JasonHouse,
     amount: u64,
     _: &AdminCap,
@@ -704,7 +704,7 @@ entry fun withdraw_jason(
     });
 }
 
-entry fun set_jason_paused(house: &mut JasonHouse, paused: bool, _: &AdminCap) {
+public entry fun set_jason_paused(house: &mut JasonHouse, paused: bool, _: &AdminCap) {
     let old_paused = house.paused;
     house.paused = paused;
     if (old_paused != paused) {
@@ -715,7 +715,7 @@ entry fun set_jason_paused(house: &mut JasonHouse, paused: bool, _: &AdminCap) {
     };
 }
 
-entry fun set_jason_limits(
+public entry fun set_jason_limits(
     house: &mut JasonHouse,
     min_bet: u64,
     max_bet: u64,
@@ -889,7 +889,7 @@ entry fun play_jason_with_revenue(
 
 /// Open a full Blackjack hand. The session is owned by the player, while the
 /// wager is held in Move until the player stands, busts, or forfeits.
-entry fun open_blackjack(
+public entry fun open_blackjack(
     house: &mut House,
     revenue: &RevenueConfig,
     randomness: &Random,
@@ -945,7 +945,7 @@ entry fun open_blackjack(
 
 /// Draw one card. A bust settles immediately; otherwise the owned session is
 /// returned to the player for another hit or a stand.
-entry fun hit_blackjack(
+public entry fun hit_blackjack(
     session: BlackjackSession,
     house: &mut House,
     revenue: &RevenueConfig,
@@ -999,7 +999,7 @@ entry fun hit_blackjack(
 
 /// Stand and let the on-chain dealer draw until 17 or higher, then settle the
 /// session atomically with the house payout and protocol fee.
-entry fun stand_blackjack(
+public entry fun stand_blackjack(
     session: BlackjackSession,
     house: &mut House,
     revenue: &RevenueConfig,
@@ -1047,7 +1047,7 @@ entry fun stand_blackjack(
 
 /// Close an abandoned hand without paying a win. This prevents an owned
 /// session from locking the player's wager forever.
-entry fun forfeit_blackjack(
+public entry fun forfeit_blackjack(
     session: BlackjackSession,
     house: &mut House,
     ctx: &mut TxContext,
@@ -1070,7 +1070,7 @@ entry fun forfeit_blackjack(
 
 /// The JASON session entrypoints mirror the SUI flow while keeping the coin
 /// type explicit for Move's resource safety.
-entry fun open_jason_blackjack(
+public entry fun open_jason_blackjack(
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
     randomness: &Random,
@@ -1124,7 +1124,7 @@ entry fun open_jason_blackjack(
     transfer::transfer(session, sender);
 }
 
-entry fun hit_jason_blackjack(
+public entry fun hit_jason_blackjack(
     session: JasonBlackjackSession,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -1168,7 +1168,7 @@ entry fun hit_jason_blackjack(
     };
 }
 
-entry fun stand_jason_blackjack(
+public entry fun stand_jason_blackjack(
     session: JasonBlackjackSession,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -1214,7 +1214,7 @@ entry fun stand_jason_blackjack(
     );
 }
 
-entry fun forfeit_jason_blackjack(
+public entry fun forfeit_jason_blackjack(
     session: JasonBlackjackSession,
     house: &mut JasonHouse,
     ctx: &mut TxContext,
@@ -1321,7 +1321,7 @@ public entry fun play_jason_round_claimable(
 
 /// Commit a SUI wager without resolving it. The stake is moved into an owned
 /// commitment object and cannot be recovered by rejecting a later reveal.
-entry fun commit_sui_round(
+public entry fun commit_sui_round(
     house: &mut House,
     revenue: &RevenueConfig,
     game: u8,
@@ -1409,7 +1409,7 @@ entry fun reveal_sui_round_safe(
 /// Claim a previously revealed SUI payout. This is deliberately separate from
 /// reveal so the wallet cannot preview a winning token transfer before reveal
 /// approval is complete.
-entry fun claim_sui_payout(
+public entry fun claim_sui_payout(
     payout: RoundPayout<SUI>,
     ctx: &mut TxContext,
 ) {
@@ -1426,7 +1426,7 @@ entry fun claim_sui_payout(
 
 /// Expire a SUI commitment after its reveal window. Anyone may call this, so a
 /// player cannot preserve an option to selectively reveal a losing preview.
-entry fun expire_sui_round(
+public entry fun expire_sui_round(
     commitment: RoundCommitment<SUI>,
     house: &mut House,
     revenue: &RevenueConfig,
@@ -1490,7 +1490,7 @@ entry fun expire_sui_round(
 
 /// Commit a JASON wager without resolving it. This mirrors the SUI path while
 /// keeping the coin type explicit.
-entry fun commit_jason_round(
+public entry fun commit_jason_round(
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
     game: u8,
@@ -1578,7 +1578,7 @@ entry fun reveal_jason_round_safe(
 /// Claim a previously revealed JASON payout. This is deliberately separate
 /// from reveal so the wallet cannot preview a winning token transfer before
 /// reveal approval is complete.
-entry fun claim_jason_payout(
+public entry fun claim_jason_payout(
     payout: RoundPayout<SUIPUMP>,
     ctx: &mut TxContext,
 ) {
@@ -1595,7 +1595,7 @@ entry fun claim_jason_payout(
 
 /// Expire a JASON commitment after its reveal window. Expiry is permissionless
 /// and settles the locked stake as a loss.
-entry fun expire_jason_round(
+public entry fun expire_jason_round(
     commitment: RoundCommitment<SUIPUMP>,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -1940,7 +1940,7 @@ fun advance_v2_turn(table: &mut JasonBlackjackTableV2, now_ms: u64) {
 /// Create a new versioned shared six-seat JASON Blackjack table. The creator
 /// becomes the host and the lobby has a public expiry so joined wagers cannot
 /// be trapped by an abandoned host.
-entry fun create_jason_blackjack_table_v2(
+public entry fun create_jason_blackjack_table_v2(
     clock: &Clock,
     ctx: &mut TxContext,
 ) {
@@ -1978,7 +1978,7 @@ entry fun create_jason_blackjack_table_v2(
 
 /// Join the first empty V2 seat with an exact JASON wager. Wagers remain in
 /// the table until the round settles or a lobby cancellation refunds them.
-entry fun join_jason_blackjack_table_v2(
+public entry fun join_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &JasonHouse,
     revenue: &RevenueConfig,
@@ -2045,7 +2045,7 @@ entry fun join_jason_blackjack_table_v2(
 }
 
 /// Mark a joined seat ready or unready before the host starts the deal.
-entry fun set_jason_blackjack_table_v2_ready(
+public entry fun set_jason_blackjack_table_v2_ready(
     table: &mut JasonBlackjackTableV2,
     ready: bool,
     ctx: &mut TxContext,
@@ -2091,7 +2091,7 @@ entry fun set_jason_blackjack_table_v2_ready(
 }
 
 /// Transfer lobby host authority to another occupied player.
-entry fun transfer_jason_blackjack_table_v2_host(
+public entry fun transfer_jason_blackjack_table_v2_host(
     table: &mut JasonBlackjackTableV2,
     new_host: address,
     ctx: &mut TxContext,
@@ -2125,7 +2125,7 @@ entry fun transfer_jason_blackjack_table_v2_host(
 
 /// Start a V2 round after at least one joined player has explicitly marked
 /// themselves ready. The first occupied seat receives the first turn.
-entry fun start_jason_blackjack_table_v2(
+public entry fun start_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &JasonHouse,
     revenue: &RevenueConfig,
@@ -2189,7 +2189,7 @@ entry fun start_jason_blackjack_table_v2(
 
 /// Cancel an unstarted lobby and refund every joined seat. The object remains
 /// as a cancelled audit record.
-entry fun cancel_jason_blackjack_table_v2(
+public entry fun cancel_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     ctx: &mut TxContext,
 ) {
@@ -2211,7 +2211,7 @@ entry fun cancel_jason_blackjack_table_v2(
 }
 
 /// Anyone may cancel an abandoned lobby after its on-chain deadline.
-entry fun cancel_expired_jason_blackjack_table_v2(
+public entry fun cancel_expired_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -2254,7 +2254,7 @@ fun refund_v2_lobby(table: &mut JasonBlackjackTableV2, ctx: &mut TxContext) {
 
 /// Reset a completed round back to the lobby. Payouts have already been
 /// transferred, so every player must explicitly join and stake the rematch.
-entry fun rematch_jason_blackjack_table_v2(
+public entry fun rematch_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -2296,7 +2296,7 @@ entry fun rematch_jason_blackjack_table_v2(
 
 /// Create a shared six-seat JASON Blackjack table. The creator becomes the
 /// host and may start the table after players have joined.
-entry fun create_jason_blackjack_table(ctx: &mut TxContext) {
+public entry fun create_jason_blackjack_table(ctx: &mut TxContext) {
     let host = tx_context::sender(ctx);
     let table = JasonBlackjackTable {
         id: object::new(ctx),
@@ -2314,7 +2314,7 @@ entry fun create_jason_blackjack_table(ctx: &mut TxContext) {
 
 /// Join a lobby seat with an exact JASON wager. Stakes remain escrowed in the
 /// shared table until that seat settles or the host cancels the lobby.
-entry fun join_jason_blackjack_table(
+public entry fun join_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &JasonHouse,
     revenue: &RevenueConfig,
@@ -2367,7 +2367,7 @@ entry fun join_jason_blackjack_table(
 /// The host deals one common dealer hand and two cards to every occupied seat.
 /// No player may join after this transition, so the six-seat reserve can be
 /// checked atomically before any actions are accepted.
-entry fun start_jason_blackjack_table(
+public entry fun start_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &JasonHouse,
     revenue: &RevenueConfig,
@@ -2415,7 +2415,7 @@ entry fun start_jason_blackjack_table(
     });
 }
 
-entry fun hit_jason_blackjack_table_v2(
+public entry fun hit_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2488,7 +2488,7 @@ entry fun hit_jason_blackjack_table_v2(
     };
 }
 
-entry fun stand_jason_blackjack_table_v2(
+public entry fun stand_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2554,7 +2554,7 @@ entry fun stand_jason_blackjack_table_v2(
     };
 }
 
-entry fun forfeit_jason_blackjack_table_v2(
+public entry fun forfeit_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2570,7 +2570,7 @@ entry fun forfeit_jason_blackjack_table_v2(
 }
 
 /// Anyone can call this after the authoritative on-chain deadline.
-entry fun timeout_jason_blackjack_table_v2(
+public entry fun timeout_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2777,7 +2777,7 @@ fun settle_jason_blackjack_table_v2(
     table.turn_deadline_ms = 0;
 }
 
-entry fun hit_jason_blackjack_table(
+public entry fun hit_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2839,7 +2839,7 @@ entry fun hit_jason_blackjack_table(
     };
 }
 
-entry fun stand_jason_blackjack_table(
+public entry fun stand_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2907,7 +2907,7 @@ entry fun stand_jason_blackjack_table(
     );
 }
 
-entry fun forfeit_jason_blackjack_table(
+public entry fun forfeit_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &mut JasonHouse,
     seat_index: u8,
@@ -2947,7 +2947,7 @@ entry fun forfeit_jason_blackjack_table(
 
 /// Cancel an unstarted table and refund every joined seat. The shared object
 /// remains as a cancelled audit record rather than being deleted.
-entry fun cancel_jason_blackjack_table(
+public entry fun cancel_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     ctx: &mut TxContext,
 ) {
