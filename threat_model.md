@@ -4,6 +4,32 @@
 
 Jason Labs is a public React/Vite Sui experience with an on-chain casino surface. The casino frontend discovers a Sui wallet through the current dApp Kit, reads the connected account's native SUI balance through Sui gRPC, and asks the wallet to sign a Move transaction. The Move package owns a shared SUI vault, uses Sui protocol randomness to settle jackpot, wheel, and high/low rounds, and routes a fixed 2.5% stake fee to a package-fixed revenue address.
 
+## Current Mainnet Exposure
+
+Read-only Sui GraphQL checks on 2026-12-01 confirmed that the browser's wager
+lock is not an on-chain pause:
+
+- Casino package v2
+  `0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde`
+  still has public one-transaction random-play entrypoints
+  `play_sui_round_claimable` and `play_jason_round_claimable`.
+- Its JASON House
+  `0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86`
+  was unpaused and funded at the time of the check. Its SUI House was also
+  unpaused, though its vault was empty.
+- Standalone slots package v1
+  `0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd`
+  had a public-entry ABI. Its JASON House
+  `0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716`
+  was unpaused, funded, and carrying a nonzero locked reserve.
+
+Direct transactions can bypass the web app's `BROWSER_WAGERING_ENABLED=false`
+guard. Before wagering resumes, pause the existing Houses using their
+authorized AdminCap and re-read the live package ABI, House state, and
+capability custody. These observations are time-sensitive; verify them again
+before acting. Local source changes and regression tests do not change the
+published contracts.
+
 ## Assets
 
 - **Player SUI** — wagered coins and winning payouts. Loss or unauthorized transfer is the primary financial impact.

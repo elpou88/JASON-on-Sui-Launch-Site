@@ -29,6 +29,15 @@ const packages = [
       "claim_slot_payout",
     ],
   },
+  {
+    path: new URL("./jason-slots/sources/slots.move", import.meta.url),
+    required: [
+      "commit_slot_spin",
+      "reveal_slot_spin",
+      "expire_slot_spin",
+      "claim_slot_payout",
+    ],
+  },
 ];
 
 for (const { path, required } of packages) {
@@ -48,4 +57,4 @@ for (const { path, required } of packages) {
   }
 }
 
-console.log("Casino, Poker, shared-game, and unified slots entrypoints are transaction-only.");
+console.log("Casino, Poker, and both slots package entrypoints are transaction-only.");

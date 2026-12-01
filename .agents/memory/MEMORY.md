@@ -33,6 +33,7 @@
 - [JASON slots mainnet deployment](jason-slots-mainnet.md) — Legacy v1 remains drainable; local fixes need fresh package/houses and a cutover before they protect live funds.
 - [Slot result presentation](slot-result-presentation.md) — Show confirmed reels/paylines on the machine and explain gross payout, stake, fee, net result, and claim together.
 - [Standalone casino upgrade authority](standalone-casino-upgrade-authority.md) — Verify the active UpgradeCap and owner before every upgrade; do not use historical Published.toml caps.
+- [Casino package count decision](casino-package-count.md) — Continue with the existing casino and slots packages; do not create another package unless the user changes direction.
 - [Filtered workspace dependency recovery](filtered-workspace-dependency-recovery.md) — Filtered frozen installs can build the target artifact when unrelated workspace dependencies are blocked.
 - [Casino admin stake changes](casino-admin-stakes.md) — Casino House stake-limit changes belong in `/admin` and must be approved by the connected AdminCap wallet.
 - [Casino release scope](casino-game-release-scope.md) — The requested 17 games are 10 source-only implementations plus seven contract-backlog games.

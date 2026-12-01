@@ -39,6 +39,7 @@ function assertHouseCheckBeforeRandomness(body, name) {
 
 const slots = await readMove("./jason-casino/sources/slots.move");
 const casino = await readMove("./jason-casino/sources/jason_casino.move");
+const standaloneSlots = await readMove("./jason-slots/sources/slots.move");
 const manifest = await readMove("./jason-casino/Move.toml");
 
 assert.match(slots, /const MAX_PAYOUT_X100: u64 = 2_500;/);
@@ -123,6 +124,40 @@ for (const name of ["withdraw", "withdraw_jason"]) {
   assert.match(withdraw, /amount <= vault_balance - reserve/);
 }
 
+const standaloneWithdraw = functionBody(standaloneSlots, "withdraw");
+assert.match(standaloneWithdraw, /assert!\(house\.paused, E_HOUSE_NOT_PAUSED\);/);
+assert.match(
+  standaloneWithdraw,
+  /balance::value\(&house\.vault\) - amount >= house\.locked_reserve/,
+);
+
+const standaloneCommit = functionBody(standaloneSlots, "commit_slot_spin");
+assert.match(standaloneCommit, /assert!\(!house\.paused, E_PAUSED\);/);
+assert.match(standaloneCommit, /let reserve = amount \* MAX_PAYOUT_X100 \/ 100 \+ fee;/);
+assert.match(
+  standaloneCommit,
+  /balance::value\(&house\.vault\) >= house\.locked_reserve \+ reserve/,
+);
+assert.match(standaloneCommit, /house\.locked_reserve = house\.locked_reserve \+ reserve;/);
+
+const standaloneReveal = functionBody(standaloneSlots, "reveal_slot_spin");
+const standaloneHouseCheck = standaloneReveal.indexOf(
+  "assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);",
+);
+const standaloneRandomness = standaloneReveal.indexOf("random::new_generator");
+assert.ok(
+  standaloneHouseCheck >= 0 && standaloneRandomness > standaloneHouseCheck,
+  "Standalone slots reveal must bind the commitment to its House before randomness.",
+);
+assert.match(standaloneReveal, /house\.locked_reserve = house\.locked_reserve - reserve;/);
+assert.match(standaloneReveal, /balance::join\(&mut house\.vault, stake\);/);
+assert.match(standaloneReveal, /payout <= reserve && fee <= reserve - payout/);
+
+const standaloneExpire = functionBody(standaloneSlots, "expire_slot_spin");
+assert.match(standaloneExpire, /clock::timestamp_ms\(clock\) > commitment\.reveal_deadline_ms/);
+assert.match(standaloneExpire, /house\.locked_reserve = house\.locked_reserve - reserve;/);
+assert.match(standaloneExpire, /balance::join\(&mut house\.vault, stake\);/);
+
 console.log(
-  "Unified casino/slots safety verified: shared House reserves, House-bound commit/reveal, payout caps, expiry settlement, and protected withdrawals.",
+  "Casino and both slots packages protect reserves, bind reveals to Houses, expire commitments, and prevent withdrawals from draining locked funds.",
 );
