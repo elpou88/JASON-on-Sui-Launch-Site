@@ -2612,7 +2612,7 @@ export default function JasonCasino() {
         revealTx.setGasBudget(casinoGasBudgetMist);
         revealTx.setSender(account.address);
         revealTx.moveCall({
-          target: buildCasinoTarget(casinoConfig, 'casino', commitment.asset === 'jason' ? 'reveal_jason_round' : 'reveal_sui_round'),
+          target: buildCasinoTarget(casinoConfig, 'casino', commitment.asset === 'jason' ? 'reveal_jason_round_safe' : 'reveal_sui_round_safe'),
           arguments: [
             revealTx.object(commitment.id),
             revealTx.object(houseId),
@@ -4125,7 +4125,7 @@ export default function JasonCasino() {
           target: buildCasinoTarget(
             casinoConfig,
             'casino',
-            assetIsJason ? 'reveal_jason_round' : 'reveal_sui_round',
+            assetIsJason ? 'reveal_jason_round_safe' : 'reveal_sui_round_safe',
           ),
           arguments: [
             revealTx.object(commitmentId),

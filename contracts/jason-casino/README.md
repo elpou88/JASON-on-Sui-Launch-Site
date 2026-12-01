@@ -4,17 +4,22 @@ This package is the on-chain settlement layer for the Jason Labs casino. The act
 
 ## Selective-abort security boundary
 
-The source now declares all transaction entrypoints as private `entry fun`
-functions, not `public entry fun`. Wallets can still call these functions
-directly as transaction targets, but other Move packages cannot compose them
-into wrappers that inspect a settlement and abort selectively. This applies to
-the casino, shared games, and Poker. Slots remain a separate package, with the
-same boundary applied independently there.
+The source keeps the published `play_sui_round_claimable`,
+`play_jason_round_claimable`, `reveal_sui_round`, and `reveal_jason_round`
+names as public entrypoints that immediately abort. Staged reveals use new
+private transaction targets, `reveal_sui_round_safe` and
+`reveal_jason_round_safe`, so another Move package cannot compose those
+randomness calls into a wrapper that selectively aborts.
 
-This is a source change, not a live mitigation. Existing published package IDs
-and their public entrypoints remain callable. Releasing this boundary requires
-fresh standalone casino and slots packages and verified new houses; a frontend
-change alone cannot secure the old houses.
+This is a source change, not a live mitigation. Mainnet casino v2 still exposes
+the old public methods, and the standalone slots v1 ABI still exposes its
+public `reveal_slot_spin`. The local casino source also has narrower visibility
+than several other public methods in the deployed ABI, so the package as a
+whole is not yet proven compatible with the live UpgradeCap policy. Do not
+broadcast an upgrade or create a new package; keep wagering locked until the
+existing package lineages pass Move build, compatibility, ABI, and wallet
+preview checks. Other randomized Blackjack and Poker routes still need their
+own review.
 
 ## Contract guarantees
 
@@ -24,7 +29,7 @@ change alone cannot secure the old houses.
 - Bets are bounded by on-chain minimum/maximum limits. Payouts are bounded by both configured limits and an immutable maximum.
 - `AdminCap` gates funding, withdrawals, pause/unpause, limit changes, and creation of the RevenueConfig. Never place it in a browser, server environment variable, or single hot wallet.
 - Treasury withdrawals require the shared House to be paused first, preventing an operator from draining payout liquidity while rounds are active.
-- The legacy `play_with_revenue` and `play_jason_with_revenue` entrypoints are disabled after the claimable settlement upgrade. Direct payout in the same approval would let a wallet preview expose a result before the player decides whether to sign.
+- The local source disables the one-transaction `play_*_round_claimable` methods with fail-closed stubs. The published v2 methods remain callable until an authorized, compatible upgrade is confirmed.
 - A failed or underfunded payout or fee transfer aborts the whole transaction, so the stake is not silently accepted without settlement.
 - `PlayEvent`, `RevenueEvent`, and `HouseWithdrawalEvent` provide public audit trails for games, fees, and treasury withdrawals.
 - `DepositEvent`, `PauseChangeEvent`, and `LimitChangeEvent` provide public audit trails for funding and operator configuration changes.
@@ -67,7 +72,7 @@ SUI House remained paused throughout the upgrade and verification.
 The v9 upgrade adds a two-phase settlement path for every single-round game code `0`–`13`:
 
 - `commit_sui_round` / `commit_jason_round` validate the game parameters, reserve pre-existing House liquidity, and move the stake into an owned `RoundCommitment<T>` object.
-- `reveal_sui_round` / `reveal_jason_round` consume that commitment and use Sui protocol randomness in a separate transaction. The player cannot recover the locked stake by rejecting a losing reveal preview.
+- `reveal_sui_round_safe` / `reveal_jason_round_safe` are private transaction targets in the local source. A prior stake commitment and separate payout claim do not by themselves prove a wallet preview cannot reveal a result; verify the exact wallet preview before enabling play.
 - A winning reveal creates an owned `RoundPayout<T>` object without transferring tokens. The player must approve `claim_sui_payout` or `claim_jason_payout` separately to receive the payout.
 - `expire_sui_round` / `expire_jason_round` are permissionless timeout paths after the five-minute reveal window. They settle the locked stake as a loss and pay the fixed revenue fee.
 
@@ -149,11 +154,12 @@ Both proposals must remain locked until an exhaustive/independent RTP
 calculation, payout-liquidity review, final payout approval, and end-to-end
 implementation tests pass.
 
-The current mainnet release guide calls for a fresh standalone package publish,
-not an in-place upgrade of the retired v10-v12 lineage. Follow
-`STANDALONE_MAINNET_RELEASE.md`; do not broadcast a package transaction until
-the fresh package, new capability custody, new House objects, funding plan,
-and wallet-preview checks are reviewed.
+The current direction is to use the existing casino and slots package
+lineages only; do not create another package. Attempt an in-place upgrade only
+after the Move compiler confirms compatibility with the live ABI and UpgradeCap
+policy. The current local casino source changes visibility for other deployed
+entrypoints, so compatibility is not established. If that check fails, stop and
+keep wagering locked rather than publishing a different package.
 
 ## Build and publish
 

@@ -30,6 +30,14 @@ capability custody. These observations are time-sensitive; verify them again
 before acting. Local source changes and regression tests do not change the
 published contracts.
 
+The workspace source now makes the casino's one-transaction round methods and
+legacy public reveal names abort, and adds private transaction-only reveal
+targets. It applies the same public-stub/private-target pattern to standalone
+slots. These are source-only changes: the live ABIs still expose the old public
+methods. The current local casino source also narrows other live-public
+entrypoints, so an in-place upgrade must not be attempted until a Move
+compatibility check confirms it is accepted by the current package policy.
+
 ## Assets
 
 - **Player SUI** — wagered coins and winning payouts. Loss or unauthorized transfer is the primary financial impact.

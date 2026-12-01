@@ -358,9 +358,21 @@ entry fun commit_slot_spin<T>(
     transfer::transfer(commitment, player);
 }
 
-/// Resolve base reels and the entire bonus sequence with Sui protocol
-/// randomness. Only a payout claim object can be created by this transaction.
-entry fun reveal_slot_spin<T>(
+/// Preserve the published reveal ABI, but never let a public Move call expose
+/// a result that a wrapper could selectively abort and retry.
+public entry fun reveal_slot_spin<T>(
+    _commitment: SlotCommitment<T>,
+    _house: &mut SlotHouse<T>,
+    _randomness: &Random,
+    _clock: &Clock,
+    _ctx: &mut TxContext,
+) {
+    abort E_PAUSED
+}
+
+/// Resolve reels through a wallet transaction target. The reserve remains
+/// locked until this private entrypoint consumes the commitment.
+entry fun reveal_slot_spin_safe<T>(
     commitment: SlotCommitment<T>,
     house: &mut SlotHouse<T>,
     randomness: &Random,

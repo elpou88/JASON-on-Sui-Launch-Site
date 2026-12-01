@@ -784,7 +784,7 @@ export default function JasonSlotsArcade() {
           ],
         }
       : {
-          target: `${round.packageId || slotsConfig.packageId}::slots::reveal_slot_spin`,
+          target: `${round.packageId || slotsConfig.packageId}::slots::reveal_slot_spin_safe`,
           typeArguments: [coinType],
           arguments: [
             tx.objectRef(commitmentRef),

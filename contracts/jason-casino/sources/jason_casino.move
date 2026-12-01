@@ -1262,7 +1262,7 @@ entry fun forfeit_jason_blackjack(
 
 /// The pre-upgrade entry point is intentionally disabled. Keeping this
 /// signature prevents callers from using the old no-fee path after upgrade.
-entry fun play(
+public entry fun play(
     _house: &mut House,
     _randomness: &Random,
     _game: u8,
@@ -1290,164 +1290,33 @@ entry fun play_with_revenue(
     abort E_PAUSED
 }
 
-/// Play one SUI round in a single approval while keeping the random payout
-/// out of the wallet's simulated token delta. A winning round transfers an
-/// owned RoundPayout object; the player must approve claim_sui_payout later.
-entry fun play_sui_round_claimable(
-    house: &mut House,
-    revenue: &RevenueConfig,
-    game: u8,
-    target: u8,
-    above: bool,
-    stake: Coin<SUI>,
-    randomness: &Random,
-    ctx: &mut TxContext,
+/// Keep the published one-transaction ABI, but fail closed: the simulated
+/// outcome and payout must never be exposed before a player can choose to sign.
+public entry fun play_sui_round_claimable(
+    _house: &mut House,
+    _revenue: &RevenueConfig,
+    _game: u8,
+    _target: u8,
+    _above: bool,
+    _stake: Coin<SUI>,
+    _randomness: &Random,
+    _ctx: &mut TxContext,
 ) {
-    assert!(!house.paused, E_PAUSED);
-    assert!(
-        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
-        E_INVALID_REVENUE_CONFIG,
-    );
-    let amount = coin::value(&stake);
-    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    validate_round(game, target, above, house.max_payout_bps);
-    let fee = amount * revenue.fee_bps / BASIS_POINTS;
-    assert!(fee > 0, E_INVALID_STAKE);
-    let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
-    assert!(
-        balance::value(&house.vault) >= house.locked_reserve + amount * worst_case / 100 + fee,
-        E_INSUFFICIENT_VAULT,
-    );
-
-    balance::join(&mut house.vault, coin::into_balance(stake));
-    let mut generator = random::new_generator(randomness, ctx);
-    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
-    let payout_bps = if (payout_bps > house.max_payout_bps) {
-        house.max_payout_bps
-    } else {
-        payout_bps
-    };
-    let payout = if (won) { amount * payout_bps / 100 } else { 0 };
-    let vault_value = balance::value(&house.vault);
-    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
-
-    let player = tx_context::sender(ctx);
-    house.round = house.round + 1;
-    if (payout > 0) {
-        let payout_uid = object::new(ctx);
-        let payout_id = object::uid_to_inner(&payout_uid);
-        let payout_balance = balance::split(&mut house.vault, payout);
-        transfer::transfer(RoundPayout {
-            id: payout_uid,
-            player,
-            amount: payout,
-            payout: payout_balance,
-        }, player);
-        event::emit(RoundPayoutCreatedEvent {
-            payout_id,
-            player,
-            amount: payout,
-            round: house.round,
-        });
-    };
-    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
-    transfer::public_transfer(revenue_coin, revenue.recipient);
-    event::emit(PlayEvent {
-        player,
-        game,
-        outcome,
-        stake: amount,
-        payout,
-        won,
-        round: house.round,
-    });
-    event::emit(RevenueEvent {
-        player,
-        recipient: revenue.recipient,
-        game,
-        stake: amount,
-        fee,
-        round: house.round,
-    });
+    abort E_PAUSED
 }
 
-/// JASON equivalent of play_sui_round_claimable.
-entry fun play_jason_round_claimable(
-    house: &mut JasonHouse,
-    revenue: &RevenueConfig,
-    game: u8,
-    target: u8,
-    above: bool,
-    stake: Coin<SUIPUMP>,
-    randomness: &Random,
-    ctx: &mut TxContext,
+/// JASON one-transaction play remains callable only to abort consistently.
+public entry fun play_jason_round_claimable(
+    _house: &mut JasonHouse,
+    _revenue: &RevenueConfig,
+    _game: u8,
+    _target: u8,
+    _above: bool,
+    _stake: Coin<SUIPUMP>,
+    _randomness: &Random,
+    _ctx: &mut TxContext,
 ) {
-    assert!(!house.paused, E_PAUSED);
-    assert!(
-        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
-        E_INVALID_REVENUE_CONFIG,
-    );
-    let amount = coin::value(&stake);
-    assert!(amount >= house.min_bet && amount <= house.max_bet, E_INVALID_STAKE);
-    validate_round(game, target, above, house.max_payout_bps);
-    let fee = amount * revenue.fee_bps / BASIS_POINTS;
-    assert!(fee > 0, E_INVALID_STAKE);
-    let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
-    assert!(
-        balance::value(&house.vault) >= house.locked_reserve + amount * worst_case / 100 + fee,
-        E_INSUFFICIENT_VAULT,
-    );
-
-    balance::join(&mut house.vault, coin::into_balance(stake));
-    let mut generator = random::new_generator(randomness, ctx);
-    let (outcome, won, payout_bps) = resolve_round(&mut generator, game, target, above);
-    let payout_bps = if (payout_bps > house.max_payout_bps) {
-        house.max_payout_bps
-    } else {
-        payout_bps
-    };
-    let payout = if (won) { amount * payout_bps / 100 } else { 0 };
-    let vault_value = balance::value(&house.vault);
-    assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
-
-    let player = tx_context::sender(ctx);
-    house.round = house.round + 1;
-    if (payout > 0) {
-        let payout_uid = object::new(ctx);
-        let payout_id = object::uid_to_inner(&payout_uid);
-        let payout_balance = balance::split(&mut house.vault, payout);
-        transfer::transfer(RoundPayout {
-            id: payout_uid,
-            player,
-            amount: payout,
-            payout: payout_balance,
-        }, player);
-        event::emit(RoundPayoutCreatedEvent {
-            payout_id,
-            player,
-            amount: payout,
-            round: house.round,
-        });
-    };
-    let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
-    transfer::public_transfer(revenue_coin, revenue.recipient);
-    event::emit(PlayEvent {
-        player,
-        game,
-        outcome,
-        stake: amount,
-        payout,
-        won,
-        round: house.round,
-    });
-    event::emit(RevenueEvent {
-        player,
-        recipient: revenue.recipient,
-        game,
-        stake: amount,
-        fee,
-        round: house.round,
-    });
+    abort E_PAUSED
 }
 
 /// Commit a SUI wager without resolving it. The stake is moved into an owned
@@ -1505,9 +1374,22 @@ entry fun commit_sui_round(
     transfer::transfer(commitment, player);
 }
 
-/// Reveal and settle a previously committed SUI wager. Protocol randomness is
-/// only consumed here, after the stake is already locked in RoundCommitment.
-entry fun reveal_sui_round(
+/// Preserve the published reveal name as a fail-closed compatibility stub.
+/// The transaction-only target below is used after a compatible upgrade.
+public entry fun reveal_sui_round(
+    _commitment: RoundCommitment<SUI>,
+    _house: &mut House,
+    _revenue: &RevenueConfig,
+    _randomness: &Random,
+    _clock: &Clock,
+    _ctx: &mut TxContext,
+) {
+    abort E_PAUSED
+}
+
+/// Reveal and settle a previously committed SUI wager through a direct
+/// transaction target, not a composable public function.
+entry fun reveal_sui_round_safe(
     commitment: RoundCommitment<SUI>,
     house: &mut House,
     revenue: &RevenueConfig,
@@ -1661,9 +1543,22 @@ entry fun commit_jason_round(
     transfer::transfer(commitment, player);
 }
 
-/// Reveal and settle a previously committed JASON wager using protocol
-/// randomness after the stake has already been locked.
-entry fun reveal_jason_round(
+/// Preserve the published JASON reveal name as a fail-closed compatibility
+/// stub; wallets use the private transaction target below after an upgrade.
+public entry fun reveal_jason_round(
+    _commitment: RoundCommitment<SUIPUMP>,
+    _house: &mut JasonHouse,
+    _revenue: &RevenueConfig,
+    _randomness: &Random,
+    _clock: &Clock,
+    _ctx: &mut TxContext,
+) {
+    abort E_PAUSED
+}
+
+/// Reveal and settle a previously committed JASON wager through a direct
+/// transaction target, not a composable public function.
+entry fun reveal_jason_round_safe(
     commitment: RoundCommitment<SUIPUMP>,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,

@@ -1,44 +1,44 @@
 # JASON Slot Arcade — standalone Sui Move package
 
-This is a new package for five slots only. It does not upgrade or call into the
-existing `jason-casino` package. Its SUI and JASON houses are new, independent
-reserves and begin paused.
+This is the source for the existing standalone slots package. It remains
+separate from the main casino package and uses its existing SUI and JASON
+houses; do not create another package.
 
-All transaction entrypoints are private `entry fun` functions rather than
-`public entry fun` functions. Wallets call them directly as transaction
-targets; other Move packages cannot compose the random reveal into a wrapper
-that inspects the house and aborts selectively. This source change does not
-change any already-published slots package or protect its existing houses.
+The local source preserves the published `reveal_slot_spin` name as a public
+stub that aborts, and moves random settlement to the private transaction target
+`reveal_slot_spin_safe`. This source change does not alter the published v1
+package or protect its existing houses.
 
 ## Production status and no-service-pause cutover
 
-The legacy mainnet package v1 at
+The current mainnet package v1 at
 `0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd` and its
 JASON House at
 `0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716` remain
-on the previously published code. A read-only GraphQL check on November 29,
-2026 found that House unpaused at round 349. The live vault and pause state can
-change; query them again before any transaction.
+on the previously published code. A read-only GraphQL check on December 1,
+2026 found that the live ABI still exposes public transaction entrypoints and
+the House was unpaused and funded. The live vault and pause state can change;
+query them again before any transaction.
 
 The web service can stay online during remediation, but the old House remains
-directly callable until it is paused. For a no-service-pause cutover:
+directly callable until it is paused. The current direction is to keep this
+package lineage and upgrade it only if the compiler confirms compatibility
+with the live ABI and UpgradeCap policy. Do not create a fresh package. The
+source-level privacy changes are not evidence that the current package is
+secured.
 
-1. Publish this corrected source as a fresh package; do not assume the old
-   package or its UpgradeCap changes its existing House's behavior.
-2. Create fresh typed houses, verify their package lineage, pause state, reserve
-   accounting, and payout events, then fund and test them.
-3. Rebuild the website with only the new package and house IDs, and verify a
-   confirmed test round uses those objects.
-4. After traffic has moved, pause the legacy House and secure its remaining
-   funds. A browser cutover alone does not stop direct calls to the old House.
+Keep the browser wagering lock and the House paused until the existing package
+has passed Move build, compatibility, ABI, reserve, and real-wallet preview
+checks. If an in-place upgrade is incompatible, stop for a decision; do not
+work around it by publishing another package.
 
-Do not use the legacy IDs in a production wagering configuration. The security
-regression checks in `contracts/test-vault-drain-protections.mjs` verify the
-local source only; they are not proof that a published package was upgraded.
+The security regression checks in `contracts/test-vault-drain-protections.mjs`
+verify the local source only; they are not proof that a published package was
+upgraded.
 
 ## Games and verified bonus rules
 
-The package exposes one `commit_slot_spin` / `reveal_slot_spin` rail with five
+The source exposes one `commit_slot_spin` / `reveal_slot_spin_safe` rail with five
 game IDs:
 
 | ID | Game | On-chain bonus |

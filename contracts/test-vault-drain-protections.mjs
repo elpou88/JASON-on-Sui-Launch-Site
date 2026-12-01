@@ -117,6 +117,24 @@ for (const name of ["commit_sui_round", "commit_jason_round"]) {
   assert.match(settle, /balance::join\(&mut house\.vault, stake\);/);
 }
 
+for (const name of ["play_sui_round_claimable", "play_jason_round_claimable"]) {
+  const body = functionBody(casino, name);
+  assert.match(body, /^\s*abort E_PAUSED;?\s*$/);
+  assert.doesNotMatch(
+    body,
+    /random::new_generator|resolve_round|balance::join|transfer::/,
+    `${name} must not consume randomness or move wager funds.`,
+  );
+}
+
+for (const [legacy, safe, settleName] of [
+  ["reveal_sui_round", "reveal_sui_round_safe", "settle_sui_commitment"],
+  ["reveal_jason_round", "reveal_jason_round_safe", "settle_jason_commitment"],
+]) {
+  assert.match(functionBody(casino, legacy), /^\s*abort E_PAUSED;?\s*$/);
+  assert.match(functionBody(casino, safe), new RegExp(`\\b${settleName}\\(`));
+}
+
 for (const name of ["withdraw", "withdraw_jason"]) {
   const withdraw = functionBody(casino, name);
   assert.match(withdraw, /assert!\(house\.paused, E_HOUSE_NOT_PAUSED\);/);
@@ -140,7 +158,8 @@ assert.match(
 );
 assert.match(standaloneCommit, /house\.locked_reserve = house\.locked_reserve \+ reserve;/);
 
-const standaloneReveal = functionBody(standaloneSlots, "reveal_slot_spin");
+assert.match(functionBody(standaloneSlots, "reveal_slot_spin"), /^\s*abort E_PAUSED;?\s*$/);
+const standaloneReveal = functionBody(standaloneSlots, "reveal_slot_spin_safe");
 const standaloneHouseCheck = standaloneReveal.indexOf(
   "assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);",
 );
