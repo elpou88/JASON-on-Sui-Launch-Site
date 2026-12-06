@@ -3,6 +3,7 @@ import {
   isStandaloneMainnetCasinoPackageId,
   LEGACY_MAINNET_CASINO_PACKAGE_IDS,
   STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
+  STANDALONE_MAINNET_CASINO_PACKAGE_LINEAGE,
   STANDALONE_MAINNET_CASINO_PACKAGE_ID,
 } from '@workspace/casino-target';
 
@@ -11,6 +12,7 @@ export {
   isStandaloneMainnetCasinoPackageId,
   LEGACY_MAINNET_CASINO_PACKAGE_IDS,
   STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
+  STANDALONE_MAINNET_CASINO_PACKAGE_LINEAGE,
   STANDALONE_MAINNET_CASINO_PACKAGE_ID,
 } from '@workspace/casino-target';
 
@@ -93,7 +95,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     ? configuredStandaloneMainnet.toLowerCase() === 'true'
     : useVerifiedMainnetDefaults;
   // Railway compiles VITE_* values into the bundle and may omit unset build
-  // args. The verified standalone deployment is the safe public fallback;
+  // args. The current standalone deployment is the safe public fallback;
   // explicit values still override it and are validated below.
   const packageId = configuredPackageId || (
     rawNetwork === 'mainnet' ? STANDALONE_MAINNET_CASINO_PACKAGE_ID : ''
@@ -140,8 +142,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const claimablePlayEnabled = network === 'mainnet'
     ? false
     : configuredClaimablePlayEnabled === 'true';
-  // Keep an explicit false override available for emergency shutdowns. The
-  // fresh standalone package has the reviewed payout schedules.
+  // Keep an explicit false override available for emergency shutdowns.
   const configuredFairOddsEnabled = readId(env, 'VITE_JASON_CASINO_FAIR_ODDS_ENABLED').toLowerCase();
   const fairOddsEnabled = configuredFairOddsEnabled
     ? configuredFairOddsEnabled === 'true'
@@ -154,13 +155,14 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     packageId,
     configuredPackageId,
     originalPackageId,
+    ...(useVerifiedMainnetDefaults ? STANDALONE_MAINNET_CASINO_PACKAGE_LINEAGE : []),
     ...configuredLineage,
   ]);
   const missing: string[] = [];
 
   if (!network) missing.push('VITE_JASON_CASINO_NETWORK must be testnet, devnet, or mainnet');
   if (network === 'mainnet' && !standaloneMainnet) missing.push('VITE_JASON_CASINO_STANDALONE_MAINNET must be true for mainnet');
-  if (mainnetPackageMismatch) missing.push('Mainnet casino requires a fresh standalone package, not the retired upgrade lineage');
+  if (mainnetPackageMismatch) missing.push('Mainnet casino must use the current standalone package ID');
   if (!isSuiId(packageId)) missing.push('VITE_JASON_CASINO_PACKAGE_ID is missing or invalid');
   if (!isSuiId(originalPackageId)) missing.push('VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID is missing or invalid');
   if (configuredLineage.some((value) => !isSuiId(value))) missing.push('VITE_JASON_CASINO_PACKAGE_LINEAGE contains an invalid package ID');

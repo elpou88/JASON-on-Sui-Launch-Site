@@ -18,6 +18,10 @@ export type JasonSlotsConfig = {
 };
 
 export const JASON_SLOTS_MAX_BET_MIST = 2_500_000_000n;
+export const STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID =
+  "0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd";
+export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID =
+  "0x0e4a2851a38645532b96790f359e99662a8b184b1680932e20a0bbeaa002e778";
 
 const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env || {};
 
@@ -55,7 +59,10 @@ export function loadJasonSlotsConfig(
         || legacyJasonHouseId.toLowerCase() === existing.toLowerCase()
       ),
     );
+  const legacyPackageIsCurrent = casino.network !== "mainnet"
+    || legacyPackageId.toLowerCase() === STANDALONE_MAINNET_SLOTS_PACKAGE_ID;
   const legacyPackageIsSeparate = legacyPackageIdValid
+    && legacyPackageIsCurrent
     && legacyPackageId.toLowerCase() !== casino.packageId.toLowerCase();
   const unifiedPackage = unifiedEnabled && unifiedPackagePinValid && unifiedHouseIdsValid;
   const packageId = unifiedPackage ? casino.packageId : legacyPackageId;
@@ -80,6 +87,8 @@ export function loadJasonSlotsConfig(
   } else {
     if (!legacyPackageIdValid) {
       configIssues.push("VITE_JASON_SLOTS_PACKAGE_ID is missing or invalid.");
+    } else if (!legacyPackageIsCurrent) {
+      configIssues.push("Mainnet slots must use the current package ID; older package versions remain callable.");
     } else if (!legacyPackageIsSeparate) {
       configIssues.push("The legacy slots package must be distinct from the casino package.");
     }

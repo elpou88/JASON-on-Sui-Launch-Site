@@ -1,6 +1,6 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The active mainnet deployment is standalone package v2 `0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde`, upgraded from original package `0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0`. It includes the SUI and JASON game paths, Blackjack V2, staged commit/reveal entrypoints, payout claims, corrected payout schedules, and Poker. The browser must have the latest package, original package lineage, shared House, and shared RevenueConfig IDs configured for the same network before it can submit a round. The JASON path creates a separate shared `JasonHouse` so the SUI `House` layout is not changed.
+This package is the on-chain settlement layer for the Jason Labs casino. The active mainnet deployment is standalone package v3 `0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f`, upgraded from v2 `0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde` and original package `0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0`. It includes the SUI and JASON game paths, Blackjack V2, staged commit/reveal entrypoints, payout claims, corrected payout schedules, and Poker. The browser must target v3 and validate the full object type lineage, shared Houses, and RevenueConfig before any wallet action. Sui does not revoke old package IDs when upgrading: previous versions and the separate retired v10-v12 lineage remain callable.
 
 ## Selective-abort security boundary
 
@@ -11,15 +11,11 @@ private transaction targets, `reveal_sui_round_safe` and
 `reveal_jason_round_safe`, so another Move package cannot compose those
 randomness calls into a wrapper that selectively aborts.
 
-This is a source change, not a live mitigation. Mainnet casino v2 still exposes
-the old public methods, and the standalone slots v1 ABI still exposes its
-public `reveal_slot_spin`. The local casino source also has narrower visibility
-than several other public methods in the deployed ABI, so the package as a
-whole is not yet proven compatible with the live UpgradeCap policy. Do not
-broadcast an upgrade or create a new package; keep wagering locked until the
-existing package lineages pass Move build, compatibility, ABI, and wallet
-preview checks. Other randomized Blackjack and Poker routes still need their
-own review.
+The v3 compatible upgrade is live and includes the fail-closed casino entrypoints.
+The previous v2 package ID remains callable and still contains its older public
+methods; compatible in-place upgrades do not revoke prior versions. Keep browser
+wagering locked until the live ABI and wallet-preview checks are complete. Other
+randomized Blackjack and Poker routes still need their own review.
 
 ## Contract guarantees
 
@@ -29,7 +25,7 @@ own review.
 - Bets are bounded by on-chain minimum/maximum limits. Payouts are bounded by both configured limits and an immutable maximum.
 - `AdminCap` gates funding, withdrawals, pause/unpause, limit changes, and creation of the RevenueConfig. Never place it in a browser, server environment variable, or single hot wallet.
 - Treasury withdrawals require the shared House to be paused first, preventing an operator from draining payout liquidity while rounds are active.
-- The local source disables the one-transaction `play_*_round_claimable` methods with fail-closed stubs. The published v2 methods remain callable until an authorized, compatible upgrade is confirmed.
+- The v3 source disables the one-transaction `play_*_round_claimable` methods with fail-closed stubs. The old v2 package methods remain callable through their prior package ID.
 - A failed or underfunded payout or fee transfer aborts the whole transaction, so the stake is not silently accepted without settlement.
 - `PlayEvent`, `RevenueEvent`, and `HouseWithdrawalEvent` provide public audit trails for games, fees, and treasury withdrawals.
 - `DepositEvent`, `PauseChangeEvent`, and `LimitChangeEvent` provide public audit trails for funding and operator configuration changes.

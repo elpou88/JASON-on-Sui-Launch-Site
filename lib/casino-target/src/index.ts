@@ -1,10 +1,8 @@
 export type CasinoTargetNetwork = 'testnet' | 'devnet' | 'mainnet';
 export type CasinoMoveModule = 'casino' | 'poker';
 
-// These package IDs belong to the old upgrade lineage. They remain callable on
-// Sui, so a mainnet browser must never target them again. A fresh standalone
-// publish has a new package/type identity and is accepted only after the
-// deployment explicitly supplies its ID.
+// These package IDs belong to the retired casino lineage. They remain callable
+// on Sui, so a mainnet browser must never target them.
 export const LEGACY_MAINNET_CASINO_PACKAGE_IDS = [
   '0x3e3c6e11f502a40e696c62e9299f830c69e66e80c4d71024efba6e9bc10e499',
   '0x96c40614b4aac3f26691859dde24ccc33d309ac5130f3f66f92c8a0a85ff8b64',
@@ -17,13 +15,19 @@ export const LEGACY_MAINNET_CASINO_PACKAGE_IDS = [
   '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4',
 ] as const;
 
-// Active standalone mainnet package. Keep the original package ID in the
-// lineage so upgraded shared objects retain their original type identity.
+// Current call target. Sui keeps previous package versions callable, so the
+// frontend must address only this package ID on mainnet.
 export const STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID =
   '0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0';
 
+export const STANDALONE_MAINNET_CASINO_PACKAGE_LINEAGE = [
+  STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
+  '0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde',
+  '0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f',
+] as const;
+
 export const STANDALONE_MAINNET_CASINO_PACKAGE_ID =
-  '0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde';
+  '0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f';
 
 export const MAINNET_CASINO_PACKAGE_ID = STANDALONE_MAINNET_CASINO_PACKAGE_ID;
 
@@ -33,7 +37,7 @@ function isSuiId(value: string) {
 
 export function isStandaloneMainnetCasinoPackageId(value: string) {
   return isSuiId(value)
-    && !LEGACY_MAINNET_CASINO_PACKAGE_IDS.some((legacyId) => legacyId === value.toLowerCase());
+    && value.toLowerCase() === STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase();
 }
 
 export function buildCasinoTarget(
@@ -48,7 +52,7 @@ export function buildCasinoTarget(
     throw new Error('Casino package ID is missing or invalid.');
   }
   if (config.network === 'mainnet' && !isStandaloneMainnetCasinoPackageId(config.packageId)) {
-    throw new Error('Mainnet casino requires the fresh standalone package.');
+    throw new Error('Mainnet casino must use the current standalone package ID.');
   }
   if (!/^[a-z][a-z0-9_]*$/.test(functionName)) {
     throw new Error('Casino Move function name is invalid.');

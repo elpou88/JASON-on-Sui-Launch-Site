@@ -4,7 +4,11 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { decodeSuiPrivateKey } from '@mysten/sui/cryptography';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Transaction } from '@mysten/sui/transactions';
-import { buildCasinoTarget } from '@workspace/casino-target';
+import {
+  buildCasinoTarget,
+  LEGACY_MAINNET_CASINO_PACKAGE_IDS,
+  STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+} from '@workspace/casino-target';
 
 const TESTNET = 'testnet';
 const TEST_PACKAGE = process.env.SUI_CASINO_TEST_PACKAGE_ID || '';
@@ -29,13 +33,17 @@ function loadCasinoConfig(env: Record<string, unknown>) {
   const houseId = typeof env.VITE_JASON_CASINO_HOUSE_ID === 'string' ? env.VITE_JASON_CASINO_HOUSE_ID : '';
   const revenueConfigId = typeof env.VITE_JASON_CASINO_REVENUE_CONFIG_ID === 'string' ? env.VITE_JASON_CASINO_REVENUE_CONFIG_ID : '';
   const standaloneMainnet = env.VITE_JASON_CASINO_STANDALONE_MAINNET === 'true';
-  const legacyMainnetPackage = packageId.toLowerCase() === '0x3e3c6e11f502a40e696c62e9299f830c69e66e80c4d71024efba6e9bc10e499';
+  const isRetiredPackage = LEGACY_MAINNET_CASINO_PACKAGE_IDS
+    .some((legacyId) => legacyId === packageId.toLowerCase());
+  const isCurrentPackage = packageId.toLowerCase() === STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase();
   return {
     enabled: ['testnet', 'devnet', 'mainnet'].includes(String(network))
       && /^0x[0-9a-f]{1,64}$/i.test(packageId)
       && /^0x[0-9a-f]{1,64}$/i.test(houseId)
       && /^0x[0-9a-f]{1,64}$/i.test(revenueConfigId)
-      && (network !== 'mainnet' && !legacyMainnetPackage || network === 'mainnet' && standaloneMainnet && !legacyMainnetPackage),
+      && (network !== 'mainnet'
+        ? !isRetiredPackage
+        : standaloneMainnet && isCurrentPackage && !isRetiredPackage),
     packageId,
   };
 }
@@ -158,7 +166,7 @@ test('configuration fails closed when the network is missing or invalid', () => 
   }).enabled, false);
 });
 
-test('mainnet accepts only an explicitly configured fresh standalone package', () => {
+test('mainnet accepts only the current standalone package', () => {
   const base = {
     VITE_JASON_CASINO_NETWORK: 'mainnet',
     VITE_JASON_CASINO_STANDALONE_MAINNET: 'true',
@@ -174,8 +182,30 @@ test('mainnet accepts only an explicitly configured fresh standalone package', (
   }).enabled, false);
   assert.equal(loadCasinoConfig({
     ...base,
-    VITE_JASON_CASINO_PACKAGE_ID: '0xabc123',
+    VITE_JASON_CASINO_PACKAGE_ID: '0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde',
+  }).enabled, false);
+  assert.equal(loadCasinoConfig({
+    ...base,
+    VITE_JASON_CASINO_PACKAGE_ID: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   }).enabled, true);
+  assert.equal(loadCasinoConfig({
+    ...base,
+    VITE_JASON_CASINO_PACKAGE_ID: '0xabc123',
+  }).enabled, false);
+});
+
+test('mainnet Move targets use only the current standalone package', () => {
+  assert.equal(
+    buildCasinoTarget({
+      network: 'mainnet',
+      packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+    }, 'casino', 'commit_sui_round'),
+    `${STANDALONE_MAINNET_CASINO_PACKAGE_ID}::casino::commit_sui_round`,
+  );
+  assert.throws(() => buildCasinoTarget({
+    network: 'mainnet',
+    packageId: '0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde',
+  }, 'casino', 'commit_sui_round'));
 });
 
 test('House and RevenueConfig types must match the configured package', () => {

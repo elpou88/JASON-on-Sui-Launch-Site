@@ -1,36 +1,30 @@
 # JASON Slot Arcade — standalone Sui Move package
 
-This is the source for the existing standalone slots package. It remains
-separate from the main casino package and uses its existing SUI and JASON
-houses; do not create another package.
+This is the source for the standalone slots package. It remains separate from
+the main casino package and uses its existing SUI and JASON houses.
 
-The local source preserves the published `reveal_slot_spin` name as a public
-stub that aborts, and moves random settlement to the private transaction target
-`reveal_slot_spin_safe`. This source change does not alter the published v1
-package or protect its existing houses.
+The v2 source preserves the published `reveal_slot_spin` name as a public stub
+that aborts, and moves random settlement to `reveal_slot_spin_safe`.
 
 ## Production status and no-service-pause cutover
 
-The current mainnet package v1 at
-`0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd` and its
-JASON House at
-`0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716` remain
-on the previously published code. A read-only GraphQL check on December 1,
-2026 found that the live ABI still exposes public transaction entrypoints and
-the House was unpaused and funded. The live vault and pause state can change;
-query them again before any transaction.
+The active mainnet package is v2 at
+`0x0e4a2851a38645532b96790f359e99662a8b184b1680932e20a0bbeaa002e778`,
+published by upgrade transaction
+`2BLE3NcLz6Wk5QqHBzmAdWTQzQTxYDhSLjTpNRWBGbHG`. The original v1 package ID
+`0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd` remains
+callable and its type origin is retained by existing houses. The JASON House at
+`0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716` is
+shared between versions, remains unpaused, and has locked reserves. The live
+vault and pause state can change; query them again before any transaction.
 
-The web service can stay online during remediation, but the old House remains
-directly callable until it is paused. The current direction is to keep this
-package lineage and upgrade it only if the compiler confirms compatibility
-with the live ABI and UpgradeCap policy. Do not create a fresh package. The
-source-level privacy changes are not evidence that the current package is
-secured.
+The web service can stay online, but prior package IDs remain callable at the
+protocol level. The frontend must target v2 only; this does not revoke v1 or
+make old entrypoints impossible to call directly.
 
-Keep the browser wagering lock and the House paused until the existing package
-has passed Move build, compatibility, ABI, reserve, and real-wallet preview
-checks. If an in-place upgrade is incompatible, stop for a decision; do not
-work around it by publishing another package.
+Keep the browser wagering lock until live ABI, reserve, and real-wallet preview
+checks pass. The current JASON House is unpaused; pausing it blocks new spins
+through both package versions and may affect pending rounds.
 
 The security regression checks in `contracts/test-vault-drain-protections.mjs`
 verify the local source only; they are not proof that a published package was

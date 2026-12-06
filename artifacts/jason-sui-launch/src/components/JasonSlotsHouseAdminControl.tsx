@@ -10,10 +10,14 @@ import {
   normalizeSuiAddress,
   readFungibleBalance,
 } from '@/lib/sui-coin-discovery';
-import { JASON_SLOTS_MAX_BET_MIST } from '@/lib/jason-slots-config';
+import {
+  JASON_SLOTS_MAX_BET_MIST,
+  STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID,
+  STANDALONE_MAINNET_SLOTS_PACKAGE_ID,
+} from '@/lib/jason-slots-config';
 
 const SLOTS_MAINNET = {
-  packageId: '0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd',
+  packageId: STANDALONE_MAINNET_SLOTS_PACKAGE_ID,
   jasonHouseId: '0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716',
   adminCapId: '0x2d8af6b99aeab6bac581bef7f216162d3fe1a069cf4e1a329c8ec210347f5c1e',
   adminOwner: '0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4',
@@ -25,8 +29,14 @@ const JASON_SCALE = 10n ** BigInt(JASON_DECIMALS);
 const MAX_BET_CAP_MIST = JASON_SLOTS_MAX_BET_MIST;
 const GAS_BUDGET = 100_000_000;
 const SUI_COIN_TYPE = '0x2::sui::SUI';
-const EXPECTED_HOUSE_TYPE = `${SLOTS_MAINNET.packageId}::slots::SlotHouse<${SLOTS_MAINNET.jasonCoinType}>`;
-const EXPECTED_CAP_TYPE = `${SLOTS_MAINNET.packageId}::slots::AdminCap`;
+const EXPECTED_HOUSE_TYPES = [
+  `${STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID}::slots::SlotHouse<${SLOTS_MAINNET.jasonCoinType}>`,
+  `${SLOTS_MAINNET.packageId}::slots::SlotHouse<${SLOTS_MAINNET.jasonCoinType}>`,
+];
+const EXPECTED_CAP_TYPES = [
+  `${STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID}::slots::AdminCap`,
+  `${SLOTS_MAINNET.packageId}::slots::AdminCap`,
+];
 
 type SlotHouseSnapshot = {
   paused: boolean;
@@ -208,7 +218,9 @@ export function JasonSlotsHouseAdminControl() {
         include: { json: true },
       });
       const found = page.objects.some((object) => (
-        normalizeMoveTypeIds(object.type || '') === normalizeMoveTypeIds(EXPECTED_CAP_TYPE)
+        EXPECTED_CAP_TYPES.some((expectedType) =>
+          normalizeMoveTypeIds(object.type || '') === normalizeMoveTypeIds(expectedType),
+        )
         && normalizeSuiAddress(object.objectId) === normalizeSuiAddress(SLOTS_MAINNET.adminCapId)
       ));
       if (found) return true;
@@ -230,8 +242,9 @@ export function JasonSlotsHouseAdminControl() {
       throw new Error('The configured JASON slots package is not published on mainnet.');
     }
     if (
-      normalizeMoveTypeIds(houseResponse.object.type || '')
-      !== normalizeMoveTypeIds(EXPECTED_HOUSE_TYPE)
+      !EXPECTED_HOUSE_TYPES.some((expectedType) =>
+        normalizeMoveTypeIds(houseResponse.object.type || '') === normalizeMoveTypeIds(expectedType),
+      )
     ) {
       throw new Error(`The live JASON slots house has an unexpected type: ${houseResponse.object.type}.`);
     }
@@ -585,8 +598,9 @@ export function JasonSlotsHouseAdminControl() {
           include: { json: true },
         });
         if (
-          normalizeMoveTypeIds(updated.object.type || '')
-          !== normalizeMoveTypeIds(EXPECTED_HOUSE_TYPE)
+        !EXPECTED_HOUSE_TYPES.some((expectedType) =>
+          normalizeMoveTypeIds(updated.object.type || '') === normalizeMoveTypeIds(expectedType),
+        )
         ) {
           throw new Error(`Transaction ${digest} confirmed, but the live house type changed. Review the transaction before retrying.`);
         }
