@@ -18,10 +18,9 @@ export type JasonSlotsConfig = {
 };
 
 export const JASON_SLOTS_MAX_BET_MIST = 2_500_000_000n;
-export const STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID =
-  "0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd";
-export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID =
-  "0x0e4a2851a38645532b96790f359e99662a8b184b1680932e20a0bbeaa002e778";
+// Fail closed until the fresh type lineage is published and verified.
+export const STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID = "";
+export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID = "";
 
 const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env || {};
 
@@ -60,7 +59,10 @@ export function loadJasonSlotsConfig(
       ),
     );
   const legacyPackageIsCurrent = casino.network !== "mainnet"
-    || legacyPackageId.toLowerCase() === STANDALONE_MAINNET_SLOTS_PACKAGE_ID;
+    || (
+      isSuiId(STANDALONE_MAINNET_SLOTS_PACKAGE_ID)
+      && legacyPackageId.toLowerCase() === STANDALONE_MAINNET_SLOTS_PACKAGE_ID
+    );
   const legacyPackageIsSeparate = legacyPackageIdValid
     && legacyPackageIsCurrent
     && legacyPackageId.toLowerCase() !== casino.packageId.toLowerCase();
@@ -97,7 +99,7 @@ export function loadJasonSlotsConfig(
     }
   }
   if (!enabledFlag) {
-    configIssues.push("Set VITE_JASON_SLOTS_ENABLED=true in the Railway website service, then redeploy.");
+    configIssues.push("Slots are locked until the isolated package and fresh House IDs are verified.");
   }
   const enabled = Boolean(enabledFlag && casino.network && idsValid);
 

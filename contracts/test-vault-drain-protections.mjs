@@ -40,6 +40,7 @@ function assertHouseCheckBeforeRandomness(body, name) {
 const slots = await readMove("./jason-casino/sources/slots.move");
 const casino = await readMove("./jason-casino/sources/jason_casino.move");
 const standaloneSlots = await readMove("./jason-slots/sources/slots.move");
+const isolatedSlots = await readMove("./jason-slots-isolated/sources/slots.move");
 const manifest = await readMove("./jason-casino/Move.toml");
 
 assert.match(slots, /const MAX_PAYOUT_X100: u64 = 2_500;/);
@@ -62,8 +63,14 @@ for (const [name, asset] of [
   assert.match(reserve, /assert!\(!house\.paused, E_PAUSED\);/);
   assert.match(reserve, /amount <= SLOTS_MAX_BET_/);
   assert.match(reserve, /reserve == amount \* SLOTS_MAX_PAYOUT_X100 \/ 100 \+ fee/);
-  assert.match(reserve, /balance::value\(&house\.vault\) >= house\.locked_reserve \+ reserve/);
-  assert.match(reserve, /house\.locked_reserve = house\.locked_reserve \+ reserve/);
+  assert.match(
+    reserve,
+    /balance::value\(&house\.vault\) >= (?:house\.locked_reserve|locked_reserve\(&house\.id\)) \+ reserve/,
+  );
+  assert.match(
+    reserve,
+    /(?:house\.locked_reserve = house\.locked_reserve \+ reserve|add_locked_reserve\(&mut house\.id, reserve\))/,
+  );
   assert.ok(asset === "SUI" || asset === "JASON");
 }
 
@@ -81,16 +88,22 @@ assert.match(functionBody(slots, "resolve_commitment"), /payout_cap - base_payou
 
 for (const name of ["settle_sui_slot", "settle_jason_slot"]) {
   const settle = functionBody(casino, name);
-  assert.match(settle, /reserve <= house\.locked_reserve/);
-  assert.match(settle, /house\.locked_reserve = house\.locked_reserve - reserve/);
+  assert.match(settle, /reserve <= (?:house\.locked_reserve|locked_reserve\(&house\.id\))/);
+  assert.match(
+    settle,
+    /(?:house\.locked_reserve = house\.locked_reserve - reserve|release_locked_reserve\(&mut house\.id, reserve\))/,
+  );
   assert.match(settle, /balance::join\(&mut house\.vault, stake\)/);
   assert.match(settle, /payout <= reserve && fee <= reserve - payout/);
 }
 
 for (const name of ["expire_sui_slot", "expire_jason_slot"]) {
   const expire = functionBody(casino, name);
-  assert.match(expire, /reserve <= house\.locked_reserve/);
-  assert.match(expire, /house\.locked_reserve = house\.locked_reserve - reserve/);
+  assert.match(expire, /reserve <= (?:house\.locked_reserve|locked_reserve\(&house\.id\))/);
+  assert.match(
+    expire,
+    /(?:house\.locked_reserve = house\.locked_reserve - reserve|release_locked_reserve\(&mut house\.id, reserve\))/,
+  );
   assert.match(expire, /balance::join\(&mut house\.vault, stake\)/);
 }
 
@@ -103,9 +116,18 @@ for (const name of ["expire_sui_slot_spin", "expire_jason_slot_spin"]) {
 assert.match(casino, /house_id: object::ID,/);
 for (const name of ["commit_sui_round", "commit_jason_round"]) {
   const commit = functionBody(casino, name);
-  assert.match(commit, /balance::value\(&house\.vault\) >= house\.locked_reserve \+ reserve/);
-  assert.match(commit, /house\.locked_reserve = house\.locked_reserve \+ reserve;/);
-  assert.match(commit, /house_id: object::uid_to_inner\(&house\.id\)/);
+  assert.match(
+    commit,
+    /balance::value\(&house\.vault\) >= (?:house\.locked_reserve|locked_reserve\(&house\.id\)) \+ reserve/,
+  );
+  assert.match(
+    commit,
+    /(?:house\.locked_reserve = house\.locked_reserve \+ reserve;|add_locked_reserve\(&mut house\.id, reserve\))/,
+  );
+  assert.match(
+    commit,
+    /(?:house_id: object::uid_to_inner\(&house\.id\)|store_wager_metadata\(&mut commitment\.id, object::uid_to_inner\(&house\.id\), reserve\))/,
+  );
 
   const settleName = name === "commit_sui_round"
     ? "settle_sui_commitment"
@@ -113,7 +135,10 @@ for (const name of ["commit_sui_round", "commit_jason_round"]) {
   const settle = functionBody(casino, settleName);
   assertHouseCheckBeforeRandomness(settle, settleName);
   assert.match(settle, /payout <= reserve && fee <= reserve - payout/);
-  assert.match(settle, /house\.locked_reserve = house\.locked_reserve - reserve;/);
+  assert.match(
+    settle,
+    /(?:house\.locked_reserve = house\.locked_reserve - reserve;|release_locked_reserve\(&mut house\.id, reserve\))/,
+  );
   assert.match(settle, /balance::join\(&mut house\.vault, stake\);/);
 }
 
@@ -138,7 +163,10 @@ for (const [legacy, safe, settleName] of [
 for (const name of ["withdraw", "withdraw_jason"]) {
   const withdraw = functionBody(casino, name);
   assert.match(withdraw, /assert!\(house\.paused, E_HOUSE_NOT_PAUSED\);/);
-  assert.match(withdraw, /let reserve = house\.locked_reserve \+ minimum_reserve;/);
+  assert.match(
+    withdraw,
+    /let reserve = (?:house\.locked_reserve|locked_reserve\(&house\.id\)) \+ minimum_reserve;/,
+  );
   assert.match(withdraw, /amount <= vault_balance - reserve/);
 }
 
@@ -177,6 +205,26 @@ assert.match(standaloneExpire, /clock::timestamp_ms\(clock\) > commitment\.revea
 assert.match(standaloneExpire, /house\.locked_reserve = house\.locked_reserve - reserve;/);
 assert.match(standaloneExpire, /balance::join\(&mut house\.vault, stake\);/);
 
+assert.match(isolatedSlots, /^module jason_slots_isolated::slots;/m);
+assert.doesNotMatch(isolatedSlots, /^module jason_slots::slots;/m);
+assert.match(isolatedSlots, /const BONUS_STAKE_AFTERBURN_SUNFORGE_PERCENT: u64 = 11;/);
+assert.match(
+  functionBody(isolatedSlots, "reveal_slot_spin"),
+  /^\s*abort E_PAUSED;?\s*$/,
+);
+const isolatedReveal = functionBody(isolatedSlots, "reveal_slot_spin_safe");
+assert.match(
+  isolatedReveal,
+  /assert!\(commitment\.player == tx_context::sender\(ctx\), E_INVALID_PLAYER\);/,
+);
+assert.match(
+  isolatedReveal,
+  /assert!\(clock::timestamp_ms\(clock\) <= commitment\.reveal_deadline_ms, E_REVEAL_EXPIRED\);/,
+);
+assertHouseCheckBeforeRandomness(isolatedReveal, "Isolated slots reveal");
+assert.match(isolatedReveal, /house\.locked_reserve = house\.locked_reserve - reserve;/);
+assert.match(isolatedReveal, /balance::join\(&mut house\.vault, stake\);/);
+
 console.log(
-  "Casino and both slots packages protect reserves, bind reveals to Houses, expire commitments, and prevent withdrawals from draining locked funds.",
+  "Casino and both slots lineages use a fail-closed public reveal, owner-bound safe settlement, corrected bonuses, and reserve protections.",
 );

@@ -1,4 +1,4 @@
-module jason_slots::slots;
+module jason_slots_isolated::slots;
 
 use std::vector;
 use sui::balance::{Self, Balance};

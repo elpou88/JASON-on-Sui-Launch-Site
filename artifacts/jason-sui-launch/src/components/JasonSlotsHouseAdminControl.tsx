@@ -12,14 +12,13 @@ import {
 } from '@/lib/sui-coin-discovery';
 import {
   JASON_SLOTS_MAX_BET_MIST,
-  STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID,
   STANDALONE_MAINNET_SLOTS_PACKAGE_ID,
 } from '@/lib/jason-slots-config';
 
 const SLOTS_MAINNET = {
   packageId: STANDALONE_MAINNET_SLOTS_PACKAGE_ID,
-  jasonHouseId: '0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716',
-  adminCapId: '0x2d8af6b99aeab6bac581bef7f216162d3fe1a069cf4e1a329c8ec210347f5c1e',
+  jasonHouseId: '',
+  adminCapId: '',
   adminOwner: '0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4',
   jasonCoinType: '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP',
 } as const;
@@ -30,11 +29,9 @@ const MAX_BET_CAP_MIST = JASON_SLOTS_MAX_BET_MIST;
 const GAS_BUDGET = 100_000_000;
 const SUI_COIN_TYPE = '0x2::sui::SUI';
 const EXPECTED_HOUSE_TYPES = [
-  `${STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID}::slots::SlotHouse<${SLOTS_MAINNET.jasonCoinType}>`,
   `${SLOTS_MAINNET.packageId}::slots::SlotHouse<${SLOTS_MAINNET.jasonCoinType}>`,
 ];
 const EXPECTED_CAP_TYPES = [
-  `${STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID}::slots::AdminCap`,
   `${SLOTS_MAINNET.packageId}::slots::AdminCap`,
 ];
 
@@ -233,6 +230,9 @@ export function JasonSlotsHouseAdminControl() {
   }, [dAppKit]);
 
   const inspectHouse = useCallback(async (): Promise<AdminSnapshot> => {
+    if (!SLOTS_MAINNET.packageId || !SLOTS_MAINNET.jasonHouseId || !SLOTS_MAINNET.adminCapId) {
+      throw new Error('Slots admin actions are disabled until the isolated package and new House are verified.');
+    }
     const client = dAppKit.getClient('mainnet');
     const [packageResponse, houseResponse] = await Promise.all([
       client.getObject({ objectId: SLOTS_MAINNET.packageId }),
