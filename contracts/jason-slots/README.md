@@ -6,7 +6,7 @@ the main casino package and uses its existing SUI and JASON houses.
 The v2 source preserves the published `reveal_slot_spin` name as a public stub
 that aborts, and moves random settlement to `reveal_slot_spin_safe`.
 
-## Production status and no-service-pause cutover
+## Production status and legacy-call containment
 
 The active mainnet package is v2 at
 `0x0e4a2851a38645532b96790f359e99662a8b184b1680932e20a0bbeaa002e778`,
@@ -15,16 +15,23 @@ published by upgrade transaction
 `0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd` remains
 callable and its type origin is retained by existing houses. The JASON House at
 `0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716` is
-shared between versions, remains unpaused, and has locked reserves. The live
-vault and pause state can change; query them again before any transaction.
+shared between versions and is currently paused. Pause transaction:
+`AWoEeEbz7F8AVEV5vmpBmPVUcxSjCMUT7AZmXmBpdczK`. The latest read found one
+expired commitment with a `250250000` reserve still locked. Expiring it settles
+the stake as a loss, so do not send that transaction without explicit approval.
+The live vault, commitment, and pause state can change; recheck them before any
+transaction.
 
 The web service can stay online, but prior package IDs remain callable at the
 protocol level. The frontend must target v2 only; this does not revoke v1 or
 make old entrypoints impossible to call directly.
 
-Keep the browser wagering lock until live ABI, reserve, and real-wallet preview
-checks pass. The current JASON House is unpaused; pausing it blocks new spins
-through both package versions and may affect pending rounds.
+Keep the browser wagering lock enabled. The live v2 ABI has a fail-closed public
+`reveal_slot_spin` stub and a separate safe reveal entrypoint; v1 remains
+callable. Pausing the shared House blocks new commits through both versions, but
+does not revoke old package IDs or settle pending commitments. Do not fund or
+unpause this House until the expired commitment and legacy call paths have been
+reviewed.
 
 The security regression checks in `contracts/test-vault-drain-protections.mjs`
 verify the local source only; they are not proof that a published package was
