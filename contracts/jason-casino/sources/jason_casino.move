@@ -549,50 +549,60 @@ public struct JasonLimitChangeEvent has copy, drop {
     new_max_payout_bps: u64,
 }
 
-struct LockedReserveKey has copy, drop, store {}
+public struct LockedReserveKey has copy, drop, store {
+    marker: bool,
+}
 
-struct WagerHouseKey has copy, drop, store {}
+public struct WagerHouseKey has copy, drop, store {
+    marker: bool,
+}
 
-struct WagerReserveKey has copy, drop, store {}
+public struct WagerReserveKey has copy, drop, store {
+    marker: bool,
+}
 
 fun locked_reserve(id: &UID): u64 {
-    if (dynamic_field::exists_<LockedReserveKey>(id, LockedReserveKey {})) {
-        *dynamic_field::borrow(id, LockedReserveKey {})
+    let key = LockedReserveKey { marker: true };
+    if (dynamic_field::exists_<LockedReserveKey>(id, key)) {
+        *dynamic_field::borrow(id, key)
     } else {
         0
     }
 }
 
 fun add_locked_reserve(id: &mut UID, amount: u64) {
+    let key = LockedReserveKey { marker: true };
     let current = locked_reserve(id);
-    if (dynamic_field::exists_<LockedReserveKey>(id, LockedReserveKey {})) {
-        *dynamic_field::borrow_mut(id, LockedReserveKey {}) = current + amount;
+    if (dynamic_field::exists_<LockedReserveKey>(id, key)) {
+        *dynamic_field::borrow_mut(id, key) = current + amount;
     } else {
-        dynamic_field::add(id, LockedReserveKey {}, amount);
+        dynamic_field::add(id, key, current + amount);
     };
 }
 
 fun release_locked_reserve(id: &mut UID, amount: u64) {
+    let key = LockedReserveKey { marker: true };
     let current = locked_reserve(id);
     assert!(amount <= current, E_INSUFFICIENT_VAULT);
     let remaining = current - amount;
     if (remaining == 0) {
-        if (dynamic_field::exists_<LockedReserveKey>(id, LockedReserveKey {})) {
-            let _ = dynamic_field::remove<LockedReserveKey, u64>(id, LockedReserveKey {});
+        if (dynamic_field::exists_<LockedReserveKey>(id, key)) {
+            let _ = dynamic_field::remove<LockedReserveKey, u64>(id, key);
         };
     } else {
-        *dynamic_field::borrow_mut(id, LockedReserveKey {}) = remaining;
+        *dynamic_field::borrow_mut(id, key) = remaining;
     };
 }
 
 fun store_wager_metadata(id: &mut UID, house_id: object::ID, reserve: u64) {
-    dynamic_field::add(id, WagerHouseKey {}, house_id);
-    dynamic_field::add(id, WagerReserveKey {}, reserve);
+    dynamic_field::add(id, WagerHouseKey { marker: true }, house_id);
+    dynamic_field::add(id, WagerReserveKey { marker: true }, reserve);
 }
 
 fun wager_house_id(id: &UID, fallback: object::ID): object::ID {
-    if (dynamic_field::exists_<WagerHouseKey>(id, WagerHouseKey {})) {
-        *dynamic_field::borrow(id, WagerHouseKey {})
+    let key = WagerHouseKey { marker: true };
+    if (dynamic_field::exists_<WagerHouseKey>(id, key)) {
+        *dynamic_field::borrow(id, key)
     } else {
         fallback
     }
@@ -603,14 +613,16 @@ fun take_wager_metadata(
     fallback_house_id: object::ID,
     fallback_reserve: u64,
 ): (object::ID, u64, bool) {
-    let tracked = dynamic_field::exists_<WagerReserveKey>(id, WagerReserveKey {});
-    let house_id = if (dynamic_field::exists_<WagerHouseKey>(id, WagerHouseKey {})) {
-        dynamic_field::remove<WagerHouseKey, object::ID>(id, WagerHouseKey {})
+    let house_key = WagerHouseKey { marker: true };
+    let reserve_key = WagerReserveKey { marker: true };
+    let tracked = dynamic_field::exists_<WagerReserveKey>(id, reserve_key);
+    let house_id = if (dynamic_field::exists_<WagerHouseKey>(id, house_key)) {
+        dynamic_field::remove<WagerHouseKey, object::ID>(id, house_key)
     } else {
         fallback_house_id
     };
     let reserve = if (tracked) {
-        dynamic_field::remove<WagerReserveKey, u64>(id, WagerReserveKey {})
+        dynamic_field::remove<WagerReserveKey, u64>(id, reserve_key)
     } else {
         fallback_reserve
     };
@@ -1835,9 +1847,21 @@ fun settle_sui_commitment(
     randomness: &Random,
     ctx: &mut TxContext,
 ) {
+    let mut commitment = commitment;
+    let fallback_reserve = legacy_round_reserve(
+        commitment.wager,
+        commitment.game,
+        commitment.target,
+        commitment.above,
+        commitment.max_payout_bps,
+    );
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut commitment.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let RoundCommitment {
         id,
-        house_id,
         player,
         stake,
         wager,
@@ -1845,7 +1869,6 @@ fun settle_sui_commitment(
         target,
         above,
         max_payout_bps,
-        reserve,
         reveal_deadline_ms: _,
     } = commitment;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
@@ -1858,9 +1881,11 @@ fun settle_sui_commitment(
     };
     let payout = if (won) { wager * payout_bps / 100 } else { 0 };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -1922,9 +1947,21 @@ fun settle_jason_commitment(
     randomness: &Random,
     ctx: &mut TxContext,
 ) {
+    let mut commitment = commitment;
+    let fallback_reserve = legacy_round_reserve(
+        commitment.wager,
+        commitment.game,
+        commitment.target,
+        commitment.above,
+        commitment.max_payout_bps,
+    );
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut commitment.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let RoundCommitment {
         id,
-        house_id,
         player,
         stake,
         wager,
@@ -1932,7 +1969,6 @@ fun settle_jason_commitment(
         target,
         above,
         max_payout_bps,
-        reserve,
         reveal_deadline_ms: _,
     } = commitment;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
@@ -1945,9 +1981,11 @@ fun settle_jason_commitment(
     };
     let payout = if (won) { wager * payout_bps / 100 } else { 0 };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -3191,10 +3229,15 @@ fun settle_blackjack_sui(
     result: u8,
     ctx: &mut TxContext,
 ) {
+    let mut session = session;
+    let fallback_reserve = blackjack_reserve(session.wager);
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut session.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let BlackjackSession {
         id,
-        house_id,
-        reserve,
         player,
         stake,
         wager,
@@ -3207,9 +3250,11 @@ fun settle_blackjack_sui(
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -3268,10 +3313,15 @@ fun forfeit_blackjack_sui(
     dealer_total: u64,
     ctx: &mut TxContext,
 ) {
+    let mut session = session;
+    let fallback_reserve = blackjack_reserve(session.wager);
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut session.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let BlackjackSession {
         id,
-        house_id,
-        reserve,
         player,
         stake,
         wager,
@@ -3281,8 +3331,10 @@ fun forfeit_blackjack_sui(
     } = session;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let session_id = object::uid_to_inner(&id);
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     house.round = house.round + 1;
     object::delete(id);
@@ -3314,10 +3366,15 @@ fun settle_blackjack_jason(
     result: u8,
     ctx: &mut TxContext,
 ) {
+    let mut session = session;
+    let fallback_reserve = blackjack_reserve(session.wager);
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut session.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let JasonBlackjackSession {
         id,
-        house_id,
-        reserve,
         player,
         stake,
         wager,
@@ -3330,9 +3387,11 @@ fun settle_blackjack_jason(
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
