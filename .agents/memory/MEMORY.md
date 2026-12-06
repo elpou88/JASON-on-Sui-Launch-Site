@@ -3,7 +3,7 @@
 - [Live site verification](live-site-verification.md) — Hash screenshots may stick at the hero; use a taller preview or inspect the public bundle.
 - [Pollinations image generation](pollinations-image-generation.md) — Legacy public image generation works for prototypes but is rate-limited; current unified API requires authentication.
 - [Imported artifact registration](imported-artifact-registration.md) — An imported app may have a valid artifact.toml and workflow but still be absent from the artifact registry/presentation pane.
-- [Sui upgrade signing](sui-upgrade-signing.md) — Match the CLI release to Published.toml, verify UpgradeCap ownership, dry-run, then broadcast.
+- [Sui upgrade signing](sui-upgrade-signing.md) — Match the CLI, signer, and UpgradeCap; dry-run exact bytes compiled from the current source and compatible with deployed layouts.
 - [Sui upgrade gas budgeting](sui-upgrade-gas-budgeting.md) — Upgrade dry runs need an explicit budget and enough spendable Coin<SUI>; aggregate address balance is not a substitute.
 - [Sui object package lineage](sui-object-package-lineage.md) — Upgraded objects may keep an intermediate package ID; validate against the full published lineage.
 - [Sui gRPC consistency](sui-grpc-consistency.md) — Poll mutated object versions before dependent mainnet transactions; reads can lag finalized shared-object state.

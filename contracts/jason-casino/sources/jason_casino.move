@@ -549,11 +549,11 @@ public struct JasonLimitChangeEvent has copy, drop {
     new_max_payout_bps: u64,
 }
 
-public(package) struct LockedReserveKey has copy, drop, store {}
+struct LockedReserveKey has copy, drop, store {}
 
-public(package) struct WagerHouseKey has copy, drop, store {}
+struct WagerHouseKey has copy, drop, store {}
 
-public(package) struct WagerReserveKey has copy, drop, store {}
+struct WagerReserveKey has copy, drop, store {}
 
 fun locked_reserve(id: &UID): u64 {
     if (dynamic_field::exists_<LockedReserveKey>(id, LockedReserveKey {})) {
