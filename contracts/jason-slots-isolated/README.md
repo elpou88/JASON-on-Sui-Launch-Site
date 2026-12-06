@@ -1,16 +1,22 @@
 # JASON Slots — isolated package lineage
 
-This package is a fresh deployment candidate, not an upgrade of the original
-slots package. Its `SlotHouse`, `SlotCommitment`, `AdminCap`, and payout object
-types are defined under a new package origin. Existing v1/v2 packages therefore
-cannot accept its objects.
+This is a fresh package lineage, not an upgrade of the original slots package.
+Version 1 is published at `0x6aab91065da794ec6f9bd2c3fa1a0103b5eb27a39c6976172309501a07c20c8e`;
+its `SlotHouse`, `SlotCommitment`, `AdminCap`, and payout object types have a
+new origin, so the old v1/v2 packages cannot accept its objects.
 
-It carries forward the fail-closed public `reveal_slot_spin` stub, the separate
-safe reveal entrypoint, and the corrected 11% Afterburn/Sunforge virtual stake.
-The browser wager lock must remain enabled until the package, ABI, and new
-paused House IDs are verified.
+Version 1 has a fail-closed public `reveal_slot_spin` stub and corrected 11%
+Afterburn/Sunforge virtual stake. Compatible version 2 is published at
+`0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb`;
+the live ABI now exposes `reveal_slot_spin_safe` as a public entrypoint.
 
-This package has not been published or funded yet. Publishing creates permanent
-on-chain code and a new AdminCap/UpgradeCap. Creating the SUI and JASON Houses
-creates separate empty, paused objects. Do not fund or unpause them as part of
-this deployment.
+The new package's AdminCap is
+`0xa10de64a2182f52a4e5164b51495e4e110084f7261a3bc87d1ef8d0ef8fd764c`; its
+UpgradeCap is
+`0x73e709cd4c13f2573dd40aa5fde4d7aee3e0be914d82ec96c50d7628e38d0086`.
+Both capabilities are owned by the admin address. The new SUI House is
+`0x7a421452ecfd25eb48fcb0b789beaf994aaa860f07ae32428a3f1f2045b5dc7e` and the
+new JASON House is
+`0x157ec730e2f2c4705b1d0247ae669b6c5a4961233065b2b9c4e239e961ea9515`. Both
+were verified at round 0, paused, and empty with no locked reserve. Do not fund
+or unpause them without a separate explicit decision.

@@ -4,10 +4,12 @@ import { BROWSER_WAGERING_ENABLED, BROWSER_WAGERING_LOCK_REASON } from "@/lib/br
 export type JasonSlotsConfig = {
   network: CasinoNetwork | null;
   packageId: string;
+  typeOriginPackageId: string;
   suiHouseId: string;
   jasonHouseId: string;
   unifiedPackage: boolean;
   legacyPackageId: string;
+  legacyTypeOriginPackageId: string;
   legacySuiHouseId: string;
   legacyJasonHouseId: string;
   jasonCoinType: string;
@@ -18,9 +20,11 @@ export type JasonSlotsConfig = {
 };
 
 export const JASON_SLOTS_MAX_BET_MIST = 2_500_000_000n;
-// Fail closed until the fresh type lineage is published and verified.
-export const STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID = "";
-export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID = "";
+// SlotHouse and AdminCap types originate in v1; calls use the compatible v2 package.
+export const STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID =
+  "0x6aab91065da794ec6f9bd2c3fa1a0103b5eb27a39c6976172309501a07c20c8e";
+export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID =
+  "0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb";
 
 const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env || {};
 
@@ -38,11 +42,14 @@ export function loadJasonSlotsConfig(
 ): JasonSlotsConfig {
   const casino = loadCasinoConfig(env);
   const legacyPackageId = readEnv(env, "VITE_JASON_SLOTS_PACKAGE_ID");
+  const legacyTypeOriginPackageId = readEnv(env, "VITE_JASON_SLOTS_LEGACY_ORIGINAL_PACKAGE_ID");
   const legacySuiHouseId = readEnv(env, "VITE_JASON_SLOTS_SUI_HOUSE_ID");
   const legacyJasonHouseId = readEnv(env, "VITE_JASON_SLOTS_JASON_HOUSE_ID");
   const unifiedEnabled = readEnv(env, "VITE_JASON_CASINO_UNIFIED_SLOTS_ENABLED").toLowerCase() === "true";
   const unifiedPackagePin = readEnv(env, "VITE_JASON_CASINO_UNIFIED_PACKAGE_ID");
   const enabledFlag = readEnv(env, "VITE_JASON_SLOTS_ENABLED").toLowerCase() === "true";
+  const testnetPreviewRequested = readEnv(env, "VITE_JASON_TESTNET_SLOTS_PREVIEW").toLowerCase() === "true";
+  const testnetPreviewEnabled = testnetPreviewRequested && casino.network === "testnet";
   const unifiedPackagePinValid = isSuiId(unifiedPackagePin)
     && unifiedPackagePin.toLowerCase() === casino.packageId.toLowerCase();
   const unifiedHouseIdsValid = isSuiId(casino.houseId)
@@ -68,6 +75,11 @@ export function loadJasonSlotsConfig(
     && legacyPackageId.toLowerCase() !== casino.packageId.toLowerCase();
   const unifiedPackage = unifiedEnabled && unifiedPackagePinValid && unifiedHouseIdsValid;
   const packageId = unifiedPackage ? casino.packageId : legacyPackageId;
+  const typeOriginPackageId = unifiedPackage
+    ? casino.originalPackageId
+    : casino.network === "mainnet"
+      ? STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID
+      : legacyTypeOriginPackageId || legacyPackageId;
   const suiHouseId = unifiedPackage ? casino.houseId : legacySuiHouseId;
   const jasonHouseId = unifiedPackage ? casino.jasonHouseId : legacyJasonHouseId;
   const idsValid = casino.jasonEnabled && (unifiedEnabled
@@ -99,7 +111,7 @@ export function loadJasonSlotsConfig(
     }
   }
   if (!enabledFlag) {
-    configIssues.push("Slots are locked until the isolated package and fresh House IDs are verified.");
+    configIssues.push("Slots remain disabled until House funding and the wallet flow are explicitly reviewed.");
   }
   const enabled = Boolean(enabledFlag && casino.network && idsValid);
 
@@ -109,16 +121,22 @@ export function loadJasonSlotsConfig(
   return {
     network: casino.network,
     packageId,
+    typeOriginPackageId,
     suiHouseId,
     jasonHouseId,
     unifiedPackage,
     legacyPackageId: unifiedPackage && legacyPackageIsSeparate ? legacyPackageId : "",
+    legacyTypeOriginPackageId: unifiedPackage && legacyPackageIsSeparate
+      ? legacyTypeOriginPackageId
+      : "",
     legacySuiHouseId: unifiedPackage && legacyPackageIsSeparate ? legacySuiHouseId : "",
     legacyJasonHouseId: unifiedPackage && legacyPackageIsSeparate ? legacyJasonHouseId : "",
     jasonCoinType: casino.jasonCoinType,
     enabled,
-    wageringEnabled: BROWSER_WAGERING_ENABLED,
-    wageringLockReason: BROWSER_WAGERING_LOCK_REASON,
+    wageringEnabled: BROWSER_WAGERING_ENABLED || testnetPreviewEnabled,
+    wageringLockReason: testnetPreviewEnabled
+      ? "Controlled testnet preview only. Mainnet browser wagering remains disabled."
+      : BROWSER_WAGERING_LOCK_REASON,
     error,
   };
 }

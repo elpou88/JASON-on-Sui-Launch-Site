@@ -7,6 +7,7 @@ import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 
 const ADMIN_ADDRESS = "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4";
+const CURRENT_ISOLATED_PACKAGE_ID = "0x6aab91065da794ec6f9bd2c3fa1a0103b5eb27a39c6976172309501a07c20c8e";
 const SUIPUMP_PACKAGE = "0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab";
 const GAS_BUDGET = 1_250_000_000;
 const HOUSE_GAS_BUDGET = 100_000_000;
@@ -85,16 +86,31 @@ async function getCreatedObjects(transaction) {
       objectId,
       type: result.object?.type,
       owner: result.object?.owner?.AddressOwner,
+      json: result.object?.json,
     });
   }
   return created;
 }
 
 const gasBalance = await client.getBalance({ owner: ADMIN_ADDRESS, coinType: "0x2::sui::SUI" });
-if (BigInt(gasBalance.coinBalance ?? "0") < BigInt(GAS_BUDGET)) {
+const spendableGasBalance = gasBalance.balance?.coinBalance ?? "0";
+if (BigInt(spendableGasBalance) < BigInt(GAS_BUDGET)) {
   throw new Error(
-    `Insufficient spendable SUI Coin<SUI>: ${gasBalance.coinBalance ?? "0"} MIST available; ` +
+    `Insufficient spendable SUI Coin<SUI>: ${spendableGasBalance} MIST available; ` +
     `${GAS_BUDGET} MIST required for the publish budget. No transaction was sent.`,
+  );
+}
+
+const existingObjects = await client.listOwnedObjects({
+  owner: ADMIN_ADDRESS,
+  limit: 1000,
+  include: { json: true },
+});
+if (existingObjects.objects.some((object) =>
+  object.type?.startsWith(`${CURRENT_ISOLATED_PACKAGE_ID}::slots::AdminCap`))) {
+  throw new Error(
+    `The isolated package ${CURRENT_ISOLATED_PACKAGE_ID} is already published. ` +
+    "Refusing to publish a duplicate; use its verified UpgradeCap and deploy script instead.",
   );
 }
 
@@ -109,12 +125,20 @@ publish.transferObjects([upgradeCap], publish.pure.address(ADMIN_ADDRESS));
 
 const publishResult = await signAndExecute(publish, "Isolated slots package publish");
 const publishedObjects = await getCreatedObjects(publishResult);
-const packageObject = publishedObjects.find((item) => item.type === "package");
 const adminCap = publishedObjects.find(
   (item) => item.type?.endsWith("::slots::AdminCap") && item.owner === ADMIN_ADDRESS,
 );
+const packageId = adminCap?.type?.split("::")[0];
+const packageResult = packageId
+  ? await client.getObject({ objectId: packageId })
+  : null;
+const packageObject = packageResult?.object?.type === "package"
+  ? { objectId: packageId, type: packageResult.object.type }
+  : undefined;
 const upgradeCapability = publishedObjects.find(
-  (item) => item.type?.endsWith("::package::UpgradeCap") && item.owner === ADMIN_ADDRESS,
+  (item) => item.type?.endsWith("::package::UpgradeCap")
+    && item.owner === ADMIN_ADDRESS
+    && item.json?.package === packageId,
 );
 if (!packageObject || !adminCap || !upgradeCapability) {
   throw new Error(
@@ -134,15 +158,13 @@ createHouses.moveCall({
   arguments: [createHouses.object(adminCap.objectId)],
 });
 const houseResult = await signAndExecute(createHouses, "Empty paused House creation");
-const houseEvents = (houseResult.events ?? []).filter(
-  (event) => event.eventType?.endsWith("::slots::SlotHouseCreatedEvent"),
+const createdHouseObjects = (await getCreatedObjects(houseResult)).filter(
+  (item) => item.type?.startsWith(`${packageObject.objectId}::slots::SlotHouse<`),
 );
-const houses = await Promise.all(houseEvents.map(async (event) => {
-  const houseId = event.json?.house_id;
-  if (!houseId) throw new Error("A new House event omitted its ID.");
-  const object = await client.getObject({ objectId: houseId, include: { json: true } });
+const houses = await Promise.all(createdHouseObjects.map(async (item) => {
+  const object = await client.getObject({ objectId: item.objectId, include: { json: true } });
   return {
-    objectId: houseId,
+    objectId: item.objectId,
     type: object.object?.type,
     paused: object.object?.json?.paused,
     vault: object.object?.json?.vault,

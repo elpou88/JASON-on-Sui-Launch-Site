@@ -71,6 +71,7 @@ export type SlotPendingRound = {
   id: string;
   objectRef?: { objectId: string; version: string; digest: string };
   packageId?: string;
+  typeOriginPackageId?: string;
   houseId?: string;
   unifiedPackage?: boolean;
   round: string;
@@ -1234,8 +1235,8 @@ export function SlotArcadeView({
               <div className="slot-config-note" role="status">
                 <LockKeyhole size={17} />
                 <p>
-                  <strong>Standalone slots package required.</strong> Configure the existing package
-                  and its separately funded SUI and SBR houses before play is enabled.
+                  <strong>Standalone slots package required.</strong> Configure the current package
+                  and its SUI and JASON (SUIPUMP) houses before play is enabled.
                 </p>
               </div>
             )}

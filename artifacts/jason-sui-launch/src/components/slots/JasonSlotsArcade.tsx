@@ -41,6 +41,7 @@ type SlotHouseState = {
 type SlotClaim = { id: string; amount: bigint; token: SlotToken; packageId: string };
 type SlotDeployment = {
   packageId: string;
+  typeOriginPackageId: string;
   suiHouseId: string;
   jasonHouseId: string;
   unifiedPackage: boolean;
@@ -68,12 +69,15 @@ function slotDeployments(): SlotDeployment[] {
   if (slotsConfig.packageId && slotsConfig.suiHouseId && slotsConfig.jasonHouseId) {
     deployments.push({
       packageId: slotsConfig.packageId,
+      typeOriginPackageId: slotsConfig.typeOriginPackageId,
       suiHouseId: slotsConfig.suiHouseId,
       jasonHouseId: slotsConfig.jasonHouseId,
       unifiedPackage: slotsConfig.unifiedPackage,
     });
   }
   if (
+    slotsConfig.network !== "mainnet"
+    &&
     slotsConfig.legacyPackageId
     && slotsConfig.legacySuiHouseId
     && slotsConfig.legacyJasonHouseId
@@ -81,6 +85,7 @@ function slotDeployments(): SlotDeployment[] {
   ) {
     deployments.push({
       packageId: slotsConfig.legacyPackageId,
+      typeOriginPackageId: slotsConfig.legacyTypeOriginPackageId || slotsConfig.legacyPackageId,
       suiHouseId: slotsConfig.legacySuiHouseId,
       jasonHouseId: slotsConfig.legacyJasonHouseId,
       unifiedPackage: false,
@@ -250,6 +255,7 @@ function formatPending(
   return {
     id: objectId,
     packageId: deployment.packageId,
+    typeOriginPackageId: deployment.typeOriginPackageId,
     houseId: token === "SUI" ? deployment.suiHouseId : deployment.jasonHouseId,
     unifiedPackage: deployment.unifiedPackage,
     round: "Pending",
@@ -303,8 +309,8 @@ async function loadOwnedSlots(network: NonNullable<typeof slotsConfig.network>, 
       const fields = record(owned.json);
       for (const deployment of deployments) {
         for (const token of ["SUI", "JASON"] as const) {
-          const pendingType = normalizeType(`${deployment.packageId}::slots::SlotCommitment<${coinTypeFor(token)}>`);
-          const payoutType = normalizeType(`${deployment.packageId}::slots::SlotPayout<${coinTypeFor(token)}>`);
+          const pendingType = normalizeType(`${deployment.typeOriginPackageId}::slots::SlotCommitment<${coinTypeFor(token)}>`);
+          const payoutType = normalizeType(`${deployment.typeOriginPackageId}::slots::SlotPayout<${coinTypeFor(token)}>`);
           const expectedHouseId = token === "SUI" ? deployment.suiHouseId : deployment.jasonHouseId;
           if (type === pendingType) {
             if (
@@ -352,8 +358,8 @@ async function readSlotHouse(
   }).object;
   if (!object?.type || !object.json) throw new Error(`${token} slot house type and fields were not returned by the Sui read service.`);
   const expectedType = normalizeType(slotsConfig.unifiedPackage
-    ? `${slotsConfig.packageId}::casino::${token === "SUI" ? "House" : "JasonHouse"}`
-    : `${slotsConfig.packageId}::slots::SlotHouse<${coinTypeFor(token)}>`);
+    ? `${slotsConfig.typeOriginPackageId}::casino::${token === "SUI" ? "House" : "JasonHouse"}`
+    : `${slotsConfig.typeOriginPackageId}::slots::SlotHouse<${coinTypeFor(token)}>`);
   if (object.type && normalizeType(object.type) !== expectedType) {
     throw new Error(`${token} House ID does not match the configured ${slotsConfig.unifiedPackage ? "unified casino" : "legacy slots"} package.`);
   }
@@ -382,7 +388,7 @@ async function waitForSlotCommitment(
 ): Promise<SlotObjectRef> {
   const client = getWalletReadClient(network);
   const expectedType = normalizeType(
-    `${round.packageId || slotsConfig.packageId}::slots::SlotCommitment<${coinTypeFor(round.token)}>`,
+    `${round.typeOriginPackageId || slotsConfig.typeOriginPackageId}::slots::SlotCommitment<${coinTypeFor(round.token)}>`,
   );
   const expectedStake = parseUnits(round.stake, TOKEN_DECIMALS[round.token]);
   let lastReadError = "";
@@ -599,12 +605,15 @@ export default function JasonSlotsArcade() {
   const currentNetwork = useCurrentNetwork();
   const account = connection.account;
   const walletAddress = account?.address ?? null;
+  const initialToken: SlotToken = slotsConfig.network === "testnet" && slotsConfig.wageringEnabled
+    ? "SUI"
+    : casinoConfig.jasonEnabled ? "JASON" : "SUI";
   const [gameId, setGameId] = useState<SlotGameId>(() => {
     const requested = new URLSearchParams(window.location.search).get("game");
     return GAME_IDS.includes(requested as SlotGameId) ? requested as SlotGameId : "afterburn";
   });
-  const [token, setToken] = useState<SlotToken>(() => casinoConfig.jasonEnabled ? "JASON" : "SUI");
-  const [stake, setStake] = useState(() => casinoConfig.jasonEnabled ? "1" : "0.01");
+  const [token, setToken] = useState<SlotToken>(initialToken);
+  const [stake, setStake] = useState(() => initialToken === "JASON" ? "1" : "0.01");
   const [balances, setBalances] = useState<Record<SlotToken, bigint | null>>({ SUI: null, JASON: null });
   const [houses, setHouses] = useState<Record<SlotToken, SlotHouseState | null>>({ SUI: null, JASON: null });
   const [houseError, setHouseError] = useState<string | null>(null);
@@ -952,6 +961,10 @@ export default function JasonSlotsArcade() {
       const pending: SlotPendingRound = {
         id: commitmentId,
         objectRef: createdObjectRef(effects, commitmentId),
+        packageId: slotsConfig.packageId,
+        typeOriginPackageId: slotsConfig.typeOriginPackageId,
+        houseId: houseIdFor(token),
+        unifiedPackage: slotsConfig.unifiedPackage,
         round: "Pending",
         gameId,
         stake: formatUnits(amount, TOKEN_DECIMALS[token]),

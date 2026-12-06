@@ -6,6 +6,8 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { SbrTokenDisclosure } from '@/components/SbrTokenDisclosure';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';
+import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
+import { SuiSlotsHouseAdminControl } from '@/components/SuiSlotsHouseAdminControl';
 import JasonCasino from '@/components/JasonCasino';
 import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
 import JasonBetting from '@/components/JasonBetting';
@@ -2904,6 +2906,14 @@ function AdminPage() {
         </div>
         <SuiHouseAdminControl />
         <JasonHouseAdminControl />
+        <div className="mt-10 border-t border-white/10 pt-8">
+          <p className="mono text-[9px] text-[#67c7ff]">ISOLATED SLOTS V2 · FRESH HOUSE TYPE LINEAGE</p>
+          <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#9eadaf]">
+            These controls target the new mainnet SUI and JASON Slots Houses. Deposits require the verified Slots AdminCap wallet and do not unpause either House.
+          </p>
+          <SuiSlotsHouseAdminControl />
+          <JasonSlotsHouseAdminControl />
+        </div>
         <div className="mt-10 grid gap-8 lg:grid-cols-[.86fr_1.14fr] lg:items-start">
           <section>
             <p className="mono text-[10px] text-[#ff2dbd]">{editingId ? 'Edit dispatch' : 'New dispatch'}</p>

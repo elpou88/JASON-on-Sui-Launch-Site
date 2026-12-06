@@ -1,26 +1,32 @@
 # Railway deployment
 
-The Railway deployment uses the root `railway.json`, `Dockerfile`, and `railway-server.mjs` as one service. It serves the built Jason site and its `/api/news` endpoint from the same process.
+The public site is served by the Railway web service for `www.suibets.com`. The
+root `railway.json` and `Dockerfile` build the Vite frontend and run
+`railway-server.mjs`, which also serves `/api/news`. The runtime image must copy
+every root module imported by the server, including `sports-accumulator.mjs`.
 
-## Mainnet slots
+## Mainnet Slots
 
-Do not use the previously documented mainnet slots configuration. It pointed
-to the legacy v1 slots package and houses, whose published reveal path is
-vulnerable to selective abort-and-retry. The local Move source now has
-transaction-only reveal entrypoints and reserve/House-binding checks, but local
-source changes do not alter the already-published package.
-
-For a no-service-pause cutover, publish the corrected slots source as a fresh
-package, create and verify fresh SUI and JASON houses, and switch the website
-build variables to those new IDs only after a funded test round succeeds. The
-legacy house remains directly callable until it is paused and its remaining
-funds are secured; changing the website configuration alone does not protect it.
-Use the runbook in `contracts/jason-casino/STANDALONE_MAINNET_RELEASE.md` and
-the slots package's README before any on-chain action.
+- The app targets isolated package v2
+  `0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb`.
+- Its `SlotHouse`, `AdminCap`, commitment, and payout types originate from
+  `0x6aab91065da794ec6f9bd2c3fa1a0103b5eb27a39c6976172309501a07c20c8e`.
+- The SUI and JASON/SUIPUMP Houses are
+  `0x7a421452ecfd25eb48fcb0b789beaf994aaa860f07ae32428a3f1f2045b5dc7e` and
+  `0x157ec730e2f2c4705b1d0247ae669b6c5a4961233065b2b9c4e239e961ea9515`.
+  Both are currently empty and paused.
+- Set `VITE_JASON_SLOTS_ENABLED=true` and the current package and House IDs on
+  the public web service. This marks the deployment as configured; the source
+  safety gate `BROWSER_WAGERING_ENABLED=false` still blocks browser spins and
+  reveals until wallet-preview review.
+- Do not configure the older slots packages as app targets. Published Sui
+  package IDs are immutable and remain callable against their legacy types;
+  the fresh type origin prevents them from accepting the new Houses.
 
 The `VITE_JASON_SLOTS_*` values are compiled into the browser bundle. Redeploy
 the website service after changing them; a runtime-only restart cannot update
-an already-built bundle.
+an already-built bundle. Never fund or unpause the new Houses as part of a
+website deploy.
 
 ## Required variable for the live X feed
 

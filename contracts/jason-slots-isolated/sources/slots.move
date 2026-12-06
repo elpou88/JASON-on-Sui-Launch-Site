@@ -371,8 +371,8 @@ public entry fun reveal_slot_spin<T>(
 }
 
 /// Resolve reels through a wallet transaction target. The reserve remains
-/// locked until this private entrypoint consumes the commitment.
-entry fun reveal_slot_spin_safe<T>(
+/// locked until this public entrypoint consumes the commitment.
+public entry fun reveal_slot_spin_safe<T>(
     commitment: SlotCommitment<T>,
     house: &mut SlotHouse<T>,
     randomness: &Random,

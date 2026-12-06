@@ -12,28 +12,20 @@ import {
 } from '@/lib/sui-coin-discovery';
 import {
   JASON_SLOTS_MAX_BET_MIST,
-  STANDALONE_MAINNET_SLOTS_PACKAGE_ID,
 } from '@/lib/jason-slots-config';
-
-const SLOTS_MAINNET = {
-  packageId: STANDALONE_MAINNET_SLOTS_PACKAGE_ID,
-  jasonHouseId: '',
-  adminCapId: '',
-  adminOwner: '0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4',
-  jasonCoinType: '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP',
-} as const;
+import {
+  SLOTS_MAINNET,
+  SLOTS_MAINNET_ADMIN_CAP_TYPE,
+  slotsHouseType,
+} from '@/lib/slots-admin-config';
 
 const JASON_DECIMALS = 6;
 const JASON_SCALE = 10n ** BigInt(JASON_DECIMALS);
 const MAX_BET_CAP_MIST = JASON_SLOTS_MAX_BET_MIST;
 const GAS_BUDGET = 100_000_000;
 const SUI_COIN_TYPE = '0x2::sui::SUI';
-const EXPECTED_HOUSE_TYPES = [
-  `${SLOTS_MAINNET.packageId}::slots::SlotHouse<${SLOTS_MAINNET.jasonCoinType}>`,
-];
-const EXPECTED_CAP_TYPES = [
-  `${SLOTS_MAINNET.packageId}::slots::AdminCap`,
-];
+const EXPECTED_HOUSE_TYPES = [slotsHouseType(SLOTS_MAINNET.jasonCoinType)];
+const EXPECTED_CAP_TYPES = [SLOTS_MAINNET_ADMIN_CAP_TYPE];
 
 type SlotHouseSnapshot = {
   paused: boolean;
@@ -494,9 +486,6 @@ export function JasonSlotsHouseAdminControl() {
         throw new Error('The wallet needs at least 0.1 SUI in its address balance or spendable Coin<SUI> objects for gas. No transaction was created.');
       }
       const requiredReserveMist = requiredReserveFor(initial.house.maxBetMist);
-      const shouldUnpause = initial.house.paused
-        && initial.house.vaultMist + depositMist >= initial.house.lockedReserveMist + requiredReserveMist;
-
       const client = dAppKit.getClient('mainnet');
       const transaction = new Transaction();
       transaction.setSender(account.address);
@@ -513,18 +502,6 @@ export function JasonSlotsHouseAdminControl() {
           funds,
         ],
       });
-      if (shouldUnpause) {
-        transaction.moveCall({
-          target: `${SLOTS_MAINNET.packageId}::slots::set_paused`,
-          typeArguments: [canonicalMoveType(SLOTS_MAINNET.jasonCoinType)],
-          arguments: [
-            transaction.object(SLOTS_MAINNET.jasonHouseId),
-            transaction.object(SLOTS_MAINNET.adminCapId),
-            transaction.pure.bool(false),
-          ],
-        });
-      }
-
       const resolvedBytes = await transaction.build({ client });
       const simulation = await client.simulateTransaction({
         transaction: resolvedBytes,
@@ -554,9 +531,9 @@ export function JasonSlotsHouseAdminControl() {
         + `Required reserve for one max bet: ${formatJason(requiredReserveMist)}\n`
         + `Current vault: ${formatJason(initial.house.vaultMist)}\n`
         + `Vault after deposit: ${formatJason(initial.house.vaultMist + depositMist)}\n`
-        + `House after deposit: ${shouldUnpause ? 'unpaused' : initial.house.paused ? 'remains paused' : 'remains active'}\n\n`
+        + `House after deposit: ${initial.house.paused ? 'remains paused' : 'remains active'}\n\n`
         + `Gas budget: up to ${formatSui(BigInt(GAS_BUDGET))} from the wallet's SUI balance.\n`
-        + `The wallet will show the transaction for your final review and signature. The house is only unpaused automatically when it is currently paused and the resulting vault covers the live reserve.`,
+        + `This transaction only deposits funds; it never pauses or unpauses the house. The wallet will show the transaction for your final review and signature.`,
       );
       if (!approved) return;
 
@@ -574,21 +551,14 @@ export function JasonSlotsHouseAdminControl() {
       }
       const events = confirmation.Transaction.events || [];
       const funded = events.find((event) => event.eventType.endsWith('::SlotHouseFundedEvent'));
-      const unpaused = events.find((event) => event.eventType.endsWith('::SlotHousePauseEvent'));
       const fundedData = eventRecord(funded?.json);
-      const unpausedData = eventRecord(unpaused?.json);
       if (
         !funded
         || String(fundedData.house_id || '').toLowerCase() !== SLOTS_MAINNET.jasonHouseId.toLowerCase()
         || BigInt(String(fundedData.amount ?? '-1')) !== depositMist
         || Number(fundedData.asset) !== 1
-        || (shouldUnpause && (
-          !unpaused
-          || String(unpausedData.house_id || '').toLowerCase() !== SLOTS_MAINNET.jasonHouseId.toLowerCase()
-          || unpausedData.paused !== false
-        ))
       ) {
-        throw new Error(`Transaction ${digest} finalized without the expected deposit${shouldUnpause ? ' and unpause' : ''} events. Do not retry until the transaction is reviewed.`);
+        throw new Error(`Transaction ${digest} finalized without the expected deposit event. Do not retry until the transaction is reviewed.`);
       }
 
       let verifiedHouse: SlotHouseSnapshot | null = null;
@@ -606,7 +576,7 @@ export function JasonSlotsHouseAdminControl() {
         }
         const parsed = parseSlotHouse(updated.object.json);
         if (
-          parsed.paused === (shouldUnpause ? false : initial.house.paused)
+          parsed.paused === initial.house.paused
           && parsed.vaultMist >= initial.house.vaultMist + depositMist
         ) {
           verifiedHouse = parsed;
@@ -619,7 +589,7 @@ export function JasonSlotsHouseAdminControl() {
         setSnapshot({ ...initial, house: verifiedHouse, jasonBalanceMist: (initial.jasonBalanceMist ?? 0n) - depositMist });
         setNotice(`Confirmed: ${formatJason(depositMist)} deposited. The house is ${verifiedHouse.paused ? 'still paused' : 'active'}.`);
       } else {
-        setNotice(`The deposit${shouldUnpause ? ' and unpause' : ''} is confirmed in ${digest}. The shared-house read is catching up; refresh status before any further action.`);
+        setNotice(`The deposit is confirmed in ${digest}. The shared-house read is catching up; refresh status before any further action.`);
       }
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'The JASON slots deposit failed.');
@@ -686,14 +656,6 @@ export function JasonSlotsHouseAdminControl() {
     && !loading
     && !submitting,
   );
-  const depositWillUnpause = Boolean(
-    house?.paused
-    && enteredDepositMist !== null
-    && enteredDepositMist > 0n
-    && house.vaultMist + enteredDepositMist
-      >= house.lockedReserveMist + liveRequiredReserveMist,
-  );
-
   return (
     <section className="admin-form mt-8 border border-[#ddff3f]/30 bg-[#0b1230]/90 p-5 sm:p-7" data-testid="admin-jason-slots-house-control">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
@@ -746,7 +708,7 @@ export function JasonSlotsHouseAdminControl() {
             <>
               <p className="mt-2 break-all text-xs text-[#f5efd9]">{account.address}</p>
               <p className={`mt-2 text-[10px] ${isExpectedWallet ? 'text-[#ddff3f]' : 'text-[#ffb6a8]'}`}>
-                {isExpectedWallet ? 'Expected wallet dev / AdminCap owner' : `Wrong wallet: use ${SLOTS_MAINNET.adminOwner}`}
+                  {isExpectedWallet ? 'Verified AdminCap owner' : `Wrong wallet: use ${SLOTS_MAINNET.adminOwner}`}
               </p>
               <p className={`mt-2 text-[10px] ${currentNetwork === 'mainnet' ? 'text-[#ddff3f]' : 'text-[#ffb6a8]'}`}>
                 Wallet network: {currentNetwork || 'unknown'}
@@ -773,7 +735,7 @@ export function JasonSlotsHouseAdminControl() {
               )}
             </>
           ) : (
-            <p className="mt-2 text-xs leading-relaxed text-[#9eadaf]">Connect wallet dev, the wallet that owns the verified slots AdminCap.</p>
+            <p className="mt-2 text-xs leading-relaxed text-[#9eadaf]">Connect the wallet that owns the verified Slots AdminCap.</p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             {!account?.address ? (
@@ -783,7 +745,7 @@ export function JasonSlotsHouseAdminControl() {
                 className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]"
                 data-testid="button-admin-connect-jason-slots-wallet"
               >
-                <WalletCards size={12} /> Connect wallet dev
+                <WalletCards size={12} /> Connect wallet
               </button>
             ) : currentNetwork !== 'mainnet' ? (
               <button
@@ -908,9 +870,7 @@ export function JasonSlotsHouseAdminControl() {
           )}
           <p className="mt-2 text-[10px] leading-relaxed text-[#9eadaf]">
             {house?.paused
-              ? depositWillUnpause
-                ? 'This deposit will cover the live reserve, so the paused house will be unpaused in the same approved transaction.'
-                : 'This deposit will not cover the live reserve, so the house will remain paused.'
+              ? 'Deposits never unpause the house. It remains paused.'
               : 'An active house stays active; the deposit only adds to its vault.'}
           </p>
           <button
@@ -924,7 +884,7 @@ export function JasonSlotsHouseAdminControl() {
             {submitting
               ? 'Awaiting wallet / confirming'
               : house?.paused
-                ? depositWillUnpause ? 'Deposit and unpause house' : 'Deposit JASON while paused'
+                ? 'Deposit JASON while paused'
                 : 'Deposit JASON'}
           </button>
         </div>
