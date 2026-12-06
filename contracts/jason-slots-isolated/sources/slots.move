@@ -370,9 +370,9 @@ public entry fun reveal_slot_spin<T>(
     abort E_PAUSED
 }
 
-/// Resolve reels through a wallet transaction target. The reserve remains
-/// locked until this public entrypoint consumes the commitment.
-public entry fun reveal_slot_spin_safe<T>(
+/// Resolve reels only as a transaction entrypoint, not from a composable
+/// wrapper. The reserve remains locked until this consumes the commitment.
+entry fun reveal_slot_spin_safe<T>(
     commitment: SlotCommitment<T>,
     house: &mut SlotHouse<T>,
     randomness: &Random,

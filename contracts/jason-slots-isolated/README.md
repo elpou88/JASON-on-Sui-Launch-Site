@@ -7,8 +7,14 @@ new origin, so the old v1/v2 packages cannot accept its objects.
 
 Version 1 has a fail-closed public `reveal_slot_spin` stub and corrected 11%
 Afterburn/Sunforge virtual stake. Compatible version 2 is published at
-`0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb`;
-the live ABI now exposes `reveal_slot_spin_safe` as a public entrypoint.
+`0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb`.
+
+**Mainnet v2 is not ready for funding or activation.** Its live ABI exposes
+`reveal_slot_spin_safe` as a public entrypoint, which permits composable Move
+calls and does not rule out wrapper-controlled abort behavior. The local source
+now makes safe reveal transaction-only; that source change is **not live** until
+a compatible upgrade is published and the live ABI confirms `PRIVATE` visibility.
+Keep both new Houses empty and paused meanwhile.
 
 The new package's AdminCap is
 `0xa10de64a2182f52a4e5164b51495e4e110084f7261a3bc87d1ef8d0ef8fd764c`; its

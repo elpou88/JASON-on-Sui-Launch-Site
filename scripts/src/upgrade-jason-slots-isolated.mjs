@@ -8,6 +8,8 @@ import { Transaction } from "@mysten/sui/transactions";
 
 const ADMIN_ADDRESS = "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4";
 const PACKAGE_ORIGIN_ID = "0x6aab91065da794ec6f9bd2c3fa1a0103b5eb27a39c6976172309501a07c20c8e";
+const CURRENT_PACKAGE_ID = "0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb";
+const CURRENT_UPGRADE_VERSION = "2";
 const ADMIN_CAP_ID = "0xa10de64a2182f52a4e5164b51495e4e110084f7261a3bc87d1ef8d0ef8fd764c";
 const UPGRADE_CAP_ID = "0x73e709cd4c13f2573dd40aa5fde4d7aee3e0be914d82ec96c50d7628e38d0086";
 const GAS_BUDGET = 1_250_000_000;
@@ -24,6 +26,10 @@ const modulePath = path.join(
   workspace,
   "contracts/jason-slots-isolated/build/jason_slots_isolated/bytecode_modules/slots.mv",
 );
+const sourcePath = path.join(
+  workspace,
+  "contracts/jason-slots-isolated/sources/slots.move",
+);
 const buildInfoPath = path.join(
   workspace,
   "contracts/jason-slots-isolated/build/jason_slots_isolated/BuildInfo.yaml",
@@ -36,10 +42,11 @@ if (decoded.scheme !== "ED25519") throw new Error("Unexpected admin signing sche
 const signer = Ed25519Keypair.fromSecretKey(decoded.secretKey);
 if (signer.toSuiAddress() !== ADMIN_ADDRESS) throw new Error("Signer is not the slots admin.");
 
-const [bundleText, moduleBytes, buildInfo] = await Promise.all([
+const [bundleText, moduleBytes, buildInfo, source] = await Promise.all([
   fs.readFile(bundlePath, "utf8"),
   fs.readFile(modulePath),
   fs.readFile(buildInfoPath, "utf8"),
+  fs.readFile(sourcePath, "utf8"),
 ]);
 const bundle = JSON.parse(bundleText);
 if (!/test_mode:\s*false/.test(buildInfo)) {
@@ -53,6 +60,12 @@ if (!Buffer.from(bundle.modules[0], "base64").equals(moduleBytes)) {
 }
 if (!Array.isArray(bundle.digest) || bundle.digest.length !== 32) {
   throw new Error("Compiled package digest is missing or malformed.");
+}
+if (
+  !/^\s*entry\s+fun\s+reveal_slot_spin_safe\b/m.test(source)
+  || /^\s*public\s+entry\s+fun\s+reveal_slot_spin_safe\b/m.test(source)
+) {
+  throw new Error("Refusing to upgrade unless safe reveal is transaction-only.");
 }
 
 const client = new SuiGrpcClient({
@@ -145,10 +158,10 @@ const [upgradeCapResult, adminCapResult, packageResult] = await Promise.all([
 const cap = upgradeCapResult.object;
 if (
   cap?.owner?.AddressOwner !== ADMIN_ADDRESS
-  || cap.json?.package !== PACKAGE_ORIGIN_ID
-  || cap.json?.version !== "1"
+  || cap.json?.package !== CURRENT_PACKAGE_ID
+  || cap.json?.version !== CURRENT_UPGRADE_VERSION
 ) {
-  throw new Error("The isolated package UpgradeCap identity, owner, or version changed; no transaction sent.");
+  throw new Error("The isolated package UpgradeCap identity, owner, or current version changed; no transaction sent.");
 }
 if (
   adminCapResult.object?.owner?.AddressOwner !== ADMIN_ADDRESS
@@ -207,8 +220,8 @@ const abi = await abiResponse.json();
 const safeReveal = abi.data?.package?.module?.functions?.nodes?.find(
   (functionInfo) => functionInfo.name === "reveal_slot_spin_safe",
 );
-if (!safeReveal || safeReveal.isEntry !== true || safeReveal.visibility !== "PUBLIC") {
-  throw new Error("Upgrade finalized, but the live safe-reveal ABI is not public-entry.");
+if (!safeReveal || safeReveal.isEntry !== true || safeReveal.visibility !== "PRIVATE") {
+  throw new Error("Upgrade finalized, but the live safe-reveal ABI is not transaction-only.");
 }
 
 console.log(JSON.stringify({

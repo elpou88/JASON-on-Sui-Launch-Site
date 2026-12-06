@@ -214,6 +214,16 @@ assert.match(
 );
 const isolatedReveal = functionBody(isolatedSlots, "reveal_slot_spin_safe");
 assert.match(
+  isolatedSlots,
+  /^\s*entry\s+fun\s+reveal_slot_spin_safe\b/m,
+  "Isolated safe reveal must be a transaction-only entrypoint.",
+);
+assert.doesNotMatch(
+  isolatedSlots,
+  /^\s*public\s+entry\s+fun\s+reveal_slot_spin_safe\b/m,
+  "Isolated safe reveal must not be callable compositionally from a wrapper.",
+);
+assert.match(
   isolatedReveal,
   /assert!\(commitment\.player == tx_context::sender\(ctx\), E_INVALID_PLAYER\);/,
 );
@@ -226,5 +236,5 @@ assert.match(isolatedReveal, /house\.locked_reserve = house\.locked_reserve - re
 assert.match(isolatedReveal, /balance::join\(&mut house\.vault, stake\);/);
 
 console.log(
-  "Casino and both slots lineages use a fail-closed public reveal, owner-bound safe settlement, corrected bonuses, and reserve protections.",
+  "Casino and both slots lineages use fail-closed legacy reveals, non-composable safe settlement, corrected bonuses, and reserve protections.",
 );
