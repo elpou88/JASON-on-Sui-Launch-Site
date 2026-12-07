@@ -32,19 +32,9 @@ const contractRequests = [
     detail: 'Payout rules and Move settlement',
   },
   {
-    id: 'horse-race-pools' as const,
-    name: 'Horse-Race Pools',
-    detail: 'Shared-pool entry and settlement; distinct from solo Duck Race',
-  },
-  {
     id: 'battlefield-pvp' as const,
     name: 'Battlefield PvP',
     detail: 'Two-user escrow, turns, timeouts, and claims',
-  },
-  {
-    id: 'tic-tac-toe' as const,
-    name: 'Hot and Crosses / Tic-Tac-Toe',
-    detail: 'Alternating turns, draws, timeouts, and claims',
   },
   {
     id: 'dominoes' as const,
@@ -172,11 +162,15 @@ export default function ReleaseReadinessBoard({
               <p className="release-board__eyebrow">BACKLOG / CONTRACT WORK</p>
               <h3 id="contract-work-title">Contract backlog</h3>
             </div>
-            <span className="release-board__state-tag release-board__state-tag--muted">7 REQUESTS</span>
+            <span className="release-board__state-tag release-board__state-tag--muted">5 REQUESTS</span>
           </div>
           <p className="release-board__contract-intro">
-            These rooms are not available for play until their Move contracts and settlement flows are complete.
+            These rooms remain unavailable until their Move contracts and settlement flows are complete.
           </p>
+          <aside className="release-board__duck-note" aria-label="Shared game release status">
+            <span className="release-board__duck-mark" aria-hidden="true">S</span>
+            <p><strong>Horse-Race Pools and Tic-Tac-Toe are source-only.</strong> Shared-object contract logic and browser rooms are present, but they remain locked until package compatibility, published ABI, and wallet-preview checks pass.</p>
+          </aside>
           <ul className="release-board__request-list">
             {contractRequests.map((request, index) => (
               <li className="release-board__request" key={request.name}>

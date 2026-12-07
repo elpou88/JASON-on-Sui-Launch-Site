@@ -1,6 +1,7 @@
 import {
   buildCasinoTarget,
   isStandaloneMainnetCasinoPackageId,
+  isSharedGamesPackageVerified,
   LEGACY_MAINNET_CASINO_PACKAGE_IDS,
   STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
   STANDALONE_MAINNET_CASINO_PACKAGE_LINEAGE,
@@ -10,6 +11,7 @@ import {
 export {
   buildCasinoTarget,
   isStandaloneMainnetCasinoPackageId,
+  isSharedGamesPackageVerified,
   LEGACY_MAINNET_CASINO_PACKAGE_IDS,
   STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
   STANDALONE_MAINNET_CASINO_PACKAGE_LINEAGE,
@@ -33,6 +35,8 @@ export type CasinoConfig = {
   newGamesEnabled: boolean;
   houseGamesEnabled: boolean;
   houseGamesVerifiedPackageId: string;
+  sharedGamesEnabled: boolean;
+  sharedGamesVerifiedPackageId: string;
   commitRevealEnabled: boolean;
   payoutClaimEnabled: boolean;
   claimablePlayEnabled: boolean;
@@ -127,6 +131,17 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     && isSuiId(houseGamesVerifiedPackageId)
     && packageId.toLowerCase() === houseGamesVerifiedPackageId.toLowerCase()
     && (network !== 'mainnet' || packageId.toLowerCase() !== STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase());
+  const configuredSharedGamesEnabled = readId(env, 'VITE_JASON_CASINO_SHARED_GAMES_ENABLED').toLowerCase() === 'true';
+  const sharedGamesVerifiedPackageId = readId(env, 'VITE_JASON_CASINO_SHARED_GAMES_VERIFIED_PACKAGE_ID');
+  // Horse-Race Pools and Tic-Tac-Toe are source-only until the exact package
+  // containing shared_games has passed ABI and wallet-preview checks. Never
+  // let this source pin turn on mainnet transactions.
+  const sharedGamesEnabled = isSharedGamesPackageVerified({
+    enabled: configuredSharedGamesEnabled,
+    network,
+    packageId,
+    verifiedPackageId: sharedGamesVerifiedPackageId,
+  });
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
   const commitRevealEnabled = configuredCommitRevealEnabled
     ? configuredCommitRevealEnabled === 'true'
@@ -187,6 +202,8 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     newGamesEnabled,
     houseGamesEnabled,
     houseGamesVerifiedPackageId,
+    sharedGamesEnabled,
+    sharedGamesVerifiedPackageId,
     commitRevealEnabled,
     payoutClaimEnabled,
     claimablePlayEnabled,

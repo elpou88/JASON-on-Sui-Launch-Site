@@ -34,9 +34,9 @@ const practiceGameInfo: Record<PracticeGameId, { title: string; category: string
   duckRace: { title: 'Duck Race', category: 'HOUSE PACK / 10', description: 'Choose a lane and run a solo local race. No shared pool is simulated.', object: '🦆' },
   'video-poker': { title: 'Video Poker', category: 'CONTRACT BACKLOG / 01', description: 'Deal five cards, hold the ones you like, then draw replacements.', object: '🂠' },
   'three-card-poker': { title: 'Three-Card Poker', category: 'CONTRACT BACKLOG / 02', description: 'Play or fold after seeing your three-card hand; compare hands locally.', object: '🂱' },
-  'horse-race-pools': { title: 'Horse-Race Pools', category: 'CONTRACT BACKLOG / 03', description: 'Pick a runner in a paper-pool preview and watch a local race.', object: '🐎' },
+  'horse-race-pools': { title: 'Horse-Race Pools', category: 'SOURCE-ONLY SHARED GAME', description: 'Local practice race only. Shared wallet pools are shown separately and remain release-gated.', object: '🐎' },
   'battlefield-pvp': { title: 'Battlefield PvP', category: 'CONTRACT BACKLOG / 04', description: 'A two-player, same-device hot-seat prototype. Online rooms are not connected.', object: '⚔️' },
-  'tic-tac-toe': { title: 'Hot and Crosses', category: 'CONTRACT BACKLOG / 05', description: 'A two-player tic-tac-toe match on one device.', object: '✕' },
+  'tic-tac-toe': { title: 'Tic-Tac-Toe', category: 'SOURCE-ONLY SHARED GAME', description: 'Local practice match only. The two-wallet room is separate and remains release-gated.', object: '✕' },
   dominoes: { title: 'Dominoes', category: 'CONTRACT BACKLOG / 06', description: 'A two-player draw-and-match round. Pass the device between turns.', object: '🁣' },
   hangman: { title: 'Hangman', category: 'CONTRACT BACKLOG / 07', description: 'Guess the hidden practice word before you run out of tries.', object: 'A–Z' },
 };
@@ -389,7 +389,7 @@ function HorseRacePractice() {
       <button className="practice-primary" type="button" disabled={choice === null} onClick={() => { setWinner(randomInt(4)); setRaceKey((key) => key + 1); }}>START PAPER RACE</button>
       {winner !== null && <ResultCard title={`${runners[winner]} wins`} detail={winner === choice ? 'Your local demo pick crossed the line first.' : `${runners[choice ?? 0]} did not win this demo race.`} won={winner === choice} />}
       <span className="sr-only" key={raceKey}>Race animation {raceKey}</span>
-      <p className="practice-footnote">Horse-Race Pools still needs shared entries, pool accounting, cancellation, and contract settlement before real users can join.</p>
+      <p className="practice-footnote">This local race is separate from the shared wallet room. The on-chain room remains locked pending package, ABI, and wallet-preview checks.</p>
     </div>
   );
 }
@@ -419,7 +419,7 @@ function TicTacToePractice() {
       <strong className="practice-turn">{winner ? `${winner} wins` : draw ? 'Board full · draw' : `Player ${turn} to move`}</strong>
       <div className="practice-ttt-grid">{board.map((cell, index) => <button key={index} type="button" onClick={() => play(index)} disabled={Boolean(cell || winner || draw)} aria-label={`Square ${index + 1}${cell ? `: ${cell}` : ', empty'}`}>{cell}</button>)}</div>
       <button className="practice-secondary" type="button" onClick={() => { setBoard(Array(9).fill(null)); setTurn('X'); }}>NEW MATCH <RotateCcw size={13} /></button>
-      <p className="practice-footnote">This is a same-device demo. Online matchmaking, turn timeouts, and any on-chain settlement are separate work.</p>
+      <p className="practice-footnote">This is a same-device practice demo. The two-wallet table exists separately and remains locked pending package, ABI, and wallet-preview checks.</p>
     </div>
   );
 }

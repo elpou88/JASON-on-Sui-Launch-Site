@@ -7,6 +7,7 @@
     "hello": "tsx ./src/hello.ts",
     "test:batch": "node ./src/jason-batch-test.mjs",
     "test:casino": "tsx ./src/jason-casino-transaction-tests.ts",
+    "test:shared-games-safety": "tsx ./src/shared-games-safety-tests.ts",
     "test:wallet-discovery": "tsx ./src/sui-wallet-token-discovery.test.mjs",
     "upgrade:isolated-slots": "node ./src/upgrade-jason-slots-isolated.mjs",
     "archive:walrus": "node ./src/archive-casino-to-walrus.mjs",

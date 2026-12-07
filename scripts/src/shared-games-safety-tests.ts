@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildCasinoTarget, isSharedGamesPackageVerified } from '@workspace/casino-target';
+
+const testPackageId = '0xabc';
+const sourceRoot = new URL('../../', import.meta.url);
+const moveSource = readFileSync(new URL('contracts/jason-casino/sources/shared_games.move', sourceRoot), 'utf8');
+const browserSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SharedGamesRoom.tsx', sourceRoot), 'utf8');
+const configSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/casino-config.ts', sourceRoot), 'utf8');
+
+test('shared-game transactions require an exact package pin and stay off mainnet', () => {
+  const enabled = isSharedGamesPackageVerified({
+    enabled: true,
+    network: 'testnet',
+    packageId: testPackageId,
+    verifiedPackageId: testPackageId,
+  });
+  assert.equal(enabled, true);
+
+  const mismatch = isSharedGamesPackageVerified({
+    enabled: true,
+    network: 'testnet',
+    packageId: testPackageId,
+    verifiedPackageId: '0xdef',
+  });
+  assert.equal(mismatch, false);
+
+  const mainnet = isSharedGamesPackageVerified({
+    enabled: true,
+    network: 'mainnet',
+    packageId: testPackageId,
+    verifiedPackageId: testPackageId,
+  });
+  assert.equal(mainnet, false);
+
+  assert.equal(isSharedGamesPackageVerified({
+    enabled: false,
+    network: 'testnet',
+    packageId: testPackageId,
+    verifiedPackageId: testPackageId,
+  }), false);
+  assert.match(configSource, /isSharedGamesPackageVerified\(\{/);
+});
+
+test('shared-game transaction targets resolve to the isolated module', () => {
+  assert.equal(
+    buildCasinoTarget({ network: 'testnet', packageId: testPackageId }, 'shared_games', 'play_sui_tic_tac_toe'),
+    `${testPackageId}::shared_games::play_sui_tic_tac_toe`,
+  );
+  assert.equal(
+    buildCasinoTarget({ network: 'testnet', packageId: testPackageId }, 'shared_games', 'settle_jason_horse_race_pool'),
+    `${testPackageId}::shared_games::settle_jason_horse_race_pool`,
+  );
+});
+
+test('shared-game entrypoints are private and include both asset paths', () => {
+  assert.doesNotMatch(moveSource, /\bpublic\s+entry\s+fun\b/);
+  for (const functionName of [
+    'create_sui_horse_race_pool',
+    'create_jason_horse_race_pool',
+    'close_sui_horse_race_pool',
+    'close_jason_horse_race_pool',
+    'settle_sui_horse_race_pool',
+    'settle_jason_horse_race_pool',
+    'create_sui_tic_tac_toe',
+    'create_jason_tic_tac_toe',
+    'play_sui_tic_tac_toe',
+    'play_jason_tic_tac_toe',
+    'timeout_sui_tic_tac_toe',
+    'timeout_jason_tic_tac_toe',
+  ]) {
+    assert.match(moveSource, new RegExp(`entry fun ${functionName}\\b`), `${functionName} is missing`);
+  }
+  assert.match(browserSource, /buildCasinoTarget\(casinoConfig, 'shared_games', functionName\)/);
+  assert.match(browserSource, /waitForTransaction/);
+});

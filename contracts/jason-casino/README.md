@@ -139,12 +139,34 @@ repository root. The suite includes:
 These are local Move tests, not mainnet wager transactions or real-wallet
 preview tests. They do not complete the seven-game backlog described below.
 
-The package source now includes shared-pool escrow and settlement for
-Horse-Race Pools, plus two-player escrow, turn sequencing, timeout, draw, and
-claim settlement for Tic-Tac-Toe, in `sources/shared_games.move`. These are
-not in the currently published package and are not enabled in the browser.
-They still require full Move testing, wallet/client integration, ABI review,
-and the fresh-package release gates below.
+The package source includes shared-pool escrow and settlement for Horse-Race
+Pools, plus two-player escrow, turn sequencing, timeouts, draws, refunds, and
+claim settlement for Tic-Tac-Toe in `sources/shared_games.move`. The browser
+reads the shared objects, discovers pools and tables from creation events,
+builds SUI/JASON transactions, and displays owned payout claims. This module is
+source-only: the configured package is not proof that it contains
+`shared_games`, and the browser requires
+`VITE_JASON_CASINO_SHARED_GAMES_ENABLED=true` plus an exact
+`VITE_JASON_CASINO_SHARED_GAMES_VERIFIED_PACKAGE_ID` match before it may submit
+transactions. The shared-games browser gate explicitly rejects mainnet even
+when those variables are set.
+
+Horse-Race Pools accept one entry per wallet on one runner, permit the host to
+close early after two entries, and otherwise close automatically at the
+two-minute deadline. Anyone can settle a closed pool. The protocol fee is 2.5%
+when at least one entry backed the selected runner; if the selected runner has
+no backing, every entry is refunded. An expired pool with fewer than two
+entries is refunded without a fee. Tic-Tac-Toe uses a five-minute join lobby
+and 90-second turns. A completed win or draw settles to owned claims; a
+missed-turn timeout awards the opponent, and an expired one-player lobby
+refunds its host.
+
+These functions still require a compatible package build, published ABI
+verification, and exact wallet-preview checks before any non-mainnet test
+deployment opts in. Mainnet wagering is out of scope and must remain locked.
+The transaction-construction checks use local test networks only; they are not
+evidence that a package has been published or that a real wallet preview is
+safe.
 
 The remaining backlog is Video Poker, Three-Card Poker, Battlefield PvP,
 Dominoes, and Hangman. The owner approved the poker schedules for locked

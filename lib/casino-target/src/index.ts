@@ -1,5 +1,5 @@
 export type CasinoTargetNetwork = 'testnet' | 'devnet' | 'mainnet';
-export type CasinoMoveModule = 'casino' | 'poker';
+export type CasinoMoveModule = 'casino' | 'poker' | 'shared_games';
 
 // These package IDs belong to the retired casino lineage. They remain callable
 // on Sui, so a mainnet browser must never target them.
@@ -33,6 +33,18 @@ export const MAINNET_CASINO_PACKAGE_ID = STANDALONE_MAINNET_CASINO_PACKAGE_ID;
 
 function isSuiId(value: string) {
   return /^0x[0-9a-f]{1,64}$/i.test(value);
+}
+
+export function isSharedGamesPackageVerified(input: {
+  enabled: boolean;
+  network: CasinoTargetNetwork | null;
+  packageId: string;
+  verifiedPackageId: string;
+}) {
+  return input.enabled
+    && isSuiId(input.verifiedPackageId)
+    && input.packageId.toLowerCase() === input.verifiedPackageId.toLowerCase()
+    && input.network !== 'mainnet';
 }
 
 export function isStandaloneMainnetCasinoPackageId(value: string) {
