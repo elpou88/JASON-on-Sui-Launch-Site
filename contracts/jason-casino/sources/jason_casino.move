@@ -11,6 +11,8 @@ use sui::sui::SUI;
 use sui::transfer;
 use sui::tx_context::{Self, TxContext};
 use suipump::suipump::SUIPUMP;
+#[test_only]
+use sui::test_scenario;
 
 const GAME_JACKPOT: u8 = 0;
 const GAME_WHEEL: u8 = 1;
@@ -3630,18 +3632,25 @@ fun resolve_crash(generator: &mut RandomGenerator, cashout: u8): (u64, bool, u64
 }
 
 /// Sic Bo uses a single low/high wager on three independently generated dice.
-/// Triple ones and triple sixes are excluded from either side.
+/// All triples lose on both sides, including triples inside the total ranges.
 fun resolve_sic_bo(generator: &mut RandomGenerator, side: u8): (u64, bool, u64) {
     let first = random::generate_u8_in_range(generator, 1, 6);
     let second = random::generate_u8_in_range(generator, 1, 6);
     let third = random::generate_u8_in_range(generator, 1, 6);
+    let total = first + second + third;
+    let won = sic_bo_wins(first, second, third, side);
+    (total as u64, won, if (won) { SIC_BO_PAYOUT_BPS } else { 0 })
+}
+
+fun sic_bo_wins(first: u8, second: u8, third: u8, side: u8): bool {
+    if (first == second && second == third) return false;
     let total = first + second + third;
     let won = if (side == 0) {
         total >= 4 && total <= 10
     } else {
         total >= 11 && total <= 17
     };
-    (total as u64, won, if (won) { SIC_BO_PAYOUT_BPS } else { 0 })
+    won
 }
 
 /// Craps pass-line resolution is bounded to avoid unbounded gas use. If the
@@ -4050,9 +4059,197 @@ fun test_jason_house_game_pack_payouts() {
     assert!(teddy_picker_payout(85) == 200, 68);
     assert!(teddy_picker_payout(95) == 300, 69);
     assert!((30 * 100 + 20 * 150 + 10 * 200 + 5 * 300) == 9_500, 70);
-    assert!(107 * SIC_BO_PAYOUT_BPS <= 216 * 95, 71);
+    assert!(105 * SIC_BO_PAYOUT_BPS <= 216 * 95, 71);
     assert!(78 * RANK_DUEL_PAYOUT_BPS + 13 * 100 <= 169 * 95, 72);
     assert!(DUCK_RACE_PAYOUT_BPS / 4 == 95, 74);
+}
+
+#[test]
+fun test_sic_bo_exhaustive_totals_and_triples() {
+    let mut low_wins = 0u64;
+    let mut high_wins = 0u64;
+    let mut first = 1u8;
+    while (first <= 6) {
+        let mut second = 1u8;
+        while (second <= 6) {
+            let mut third = 1u8;
+            while (third <= 6) {
+                let low = sic_bo_wins(first, second, third, 0);
+                let high = sic_bo_wins(first, second, third, 1);
+                assert!(!(low && high), 75);
+                if (first == second && second == third) {
+                    assert!(!low && !high, 76);
+                };
+                if (low) low_wins = low_wins + 1;
+                if (high) high_wins = high_wins + 1;
+                third = third + 1;
+            };
+            second = second + 1;
+        };
+        first = first + 1;
+    };
+    assert!(low_wins == 105 && high_wins == 105, 77);
+    assert!(low_wins * SIC_BO_PAYOUT_BPS <= 216 * 95, 78);
+}
+
+/// Exercise the actual randomness dispatch, not only the advertised constants.
+/// Every valid selection must produce an outcome whose claim fits its reserve.
+#[test]
+fun test_house_pack_random_dispatch_and_reserve_bounds() {
+    let mut generator = random::new_generator_for_testing();
+    let mut game = GAME_CRASH;
+    while (game <= GAME_DUCK_RACE) {
+        let mut target = if (game == GAME_CRASH) { 2u8 } else { 0u8 };
+        let max_target = if (game == GAME_CRASH) { 5 }
+            else if (game == GAME_CRAPS) { 0 }
+            else if (game == GAME_SIC_BO || game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) { 1 }
+            else if (game == GAME_THREE_DOORS) { 2 }
+            else { 3 };
+        while (target <= max_target) {
+            validate_round(game, target, false, 500);
+            let reserve = worst_case_payout_bps(game, target, false, 500);
+            let mut sample = 0u8;
+            while (sample < 32) {
+                let (outcome, won, payout) = resolve_round(&mut generator, game, target, false);
+                assert!(payout <= reserve, 79);
+                assert!(won == (payout > 0), 80);
+                if (game == GAME_CRASH) {
+                    assert!(outcome >= 1 && outcome <= 100, 81);
+                    assert!(won == (outcome <= (100 / target as u64)), 82);
+                } else if (game == GAME_SIC_BO) {
+                    assert!(outcome >= 3 && outcome <= 18, 83);
+                    if (won) {
+                        assert!(if (target == 0) { outcome >= 4 && outcome <= 10 }
+                            else { outcome >= 11 && outcome <= 17 }, 84);
+                    };
+                } else if (game == GAME_CRAPS) {
+                    assert!(outcome / 100 >= 2 && outcome / 100 <= 12, 85);
+                    assert!(outcome % 100 >= 2 && outcome % 100 <= 12, 86);
+                } else if (game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) {
+                    assert!(outcome / 100 >= 1 && outcome / 100 <= 13, 87);
+                    assert!(outcome % 100 >= 1 && outcome % 100 <= 13, 88);
+                    if (outcome / 100 == outcome % 100) assert!(payout == 100, 89);
+                } else if (game == GAME_TEDDY_PICKER) {
+                    assert!(outcome < 100, 90);
+                    assert!(payout == teddy_picker_payout(outcome as u8), 91);
+                } else {
+                    let lanes = if (game == GAME_THREE_DOORS) { 3 } else { 4 };
+                    assert!(outcome < lanes, 92);
+                    assert!(won == (outcome == target as u64), 93);
+                };
+                sample = sample + 1;
+            };
+            target = target + 1;
+        };
+        game = game + 1;
+    };
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_crash_cashout() {
+    validate_round(GAME_CRASH, 1, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_door() {
+    validate_round(GAME_THREE_DOORS, 3, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_teddy_cap() {
+    validate_round(GAME_TEDDY_PICKER, 0, false, TEDDY_MAX_PAYOUT_BPS - 1);
+}
+
+/// Full multi-transaction escrow/reveal/claim coverage for both real coin types.
+/// Coins and randomness here are test-only; this never accesses a live House.
+#[test]
+fun test_house_pack_sui_and_jason_escrow_reveal_claim() {
+    let player = @0xA11CE;
+    let mut scenario = test_scenario::begin(@0x0);
+    let ctx = scenario.ctx();
+    let sui_funds = coin::mint_for_testing<SUI>(1_000_000_000_000, ctx);
+    let jason_funds = coin::mint_for_testing<SUIPUMP>(1_000_000_000_000, ctx);
+    transfer::share_object(House {
+        id: object::new(ctx), vault: coin::into_balance(sui_funds),
+        min_bet: 1_000_000, max_bet: 10_000_000, max_payout_bps: 500,
+        paused: false, round: 0,
+    });
+    transfer::share_object(JasonHouse {
+        id: object::new(ctx), vault: coin::into_balance(jason_funds),
+        min_bet: 1_000_000, max_bet: 10_000_000, max_payout_bps: 500,
+        paused: false, round: 0,
+    });
+    transfer::share_object(RevenueConfig {
+        id: object::new(ctx), recipient: REVENUE_RECIPIENT, fee_bps: REVENUE_FEE_BPS,
+    });
+    random::create_for_testing(ctx);
+    let clock = clock::create_for_testing(ctx);
+    clock::share_for_testing(clock);
+    let wager = 1_234_567;
+    let fee = wager * REVENUE_FEE_BPS / BASIS_POINTS;
+    let mut game = GAME_CRASH;
+    while (game <= GAME_DUCK_RACE) {
+        scenario.next_tx(player);
+        let mut sui_house = scenario.take_shared<House>();
+        let mut jason_house = scenario.take_shared<JasonHouse>();
+        let revenue = scenario.take_shared<RevenueConfig>();
+        let clock = scenario.take_shared<Clock>();
+        let target = if (game == GAME_CRASH) { 3 } else { 0 };
+        let sui_before = balance::value(&sui_house.vault);
+        let jason_before = balance::value(&jason_house.vault);
+        let reserve = wager * worst_case_payout_bps(game, target, false, 500) / 100 + fee;
+        let sui_stake = coin::mint_for_testing<SUI>(wager, scenario.ctx());
+        let jason_stake = coin::mint_for_testing<SUIPUMP>(wager, scenario.ctx());
+        commit_sui_round(&mut sui_house, &revenue, game, target, false, sui_stake, &clock, scenario.ctx());
+        commit_jason_round(&mut jason_house, &revenue, game, target, false, jason_stake, &clock, scenario.ctx());
+        assert!(balance::value(&sui_house.vault) == sui_before, 94);
+        assert!(balance::value(&jason_house.vault) == jason_before, 95);
+        assert!(locked_reserve(&sui_house.id) == reserve, 96);
+        assert!(locked_reserve(&jason_house.id) == reserve, 97);
+        test_scenario::return_shared(sui_house);
+        test_scenario::return_shared(jason_house);
+        test_scenario::return_shared(revenue);
+        test_scenario::return_shared(clock);
+
+        scenario.next_tx(player);
+        let mut sui_house = scenario.take_shared<House>();
+        let mut jason_house = scenario.take_shared<JasonHouse>();
+        let revenue = scenario.take_shared<RevenueConfig>();
+        let clock = scenario.take_shared<Clock>();
+        let randomness = scenario.take_shared<Random>();
+        let sui_commitment = scenario.take_from_sender<RoundCommitment<SUI>>();
+        let jason_commitment = scenario.take_from_sender<RoundCommitment<SUIPUMP>>();
+        reveal_sui_round_safe(sui_commitment, &mut sui_house, &revenue, &randomness, &clock, scenario.ctx());
+        reveal_jason_round_safe(jason_commitment, &mut jason_house, &revenue, &randomness, &clock, scenario.ctx());
+        let sui_payout = sui_before + wager - fee - balance::value(&sui_house.vault);
+        let jason_payout = jason_before + wager - fee - balance::value(&jason_house.vault);
+        assert!(sui_payout + fee <= reserve && jason_payout + fee <= reserve, 98);
+        assert!(locked_reserve(&sui_house.id) == 0 && locked_reserve(&jason_house.id) == 0, 99);
+        assert!(sui_house.round == (game - GAME_CRASH + 1) as u64, 100);
+        assert!(jason_house.round == sui_house.round, 101);
+        test_scenario::return_shared(sui_house);
+        test_scenario::return_shared(jason_house);
+        test_scenario::return_shared(revenue);
+        test_scenario::return_shared(clock);
+        test_scenario::return_shared(randomness);
+
+        scenario.next_tx(player);
+        if (sui_payout > 0) {
+            let payout = scenario.take_from_sender<RoundPayout<SUI>>();
+            assert!(payout.amount == sui_payout, 102);
+            claim_sui_payout(payout, scenario.ctx());
+        };
+        if (jason_payout > 0) {
+            let payout = scenario.take_from_sender<RoundPayout<SUIPUMP>>();
+            assert!(payout.amount == jason_payout, 103);
+            claim_jason_payout(payout, scenario.ctx());
+        };
+        game = game + 1;
+    };
+    scenario.end();
 }
 
 fun wheel_payout(slot: u8): u64 {

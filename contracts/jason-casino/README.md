@@ -77,7 +77,7 @@ The browser retains commit/reveal/claim as the fallback when
 `PlayEvent` and owned `RoundPayout<T>` before presenting any separate claim
 approval.
 
-## Additional JASON House games (source-only)
+## Additional JASON House games (release-gated)
 
 The local package source adds game codes `14`–`23` to the same bounded
 commit/reveal/claim settlement path:
@@ -95,7 +95,19 @@ commit/reveal/claim settlement path:
 | 22 | Teddy Picker | Fixed 100-slot prize schedule, maximum `3.00x`; same odds for every lane |
 | 23 | Duck Race | Solo winner prediction across four lanes; `3.80x`; not a shared pool |
 
-These additions are not in the currently published standalone v2 package.
+Read-only mainnet inspection of standalone v3
+`0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f`
+confirmed that its `casino` module contains these resolver functions,
+`validate_round` accepts codes through `23`, and `resolve_round` dispatches
+to the additional game resolvers. The earlier description of all ten as
+"source-only" was stale. This bytecode check does not establish release
+readiness, wallet-preview safety, or end-to-end browser wagerability.
+
+The current local Sic Bo implementation additionally makes **all triples
+lose**, matching the table above. The published v3 implementation checks
+totals without excluding every triple; that correction is not live until a
+compatible upgrade is approved and published.
+
 The browser requires both `VITE_JASON_HOUSE_GAMES_ENABLED=true` and
 `VITE_JASON_HOUSE_GAMES_VERIFIED_PACKAGE_ID=<exact-package-id>` to match
 `VITE_JASON_CASINO_PACKAGE_ID`. The verified-package pin must only be set after
@@ -103,6 +115,29 @@ the package has been built, tested, independently reviewed, published, and its
 ABI and wallet preview have been verified. A different package ID by itself
 cannot unlock the games. The 2.5% fee remains separate from the listed gross
 payout schedules.
+
+The current configuration explicitly excludes the existing v3 package from
+the House-game release pin. Do not remove that exclusion or set feature flags
+merely because resolver symbols exist: the live/source difference and the
+other release gates must be resolved first.
+
+### Local House-game verification
+
+Run `sui move test --path contracts/jason-casino --silence-warnings` from the
+repository root. The suite includes:
+
+- Actual random resolver dispatch across all valid choices for the ten games,
+  checking result domains, wins/pushes, and maximum payout reserve bounds.
+- Exhaustive enumeration of all 216 Sic Bo dice combinations, with 105 winning
+  combinations per side and all six triples losing.
+- Multi-transaction SUI **and** JASON commit/reveal/claim scenarios for every
+  additional game, checking stake escrow, exact fee rounding, locked reserve
+  release, vault accounting, round counts, and owned payout claim amounts.
+- Invalid Crash cash-out, invalid door selection, and inadequate Teddy Picker
+  payout-cap rejection.
+
+These are local Move tests, not mainnet wager transactions or real-wallet
+preview tests. They do not complete the seven-game backlog described below.
 
 The package source now includes shared-pool escrow and settlement for
 Horse-Race Pools, plus two-player escrow, turn sequencing, timeout, draw, and
