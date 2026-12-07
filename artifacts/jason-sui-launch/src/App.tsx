@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
 import { ErrorBoundary } from '@/components/error-boundary';
-import { SbrTokenDisclosure } from '@/components/SbrTokenDisclosure';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';
 import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
@@ -2686,10 +2685,9 @@ function TokenPage() {
               </div>
             ))}
           </div>
-          <SbrTokenDisclosure className="mt-6 border-l-2 border-[#67c7ff] bg-[#67c7ff]/[.06] p-4 text-xs text-[#d8daeb]" />
           <div className="mt-3 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]">
             <strong className="block text-[#ffb6a8]">Speculative crypto warning.</strong>
-            The SBR display label refers to the existing community token on Sui. Prices and utility can change. Do your own research and never risk what you cannot afford to lose.
+            Prices and utility can change. Do your own research and never risk what you cannot afford to lose.
           </div>
           <div className="mt-7 flex flex-wrap gap-3">
             <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('official_suipump_click')} className="lime-button inline-flex items-center gap-2 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.12em]">
@@ -3363,7 +3361,7 @@ function Home() {
           <div className="mt-7 grid gap-7 text-xs text-[#73878b] md:grid-cols-[1fr_auto_1fr] md:items-end">
             <p className="max-w-sm leading-relaxed"><ShieldAlert className="mb-3 text-[#ff6955]" size={19} /><strong className="block font-semibold text-[#c5cdca]">Independent / unofficial community project.</strong> Not affiliated with any game studio, publisher, or existing fictional character franchise.</p>
             <p className="mono text-[9px] text-[#ddff3f] md:text-center">SUI / 2026 / SUIBETS ROYALE</p>
-             <p className="max-w-sm leading-relaxed md:text-right"><strong className="block font-semibold text-[#c5cdca]">Speculative crypto warning.</strong> SBR is the app label for the existing token. Do your own research. Never risk what you cannot afford to lose.</p>
+             <p className="max-w-sm leading-relaxed md:text-right"><strong className="block font-semibold text-[#c5cdca]">Speculative crypto warning.</strong> Do your own research. Never risk what you cannot afford to lose.</p>
           </div>
         </div>
       </section>
@@ -3698,7 +3696,6 @@ function MissionHQ() {
               <h2 className="display mt-3 text-7xl leading-[.8] text-[#f5efd9] sm:text-8xl">PICK YOUR<br /><span className="text-[#67c7ff]">NEXT RUN.</span></h2>
             </div>
              <p className="max-w-sm text-sm leading-relaxed text-[#9eadaf]">The community lane is activated and designed to be understandable without a wallet. Start a brief, complete the public work, submit proof, and connect a Sui wallet only when you are ready to receive a reviewed $SBR reward.</p>
-             <SbrTokenDisclosure />
           </div>
 
           <div className="mt-9 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Mission categories">

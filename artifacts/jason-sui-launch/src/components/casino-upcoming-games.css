@@ -1,0 +1,43 @@
+.casino-upcoming-games {
+  border-bottom: 1px solid var(--modern-line, rgba(216, 228, 242, .14));
+  padding: clamp(3.5rem, 7vw, 6.5rem) clamp(1rem, 6vw, 5.5rem);
+  background:
+    radial-gradient(ellipse at 88% 5%, rgba(75, 117, 164, .1), transparent 32%),
+    #090d14;
+  scroll-margin-top: 5rem;
+}
+
+.casino-upcoming-games__grid {
+  margin-top: 2.5rem;
+}
+
+.casino-upcoming-games__grid .casino-upcoming-game-card {
+  cursor: default;
+}
+
+.casino-upcoming-games__grid .casino-upcoming-game-card:hover {
+  transform: none;
+  border-color: var(--modern-line, rgba(216, 228, 242, .14));
+  box-shadow: none;
+}
+
+.casino-upcoming-games__grid .casino-upcoming-game-card > img {
+  filter: saturate(.72);
+}
+
+.casino-upcoming-games__grid .casino-upcoming-game-card .modern-card-info em {
+  color: #d5ba87;
+}
+
+.casino-upcoming-games__note {
+  max-width: 90rem;
+  margin: 1rem auto 0;
+  color: #8f9aa9;
+  font-size: .68rem;
+}
+
+@media (max-width: 680px) {
+  .casino-upcoming-games {
+    padding-inline: 1rem;
+  }
+}

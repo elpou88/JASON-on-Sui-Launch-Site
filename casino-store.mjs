@@ -1,37 +1,10 @@
 import { ensureDatabaseSchema, getDatabasePool } from "./db-store.mjs";
+import { loadVerifiedCasinoLeaderboard, loadVerifiedCasinoRounds } from "./casino-chain-ledger.mjs";
 
 const networkPattern = /^(mainnet|testnet|devnet)$/;
 const addressPattern = /^0x[0-9a-f]{1,64}$/i;
-const amountPattern = /^\d{1,40}$/;
-const digestPattern = /^[A-Za-z0-9+/=_-]{16,120}$/;
-// Keep this registry aligned with the published casino Move contract's
-// GAME_* constants (0 through 13). Poker is a separate shared-table preview
-// and must not be written to the single-round ledger.
-const gameIds = new Set([
-  "jackpot",
-  "wheel",
-  "dice",
-  "blackjack",
-  "plinko",
-  "coinflip",
-  "rps",
-  "limbo",
-  "mines",
-  "keno",
-  "hilo",
-  "range",
-  "tower",
-  "baccarat",
-]);
 const assets = new Set(["SUI", "JASON"]);
 const displayNamePattern = /^[A-Za-z0-9 _.-]{2,24}$/;
-
-class CasinoValidationError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = "CasinoValidationError";
-  }
-}
 
 function sendJson(response, status, payload) {
   const body = JSON.stringify(payload);
@@ -63,46 +36,6 @@ function readJson(request) {
     });
     request.on("error", reject);
   });
-}
-
-function normalizeRound(payload) {
-  try {
-    const round = {
-      digest: typeof payload.digest === "string" ? payload.digest.trim() : "",
-      playerAddress: typeof payload.playerAddress === "string" ? payload.playerAddress.trim().toLowerCase() : "",
-      network: typeof payload.network === "string" ? payload.network.trim().toLowerCase() : "",
-      packageId: typeof payload.packageId === "string" ? payload.packageId.trim().toLowerCase() : "",
-      game: typeof payload.game === "string" ? payload.game.trim().toLowerCase() : "",
-      asset: typeof payload.asset === "string" ? payload.asset.trim().toUpperCase() : "",
-      outcome: Number.isInteger(payload.outcome) ? payload.outcome : Number(payload.outcome),
-      stake: typeof payload.stake === "string" ? payload.stake.trim() : String(payload.stake ?? ""),
-      payout: typeof payload.payout === "string" ? payload.payout.trim() : String(payload.payout ?? ""),
-      won: payload.won === true,
-      round: typeof payload.round === "string" ? payload.round.trim() : String(payload.round ?? ""),
-    };
-
-    if (!digestPattern.test(round.digest)) throw new Error("A valid transaction digest is required.");
-    if (!addressPattern.test(round.playerAddress)) throw new Error("A valid public Sui address is required.");
-    if (!networkPattern.test(round.network)) throw new Error("The casino network is invalid.");
-    if (!addressPattern.test(round.packageId)) throw new Error("A valid casino package ID is required.");
-    if (!gameIds.has(round.game)) throw new Error("The casino game is invalid.");
-    if (!assets.has(round.asset)) throw new Error("The wager asset is invalid.");
-    if (!Number.isInteger(round.outcome) || round.outcome < 0 || round.outcome > 99_999) throw new Error("The casino outcome is invalid.");
-    if (!amountPattern.test(round.stake) || !amountPattern.test(round.payout)) throw new Error("Stake and payout must be non-negative integer amounts.");
-    if (!round.stake || BigInt(round.stake) <= 0n) throw new Error("The stake must be greater than zero.");
-    if (BigInt(round.payout) > 0n && !round.won) throw new Error("A payout can only be recorded for a winning round.");
-    if (round.won && BigInt(round.payout) <= 0n) throw new Error("A winning round must include a positive payout.");
-    if (round.round && !/^\d{1,40}$/.test(round.round)) throw new Error("The casino round number is invalid.");
-    return round;
-  } catch (error) {
-    throw new CasinoValidationError(error instanceof Error ? error.message : "The casino round is invalid.");
-  }
-}
-
-function normalizeRoundHistoryQuery(value) {
-  const playerAddress = typeof value === "string" ? value.trim().toLowerCase() : "";
-  if (!addressPattern.test(playerAddress)) throw new CasinoValidationError("A valid public Sui address is required.");
-  return playerAddress;
 }
 
 function normalizeChatScope(payload) {
@@ -170,117 +103,12 @@ async function postLiveChatMessage(payload) {
   };
 }
 
-export async function recordCasinoRound(payload) {
-  const round = normalizeRound(payload);
-  await ensureDatabaseSchema();
-  const result = await getDatabasePool().query(
-    `INSERT INTO casino_rounds
-      (digest, player_address, network, package_id, game, asset, outcome, stake, payout, won, chain_round, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9::numeric, $10, NULLIF($11, '')::numeric, NOW())
-     ON CONFLICT (digest) DO NOTHING
-     RETURNING digest`,
-    [
-      round.digest,
-      round.playerAddress,
-      round.network,
-      round.packageId,
-      round.game,
-      round.asset,
-      round.outcome,
-      round.stake,
-      round.payout,
-      round.won,
-      round.round,
-    ],
-  );
-  return { recorded: result.rowCount > 0, digest: round.digest };
-}
-
 export async function loadCasinoLeaderboard({ network, asset, limit = 50 } = {}) {
-  const normalizedNetwork = typeof network === "string" && networkPattern.test(network) ? network : "testnet";
-  const normalizedAsset = typeof asset === "string" && assets.has(asset.toUpperCase()) ? asset.toUpperCase() : "SUI";
-  await ensureDatabaseSchema();
-  const result = await getDatabasePool().query(
-    `SELECT
-       player_address,
-       COUNT(*)::int AS games_played,
-       COUNT(*) FILTER (WHERE won)::int AS wins,
-       COALESCE(SUM(stake), 0)::text AS total_staked,
-       COALESCE(SUM(payout), 0)::text AS total_payout,
-       COALESCE(MAX(payout), 0)::text AS best_payout,
-       MAX(created_at) AS last_played_at
-     FROM casino_rounds
-     WHERE network = $1 AND asset = $2
-     GROUP BY player_address
-     ORDER BY COALESCE(SUM(payout), 0) DESC, COUNT(*) FILTER (WHERE won) DESC, COUNT(*) ASC, MAX(created_at) DESC
-     LIMIT $3`,
-    [normalizedNetwork, normalizedAsset, Math.min(Math.max(Number(limit) || 50, 1), 100)],
-  );
-  return {
-    network: normalizedNetwork,
-    asset: normalizedAsset,
-    entries: result.rows.map((row, index) => ({
-      rank: index + 1,
-      playerAddress: row.player_address,
-      gamesPlayed: Number(row.games_played),
-      wins: Number(row.wins),
-      winRate: row.games_played ? Math.round((Number(row.wins) / Number(row.games_played)) * 100) : 0,
-      totalStaked: String(row.total_staked),
-      totalPayout: String(row.total_payout),
-      bestPayout: String(row.best_payout),
-      lastPlayedAt: row.last_played_at instanceof Date ? row.last_played_at.toISOString() : row.last_played_at,
-    })),
-  };
+  return loadVerifiedCasinoLeaderboard({ network, asset, limit });
 }
 
 export async function loadCasinoRounds({ network, asset, playerAddress, limit = 50 } = {}) {
-  const normalizedNetwork = typeof network === "string" && networkPattern.test(network) ? network : "testnet";
-  const normalizedAsset = typeof asset === "string" && assets.has(asset.toUpperCase()) ? asset.toUpperCase() : "SUI";
-  const normalizedPlayerAddress = normalizeRoundHistoryQuery(playerAddress);
-  await ensureDatabaseSchema();
-  const result = await getDatabasePool().query(
-    `SELECT
-       digest,
-       player_address,
-       network,
-       package_id,
-       game,
-       asset,
-       outcome,
-       stake::text,
-       payout::text,
-       won,
-       chain_round::text,
-       (payout - stake)::text AS net,
-       (stake * 250 / 10000)::text AS fee,
-       created_at
-     FROM casino_rounds
-     WHERE network = $1 AND asset = $2 AND player_address = $3
-     ORDER BY created_at DESC
-     LIMIT $4`,
-    [normalizedNetwork, normalizedAsset, normalizedPlayerAddress, Math.min(Math.max(Number(limit) || 50, 1), 100)],
-  );
-  return {
-    network: normalizedNetwork,
-    asset: normalizedAsset,
-    playerAddress: normalizedPlayerAddress,
-    entries: result.rows.map((row) => ({
-      digest: row.digest,
-      playerAddress: row.player_address,
-      network: row.network,
-      packageId: row.package_id,
-      game: row.game,
-      asset: row.asset,
-      outcome: Number(row.outcome),
-      stake: String(row.stake),
-      payout: String(row.payout),
-      net: String(row.net),
-      fee: String(row.fee),
-      won: Boolean(row.won),
-      chainRound: row.chain_round === null ? null : String(row.chain_round),
-      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
-    })),
-  };
+  return loadVerifiedCasinoRounds({ network, asset, playerAddress, limit });
 }
 
 export async function handleCasinoApi(request, response, requestPath) {
@@ -330,38 +158,23 @@ export async function handleCasinoApi(request, response, requestPath) {
   }
 
   if (requestPath === "/api/casino/rounds") {
-    if (request.method === "GET") {
-      try {
-        const url = new URL(request.url || requestPath, "http://localhost");
-        const payload = await loadCasinoRounds({
-          network: url.searchParams.get("network") || "testnet",
-          asset: url.searchParams.get("asset") || "SUI",
-          playerAddress: url.searchParams.get("playerAddress") || "",
-          limit: url.searchParams.get("limit") || 50,
-        });
-        sendJson(response, 200, payload);
-      } catch (error) {
-        sendJson(response, error instanceof CasinoValidationError ? 400 : 500, {
-          error: error instanceof CasinoValidationError ? error.message : "The casino round history is unavailable.",
-        });
-      }
-      return true;
-    }
-    if (request.method !== "POST") {
-      response.writeHead(405, { Allow: "GET, POST" });
+    if (request.method !== "GET") {
+      response.writeHead(405, { Allow: "GET" });
       response.end("Method Not Allowed");
       return true;
     }
     try {
-      const payload = await readJson(request);
-      sendJson(response, 201, await recordCasinoRound(payload));
-    } catch (error) {
-      if (!(error instanceof CasinoValidationError)) {
-        console.error("Casino round request failed", error);
-      }
-      sendJson(response, error instanceof CasinoValidationError ? 400 : 500, {
-        error: error instanceof CasinoValidationError ? error.message : "The casino ledger is unavailable.",
+      const url = new URL(request.url || requestPath, "http://localhost");
+      const payload = await loadCasinoRounds({
+        network: url.searchParams.get("network") || "testnet",
+        asset: url.searchParams.get("asset") || "SUI",
+        playerAddress: url.searchParams.get("playerAddress") || "",
+        limit: url.searchParams.get("limit") || 50,
       });
+      sendJson(response, 200, payload);
+    } catch (error) {
+      console.error("Verified casino history request failed", error);
+      sendJson(response, Number(error?.statusCode) || 502, { error: "The verified casino history is unavailable." });
     }
     return true;
   }

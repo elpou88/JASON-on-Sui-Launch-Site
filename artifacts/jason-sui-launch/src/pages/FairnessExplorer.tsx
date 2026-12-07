@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowDownRight,
@@ -19,12 +19,12 @@ import { loadCasinoConfig } from '@/lib/casino-config';
 import { loadJasonSlotsConfig } from '@/lib/jason-slots-config';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import ConsistencySection from '@/pages/ConsistencyPage';
-import SbrTokenDisclosure from '@/components/SbrTokenDisclosure';
 import './fairness-explorer.css';
 
 const casinoConfig = loadCasinoConfig();
 const slotsConfig = loadJasonSlotsConfig();
 const SUI_COIN_TYPE = '0x2::sui::SUI';
+const FAIRNESS_REFRESH_INTERVAL_MS = 30_000;
 const GRAPHQL_URLS = {
   mainnet: 'https://graphql.mainnet.sui.io/graphql',
   testnet: 'https://graphql.testnet.sui.io/graphql',
@@ -78,6 +78,10 @@ type ModuleEventSource = {
   events: ChainEvent[];
 };
 type GraphqlPayload<T> = { data?: T; errors?: Array<{ message?: string }> };
+
+function chainEventKey(event: ChainEvent) {
+  return `${event.digest}:${event.type}:${canonical(event.json)}`;
+}
 
 const casinoGames = [
   'Jackpot', 'Roulette', 'Dice', 'Blackjack', 'Plinko', 'Coinflip', 'RPS',
@@ -216,6 +220,7 @@ function commitmentReceipt(event: ChainEvent, kind: 'casino' | 'slots', preferre
 async function queryGraphql<T>(network: Network, query: string, variables: Record<string, unknown> = {}) {
   const response = await fetch(GRAPHQL_URLS[network], {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, variables }),
   });
@@ -587,15 +592,21 @@ export default function FairnessExplorer() {
   const [moduleSources, setModuleSources] = useState<ModuleEventSource[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [search, setSearch] = useState('');
   const [gameFilter, setGameFilter] = useState('all');
   const [selectedId, setSelectedId] = useState('');
   const [verifyingId, setVerifyingId] = useState('');
+  const moduleSourcesRef = useRef<ModuleEventSource[]>([]);
+  const chainReadInFlightRef = useRef(false);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
+  const reload = useCallback(async (quiet = false) => {
+    if (chainReadInFlightRef.current) return;
+    chainReadInFlightRef.current = true;
+    if (!quiet) setLoading(true);
+    setRefreshing(true);
     setError('');
     try {
       const plans: Array<Pick<ModuleEventSource, 'key' | 'module' | 'packageId' | 'kind'>> = [];
@@ -609,10 +620,22 @@ export default function FairnessExplorer() {
       if (jasonSportsConfig.network === network && jasonSportsConfig.packageId) {
         plans.push({ key: `sports:${normalizeId(jasonSportsConfig.packageId)}`, module: 'sports', packageId: jasonSportsConfig.packageId, kind: 'sports' });
       }
+      const previousSources = moduleSourcesRef.current;
       const loadedSources = await Promise.all(plans.map(async (source) => {
         const page = await loadModuleEvents(network, source.packageId, source.module);
-        return { ...source, ...page };
+        const previous = previousSources.find((entry) => entry.key === source.key);
+        if (!previous || previous.events.length <= 50) return { ...source, ...page };
+        const recentEventKeys = new Set(page.events.map(chainEventKey));
+        const olderEvents = previous.events.filter((event) => !recentEventKeys.has(chainEventKey(event)));
+        return {
+          ...source,
+          ...page,
+          events: [...page.events, ...olderEvents],
+          olderCursor: previous.olderCursor,
+          hasOlderEvents: previous.hasOlderEvents,
+        };
       }));
+      moduleSourcesRef.current = loadedSources;
       setModuleSources(loadedSources);
       const sorted = receiptsFromSources(loadedSources, casinoConfig.jasonCoinType);
       setRounds(sorted);
@@ -622,16 +645,32 @@ export default function FairnessExplorer() {
       setError(cause instanceof Error ? cause.message : 'Could not load on-chain round receipts.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
+      chainReadInFlightRef.current = false;
     }
   }, [network]);
 
   useEffect(() => {
     document.title = 'Fairness Explorer — SuiBets Royale';
     void reload();
+    const refreshWhenActive = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void reload(true);
+    };
+    const interval = window.setInterval(refreshWhenActive, FAIRNESS_REFRESH_INTERVAL_MS);
+    document.addEventListener('visibilitychange', refreshWhenActive);
+    window.addEventListener('focus', refreshWhenActive);
+    window.addEventListener('online', refreshWhenActive);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+      window.removeEventListener('focus', refreshWhenActive);
+      window.removeEventListener('online', refreshWhenActive);
+    };
   }, [reload]);
 
   async function loadOlderEvents() {
-    if (loadingOlder) return;
+    if (loadingOlder || chainReadInFlightRef.current) return;
+    chainReadInFlightRef.current = true;
     setLoadingOlder(true);
     try {
       const pages = await Promise.all(moduleSources.map(async (source) => {
@@ -639,6 +678,7 @@ export default function FairnessExplorer() {
         const page = await loadModuleEvents(network, source.packageId, source.module, source.olderCursor);
         return { ...source, ...page, events: [...source.events, ...page.events] };
       }));
+      moduleSourcesRef.current = pages;
       setModuleSources(pages);
       const sorted = receiptsFromSources(pages, casinoConfig.jasonCoinType);
       setRounds(sorted);
@@ -648,6 +688,7 @@ export default function FairnessExplorer() {
       setError(cause instanceof Error ? cause.message : 'Could not load older on-chain events.');
     } finally {
       setLoadingOlder(false);
+      chainReadInFlightRef.current = false;
     }
   }
 
@@ -791,7 +832,6 @@ export default function FairnessExplorer() {
           <div className="fx-kicker"><span className="fx-kicker-line" /> PUBLIC ROUND LEDGER <span className="fx-live-indicator"><i /> LIVE CHAIN DATA</span></div>
           <h1>DON’T TRUST<br />THE CASINO.<br /><em>VERIFY IT.</em></h1>
           <p>Every spin has a receipt. Follow casino rounds from wager to Sui protocol randomness, computation, result, payout, and transaction. Sports bets show their signed settlement separately.</p>
-          <SbrTokenDisclosure />
           <a className="fx-hero-button" href="#rounds">EXPLORE ROUND RECEIPTS <ArrowDownRight size={16} /></a>
           <div className="fx-hero-foot"><ShieldCheck size={14} /> Independently re-read from Sui. No wallet connection required.</div>
         </div>
@@ -818,7 +858,7 @@ export default function FairnessExplorer() {
       </section>
 
       <section className="fx-usage" id="usage">
-        <div className="fx-section-heading"><div><span className="fx-overline">NETWORK PULSE / RECENT INDEXED RECEIPTS</span><h2>Usage, in public.</h2></div><span className="fx-updated"><i /> {updatedAt ? `UPDATED ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'WAITING FOR CHAIN'}</span></div>
+        <div className="fx-section-heading"><div><span className="fx-overline">NETWORK PULSE / RECENT INDEXED RECEIPTS</span><h2>Usage, in public.</h2></div><span className="fx-updated" aria-live="polite" title="Checks Sui every 30 seconds while this page is visible"><i /> {refreshing ? 'SYNCING' : updatedAt ? `UPDATED ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · AUTO 30S` : 'WAITING FOR CHAIN'}</span></div>
         <div className="fx-metrics">
           <article className="fx-metric-card"><div className="fx-metric-label">ON-CHAIN RECEIPTS <Activity size={15} /></div><strong>{loading && rounds.length === 0 ? '—' : rounds.length.toLocaleString()}</strong><span>Rounds, bets, commitments, and offers</span><small>{loadedEventCount.toLocaleString()} SOURCE EVENTS · 50 PER PAGE</small></article>
           <article className="fx-metric-card"><div className="fx-metric-label">UNIQUE PLAYERS <Wallet size={15} /></div><strong>{loading && rounds.length === 0 ? '—' : players.toLocaleString()}</strong><span>Distinct wallet addresses in this sample</span><small>RECENT INDEXED WINDOW</small></article>
@@ -839,7 +879,7 @@ export default function FairnessExplorer() {
 
       <section className="fx-ledger" id="rounds">
         <div className="fx-section-heading fx-ledger-heading"><div><span className="fx-overline">THE RECEIPT IS THE ROUND</span><h2>Round explorer.</h2></div>
-          <button className="fx-refresh" type="button" onClick={() => void reload()} disabled={loading}><RefreshCw size={14} className={loading ? 'fx-spin' : ''} /> {loading ? 'SYNCING' : 'REFRESH'}</button>
+          <button className="fx-refresh" type="button" onClick={() => void reload()} disabled={loading || refreshing || loadingOlder}><RefreshCw size={14} className={loading || refreshing ? 'fx-spin' : ''} /> {loading || refreshing ? 'SYNCING' : 'REFRESH'}</button>
         </div>
         <div className="fx-ledger-toolbar">
           <label className="fx-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search wallet, digest, round…" aria-label="Search round receipts" /></label>
@@ -871,7 +911,7 @@ export default function FairnessExplorer() {
         ) : !error ? (
           <div className="fx-ledger-empty"><div><Fingerprint size={25} /></div><strong>{loading ? 'SCANNING THE LEDGER' : search || gameFilter !== 'all' ? 'NO MATCHING RECEIPTS' : 'NO INDEXED ROUNDS YET'}</strong><p>{loading ? 'Reading casino, slots, and sports betting events directly from the configured Sui network.' : 'This view only lists confirmed events returned by Sui. It does not fill gaps with sample or estimated rounds.'}</p><span>{loading ? 'LIVE READ IN PROGRESS' : 'PUBLIC ON-CHAIN DATA ONLY'}</span></div>
         ) : null}
-        {hasOlderEvents && <button className="fx-load-older" type="button" onClick={() => void loadOlderEvents()} disabled={loadingOlder || loading}>
+        {hasOlderEvents && <button className="fx-load-older" type="button" onClick={() => void loadOlderEvents()} disabled={loadingOlder || loading || refreshing}>
           {loadingOlder ? <><LoaderCircle className="fx-spin" size={14} /> LOADING OLDER EVENTS…</> : 'LOAD OLDER ROUNDS'}
         </button>}
       </section>

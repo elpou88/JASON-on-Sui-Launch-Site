@@ -70,7 +70,7 @@ export default function RoyalVipPassport({
             </div>
           </div>
           <span className="royal-vip__skeleton royal-vip__skeleton--row" />
-          <span className="royal-vip__loading-label">Reading the settled leaderboard record…</span>
+          <span className="royal-vip__loading-label">Reading verified on-chain rounds…</span>
         </div>
       </PassportFrame>
     );
@@ -101,7 +101,7 @@ export default function RoyalVipPassport({
             <p className="royal-vip__eyebrow">Luxury VIP Card with Golden Crown</p>
             <h2 id="royal-vip-heading">Your play, your passport.</h2>
             <p className="royal-vip__state-description">
-              Connect a Sui wallet to view the leaderboard record tied to your settled games.
+              Connect a Sui wallet to read its recent settled-game stats directly from Sui.
             </p>
           </div>
           <button className="royal-vip__connect" type="button" onClick={onConnect}>
@@ -121,9 +121,9 @@ export default function RoyalVipPassport({
           <div className="royal-vip__state-mark"><ShieldCheck size={20} /></div>
           <div className="royal-vip__state-copy">
             <p className="royal-vip__eyebrow">Luxury VIP Card with Golden Crown / {networkLabel}</p>
-            <h2 id="royal-vip-heading">No top-100 record yet.</h2>
+            <h2 id="royal-vip-heading">No recent record yet.</h2>
             <p className="royal-vip__state-description">
-              This wallet is not currently listed among the top 100 for {assetLabel}. Its rank and settled-play totals will appear here when it enters that list.
+              No settled {assetLabel} rounds for this wallet were found in the current indexed window. Its rank and totals will appear here when a verified settlement is indexed.
             </p>
           </div>
           <span className="royal-vip__wallet-chip">{shortenAddress(walletAddress)}</span>
@@ -163,7 +163,7 @@ export default function RoyalVipPassport({
             <span className="royal-vip__micro-label">LEADERBOARD STANDING</span>
             <strong>Rank <b>#{member.rank}</b></strong>
           </div>
-          <span className="royal-vip__rank-context">Current record</span>
+          <span className="royal-vip__rank-context">Recent chain results</span>
         </div>
 
         <div className="royal-vip__stats" aria-label="Settled play statistics">
@@ -197,7 +197,7 @@ export default function RoyalVipPassport({
           <strong>{displayDate(member.lastPlayedAt)}</strong>
         </div>
         <p className="royal-vip__disclosure">
-          Displayed payouts are gross returns, not profit. This profile display has no attached rewards or tier benefits.
+          Totals come from recent indexed Sui settlement events. No rewards or tier benefits are attached.
         </p>
       </footer>
     </PassportFrame>

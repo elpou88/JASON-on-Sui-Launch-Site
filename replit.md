@@ -46,6 +46,7 @@ An unofficial Sui community mission hub where contributors can start public crew
 - The previous casino v2 package exposes one-transaction `play_sui_round_claimable` and `play_jason_round_claimable` entrypoints; the v3 source replaces those names with fail-closed stubs. The previous package ID remains callable, so keep the one-transaction rail disabled on every network; do not enable a frontend flag as a workaround.
 - Mission progress remains local to the current browser because there is no server-side mission registry or payout contract yet.
 - Manual dispatch posts, crew leaderboard records, and saved scam-case proof now persist in PostgreSQL through the shared `DATABASE_URL`.
+- The Casino leaderboard, Passport, and wallet round history are read-only projections of recent Sui settlement events. The server pins active package targets, derives player/asset/results from chain events and rejects browser-written round records; legacy `casino_rounds` rows are not used by these views and are left untouched.
 
 ## Product
 

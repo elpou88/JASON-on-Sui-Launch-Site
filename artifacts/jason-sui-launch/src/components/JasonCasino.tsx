@@ -33,6 +33,7 @@ import { PokerTableOnchain } from '@/components/PokerTableOnchain';
 import RoyalVipPassport from '@/components/RoyalVipPassport';
 import ReleaseReadinessBoard from '@/components/ReleaseReadinessBoard';
 import SharedGamesRoom from '@/components/SharedGamesRoom';
+import CasinoUpcomingGames from '@/components/CasinoUpcomingGames';
 import { BROWSER_WAGERING_ENABLED } from '@/lib/browser-wagering';
 import './jason-casino-games.css';
 import './jason-casino-premium.css';
@@ -157,7 +158,7 @@ type CasinoLeaderboardEntry = {
   totalStaked: string;
   totalPayout: string;
   bestPayout: string;
-  lastPlayedAt: string;
+  lastPlayedAt: string | null;
 };
 type CasinoRoundHistoryEntry = {
   digest: string;
@@ -2320,12 +2321,12 @@ export default function JasonCasino() {
       }));
   }, [assetIsJason, assetDecimals, houseStatus]);
 
-  const refreshCasinoLeaderboard = async () => {
+  const refreshCasinoLeaderboard = async (): Promise<boolean> => {
     if (!casinoConfig.network) {
       setCasinoLeaderboard([]);
       setCasinoLeaderboardLoading(false);
       setCasinoLeaderboardError('Leaderboard unavailable until the casino network is configured.');
-      return;
+      return false;
     }
     setCasinoLeaderboardLoading(true);
     try {
@@ -2337,23 +2338,25 @@ export default function JasonCasino() {
       const response = await fetch(`${import.meta.env.BASE_URL}api/casino/leaderboard?${params.toString()}`, { cache: 'no-store' });
       const payload = await response.json() as { entries?: unknown; error?: string };
       if (!response.ok || !Array.isArray(payload.entries)) {
-        throw new Error(payload.error || 'The saved casino leaderboard is unavailable.');
+        throw new Error(payload.error || 'The verified on-chain leaderboard is unavailable.');
       }
       setCasinoLeaderboard(payload.entries as CasinoLeaderboardEntry[]);
       setCasinoLeaderboardError(null);
+      return true;
     } catch (error) {
-      setCasinoLeaderboardError(error instanceof Error ? error.message : 'The saved casino leaderboard is unavailable.');
+      setCasinoLeaderboardError(error instanceof Error ? error.message : 'The verified on-chain leaderboard is unavailable.');
+      return false;
     } finally {
       setCasinoLeaderboardLoading(false);
     }
   };
 
-  const refreshCasinoRounds = async () => {
+  const refreshCasinoRounds = async (): Promise<boolean> => {
     if (!casinoConfig.network || !account?.address) {
       setCasinoRounds([]);
       setCasinoRoundsLoading(false);
       setCasinoRoundsError(null);
-      return;
+      return true;
     }
     setCasinoRoundsLoading(true);
     try {
@@ -2366,12 +2369,14 @@ export default function JasonCasino() {
       const response = await fetch(`${import.meta.env.BASE_URL}api/casino/rounds?${params.toString()}`, { cache: 'no-store' });
       const payload = await response.json() as { entries?: unknown; error?: string };
       if (!response.ok || !Array.isArray(payload.entries)) {
-        throw new Error(payload.error || 'The saved casino history is unavailable.');
+        throw new Error(payload.error || 'The verified on-chain casino history is unavailable.');
       }
       setCasinoRounds(payload.entries as CasinoRoundHistoryEntry[]);
       setCasinoRoundsError(null);
+      return true;
     } catch (error) {
-      setCasinoRoundsError(error instanceof Error ? error.message : 'The saved casino history is unavailable.');
+      setCasinoRoundsError(error instanceof Error ? error.message : 'The verified on-chain casino history is unavailable.');
+      return false;
     } finally {
       setCasinoRoundsLoading(false);
     }
@@ -3271,32 +3276,11 @@ export default function JasonCasino() {
         setWinCelebrationOpen(true);
         setSubmittedRounds((current) => [{ game: `Blackjack ${action}`, digest }, ...current].slice(0, 4));
         setCasinoSaveStatus('saving');
-        try {
-          const saveResponse = await fetch(`${import.meta.env.BASE_URL}api/casino/rounds`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              digest,
-              game: 'blackjack',
-              asset,
-                playerAddress: account.address,
-                network,
-                packageId: casinoConfig.packageId,
-              outcome: playerTotal * 100 + dealerTotal,
-              stake: parsedStake.toString(),
-              payout: parsedPayout.toString(),
-              won,
-              round: '',
-            }),
-          });
-          if (!saveResponse.ok) throw new Error('The settled Blackjack hand could not be saved.');
-          setCasinoSaveStatus('saved');
-          await Promise.all([refreshCasinoLeaderboard(), refreshCasinoRounds()]);
-        } catch (error) {
-          setCasinoSaveStatus('error');
-          setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled Blackjack hand could not be saved.');
-          setNotice(`Blackjack settled on-chain, but leaderboard sync needs attention. ${digest}`);
-        }
+        const [leaderboardSynced, historySynced] = await Promise.all([
+          refreshCasinoLeaderboard(),
+          refreshCasinoRounds(),
+        ]);
+        setCasinoSaveStatus(leaderboardSynced && historySynced ? 'saved' : 'error');
          setNotice(`Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `Payout claim ready: ${formatTokenAmount(parsedPayout, assetDecimals, 6)} ${assetLabel}. Approve the separate claim when ready.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was created.'}`);
         setWagerConfirmed(false);
         await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
@@ -3611,31 +3595,11 @@ export default function JasonCasino() {
         setWinCelebrationOpen(false);
            setWagerConfirmed(false);
            setCasinoSaveStatus('saving');
-           try {
-             const saveResponse = await fetch(`${import.meta.env.BASE_URL}api/casino/rounds`, {
-               method: 'POST',
-               headers: { 'Content-Type': 'application/json' },
-               body: JSON.stringify({
-                 digest,
-                 game: 'blackjack',
-                 asset: 'jason',
-                  playerAddress: account.address,
-                  network: casinoConfig.network,
-                  packageId: casinoConfig.packageId,
-                 outcome: playerTotal * 100 + dealerTotal,
-                 stake: parsedStake.toString(),
-                 payout: parsedPayout.toString(),
-                 won,
-                 round: settlementData?.round ? String(settlementData.round) : '',
-               }),
-             });
-             if (!saveResponse.ok) throw new Error('The settled shared Blackjack hand could not be saved.');
-             setCasinoSaveStatus('saved');
-             await Promise.all([refreshCasinoLeaderboard(), refreshCasinoRounds()]);
-           } catch (error) {
-             setCasinoSaveStatus('error');
-             setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled shared Blackjack hand could not be saved.');
-           }
+           const [leaderboardSynced, historySynced] = await Promise.all([
+             refreshCasinoLeaderboard(),
+             refreshCasinoRounds(),
+           ]);
+           setCasinoSaveStatus(leaderboardSynced && historySynced ? 'saved' : 'error');
           settlementNotice = `Shared Blackjack settled on-chain: player ${playerTotal}, dealer ${dealerTotal}. ${won ? `Payout claim ready: ${formatTokenAmount(parsedPayout, 6, 6)} ${displayTokenSymbol('JASON')}. Approve the separate claim when ready.` : resultCode === 2 ? 'Push: your stake was returned.' : 'No payout was created.'}`;
          }
         await refreshJasonBlackjackTable(tableId);
@@ -4350,34 +4314,15 @@ export default function JasonCasino() {
        // Keep the verified game result in view before the payout breakdown.
         setWinCelebrationOpen(false);
       setSubmittedRounds((current) => [{ game: activeOption.label, digest }, ...current].slice(0, 4));
-      let databaseNotice = '';
+      let chainIndexNotice = '';
       setCasinoSaveStatus('saving');
-      try {
-        const saveResponse = await fetch(`${import.meta.env.BASE_URL}api/casino/rounds`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            digest,
-            playerAddress: account.address,
-            network,
-            packageId: casinoConfig.packageId,
-            game: activeGame,
-            asset: assetLabel,
-            outcome: parsedOutcome,
-            stake: requestedStake.toString(),
-            payout: parsedPayout.toString(),
-            won: displayWon,
-            round: chainRound?.toString() || '',
-          }),
-        });
-        const savePayload = await saveResponse.json() as { error?: string };
-        if (!saveResponse.ok) throw new Error(savePayload.error || 'The settled round could not be saved.');
-        setCasinoSaveStatus('saved');
-        await Promise.all([refreshCasinoLeaderboard(), refreshCasinoRounds()]);
-      } catch (error) {
-        setCasinoSaveStatus('error');
-        setCasinoLeaderboardError(error instanceof Error ? error.message : 'The settled round could not be saved.');
-        databaseNotice = ' The transaction is confirmed on-chain, but database sync needs attention.';
+      const [leaderboardSynced, historySynced] = await Promise.all([
+        refreshCasinoLeaderboard(),
+        refreshCasinoRounds(),
+      ]);
+      setCasinoSaveStatus(leaderboardSynced && historySynced ? 'saved' : 'error');
+      if (!leaderboardSynced || !historySynced) {
+        chainIndexNotice = ' The on-chain settlement is confirmed; the read-only index may need a moment to catch up.';
       }
       const grossPayoutLabel = formatTokenAmount(parsedPayout, assetIsJason ? 6 : 9, 6);
       const netChangeLabel = formatSignedTokenAmount(parsedPayout - requestedStake, assetIsJason ? 6 : 9, 6);
@@ -4398,7 +4343,7 @@ export default function JasonCasino() {
         ? ` The result was verified first; review the separate ${assetLabel} payout claim before signing it.`
         : '';
       const plinkoNotice = `Round confirmed on ${casinoConfig.network}. ${gameResultLabel}House gross return recorded: ${grossPayoutLabel} ${assetLabel}.${claimNotice} Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${netChangeLabel} ${assetLabel}. The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.`;
-      setNotice(`${activeGame === 'plinko' ? plinkoNotice : `Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}.${claimNotice} ${parsedPayout > 0n ? '' : `Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${formatSignedTokenAmount(parsedPayout - requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel}. `}The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}`}${databaseNotice}`);
+      setNotice(`${activeGame === 'plinko' ? plinkoNotice : `Round confirmed on ${casinoConfig.network}. ${won ? `${gameResultLabel}${activeGame === 'wheel' ? `${wheelResultLabel}. ` : ''}House gross return recorded: ${grossPayoutLabel} ${assetLabel}.${claimNotice} ${parsedPayout > 0n ? '' : `Wallet net change after the ${formatTokenAmount(requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel} stake: ${formatSignedTokenAmount(parsedPayout - requestedStake, assetIsJason ? 6 : 9, 6)} ${assetLabel}. `}The separate ${formatTokenAmount(revenueFee, assetIsJason ? 6 : 9, 6)} ${assetLabel} transfer is the fixed 2.5% revenue fee.` : lossLabel}`}${chainIndexNotice}`);
       setWagerConfirmed(false);
       await Promise.all([refreshHouseStatus(), refreshBalance(account.address)]);
     } catch (error) {
@@ -5068,7 +5013,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><span><b>SuiBets Royale</b><small>CASINO / SUI</small></span></a>
-        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#shared-games">Shared games</a>{casinoConfig.houseGamesEnabled && <a href="#release-board">Release status</a>}<a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
+        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#new-games">New games</a><a href="#shared-games">Shared games</a>{casinoConfig.houseGamesEnabled && <a href="#release-board">Release status</a>}<a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
        <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>{casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -5172,6 +5117,7 @@ export default function JasonCasino() {
           </div>
         )}
       </section>
+      <CasinoUpcomingGames />
       <section id="shared-games" aria-label="Source-only shared games">
         <SharedGamesRoom />
       </section>
@@ -5298,7 +5244,7 @@ export default function JasonCasino() {
       </section>
        <section id="dashboard" className="casino-modern-dashboard">
          <div className="casino-modern-dashboard-head">
-           <div><span className="modern-eyebrow">YOUR CASINO DASHBOARD / {assetLabel}</span><h2>Your plays.</h2><p>Every verified round stays here after a refresh: game, stake, gross return, net result, fee, and transaction proof.</p></div>
+           <div><span className="modern-eyebrow">YOUR CASINO DASHBOARD / {assetLabel}</span><h2>Your plays.</h2><p>Recent settlement records are read directly from Sui events and link to their confirmed transactions.</p></div>
            <div className="casino-modern-dashboard-actions">
              <Link className="casino-modern-fairness-link" href="/fairness"><ShieldAlert size={13} /> VERIFY A ROUND <ArrowLeft size={12} className="rotate-180" /></Link>
              <span className="casino-modern-dashboard-status">{casinoRoundsLoading ? 'SYNCING' : casinoRoundsError ? 'SYNC ERROR' : account ? `${casinoRounds.length} ROUNDS` : 'CONNECT WALLET'}</span>
@@ -5326,14 +5272,14 @@ export default function JasonCasino() {
        </section>
         <section id="leaderboard" className="casino-modern-ledger">
           <div>
-            <span className="modern-eyebrow">SETTLED ROUNDS / {assetLabel}</span>
+            <span className="modern-eyebrow">RECENT VERIFIED ROUNDS / {assetLabel}</span>
             <h2>House ledger.</h2>
-            <p>On-chain results, saved for the floor.</p>
+            <p>Ranked from recent settlement events emitted by the active package; this is not an all-time record.</p>
           </div>
           <div>
             {casinoLeaderboardError && <p className="modern-empty-ledger" role="alert">{casinoLeaderboardError}</p>}
-            {casinoLeaderboardLoading && !casinoLeaderboard.length && <p className="modern-empty-ledger" role="status">Reading settled rounds…</p>}
-            {!casinoLeaderboardLoading && !casinoLeaderboardError && !casinoLeaderboard.length && <p className="modern-empty-ledger">No settled rounds yet.</p>}
+            {casinoLeaderboardLoading && !casinoLeaderboard.length && <p className="modern-empty-ledger" role="status">Reading verified Sui settlement events…</p>}
+            {!casinoLeaderboardLoading && !casinoLeaderboardError && !casinoLeaderboard.length && <p className="modern-empty-ledger">No verified settled rounds in the current chain window.</p>}
             {casinoLeaderboard.length > 0 && <div className="modern-ledger-list">{casinoLeaderboard.slice(0, 5).map((entry) => <div key={entry.playerAddress}><span>{String(entry.rank).padStart(2, '0')}</span><b>{shortenAddress(entry.playerAddress)}</b><small>{entry.wins} wins / {entry.gamesPlayed} games</small><strong>{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} {assetLabel}</strong></div>)}</div>}
           </div>
         </section>
