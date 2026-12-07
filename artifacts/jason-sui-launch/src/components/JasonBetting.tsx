@@ -31,11 +31,15 @@ import {
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
 import { getWalletReadClient } from '@/lib/dapp-kit';
 import { BROWSER_WAGERING_ENABLED, BROWSER_WAGERING_LOCK_REASON } from '@/lib/browser-wagering';
-import type { EspnFixture } from '@/types/jason-betting';
+import type { EspnFixture, HouseMarketLine, HouseSportsBoard, SportsMarketType } from '@/types/jason-betting';
 import { displayTokenSymbol } from '@/lib/brand';
 import {
+  MAX_HOUSE_ACCUMULATOR_ODDS_BPS,
   computeAccumulatorOddsBps,
   computeAccumulatorTakerStake,
+  computeHouseBetLiability,
+  computeHouseBetPayout,
+  computeHouseCombinedOddsBps,
   encodeAccumulatorLegs,
 } from '../../../../sports-accumulator.mjs';
 
@@ -193,13 +197,42 @@ function FixtureCard({
   );
 }
 
-type BetSelection = 'home' | 'away' | 'draw';
+type BetSelection = 'home' | 'away' | 'draw' | 'over_1_5' | 'under_1_5';
+type BettingRail = 'p2p' | 'house';
 
 type BetLeg = {
   fixture: EspnFixture;
+  marketType: SportsMarketType;
   selection: BetSelection;
   odds: string;
 };
+
+function isSoccerFixture(fixture: EspnFixture | null) {
+  if (!fixture) return false;
+  return fixture.sport.toLowerCase() === 'soccer' || fixture.sportLabel.toLowerCase() === 'soccer';
+}
+
+function selectionToMoveCode(marketType: SportsMarketType, selection: BetSelection): number {
+  if (marketType === 'total_goals_1_5') {
+    return selection === 'over_1_5' ? 1 : 0;
+  }
+  return selection === 'home' ? 0 : selection === 'away' ? 1 : 2;
+}
+
+function formatSelectionLabel(
+  marketType: string,
+  selection: BetSelection | number,
+  homeTeam: string,
+  awayTeam: string,
+) {
+  if (marketType === 'total_goals_1_5') {
+    if (selection === 'over_1_5' || selection === 1) return 'Over 1.5 Goals';
+    return 'Under 1.5 Goals';
+  }
+  if (selection === 'home' || selection === 0) return homeTeam;
+  if (selection === 'away' || selection === 1) return awayTeam;
+  return 'Draw';
+}
 
 type SingleOpenOffer = {
   kind: 'single';
@@ -254,6 +287,8 @@ type SportsSettlementStatus = {
   ready: boolean;
   accumulatorReady: boolean;
   accumulatorReadinessReason: string;
+  houseReady: boolean;
+  houseReadinessReason: string;
   readinessReason: string;
   lastSuccessAt: string | null;
 };
@@ -268,7 +303,7 @@ function offerAsset(offer: OpenOffer) {
 
 function offerPredictionLabel(offer: OpenOffer) {
   if (offer.kind === 'accumulator') return 'Every leg must win';
-  return offer.prediction === 0 ? offer.homeTeam : offer.prediction === 1 ? offer.awayTeam : 'Draw';
+  return formatSelectionLabel(offer.marketType, offer.prediction, offer.homeTeam, offer.awayTeam);
 }
 
 function offerAmount(value: string | number, offer: OpenOffer) {
@@ -368,7 +403,11 @@ function OpenOffersSection({
 }
 
 type BetslipProps = {
+  rail: BettingRail;
+  setRail: (rail: BettingRail) => void;
   fixture: EspnFixture | null;
+  marketType: SportsMarketType;
+  setMarketType: (market: SportsMarketType) => void;
   selection: BetSelection;
   setSelection: (selection: BetSelection) => void;
   odds: string;
@@ -380,23 +419,58 @@ type BetslipProps = {
   account?: { address: string } | null;
   notice: string;
   onStage: () => void;
+  onPlaceHouseBet: () => void;
   enabled: boolean;
+  houseEnabled: boolean;
   isSubmitting: boolean;
   legs: BetLeg[];
   accumulatorMode: boolean;
   setAccumulatorMode: (value: boolean) => void;
   onRemoveLeg: (fixtureId: string) => void;
   onLegOddsChange: (fixtureId: string, odds: string) => void;
+  houseBoard: HouseSportsBoard | null;
+  houseLinesSelected: HouseMarketLine[];
+  onRemoveHouseLine: (lineIndex: number) => void;
 };
 
-function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setStake, currency, setCurrency, account, notice, onStage, enabled, isSubmitting, legs, accumulatorMode, setAccumulatorMode, onRemoveLeg, onLegOddsChange }: BetslipProps) {
+function Betslip({
+  rail,
+  setRail,
+  fixture,
+  marketType,
+  setMarketType,
+  selection,
+  setSelection,
+  odds,
+  setOdds,
+  stake,
+  setStake,
+  currency,
+  setCurrency,
+  account,
+  notice,
+  onStage,
+  onPlaceHouseBet,
+  enabled,
+  houseEnabled,
+  isSubmitting,
+  legs,
+  accumulatorMode,
+  setAccumulatorMode,
+  onRemoveLeg,
+  onLegOddsChange,
+  houseBoard,
+  houseLinesSelected,
+  onRemoveHouseLine,
+}: BetslipProps) {
+  const isHouseRail = rail === 'house';
+  const soccerSelected = isSoccerFixture(fixture);
   const decimalOdds = Number(odds);
   const makerStake = Number(stake);
   const validOdds = Number.isFinite(decimalOdds) && decimalOdds >= 1.01 && decimalOdds <= 10;
   const validStake = Number.isFinite(makerStake) && makerStake > 0;
   const takerStake = validOdds && validStake ? makerStake * (decimalOdds - 1) : 0;
   const matchedPot = validOdds && validStake ? makerStake + takerStake : 0;
-  const projectedPayout = matchedPot * 0.975;
   const impliedProbability = validOdds ? (100 / decimalOdds).toFixed(1) : '—';
   const oddsError = odds && !validOdds;
   const accumulatorOdds = legs.reduce((total, leg) => {
@@ -407,27 +481,147 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
   const accumulatorTakerStake = accumulatorValid && validStake ? makerStake * (accumulatorOdds - 1) : 0;
   const accumulatorMatchedPot = accumulatorValid && validStake ? makerStake + accumulatorTakerStake : 0;
 
+  const assetDecimals = currency === 'SUI' ? 9 : 6;
+  const stakeBaseUnits = parseTokenAmount(stake, assetDecimals);
+  const houseCombinedOddsBps = houseLinesSelected.length > 0
+    ? computeHouseCombinedOddsBps(houseLinesSelected.map((line) => line.oddsBps))
+    : null;
+  const housePayout = stakeBaseUnits && houseCombinedOddsBps
+    ? computeHouseBetPayout(stakeBaseUnits, houseCombinedOddsBps)
+    : null;
+  const activeHouseBank = houseBoard?.banks[currency] || null;
+  const houseMaxBetExceeded = Boolean(
+    stakeBaseUnits && activeHouseBank && stakeBaseUnits > BigInt(activeHouseBank.maxBet),
+  );
+  const houseLiquidityExceeded = Boolean(
+    housePayout && activeHouseBank && housePayout.grossProfit > BigInt(activeHouseBank.availableLiquidity),
+  );
+  const houseSlipReady = isHouseRail
+    && houseLinesSelected.length >= (accumulatorMode ? 2 : 1)
+    && Boolean(houseCombinedOddsBps)
+    && Boolean(housePayout)
+    && !houseMaxBetExceeded
+    && !houseLiquidityExceeded;
+
   return (
-    <aside className={`betting-betslip ${fixture ? 'has-selection' : 'is-empty'}`} aria-label="P2P betslip">
+    <aside className={`betting-betslip ${(isHouseRail ? houseLinesSelected.length > 0 : Boolean(fixture)) ? 'has-selection' : 'is-empty'}`} aria-label="Sports betslip">
       <div className="betting-betslip-scanline" aria-hidden="true" />
       <div className="betting-betslip-header">
         <div>
-          <div className="betting-slip-eyebrow"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> P2P CREATOR MODE</div>
+          <div className="betting-slip-eyebrow">
+            <span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" />
+            {isHouseRail ? 'HOUSE BOOK · OPERATOR ODDS' : 'P2P CREATOR MODE'}
+          </div>
           <h3 className="display mt-2 text-3xl text-[#f7f8ff]">BETSLIP<span className="text-[#ff2dbd]">.</span></h3>
         </div>
-        <div className="betting-betslip-counter"><BarChart3 size={13} /> {legs.length.toString().padStart(2, '0')} <span>{accumulatorMode ? 'LEGS' : 'LINE'}</span></div>
+        <div className="betting-betslip-counter">
+          <BarChart3 size={13} />{' '}
+          {(isHouseRail ? houseLinesSelected.length : legs.length).toString().padStart(2, '0')}{' '}
+          <span>{accumulatorMode ? 'LEGS' : 'LINE'}</span>
+        </div>
       </div>
 
-      <div className="betting-slip-mode">
+      <div className="betting-slip-mode" role="tablist" aria-label="Betting rail">
+        <button type="button" role="tab" aria-selected={!isHouseRail} className={!isHouseRail ? 'is-active' : ''} onClick={() => setRail('p2p')} data-testid="rail-toggle-p2p">
+          P2P Board
+        </button>
+        <button type="button" role="tab" aria-selected={isHouseRail} className={isHouseRail ? 'is-active' : ''} onClick={() => setRail('house')} data-testid="rail-toggle-house">
+          House Book <span>Operator</span>
+        </button>
+      </div>
+
+      <div className="betting-slip-mode mt-2">
         <button type="button" className={!accumulatorMode ? 'is-active' : ''} onClick={() => setAccumulatorMode(false)}>Single line</button>
         <button type="button" className={accumulatorMode ? 'is-active' : ''} onClick={() => setAccumulatorMode(true)}>Accumulator <span>2+ legs</span></button>
       </div>
 
-      {!fixture ? (
+      {isHouseRail ? (
+        houseLinesSelected.length === 0 ? (
+          <div className="betting-betslip-empty" data-testid="house-betslip-empty">
+            <div className="betting-betslip-empty-icon"><SlidersHorizontal size={22} /></div>
+            <strong>Operator-priced House slip</strong>
+            <p>Select one or more active operator-listed lines from the House Book. House odds are fixed on-chain and backed by separate SUI and {displayTokenSymbol('JASON')} reserves.</p>
+            <div className="betting-slip-hint"><ChevronRight size={13} /> Combined odds cap: {(Number(MAX_HOUSE_ACCUMULATOR_ODDS_BPS) / 10_000).toFixed(0)}x</div>
+          </div>
+        ) : (
+          <>
+            <div className="betting-slip-legs">
+              <div className="betting-slip-label-row">
+                <span>HOUSE LINES</span>
+                <span className="text-[#ddff3f]">{houseLinesSelected.length} selected</span>
+              </div>
+              {houseLinesSelected.map((line, index) => (
+                <div key={`${line.lineIndex}-${line.eventId}`} className="betting-slip-leg">
+                  <div className="min-w-0">
+                    <span className="mono text-[8px] text-[#67c7ff]">
+                      {String(index + 1).padStart(2, '0')} / {line.marketType === 'total_goals_1_5' ? 'OVER / UNDER 1.5' : 'MATCH WINNER'}
+                    </span>
+                    <p className="mt-1 truncate text-xs font-semibold text-[#f7f8ff]">{line.awayTeam} <span className="text-[#73878b]">at</span> {line.homeTeam}</p>
+                    <p className="mt-1 truncate text-[10px] text-[#9eadaf]">{formatSelectionLabel(line.marketType, line.selection, line.homeTeam, line.awayTeam)}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="mono text-xs font-semibold text-[#ddff3f]">{(Number(line.oddsBps) / 10_000).toFixed(2)}x</span>
+                    <button type="button" className="betting-leg-remove" onClick={() => onRemoveHouseLine(line.lineIndex)} aria-label={`Remove ${line.eventName}`}>
+                      <CircleAlert size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {accumulatorMode && houseLinesSelected.length < 2 && (
+                <p className="betting-input-note is-error mt-3">Add at least two unique fixtures from the House Book for a House accumulator.</p>
+              )}
+              {!houseCombinedOddsBps && (
+                <p className="betting-input-note is-error mt-3">Combined House odds exceed the 100x contract cap or contain an invalid price.</p>
+              )}
+              <div className="betting-slip-accumulator-math">
+                <span>Operator combined odds</span>
+                <strong>{houseCombinedOddsBps ? `${(Number(houseCombinedOddsBps) / 10_000).toFixed(2)}x` : '—'}</strong>
+              </div>
+            </div>
+
+            <div className="betting-slip-block">
+              <div className="betting-slip-label-row">
+                <span>YOUR STAKE</span>
+                <span className="text-[#9eadaf]">HOUSE-BACKED</span>
+              </div>
+              <div className="betting-stake-row mt-2">
+                <input value={stake} onChange={(event) => setStake(event.target.value)} type="number" min="0.001" step="0.001" inputMode="decimal" aria-label="Your House wager stake" className="betting-stake-input" />
+                <div className="betting-currency-toggle">{(['SUI', 'JASON'] as const).map((asset) => <button key={asset} type="button" onClick={() => setCurrency(asset)} className={currency === asset ? 'is-selected' : ''}>{displayTokenSymbol(asset)}</button>)}</div>
+              </div>
+              {houseMaxBetExceeded && activeHouseBank && (
+                <p className="betting-input-note is-error mt-2">
+                  Stake exceeds the {displayTokenSymbol(currency)} House max bet ({formatTokenAmount(BigInt(activeHouseBank.maxBet), assetDecimals, 4)}).
+                </p>
+              )}
+              {houseLiquidityExceeded && activeHouseBank && (
+                <p className="betting-input-note is-error mt-2">
+                  Potential House liability exceeds available reserve ({formatTokenAmount(BigInt(activeHouseBank.availableLiquidity), assetDecimals, 4)} {displayTokenSymbol(currency)}).
+                </p>
+              )}
+            </div>
+
+            <div className="betting-slip-math">
+              <div><span>House liability (gross profit)</span><strong>{housePayout ? formatTokenAmount(housePayout.grossProfit, assetDecimals, 4) : '0.0000'} {displayTokenSymbol(currency)}</strong></div>
+              <div><span>Profit fee (2.5% on win)</span><strong>{housePayout ? formatTokenAmount(housePayout.fee, assetDecimals, 4) : '0.0000'} {displayTokenSymbol(currency)}</strong></div>
+              <div className="is-highlight"><span>Max return on win</span><strong>{housePayout ? formatTokenAmount(housePayout.payout, assetDecimals, 4) : '0.0000'} {displayTokenSymbol(currency)}</strong></div>
+            </div>
+
+            <div className="betting-slip-disclaimer">
+              <Info size={13} />
+              <span>House odds are snapshotted from the on-chain operator book at placement. Any void/cancelled leg refunds your full stake.</span>
+            </div>
+            <button type="button" onClick={onPlaceHouseBet} disabled={!houseEnabled || !houseSlipReady || isSubmitting} className="lime-button betting-slip-submit mt-4 flex w-full items-center justify-center gap-2 px-4 py-4 text-[10px] font-bold uppercase tracking-[.14em]" data-testid="button-place-house-bet">
+              {!houseEnabled ? 'House rail safety-locked' : isSubmitting ? 'Waiting for confirmation' : account ? 'Place House bet' : 'Connect wallet to continue'} <WalletCards size={15} />
+            </button>
+            {!houseEnabled && <p className="betting-slip-readonly mt-3"><Shield size={12} /> House-funded wagers stay locked until the v2 sportsbook ABI, bankrolls, and testnet wallet previews are verified.</p>}
+            {notice && <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[#ffdf5d]" role="status"><CircleAlert size={14} className="mt-0.5 shrink-0" />{notice}</p>}
+          </>
+        )
+      ) : !fixture ? (
         <div className="betting-betslip-empty">
           <div className="betting-betslip-empty-icon"><SlidersHorizontal size={22} /></div>
           <strong>Build your own line</strong>
-          <p>Pick a fixture from the board. You choose the side, stake, and odds another wallet can accept.</p>
+          <p>Pick a fixture from the board. You choose the market, side, stake, and odds another wallet can accept.</p>
           <div className="betting-slip-hint"><ChevronRight size={13} /> Select any matchup to start</div>
         </div>
       ) : (
@@ -438,9 +632,11 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
                {legs.map((leg, index) => (
                  <div key={leg.fixture.id} className="betting-slip-leg">
                    <div className="min-w-0">
-                     <span className="mono text-[8px] text-[#67c7ff]">{String(index + 1).padStart(2, '0')} / {leg.fixture.sportLabel}</span>
+                     <span className="mono text-[8px] text-[#67c7ff]">
+                       {String(index + 1).padStart(2, '0')} / {leg.fixture.sportLabel} · {leg.marketType === 'total_goals_1_5' ? 'O/U 1.5' : 'WINNER'}
+                     </span>
                      <p className="mt-1 truncate text-xs font-semibold text-[#f7f8ff]">{leg.fixture.away} <span className="text-[#73878b]">at</span> {leg.fixture.home}</p>
-                     <p className="mt-1 truncate text-[10px] text-[#9eadaf]">{leg.selection === 'home' ? leg.fixture.home : leg.selection === 'away' ? leg.fixture.away : 'Draw'}</p>
+                     <p className="mt-1 truncate text-[10px] text-[#9eadaf]">{formatSelectionLabel(leg.marketType, leg.selection, leg.fixture.home, leg.fixture.away)}</p>
                    </div>
                    <div className="flex items-center gap-2">
                      <input aria-label={`Odds for ${leg.fixture.away} at ${leg.fixture.home}`} value={leg.odds} onChange={(event) => onLegOddsChange(leg.fixture.id, event.target.value)} className="betting-leg-odds" inputMode="decimal" />
@@ -463,14 +659,53 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
              <div className="mt-3 flex items-center gap-2 text-[10px] text-[#9eadaf]"><Clock3 size={12} className="text-[#67c7ff]" /> {formatFixtureTime(fixture.startTime)}</div>
            </div>}
 
+            {!accumulatorMode && soccerSelected && (
+              <div className="betting-slip-block">
+                <div className="betting-slip-label-row"><span>MARKET</span><span className="text-[#67c7ff]">SOCCER</span></div>
+                <div className="betting-slip-mode mt-2">
+                  <button
+                    type="button"
+                    className={marketType === 'match_winner' ? 'is-active' : ''}
+                    onClick={() => {
+                      setMarketType('match_winner');
+                      setSelection('home');
+                    }}
+                    data-testid="market-toggle-match-winner"
+                  >
+                    Match Winner
+                  </button>
+                  <button
+                    type="button"
+                    className={marketType === 'total_goals_1_5' ? 'is-active' : ''}
+                    onClick={() => {
+                      setMarketType('total_goals_1_5');
+                      setSelection('over_1_5');
+                    }}
+                    data-testid="market-toggle-total-goals-15"
+                  >
+                    Over / Under 1.5
+                  </button>
+                </div>
+              </div>
+            )}
+
             {!accumulatorMode && <div className="betting-slip-block">
-            <div className="betting-slip-label-row"><span>01 / YOUR PICK</span><span className="text-[#ddff3f]">WINNER</span></div>
+            <div className="betting-slip-label-row">
+              <span>01 / YOUR PICK</span>
+              <span className="text-[#ddff3f]">{marketType === 'total_goals_1_5' ? 'TOTAL GOALS' : 'WINNER'}</span>
+            </div>
             <div className="betting-pick-grid mt-2">
-              {[
-                ['away', fixture.away],
-                ['draw', 'Draw'],
-                ['home', fixture.home],
-              ].map(([value, label]) => (
+              {(marketType === 'total_goals_1_5' && soccerSelected
+                ? [
+                    ['over_1_5', 'Over 1.5 Goals'],
+                    ['under_1_5', 'Under 1.5 Goals'],
+                  ]
+                : [
+                    ['away', fixture.away],
+                    ['draw', 'Draw'],
+                    ['home', fixture.home],
+                  ]
+              ).map(([value, label]) => (
                 <button key={value} type="button" onClick={() => setSelection(value as BetSelection)} className={`betting-pick betting-pick-compact ${selection === value ? 'is-selected' : ''}`}>
                   <span className="truncate">{label}</span>
                   {selection === value ? <Check size={14} /> : <span className="betting-pick-dot" />}
@@ -496,13 +731,13 @@ function Betslip({ fixture, selection, setSelection, odds, setOdds, stake, setSt
             </div>
            </div>}
 
-            {!accumulatorMode && <div className="betting-slip-block">
+            <div className="betting-slip-block">
             <div className="betting-slip-label-row"><span>03 / YOUR STAKE</span><span className="text-[#9eadaf]">MAKER</span></div>
             <div className="betting-stake-row mt-2">
               <input value={stake} onChange={(event) => setStake(event.target.value)} type="number" min="0.001" step="0.001" inputMode="decimal" aria-label="Your maker stake" className="betting-stake-input" />
               <div className="betting-currency-toggle">{(['SUI', 'JASON'] as const).map((asset) => <button key={asset} type="button" onClick={() => setCurrency(asset)} className={currency === asset ? 'is-selected' : ''}>{displayTokenSymbol(asset)}</button>)}</div>
             </div>
-           </div>}
+           </div>
 
           <div className="betting-slip-math">
               <div><span>Taker stake required</span><strong>{(accumulatorMode ? accumulatorTakerStake : takerStake).toFixed(3)} {displayTokenSymbol(currency)}</strong></div>
@@ -530,10 +765,16 @@ export default function JasonBetting() {
   const [fixtures, setFixtures] = useState<EspnFixture[]>([]);
   const [activeSport, setActiveSport] = useState('All sports');
   const [activeLeague, setActiveLeague] = useState('all');
+  const [bettingRail, setBettingRail] = useState<BettingRail>('p2p');
   const [selectedFixture, setSelectedFixture] = useState<EspnFixture | null>(null);
+  const [marketType, setMarketType] = useState<SportsMarketType>('match_winner');
   const [selection, setSelection] = useState<BetSelection>('home');
   const [legs, setLegs] = useState<BetLeg[]>([]);
   const [accumulatorMode, setAccumulatorMode] = useState(false);
+  const [houseBoard, setHouseBoard] = useState<HouseSportsBoard | null>(null);
+  const [houseBoardLoading, setHouseBoardLoading] = useState(true);
+  const [houseBoardError, setHouseBoardError] = useState('');
+  const [houseLinesSelected, setHouseLinesSelected] = useState<HouseMarketLine[]>([]);
   const [stake, setStake] = useState('0.10');
   const [odds, setOdds] = useState('1.80');
   const [currency, setCurrency] = useState<'SUI' | 'JASON'>('SUI');
@@ -632,6 +873,8 @@ export default function JasonBetting() {
         ready: payload.ready,
         accumulatorReady: payload.accumulatorReady === true,
         accumulatorReadinessReason: payload.accumulatorReadinessReason || 'not_verified',
+        houseReady: payload.houseReady === true,
+        houseReadinessReason: payload.houseReadinessReason || 'not_verified',
         readinessReason: payload.readinessReason || 'not_verified',
         lastSuccessAt: payload.lastSuccessAt || null,
       });
@@ -642,20 +885,44 @@ export default function JasonBetting() {
     }
   };
 
+  const loadHouseBoard = async (background = false) => {
+    if (!background) setHouseBoardLoading(true);
+    setHouseBoardError('');
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/sports/house-board`, { cache: 'no-store' });
+      const payload = await response.json() as Partial<HouseSportsBoard> & { error?: string };
+      if (!response.ok) throw new Error(payload.error || 'The on-chain House sports board is unavailable.');
+      setHouseBoard({
+        configured: payload.configured === true,
+        bookId: payload.bookId || null,
+        bookPaused: payload.bookPaused !== false,
+        lines: Array.isArray(payload.lines) ? payload.lines : [],
+        banks: payload.banks || { SUI: null, JASON: null },
+      });
+    } catch (loadError) {
+      setHouseBoardError(loadError instanceof Error ? loadError.message : 'The on-chain House sports board is unavailable.');
+    } finally {
+      setHouseBoardLoading(false);
+    }
+  };
+
   useEffect(() => {
     void loadFixtures();
     void loadOffers();
     void loadSettlementStatus();
+    void loadHouseBoard();
     const interval = window.setInterval(
       () => void loadFixtures(true, fixtureScopeRef.current),
       refreshMs,
     );
     const offersInterval = window.setInterval(() => void loadOffers(true), refreshMs);
     const settlementStatusInterval = window.setInterval(() => void loadSettlementStatus(), refreshMs);
+    const houseBoardInterval = window.setInterval(() => void loadHouseBoard(true), refreshMs);
     return () => {
       window.clearInterval(interval);
       window.clearInterval(offersInterval);
       window.clearInterval(settlementStatusInterval);
+      window.clearInterval(houseBoardInterval);
       requestRef.current?.abort();
       requestRef.current = null;
     };
@@ -741,6 +1008,12 @@ export default function JasonBetting() {
   };
   const isMainnet = network === mainnet;
   const sportsRailReady = BROWSER_WAGERING_ENABLED && jasonSportsConfig.enabled && settlementStatus?.ready === true;
+  const houseRailReady = BROWSER_WAGERING_ENABLED
+    && jasonSportsConfig.houseEnabled
+    && settlementStatus?.houseReady === true
+    && houseBoard?.configured === true
+    && houseBoard?.bookPaused === false
+    && houseBoard?.banks[currency]?.paused === false;
   const sportsRailUnavailableMessage = !BROWSER_WAGERING_ENABLED
     ? BROWSER_WAGERING_LOCK_REASON
     : !jasonSportsConfig.enabled
@@ -752,12 +1025,34 @@ export default function JasonBetting() {
         : 'No recent verified settlement cycle is available. Sports wallet actions remain locked.';
 
   const selectFixture = (fixture: EspnFixture) => {
+    const nextMarket: SportsMarketType = isSoccerFixture(fixture) ? marketType : 'match_winner';
+    const nextSelection: BetSelection = nextMarket === 'total_goals_1_5' ? 'over_1_5' : 'home';
     setLegs((current) => current.some((leg) => leg.fixture.id === fixture.id)
       ? current
-      : [...current, { fixture, selection: 'home', odds }]);
+      : [...current, { fixture, marketType: nextMarket, selection: nextSelection, odds }]);
     setSelectedFixture(fixture);
-    setSelection('home');
+    setMarketType(nextMarket);
+    setSelection(nextSelection);
     setNotice('');
+  };
+
+  const toggleHouseLine = (line: HouseMarketLine) => {
+    setBettingRail('house');
+    setHouseLinesSelected((current) => {
+      if (current.some((item) => item.lineIndex === line.lineIndex)) {
+        return current.filter((item) => item.lineIndex !== line.lineIndex);
+      }
+      // Enforce unique event_id per slip to match Move's E_DUPLICATE_ACCUMULATOR_EVENT rule
+      const withoutSameEvent = current.filter((item) => item.eventId !== line.eventId);
+      if (!accumulatorMode) return [line];
+      if (withoutSameEvent.length >= 10) return withoutSameEvent;
+      return [...withoutSameEvent, line];
+    });
+    setNotice('');
+  };
+
+  const removeHouseLine = (lineIndex: number) => {
+    setHouseLinesSelected((current) => current.filter((item) => item.lineIndex !== lineIndex));
   };
 
   const removeLeg = (fixtureId: string) => {
@@ -841,7 +1136,8 @@ export default function JasonBetting() {
       return;
     }
 
-    const prediction = selection === 'home' ? 0 : selection === 'away' ? 1 : 2;
+    const activeMarket: SportsMarketType = isSoccerFixture(selectedFixture) ? marketType : 'match_winner';
+    const prediction = selectionToMoveCode(activeMarket, selection);
     const client = getWalletReadClient(mainnet);
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -877,10 +1173,10 @@ export default function JasonBetting() {
            tx.pure.vector('u8', textVector(selectedFixture.name)),
            tx.pure.vector('u8', textVector(selectedFixture.home)),
            tx.pure.vector('u8', textVector(selectedFixture.away)),
-           tx.pure.vector('u8', textVector(selectedFixture.leagueLabel)),
-           tx.pure.vector('u8', textVector(selectedFixture.sportLabel)),
-           tx.pure.vector('u8', textVector('match_winner')),
-           tx.pure.u8(prediction),
+          tx.pure.vector('u8', textVector(selectedFixture.leagueLabel)),
+          tx.pure.vector('u8', textVector(selectedFixture.sport)),
+          tx.pure.vector('u8', textVector(activeMarket)),
+          tx.pure.u8(prediction),
            tx.pure.u64(oddsBps),
            tx.pure.u64(BigInt(matchStartMs)),
            tx.pure.u64(BigInt(expiresAtMs)),
@@ -927,6 +1223,111 @@ export default function JasonBetting() {
       await loadOffers(true);
     } catch (submitError) {
       setNotice(submitError instanceof Error ? submitError.message : 'The sports offer transaction did not complete.');
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const placeHouseBet = async () => {
+    if (!houseRailReady) {
+      setNotice('House-funded sports wagering remains safety-locked until the v2 sportsbook ABI, House bankrolls, settlement worker, and testnet wallet previews are verified.');
+      return;
+    }
+    if (!account) {
+      openWalletPicker();
+      setNotice('Connect a Sui wallet before placing a House-backed bet.');
+      return;
+    }
+    if (!isMainnet) {
+      setNotice('House sports settlement is mainnet-only. Switch the connected wallet to Sui Mainnet.');
+      return;
+    }
+    if (houseLinesSelected.length === 0 || (accumulatorMode && houseLinesSelected.length < 2)) {
+      setNotice(accumulatorMode
+        ? 'Select at least two unique operator-listed fixtures for a House accumulator.'
+        : 'Select an active operator-listed line from the House Book.');
+      return;
+    }
+    if (submittingRef.current) return;
+
+    const bankId = currency === 'SUI' ? jasonSportsConfig.houseSuiBankId : jasonSportsConfig.houseJasonBankId;
+    const bookId = jasonSportsConfig.houseMarketBookId;
+    const assetDecimals = currency === 'SUI' ? 9 : 6;
+    const stakeBaseUnits = parseTokenAmount(stake, assetDecimals);
+    const combinedOddsBps = computeHouseCombinedOddsBps(houseLinesSelected.map((line) => line.oddsBps));
+    const liability = stakeBaseUnits && combinedOddsBps
+      ? computeHouseBetLiability(stakeBaseUnits, combinedOddsBps)
+      : null;
+    const activeBank = houseBoard?.banks[currency];
+    if (!bankId || !bookId || !activeBank) {
+      setNotice(`The ${displayTokenSymbol(currency)} House bankroll is not configured.`);
+      return;
+    }
+    if (!stakeBaseUnits || stakeBaseUnits <= 0n || !combinedOddsBps || !liability) {
+      setNotice('Enter a valid stake and operator-listed selection within contract odds bounds.');
+      return;
+    }
+    if (stakeBaseUnits > BigInt(activeBank.maxBet)) {
+      setNotice(`Stake exceeds the ${displayTokenSymbol(currency)} House max bet.`);
+      return;
+    }
+    if (liability > BigInt(activeBank.availableLiquidity)) {
+      setNotice(`House liability exceeds available ${displayTokenSymbol(currency)} bankroll reserve.`);
+      return;
+    }
+
+    const client = getWalletReadClient(mainnet);
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setNotice(`Preparing House bet approval for ${formatTokenAmount(stakeBaseUnits, assetDecimals, 6)} ${displayTokenSymbol(currency)}.`);
+
+    try {
+      const tx = new Transaction();
+      tx.setGasBudget(sportsGasBudgetMist);
+      const stakeCoin = currency === 'SUI'
+        ? tx.splitCoins(tx.gas, [stakeBaseUnits])[0]
+        : tx.coin({ balance: stakeBaseUnits, type: jasonSportsConfig.jasonCoinType });
+      tx.setSender(account.address);
+
+      const coinTypeArg = currency === 'SUI' ? suiCoinType : jasonSportsConfig.jasonCoinType;
+      if (houseLinesSelected.length === 1) {
+        tx.moveCall({
+          target: `${jasonSportsConfig.packageId}::sports::place_house_bet`,
+          typeArguments: [coinTypeArg],
+          arguments: [
+            tx.object(bankId),
+            tx.object(bookId),
+            tx.pure.u64(BigInt(houseLinesSelected[0].lineIndex)),
+            stakeCoin,
+            tx.object('0x6'),
+          ],
+        });
+      } else {
+        tx.moveCall({
+          target: `${jasonSportsConfig.packageId}::sports::place_house_accumulator`,
+          typeArguments: [coinTypeArg],
+          arguments: [
+            tx.object(bankId),
+            tx.object(bookId),
+            tx.pure.vector('u64', houseLinesSelected.map((line) => BigInt(line.lineIndex))),
+            stakeCoin,
+            tx.object('0x6'),
+          ],
+        });
+      }
+
+      const resolvedTransaction = Transaction.from(await tx.build({ client }));
+      assertBuiltStakeAmount(resolvedTransaction, stakeBaseUnits);
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: await resolvedTransaction.toJSON() });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'Sui rejected the House bet transaction.');
+      }
+      const digest = result.Transaction.digest;
+      setNotice(`House bet confirmed on-chain. Digest ${digest.slice(0, 10)}…${digest.slice(-6)}.`);
+      await loadHouseBoard(true);
+    } catch (submitError) {
+      setNotice(submitError instanceof Error ? submitError.message : 'The House bet transaction did not complete.');
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -1070,6 +1471,76 @@ export default function JasonBetting() {
         onRefresh={() => void loadOffers(true)}
       />
 
+      <section id="house-book" className="betting-offers-section betting-panel-section scroll-mt-24" data-testid="house-book-section">
+        <div className="betting-offers-head">
+          <div>
+            <span className="mono text-[9px] text-[#67c7ff]">01B / OPERATOR-PRICED RAIL</span>
+            <h2 className="display">HOUSE BOOK</h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="mono text-[9px] text-[#73878b]">
+              {houseBoard?.configured ? `${houseBoard.lines.length} LISTED LINES` : 'LOCKED / NOT CONFIGURED'}
+            </span>
+            <button type="button" onClick={() => void loadHouseBoard(true)} className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">
+              <RefreshCw size={13} /> Refresh
+            </button>
+          </div>
+        </div>
+        <div className="betting-offers-layout">
+          {houseBoardLoading && !houseBoard ? (
+            <div className="betting-offers-skeletons" aria-label="Loading House book" aria-busy="true">
+              {[1, 2].map((item) => <div className="betting-offer-skeleton" key={item} />)}
+            </div>
+          ) : houseBoardError ? (
+            <div className="betting-offer-empty">
+              <CircleAlert size={18} className="text-[#ff6955]" />
+              <div>
+                <span className="mono text-[9px] text-[#ff6955]">HOUSE BOOK UNAVAILABLE</span>
+                <p className="mt-1 text-xs text-[#9eadaf]">{houseBoardError}</p>
+              </div>
+            </div>
+          ) : houseBoard && houseBoard.configured && houseBoard.lines.length > 0 ? (
+            <div className="betting-offers-list" role="region" aria-label="Operator-listed House lines" tabIndex={0}>
+              {houseBoard.lines.map((line) => {
+                const isSelected = houseLinesSelected.some((item) => item.lineIndex === line.lineIndex);
+                return (
+                  <article key={`${line.lineIndex}-${line.eventId}`} className="betting-open-offer-card">
+                    <div className="betting-open-offer-heading">
+                      <span className="betting-open-offer-league">{line.sportName} / {line.leagueName}</span>
+                      <span className="betting-live-pill">{line.marketType === 'total_goals_1_5' ? 'O/U 1.5' : 'WINNER'}</span>
+                    </div>
+                    <h3 className="betting-open-offer-match">{line.awayTeam} at {line.homeTeam}</h3>
+                    <div className="betting-open-offer-details">
+                      <div><span>PICK</span><strong>{formatSelectionLabel(line.marketType, line.selection, line.homeTeam, line.awayTeam)}</strong></div>
+                      <div><span>HOUSE PRICE</span><strong>{(Number(line.oddsBps) / 10_000).toFixed(2)}x</strong></div>
+                    </div>
+                    <div className="betting-open-offer-footer">
+                      <span className="betting-open-offer-time">MATCH {formatFixtureTime(new Date(line.matchStartMs).toISOString())}</span>
+                      <button type="button" onClick={() => toggleHouseLine(line)} className="lime-button inline-flex items-center justify-center gap-2">
+                        {isSelected ? 'Selected' : 'Add to House slip'} <ArrowUpRight size={13} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="betting-offer-empty">
+              <Shield size={18} className="text-[#67c7ff]" />
+              <div>
+                <span className="mono text-[9px] text-[#67c7ff]">HOUSE SPORTSBOOK SAFETY-LOCKED</span>
+                <p className="mt-1 text-xs text-[#9eadaf]">
+                  Separate SUI and {displayTokenSymbol('JASON')} House bankrolls, Match Winner, Soccer Over/Under 1.5 Goals, and House Accumulators (up to 100x) are ready in source. Live placement stays locked until the upgraded package ABI, bankrolls, and testnet wallet previews are verified.
+                </p>
+              </div>
+              <button type="button" onClick={() => setBettingRail('house')} className="outline-button ml-auto inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]">
+                Preview House slip <ArrowUpRight size={13} />
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
       <section id="fixtures" className="betting-panel-section scroll-mt-24 pb-8">
         <div className="betting-section-head">
            <div><span className="mono text-[9px] text-[#ff2dbd]">02 / LIVE FIXTURES</span><h2 className="display mt-3 text-5xl text-[#f7f8ff] sm:text-7xl">THE BOARD</h2><p className="betting-section-subtitle mt-3">Find a matchup, name your price, let the other side come to you.</p></div>
@@ -1131,7 +1602,36 @@ export default function JasonBetting() {
             {!loading && !error && visibleFixtures.length === 0 && <div className="betting-state mt-5" data-testid="fixture-empty-state"><CalendarDays size={22} className="shrink-0 text-[#67c7ff]" /><div><strong>{selectedLeague ? `No upcoming ${selectedLeague.leagueLabel} fixtures in the seven-day window.` : activeSport === 'All sports' ? 'No upcoming fixtures in the seven-day window.' : `No upcoming ${activeSport} fixtures in the seven-day window.`}</strong><p>Try another league or refresh the fixture schedule.</p></div></div>}
             {!loading && visibleFixtures.length > 0 && <div className="betting-league-groups pt-5">{fixtureGroups.map((group) => <section key={group.id} className="betting-league-group" aria-label={`${group.leagueLabel} fixtures`} data-testid={`league-group-${group.id.replace(/[^a-z0-9]+/gi, '-')}`}><header className="betting-league-group-head"><div><span className="betting-league-sport">{group.sportLabel}</span><h3 className="betting-league-title">{group.leagueLabel}</h3></div><span className="betting-league-count">{group.fixtures.length} {group.fixtures.length === 1 ? 'fixture' : 'fixtures'}</span></header><div className="betting-fixtures-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.fixtures.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} onSelect={selectFixture} selected={selectedFixture?.id === fixture.id} />)}</div></section>)}</div>}
           </div>
-           <Betslip fixture={selectedFixture} selection={selection} setSelection={setSelection} odds={odds} setOdds={setOdds} stake={stake} setStake={setStake} currency={currency} setCurrency={setCurrency} account={account} notice={notice} onStage={() => void stageOffer()} enabled={sportsRailReady} isSubmitting={isSubmitting} legs={legs} accumulatorMode={accumulatorMode} setAccumulatorMode={setAccumulatorMode} onRemoveLeg={removeLeg} onLegOddsChange={changeLegOdds} />
+           <Betslip
+             rail={bettingRail}
+             setRail={setBettingRail}
+             fixture={selectedFixture}
+             marketType={marketType}
+             setMarketType={setMarketType}
+             selection={selection}
+             setSelection={setSelection}
+             odds={odds}
+             setOdds={setOdds}
+             stake={stake}
+             setStake={setStake}
+             currency={currency}
+             setCurrency={setCurrency}
+             account={account}
+             notice={notice}
+             onStage={() => void stageOffer()}
+             onPlaceHouseBet={() => void placeHouseBet()}
+             enabled={sportsRailReady}
+             houseEnabled={houseRailReady}
+             isSubmitting={isSubmitting}
+             legs={legs}
+             accumulatorMode={accumulatorMode}
+             setAccumulatorMode={setAccumulatorMode}
+             onRemoveLeg={removeLeg}
+             onLegOddsChange={changeLegOdds}
+             houseBoard={houseBoard}
+             houseLinesSelected={houseLinesSelected}
+             onRemoveHouseLine={removeHouseLine}
+           />
         </div>
       </section>
 

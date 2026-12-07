@@ -11,7 +11,7 @@ import { loadScamCasesForCrew, upsertScamCase } from '../../scam-case-store.mjs'
 import { getCrew, joinCrew, loadCrewRegistry, publicCrewSummary, recordCrewProof } from '../../crew-store.mjs';
 import { handleCasinoApi } from '../../casino-store.mjs';
 import { resolveTwitterPost } from '../../twitter-post.mjs';
-import { listOpenSportsAccumulatorOffers, listOpenSportsOffers } from '../../sports-settlement.mjs';
+import { getHouseSportsBoard, listOpenSportsAccumulatorOffers, listOpenSportsOffers } from '../../sports-settlement.mjs';
 import { getUpcomingSportsFixtures } from '../../sports-fixtures.mjs';
 
 function suiBetsBrandColorPlugin(): Plugin {
@@ -787,6 +787,25 @@ const casinoDevApi: Plugin = {
 const sportsOffersDevApi: Plugin = {
   name: 'sports-offers-api',
   configureServer(server) {
+    server.middlewares.use('/api/sports/house-board', async (request, response) => {
+      if (request.method !== 'GET') {
+        response.writeHead(405, { Allow: 'GET' });
+        response.end('Method Not Allowed');
+        return;
+      }
+      try {
+        const board = await getHouseSportsBoard();
+        sendJson(response, 200, {
+          network: 'mainnet',
+          source: 'sui-mainnet',
+          ...board,
+          fetchedAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        console.error('House sports board request failed', error);
+        sendJson(response, 502, { error: 'The on-chain House sports board is temporarily unavailable.' });
+      }
+    });
     server.middlewares.use('/api/sports/offers', async (request, response) => {
       if (request.method !== 'GET') {
         response.writeHead(405, { Allow: 'GET' });
@@ -858,6 +877,8 @@ const sportsSettlementStatusDevApi: Plugin = {
         ready: false,
         accumulatorReady: false,
         accumulatorReadinessReason: 'development_worker_not_running',
+        houseReady: false,
+        houseReadinessReason: 'development_worker_not_running',
         readinessReason: 'development_worker_not_running',
         lastSuccessAt: null,
       });

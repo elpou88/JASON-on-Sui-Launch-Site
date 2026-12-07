@@ -147,6 +147,35 @@ export async function ensureDatabaseSchema() {
         last_error TEXT
       );
 
+      CREATE TABLE IF NOT EXISTS sports_house_bet_settlement_cursor (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        event_cursor TEXT,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS sports_settlement_house_bets (
+        bet_id TEXT PRIMARY KEY,
+        bank_id TEXT NOT NULL,
+        player TEXT NOT NULL,
+        legs JSONB NOT NULL,
+        asset_type TEXT NOT NULL,
+        combined_odds_bps NUMERIC(20, 0) NOT NULL,
+        stake_amount NUMERIC(40, 0) NOT NULL,
+        locked_liability NUMERIC(40, 0) NOT NULL,
+        match_start_ms NUMERIC(20, 0) NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        confirmations INTEGER NOT NULL DEFAULT 0,
+        last_result_fingerprint TEXT,
+        last_outcomes JSONB,
+        last_void_leg_index INTEGER,
+        last_void_reason SMALLINT,
+        first_seen_at TIMESTAMPTZ NOT NULL,
+        last_seen_at TIMESTAMPTZ NOT NULL,
+        settlement_tx_digest TEXT,
+        settled_at TIMESTAMPTZ,
+        last_error TEXT
+      );
+
       CREATE TABLE IF NOT EXISTS live_chat_messages (
         id BIGSERIAL PRIMARY KEY,
         network TEXT NOT NULL,
@@ -168,6 +197,8 @@ export async function ensureDatabaseSchema() {
         ON sports_settlement_offers (status, match_start_ms);
       CREATE INDEX IF NOT EXISTS sports_settlement_accumulators_pending_idx
         ON sports_settlement_accumulator_offers (status, match_start_ms);
+      CREATE INDEX IF NOT EXISTS sports_settlement_house_bets_pending_idx
+        ON sports_settlement_house_bets (status, match_start_ms);
     `).then(() => undefined).catch((error) => {
       schemaReady = undefined;
       throw error;

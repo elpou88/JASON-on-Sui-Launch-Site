@@ -11,6 +11,7 @@ import { loadScamCasesForCrew, upsertScamCase } from "./scam-case-store.mjs";
 import { getCrew, joinCrew, publicCrewSummary, recordCrewProof } from "./crew-store.mjs";
 import { resolveTwitterPost } from "./twitter-post.mjs";
 import {
+  getHouseSportsBoard,
   getSportsSettlementStatus,
   listOpenSportsAccumulatorOffers,
   listOpenSportsOffers,
@@ -902,6 +903,27 @@ const server = createServer(async (request, response) => {
       const message = error instanceof Error ? error.message : "The fixture schedule is unavailable.";
       const status = /supported|window|days/i.test(message) ? 400 : 502;
       sendJson(response, status, { error: message });
+    }
+    return;
+  }
+
+  if (requestPath === "/api/sports/house-board") {
+    if (request.method !== "GET") {
+      response.writeHead(405, { Allow: "GET" });
+      response.end("Method Not Allowed");
+      return;
+    }
+    try {
+      const board = await getHouseSportsBoard();
+      sendJson(response, 200, {
+        network: "mainnet",
+        source: "sui-mainnet",
+        ...board,
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error("House sports board request failed", error);
+      sendJson(response, 502, { error: "The on-chain House sports board is temporarily unavailable." });
     }
     return;
   }

@@ -21117,8 +21117,47 @@ mysten-dapp-kit-connect-modal {
   padding: 1.15rem;
 }
 .betting-betslip-header h3 { font-size: 2.6rem; }
-.betting-slip-mode { padding: .25rem; }
-.betting-slip-mode button { min-height: 2.35rem; }
+.betting-slip-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .3rem;
+  padding: .25rem;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(6, 15, 19, .78);
+}
+.betting-slip-mode button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 2.35rem;
+  padding: .45rem .65rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #9eadaf;
+  font-family: var(--font-mono);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.betting-slip-mode button span {
+  padding: .1rem .32rem;
+  border: 1px solid rgba(255, 255, 255, .14);
+  font-size: .56rem;
+  color: #67c7ff;
+}
+.betting-slip-mode button.is-active {
+  border-color: rgba(221, 255, 63, .55);
+  background: rgba(221, 255, 63, .14);
+  color: #f7f8ff;
+}
+.betting-slip-mode button.is-active span {
+  border-color: rgba(221, 255, 63, .4);
+  color: #ddff3f;
+}
 .betting-slip-matchup, .betting-slip-block, .betting-slip-math { margin-top: .9rem; }
 .betting-slip-matchup { border-radius: 0; }
 .betting-pick { min-height: 2.75rem; }

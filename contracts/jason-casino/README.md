@@ -118,6 +118,25 @@ payout schedules.
 
 The current configuration explicitly excludes the existing v3 package from
 the House-game release pin. Do not remove that exclusion or set feature flags
+to unlock play until the package upgrade, ABI check, and wallet preview pass.
+
+## Video Poker & Three-Card Poker (`poker_games.move`, release-gated)
+
+`contracts/jason-casino/sources/poker_games.move` implements full SUI and JASON
+session settlement for both backlog poker games using `jason_casino::poker_draft`
+schedules, private `entry fun` randomness targets, 5-minute permissionless
+timeout settlement, and separate `PokerPayout<T>` claims:
+
+- **Video Poker (5-card Jacks or Better)**:
+  - Schedule (`poker_draft::video_poker_gross_return_bps`): Jacks or Better `1.25x`, Two Pair `2.00x`, Three of a Kind `2.63x`, Straight `2.81x`, Flush `2.81x`, Full House `3.00x`, Four of a Kind / Straight Flush / Royal Flush `3.13x`.
+  - Optimal-hold gross RTP: `~78.43%` (strictly house-safe before the separate 2.5% fee).
+  - Worst-case bankroll reserve per active session: `3.13x stake + 2.5% fee` (`3.155x stake`), locked in `PokerBank<T>.locked_liability` at deal and released on draw or timeout.
+- **Three-Card Poker (single-stake Play/Fold)**:
+  - Schedule (`poker_draft::three_card_gross_return_bps`): Win `1.90x`, Tie/Loss/Fold `0x`. Dealer cards are dealt from Sui `Random` only after Play, preventing state inspection before the decision.
+  - Exact combinatorial analysis across all `407,170,400` (`22,100 × 18,424`) matchups: `P(Win) = 49.9229%`, `P(Tie) = 0.1090%`, `P(Loss) = 49.9681%`, exact gross RTP = `94.8536%` (`~92.48%` net after 2.5% fee).
+  - Note: A naive Ante+Play structure without dealer Queen-high qualification would yield `102.17%` player RTP and is explicitly rejected; the single-stake `1.90x` model stays strictly house-safe.
+  - Worst-case bankroll reserve per active session: `1.90x stake + 2.5% fee` (`1.925x stake`).
+- Both games require `VITE_JASON_POKER_GAMES_ENABLED=true` and an exact non-mainnet `VITE_JASON_POKER_GAMES_VERIFIED_PACKAGE_ID` pin; browser wagering stays locked until Move tests, testnet deployment, and wallet previews pass review.
 merely because resolver symbols exist: the live/source difference and the
 other release gates must be resolved first.
 

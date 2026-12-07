@@ -12,8 +12,14 @@ import {
   ACCUMULATOR_VOID_REASON,
   buildAccumulatorSettlementDigest,
   buildAccumulatorVoidDigest,
+  buildHouseBetSettlementDigest,
+  buildHouseBetVoidDigest,
   computeAccumulatorOddsBps,
   computeAccumulatorTakerStake,
+  computeHouseBetLiability,
+  computeHouseCombinedOddsBps,
+  isValidSportsMarketSelection,
+  resolveSportsMarketOutcome,
 } from "./sports-accumulator.mjs";
 
 function integerEnv(name, fallback, minimum, maximum = Number.MAX_SAFE_INTEGER) {
@@ -43,6 +49,25 @@ const ACCUMULATOR_SETTLEMENT_ENABLED =
   process.env.JASON_SPORTS_ACCUMULATOR_SETTLEMENT_ENABLED === "true";
 const ACCUMULATOR_PACKAGE_ABI_VERIFIED =
   process.env.JASON_SPORTS_ACCUMULATOR_ABI_VERIFIED === "true";
+const HOUSE_SETTLEMENT_ENABLED =
+  process.env.JASON_SPORTS_HOUSE_SETTLEMENT_ENABLED === "true";
+const HOUSE_PACKAGE_ABI_VERIFIED =
+  process.env.JASON_SPORTS_HOUSE_ABI_VERIFIED === "true";
+const HOUSE_MARKET_BOOK_ID = (
+  process.env.JASON_SPORTS_HOUSE_MARKET_BOOK_ID
+  || process.env.VITE_JASON_SPORTS_HOUSE_MARKET_BOOK_ID
+  || ""
+).trim();
+const HOUSE_SUI_BANK_ID = (
+  process.env.JASON_SPORTS_HOUSE_SUI_BANK_ID
+  || process.env.VITE_JASON_SPORTS_HOUSE_SUI_BANK_ID
+  || ""
+).trim();
+const HOUSE_JASON_BANK_ID = (
+  process.env.JASON_SPORTS_HOUSE_JASON_BANK_ID
+  || process.env.VITE_JASON_SPORTS_HOUSE_JASON_BANK_ID
+  || ""
+).trim();
 const SETTLEMENT_INTERVAL_MS = integerEnv(
   "JASON_SPORTS_SETTLEMENT_INTERVAL_MS",
   60 * 60 * 1000,
@@ -67,6 +92,11 @@ const ACCUMULATOR_OFFER_CREATED_EVENT =
   `${PACKAGE_ID}::sports::AccumulatorOfferCreatedEvent`;
 const ACCUMULATOR_OFFER_TYPE_PREFIX =
   `${PACKAGE_ID}::sports::AccumulatorOffer<`;
+const HOUSE_BET_PLACED_EVENT = `${PACKAGE_ID}::sports::HouseBetPlacedEvent`;
+const HOUSE_BET_TYPE_PREFIX = `${PACKAGE_ID}::sports::HouseBet<`;
+const HOUSE_MARKET_BOOK_TYPE = `${PACKAGE_ID}::sports::HouseMarketBook`;
+const HOUSE_BANK_TYPE_PREFIX = `${PACKAGE_ID}::sports::HouseBank<`;
+const HOUSE_BET_OPEN = 0;
 const SETTLEMENT_DOMAIN = Buffer.from("JASON_SPORTS_SETTLEMENT_V1", "utf8");
 
 const leagues = [
@@ -285,10 +315,8 @@ function parseFinalEvent(event, offer) {
   if (!sameTeam(homeName, offer.home_team) || !sameTeam(awayName, offer.away_team)) return null;
   const marketType = String(offer.market_type ?? offer.marketType ?? "match_winner");
   const sportName = String(offer.sport_name ?? offer.sportName ?? "");
-  const outcome = marketType === "total_goals_1_5"
-    ? (homeScore + awayScore > 1.5 ? 1 : 0)
-    : eventOutcome(homeScore, awayScore);
-  if (!validMarketOutcome(marketType, sportName, outcome)) return null;
+  const outcome = resolveSportsMarketOutcome(marketType, sportName, homeScore, awayScore);
+  if (outcome === null || !validMarketOutcome(marketType, sportName, outcome)) return null;
   return {
     outcome,
     homeScore: String(homeScore),
@@ -299,17 +327,11 @@ function parseFinalEvent(event, offer) {
 }
 
 function validMarketSelection(marketType, sportName, selection) {
-  if (marketType === "match_winner") return selection <= 2;
-  return marketType === "total_goals_1_5"
-    && String(sportName).toLowerCase() === "soccer"
-    && selection <= 1;
+  return isValidSportsMarketSelection(marketType, sportName, selection);
 }
 
 function validMarketOutcome(marketType, sportName, outcome) {
-  if (marketType === "match_winner") return outcome <= 2;
-  return marketType === "total_goals_1_5"
-    && String(sportName).toLowerCase() === "soccer"
-    && outcome <= 1;
+  return isValidSportsMarketSelection(marketType, sportName, outcome);
 }
 
 export function parseAccumulatorVoidEvent(event, leg, nowMs = Date.now()) {
@@ -582,6 +604,214 @@ export function parseAccumulatorOfferObject(offerId, type, value, expectedStatus
     matchStartMs,
     expiresAtMs,
     offerType: typeArgument,
+  };
+}
+
+export function parseHouseMarketBookObject(bookId, type, value) {
+  if (!value || type !== HOUSE_MARKET_BOOK_TYPE || !Array.isArray(value.lines)) return null;
+  const lines = value.lines
+    .map((rawLine, lineIndex) => {
+      if (!rawLine || typeof rawLine !== "object") return null;
+      const selection = moveU64(rawLine.selection);
+      const oddsBps = moveU64String(rawLine.odds_bps);
+      const matchStartMs = moveU64(rawLine.match_start_ms);
+      const expiresAtMs = moveU64(rawLine.expires_at_ms);
+      const marketType = moveText(rawLine.market_type);
+      const sportName = moveText(rawLine.sport_name);
+      if (
+        selection === null
+        || !validMarketSelection(marketType, sportName, selection)
+        || oddsBps === null
+        || BigInt(oddsBps) < 10_100n
+        || BigInt(oddsBps) > 100_000n
+        || matchStartMs === null
+        || expiresAtMs === null
+      ) {
+        return null;
+      }
+      return {
+        lineIndex,
+        eventId: moveText(rawLine.event_id),
+        eventName: moveText(rawLine.event_name),
+        homeTeam: moveText(rawLine.home_team),
+        awayTeam: moveText(rawLine.away_team),
+        leagueName: moveText(rawLine.league_name),
+        sportName,
+        marketType,
+        selection,
+        oddsBps,
+        matchStartMs,
+        expiresAtMs,
+        active: Boolean(rawLine.active),
+      };
+    })
+    .filter(Boolean);
+  return {
+    bookId: normalizedId(bookId),
+    paused: Boolean(value.paused),
+    lines,
+  };
+}
+
+export function parseHouseBankObject(bankId, type, value) {
+  if (!value || !type.startsWith(HOUSE_BANK_TYPE_PREFIX)) return null;
+  const assetType = type.slice(HOUSE_BANK_TYPE_PREFIX.length).replace(/>$/, "");
+  const vaultBalance = moveU64String(value.vault?.value ?? value.vault);
+  const lockedLiability = moveU64String(value.locked_liability);
+  const maxBet = moveU64String(value.max_bet);
+  const maxLiability = moveU64String(value.max_liability);
+  if (
+    vaultBalance === null
+    || lockedLiability === null
+    || maxBet === null
+    || maxLiability === null
+  ) {
+    return null;
+  }
+  const vaultBig = BigInt(vaultBalance);
+  const lockedBig = BigInt(lockedLiability);
+  const availableLiquidity = vaultBig > lockedBig ? (vaultBig - lockedBig).toString() : "0";
+  return {
+    bankId: normalizedId(bankId),
+    assetType,
+    asset: assetType === "0x2::sui::SUI" ? "SUI" : "JASON",
+    vaultBalance,
+    lockedLiability,
+    availableLiquidity,
+    maxBet,
+    maxLiability,
+    paused: Boolean(value.paused),
+  };
+}
+
+export function parseHouseBetObject(betId, type, value) {
+  if (!value || !type.startsWith(HOUSE_BET_TYPE_PREFIX)) return null;
+  if (String(value.status) !== String(HOUSE_BET_OPEN) || !Array.isArray(value.legs)) return null;
+  const assetType = type.slice(HOUSE_BET_TYPE_PREFIX.length).replace(/>$/, "");
+  const legs = value.legs.map((valueLeg) => {
+    if (!valueLeg || typeof valueLeg !== "object") return null;
+    const prediction = moveU64(valueLeg.prediction);
+    const oddsBps = moveU64String(valueLeg.odds_bps);
+    const matchStartMs = moveU64(valueLeg.match_start_ms);
+    const leg = {
+      eventId: moveText(valueLeg.event_id),
+      eventName: moveText(valueLeg.event_name),
+      homeTeam: moveText(valueLeg.home_team),
+      awayTeam: moveText(valueLeg.away_team),
+      leagueName: moveText(valueLeg.league_name),
+      sportName: moveText(valueLeg.sport_name),
+      marketType: moveText(valueLeg.market_type),
+      prediction,
+      oddsBps,
+      matchStartMs,
+    };
+    if (
+      !leg.eventId
+      || !leg.eventName
+      || !leg.homeTeam
+      || !leg.awayTeam
+      || prediction === null
+      || !validMarketSelection(leg.marketType, leg.sportName, prediction)
+      || oddsBps === null
+      || BigInt(oddsBps) < 10_100n
+      || BigInt(oddsBps) > 100_000n
+      || matchStartMs === null
+    ) {
+      return null;
+    }
+    return leg;
+  });
+  if (legs.length < 1 || legs.length > 10 || legs.some((leg) => !leg)) return null;
+  const eventIds = legs.map((leg) => leg.eventId);
+  if (new Set(eventIds).size !== eventIds.length) return null;
+
+  const combinedOddsBps = moveU64String(value.combined_odds_bps);
+  const recomputedOddsBps = computeHouseCombinedOddsBps(legs.map((leg) => leg.oddsBps));
+  const stakeAmount = moveU64String(value.stake_amount);
+  const lockedLiability = moveU64String(value.locked_liability);
+  const expectedLiability = stakeAmount === null || combinedOddsBps === null
+    ? null
+    : computeHouseBetLiability(stakeAmount, combinedOddsBps);
+  const bankId = normalizedId(value.bank_id || ZERO_ADDRESS);
+  const player = normalizedId(value.player || ZERO_ADDRESS);
+  if (
+    !isSuiId(bankId)
+    || !isSuiId(player)
+    || combinedOddsBps === null
+    || recomputedOddsBps === null
+    || recomputedOddsBps.toString() !== combinedOddsBps
+    || stakeAmount === null
+    || lockedLiability === null
+    || expectedLiability === null
+    || expectedLiability.toString() !== lockedLiability
+  ) {
+    return null;
+  }
+  return {
+    betId: normalizedId(betId),
+    bankId,
+    player,
+    legs,
+    assetType,
+    combinedOddsBps,
+    stakeAmount,
+    lockedLiability,
+    matchStartMs: Math.min(...legs.map((leg) => leg.matchStartMs)),
+  };
+}
+
+async function readHouseBet(betId) {
+  const data = await graphQl(OBJECT_QUERY, { address: betId });
+  const contents = data.object?.asMoveObject?.contents;
+  const type = contents?.type?.repr || "";
+  return parseHouseBetObject(betId, type, contents?.json);
+}
+
+export async function getHouseSportsBoard() {
+  const configured = isSuiId(HOUSE_MARKET_BOOK_ID)
+    && (isSuiId(HOUSE_SUI_BANK_ID) || isSuiId(HOUSE_JASON_BANK_ID));
+  if (!configured) {
+    return {
+      configured: false,
+      bookId: null,
+      bookPaused: true,
+      lines: [],
+      banks: { SUI: null, JASON: null },
+    };
+  }
+  const [bookData, suiBankData, jasonBankData] = await Promise.all([
+    graphQl(OBJECT_QUERY, { address: HOUSE_MARKET_BOOK_ID }).catch(() => null),
+    isSuiId(HOUSE_SUI_BANK_ID)
+      ? graphQl(OBJECT_QUERY, { address: HOUSE_SUI_BANK_ID }).catch(() => null)
+      : Promise.resolve(null),
+    isSuiId(HOUSE_JASON_BANK_ID)
+      ? graphQl(OBJECT_QUERY, { address: HOUSE_JASON_BANK_ID }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const bookContents = bookData?.object?.asMoveObject?.contents;
+  const parsedBook = bookContents
+    ? parseHouseMarketBookObject(HOUSE_MARKET_BOOK_ID, bookContents.type?.repr || "", bookContents.json)
+    : null;
+  const suiContents = suiBankData?.object?.asMoveObject?.contents;
+  const suiBank = suiContents
+    ? parseHouseBankObject(HOUSE_SUI_BANK_ID, suiContents.type?.repr || "", suiContents.json)
+    : null;
+  const jasonContents = jasonBankData?.object?.asMoveObject?.contents;
+  const jasonBank = jasonContents
+    ? parseHouseBankObject(HOUSE_JASON_BANK_ID, jasonContents.type?.repr || "", jasonContents.json)
+    : null;
+  const nowMs = Date.now();
+  return {
+    configured: Boolean(parsedBook),
+    bookId: parsedBook?.bookId || null,
+    bookPaused: parsedBook ? parsedBook.paused : true,
+    lines: parsedBook
+      ? parsedBook.lines.filter((line) => line.active && line.expiresAtMs > nowMs && line.matchStartMs > nowMs)
+      : [],
+    banks: {
+      SUI: suiBank,
+      JASON: jasonBank,
+    },
   };
 }
 
@@ -911,6 +1141,8 @@ async function loadAccumulatorResults(offers, nowMs = Date.now()) {
           event_id: leg.eventId,
           home_team: leg.homeTeam,
           away_team: leg.awayTeam,
+          market_type: leg.marketType,
+          sport_name: leg.sportName,
         });
         if (final) {
           statesByOffer.get(offer.offer_id)[index] = {
@@ -1226,6 +1458,211 @@ async function markAccumulatorSettled(offerId, digest, status) {
   );
 }
 
+async function loadHouseBetCursor() {
+  const result = await getDatabasePool().query(
+    "SELECT event_cursor FROM sports_house_bet_settlement_cursor WHERE id = 1",
+  );
+  return result.rows[0]?.event_cursor || null;
+}
+
+async function saveHouseBetCursor(cursor) {
+  await getDatabasePool().query(
+    `INSERT INTO sports_house_bet_settlement_cursor (id, event_cursor, updated_at)
+     VALUES (1, $1, NOW())
+     ON CONFLICT (id) DO UPDATE
+       SET event_cursor = EXCLUDED.event_cursor, updated_at = NOW()`,
+    [cursor],
+  );
+}
+
+async function persistHouseBet(bet) {
+  await getDatabasePool().query(
+    `INSERT INTO sports_settlement_house_bets (
+       bet_id, bank_id, player, legs, asset_type, combined_odds_bps,
+       stake_amount, locked_liability, match_start_ms, first_seen_at, last_seen_at
+     ) VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, NOW(), NOW())
+     ON CONFLICT (bet_id) DO UPDATE SET
+       bank_id = EXCLUDED.bank_id,
+       player = EXCLUDED.player,
+       legs = EXCLUDED.legs,
+       asset_type = EXCLUDED.asset_type,
+       combined_odds_bps = EXCLUDED.combined_odds_bps,
+       stake_amount = EXCLUDED.stake_amount,
+       locked_liability = EXCLUDED.locked_liability,
+       match_start_ms = EXCLUDED.match_start_ms,
+       last_seen_at = NOW(),
+       last_error = NULL
+     WHERE sports_settlement_house_bets.status NOT IN ('settled', 'voided')`,
+    [
+      bet.betId,
+      bet.bankId,
+      bet.player,
+      JSON.stringify(bet.legs),
+      bet.assetType,
+      bet.combinedOddsBps,
+      bet.stakeAmount,
+      bet.lockedLiability,
+      bet.matchStartMs,
+    ],
+  );
+}
+
+async function discoverPlacedHouseBets() {
+  let cursor = await loadHouseBetCursor();
+  let pages = 0;
+  let discovered = 0;
+  do {
+    const data = await graphQl(EVENTS_QUERY, {
+      first: 100,
+      after: cursor,
+      type: HOUSE_BET_PLACED_EVENT,
+    });
+    const connection = data.events;
+    for (const node of connection.nodes || []) {
+      const betId = normalizedId(node.contents?.json?.bet_id || "");
+      if (!isSuiId(betId)) continue;
+      const bet = await readHouseBet(betId);
+      if (bet) {
+        await persistHouseBet(bet);
+        discovered += 1;
+      }
+    }
+    cursor = connection.pageInfo?.endCursor || cursor;
+    pages += 1;
+    if (!connection.pageInfo?.hasNextPage) break;
+  } while (pages < 5);
+  if (cursor) await saveHouseBetCursor(cursor);
+  return discovered;
+}
+
+async function loadPendingHouseBets() {
+  const result = await getDatabasePool().query(
+    `SELECT * FROM sports_settlement_house_bets
+     WHERE status IN ('pending', 'confirmed')
+     ORDER BY match_start_ms::numeric ASC
+     LIMIT $1`,
+    [MAX_OFFERS_PER_RUN],
+  );
+  return result.rows;
+}
+
+async function recordHouseBetObservation(bet, result) {
+  return withDatabaseTransaction(async (client) => {
+    const existing = await client.query(
+      `SELECT confirmations, last_result_fingerprint, status
+       FROM sports_settlement_house_bets
+       WHERE bet_id = $1 FOR UPDATE`,
+      [bet.bet_id],
+    );
+    if (!existing.rows[0] || ["settled", "voided"].includes(existing.rows[0].status)) {
+      return existing.rows[0] || null;
+    }
+    const row = existing.rows[0];
+    const confirmations = row.last_result_fingerprint === result.fingerprint
+      ? Number(row.confirmations || 0) + 1
+      : 1;
+    const updated = await client.query(
+      `UPDATE sports_settlement_house_bets
+       SET confirmations = $2,
+           last_result_fingerprint = $3,
+           last_outcomes = $4::jsonb,
+           last_void_leg_index = $5,
+           last_void_reason = $6,
+           last_seen_at = NOW(),
+           status = CASE WHEN $2 >= $7 THEN 'confirmed' ELSE 'pending' END,
+           last_error = NULL
+       WHERE bet_id = $1
+       RETURNING *`,
+      [
+        bet.bet_id,
+        confirmations,
+        result.fingerprint,
+        result.outcomes ? JSON.stringify(result.outcomes) : null,
+        result.kind === "void" ? result.voidLegIndex : null,
+        result.kind === "void" ? result.voidReason : null,
+        MIN_CONFIRMATIONS,
+      ],
+    );
+    return updated.rows[0];
+  });
+}
+
+async function saveHouseBetError(betId, message) {
+  await getDatabasePool().query(
+    `UPDATE sports_settlement_house_bets
+     SET last_error = $2, last_seen_at = NOW()
+     WHERE bet_id = $1`,
+    [betId, message.slice(0, 1000)],
+  );
+}
+
+async function markHouseBetSettled(betId, digest, status) {
+  if (status !== "settled" && status !== "voided") {
+    throw new Error("House bet settlement status is invalid.");
+  }
+  await getDatabasePool().query(
+    `UPDATE sports_settlement_house_bets
+     SET status = $3, settlement_tx_digest = $2, settled_at = NOW(),
+         last_error = NULL, last_seen_at = NOW()
+     WHERE bet_id = $1 AND status NOT IN ('settled', 'voided')`,
+    [betId, digest, status],
+  );
+}
+
+async function executeHouseBetSettlement(bet, result, oracleKeypair, settlementKeypair, client) {
+  const digest = buildHouseBetSettlementDigest(bet.bet_id, result.outcomes);
+  const signature = await oracleKeypair.sign(digest);
+  if (!await oracleKeypair.getPublicKey().verify(digest, signature)) {
+    throw new Error("Local house-bet oracle signature verification failed.");
+  }
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${PACKAGE_ID}::sports::settle_house_bet`,
+    typeArguments: [bet.asset_type],
+    arguments: [
+      tx.object(bet.bet_id),
+      tx.pure.vector("u8", result.outcomes),
+      tx.pure.vector("u8", signature),
+      tx.object(bet.bank_id),
+      tx.object(ORACLE_CONFIG_ID),
+      tx.object(REVENUE_CONFIG_ID),
+      tx.object(CLOCK_ID),
+    ],
+  });
+  return executeAccumulatorTransaction(tx, settlementKeypair, client);
+}
+
+async function executeHouseBetVoid(bet, result, oracleKeypair, settlementKeypair, client) {
+  const leg = bet.legs[result.voidLegIndex];
+  if (!leg) throw new Error("House bet void refers to an unknown fixture leg.");
+  const digest = buildHouseBetVoidDigest(
+    bet.bet_id,
+    result.voidLegIndex,
+    result.voidReason,
+    leg.matchStartMs,
+    leg.eventId,
+  );
+  const signature = await oracleKeypair.sign(digest);
+  if (!await oracleKeypair.getPublicKey().verify(digest, signature)) {
+    throw new Error("Local house-bet void signature verification failed.");
+  }
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${PACKAGE_ID}::sports::void_house_bet`,
+    typeArguments: [bet.asset_type],
+    arguments: [
+      tx.object(bet.bet_id),
+      tx.pure.u64(BigInt(result.voidLegIndex)),
+      tx.pure.u8(result.voidReason),
+      tx.pure.vector("u8", signature),
+      tx.object(bet.bank_id),
+      tx.object(ORACLE_CONFIG_ID),
+      tx.object(CLOCK_ID),
+    ],
+  });
+  return executeAccumulatorTransaction(tx, settlementKeypair, client);
+}
+
 export async function runSportsSettlementCycle() {
   if (state.running) return { skipped: true, reason: "A settlement cycle is already running." };
   state.running = true;
@@ -1246,6 +1683,7 @@ export async function runSportsSettlementCycle() {
     const offers = await loadPendingOffers();
     const { byEventId } = await loadFinalResults(offers);
     const accumulatorReady = ACCUMULATOR_SETTLEMENT_ENABLED && ACCUMULATOR_PACKAGE_ABI_VERIFIED;
+    const houseReady = HOUSE_SETTLEMENT_ENABLED && HOUSE_PACKAGE_ABI_VERIFIED;
     let accumulatorOffers = [];
     let accumulatorResults = new Map();
     if (accumulatorReady) {
@@ -1254,10 +1692,22 @@ export async function runSportsSettlementCycle() {
       const loaded = await loadAccumulatorResults(accumulatorOffers);
       accumulatorResults = loaded.byOfferId;
     }
+    let houseBets = [];
+    let houseBetResults = new Map();
+    if (houseReady) {
+      await discoverPlacedHouseBets();
+      houseBets = await loadPendingHouseBets();
+      const loadedHouse = await loadAccumulatorResults(
+        houseBets.map((bet) => ({ ...bet, offer_id: bet.bet_id })),
+      );
+      houseBetResults = loadedHouse.byOfferId;
+    }
     const client = new SuiGraphQLClient({ url: GRAPHQL_URL, network: "mainnet" });
     let settled = 0;
     let accumulatorsSettled = 0;
     let accumulatorsRefunded = 0;
+    let houseBetsSettled = 0;
+    let houseBetsVoided = 0;
     for (const offer of offers) {
       const result = byEventId.get(offer.offer_id);
       if (!result || result.unavailable) continue;
@@ -1311,9 +1761,49 @@ export async function runSportsSettlementCycle() {
         );
       }
     }
+    for (const bet of houseBets) {
+      const result = houseBetResults.get(bet.bet_id);
+      if (!result) continue;
+      const observed = await recordHouseBetObservation(bet, result);
+      if (
+        !observed
+        || Number(observed.confirmations) < MIN_CONFIRMATIONS
+        || observed.status !== "confirmed"
+      ) {
+        continue;
+      }
+      try {
+        if (result.kind === "void") {
+          const digest = await executeHouseBetVoid(
+            bet,
+            result,
+            oracleKeypair,
+            settlementKeypair,
+            client,
+          );
+          await markHouseBetSettled(bet.bet_id, digest, "voided");
+          houseBetsVoided += 1;
+        } else {
+          const digest = await executeHouseBetSettlement(
+            bet,
+            result,
+            oracleKeypair,
+            settlementKeypair,
+            client,
+          );
+          await markHouseBetSettled(bet.bet_id, digest, "settled");
+          houseBetsSettled += 1;
+        }
+      } catch (error) {
+        await saveHouseBetError(
+          bet.bet_id,
+          error instanceof Error ? error.message : "House bet settlement failed.",
+        );
+      }
+    }
     state.lastSuccessAt = new Date().toISOString();
     state.lastError = null;
-    state.lastSettled = settled + accumulatorsSettled + accumulatorsRefunded;
+    state.lastSettled = settled + accumulatorsSettled + accumulatorsRefunded + houseBetsSettled + houseBetsVoided;
     state.totalSettled += state.lastSettled;
     state.lastResult = {
       offersChecked: offers.length,
@@ -1321,6 +1811,9 @@ export async function runSportsSettlementCycle() {
       accumulatorsChecked: accumulatorOffers.length,
       accumulatorsSettled,
       accumulatorsRefunded,
+      houseBetsChecked: houseBets.length,
+      houseBetsSettled,
+      houseBetsVoided,
     };
     return state.lastResult;
   } catch (error) {
@@ -1342,6 +1835,8 @@ export function getSportsSettlementStatus() {
   const ready = SETTLEMENT_ENABLED && runtime.valid && recentSuccess && !state.lastError;
   const accumulatorReady =
     ready && ACCUMULATOR_SETTLEMENT_ENABLED && ACCUMULATOR_PACKAGE_ABI_VERIFIED;
+  const houseReady =
+    ready && HOUSE_SETTLEMENT_ENABLED && HOUSE_PACKAGE_ABI_VERIFIED;
   return {
     enabled: SETTLEMENT_ENABLED,
     ready,
@@ -1350,6 +1845,14 @@ export function getSportsSettlementStatus() {
       ? "accumulator_worker_disabled"
       : !ACCUMULATOR_PACKAGE_ABI_VERIFIED
         ? "accumulator_package_abi_unverified"
+        : !ready
+          ? "sports_settlement_not_ready"
+          : "ready",
+    houseReady,
+    houseReadinessReason: !HOUSE_SETTLEMENT_ENABLED
+      ? "house_worker_disabled"
+      : !HOUSE_PACKAGE_ABI_VERIFIED
+        ? "house_package_abi_unverified"
         : !ready
           ? "sports_settlement_not_ready"
           : "ready",

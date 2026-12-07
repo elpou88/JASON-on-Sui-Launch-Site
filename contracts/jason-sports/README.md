@@ -35,6 +35,30 @@ part of the on-chain `Offer<T>` type:
 - The browser must never hold `SettlementCap`, an `UpgradeCap`, or any private
   key. The settlement authority belongs in multisig or timelocked custody.
 
+## House-Funded Sportsbook & Markets (v2 candidate source)
+
+The local Move source extends the package with an operator-priced House rail while
+keeping all P2P `Offer<T>` and `AccumulatorOffer<T>` paths intact:
+
+- Markets: `match_winner` (0 = Home, 1 = Away, 2 = Draw) and soccer-only
+  `total_goals_1_5` (0 = Under 1.5 Goals, 1 = Over 1.5 Goals).
+- `HouseMarketBook`: operator-managed shared board of active lines and prices
+  (`set_house_market_line`, `set_house_market_book_paused`). Players never supply
+  House odds; each `HouseBet<T>` snapshots its legs and odds at placement.
+- `HouseBank<T>`: separately accounted SUI and JASON bankrolls with `max_bet`,
+  `max_liability`, `locked_liability`, and `paused` controls. Withdrawals are
+  restricted to unencumbered funds (`vault - locked_liability`) while paused.
+- `place_house_bet<T>` (single) and `place_house_accumulator<T>` (2–10 unique
+  events, combined odds capped at 100x / `1_000_000` bps).
+- `settle_house_bet<T>`: verifies Ed25519 signature over Blake2b-256 of
+  `JASON_SPORTS_HOUSE_BET_SETTLEMENT_V1 || bet_id || bcs(outcomes)`, deducts
+  the 2.5% fee from gross profit on wins, releases `locked_liability`, and
+  consumes the `HouseBet<T>` object.
+- `void_house_bet<T>`: verifies Ed25519 signature over Blake2b-256 of
+  `JASON_SPORTS_HOUSE_BET_VOID_V1 || bet_id || bcs(void_leg_index) || void_reason || bcs(match_start_ms) || event_id`,
+  releases `locked_liability`, and refunds the full stake.
+- `cancel_house_bet<T>`: lets the bettor cancel before the earliest kickoff.
+
 ## Server settlement worker
 
 The root Railway server contains a disabled-by-default settlement worker. It

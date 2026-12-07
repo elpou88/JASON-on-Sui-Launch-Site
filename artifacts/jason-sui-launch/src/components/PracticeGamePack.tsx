@@ -309,6 +309,21 @@ function VideoPokerPractice() {
   const [hand, setHand] = useState<Card[]>([]);
   const [held, setHeld] = useState<number[]>([]);
   const [result, setResult] = useState<string | null>(null);
+  const [asset, setAsset] = useState<'SUI' | 'JASON'>('SUI');
+  const [stake, setStake] = useState('1');
+  const numericStake = Number(stake);
+  const validStake = Number.isFinite(numericStake) && numericStake > 0;
+  const maxReturn = validStake ? numericStake * 3.13 : 0;
+  const feeAmount = validStake ? numericStake * 0.025 : 0;
+  const reserveNeeded = maxReturn + feeAmount;
+  const paytable: Array<[string, string]> = [
+    ['Royal / Straight Flush / 4K', '3.13x'],
+    ['Full House', '3.00x'],
+    ['Flush / Straight', '2.81x'],
+    ['Three of a Kind', '2.63x'],
+    ['Two Pair', '2.00x'],
+    ['Jacks or Better', '1.25x'],
+  ];
   const deal = () => {
     setHand(newDeck().slice(0, 5));
     setHeld([]);
@@ -330,13 +345,34 @@ function VideoPokerPractice() {
   };
   return (
     <div className="practice-controls">
-      <p className="practice-controls__label">{phase === 'ready' ? 'DEAL A PRACTICE HAND' : phase === 'hold' ? 'TAP CARDS TO HOLD' : 'FINAL PRACTICE HAND'}</p>
+      <p className="practice-controls__label">{phase === 'ready' ? 'VIDEO POKER · SUI / JASON PREVIEW' : phase === 'hold' ? 'TAP CARDS TO HOLD' : 'FINAL HAND'}</p>
+      <div className="practice-action-row">
+        {(['SUI', 'JASON'] as const).map((coin) => (
+          <button key={coin} type="button" className={asset === coin ? 'practice-primary' : 'practice-secondary'} onClick={() => setAsset(coin)}>
+            {coin} RAIL
+          </button>
+        ))}
+        <input
+          type="number"
+          min="0.1"
+          step="0.1"
+          value={stake}
+          onChange={(e) => setStake(e.target.value)}
+          aria-label="Video Poker preview stake"
+          className="practice-secondary"
+          style={{ width: '96px', textAlign: 'center' }}
+        />
+      </div>
       <div className="practice-card-row">
         {hand.map((card, index) => <button type="button" key={`${card.rank}-${card.suit}`} className={`practice-playing-card ${card.suit === '♥' || card.suit === '♦' ? 'is-red' : ''} ${held.includes(index) ? 'is-held' : ''}`} onClick={() => setHeld((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index])} disabled={phase !== 'hold'} aria-pressed={held.includes(index)}><b>{rankNames[card.rank] || card.rank}</b><span>{card.suit}</span>{phase === 'hold' && <small>{held.includes(index) ? 'HELD' : 'HOLD?'}</small>}</button>)}
       </div>
-      <button className="practice-primary" type="button" onClick={phase === 'hold' ? draw : deal}>{phase === 'hold' ? 'DRAW NEW CARDS' : phase === 'done' ? 'DEAL NEXT HAND' : 'DEAL FIVE CARDS'}</button>
-      {result && <ResultCard title={result} detail="Hand rank only · practice mode has no wager or payout." />}
-      <p className="practice-footnote">Jacks or better is shown as a hand category; payout schedules are intentionally omitted.</p>
+      <button className="practice-primary" type="button" onClick={phase === 'hold' ? draw : deal}>{phase === 'hold' ? 'DRAW NEW CARDS (PRACTICE)' : phase === 'done' ? 'DEAL NEXT HAND' : 'DEAL FIVE CARDS (PRACTICE)'}</button>
+      <button className="practice-secondary" type="button" disabled>ON-CHAIN {asset} DEAL LOCKED (PENDING TESTNET ABI REVIEW)</button>
+      {result && <ResultCard title={result} detail={`Practice hand complete · On-chain ${asset} max gross return ${maxReturn.toFixed(3)} ${asset} (2.5% fee ${feeAmount.toFixed(3)} ${asset}, bank reserve ${reserveNeeded.toFixed(3)} ${asset}).`} />}
+      <div className="practice-footnote">
+        <strong>Bounded Paytable (poker_draft · ~78.43% optimal gross RTP):</strong>{' '}
+        {paytable.map(([label, mult]) => `${label} ${mult}`).join(' · ')}
+      </div>
     </div>
   );
 }
@@ -346,6 +382,13 @@ function ThreeCardPokerPractice() {
   const [dealer, setDealer] = useState<Card[]>([]);
   const [result, setResult] = useState<string | null>(null);
   const [phase, setPhase] = useState<'ready' | 'decision' | 'done'>('ready');
+  const [asset, setAsset] = useState<'SUI' | 'JASON'>('SUI');
+  const [stake, setStake] = useState('1');
+  const numericStake = Number(stake);
+  const validStake = Number.isFinite(numericStake) && numericStake > 0;
+  const winReturn = validStake ? numericStake * 1.9 : 0;
+  const feeAmount = validStake ? numericStake * 0.025 : 0;
+  const reserveNeeded = winReturn + feeAmount;
   const deal = () => {
     const deck = newDeck();
     setPlayer(deck.slice(0, 3));
@@ -367,11 +410,30 @@ function ThreeCardPokerPractice() {
   const renderCards = (cards: Card[], hidden: boolean) => <div className="practice-card-row practice-card-row--three">{cards.map((card, index) => <div key={`${card.rank}-${card.suit}-${index}`} className={`practice-playing-card ${card.suit === '♥' || card.suit === '♦' ? 'is-red' : ''} ${hidden ? 'is-hidden' : ''}`}>{hidden ? 'J' : <><b>{rankNames[card.rank] || card.rank}</b><span>{card.suit}</span></>}</div>)}</div>;
   return (
     <div className="practice-controls">
-      <p className="practice-controls__label">THREE-CARD PRACTICE TABLE</p>
+      <p className="practice-controls__label">THREE-CARD POKER · SUI / JASON PREVIEW</p>
+      <div className="practice-action-row">
+        {(['SUI', 'JASON'] as const).map((coin) => (
+          <button key={coin} type="button" className={asset === coin ? 'practice-primary' : 'practice-secondary'} onClick={() => setAsset(coin)}>
+            {coin} RAIL
+          </button>
+        ))}
+        <input
+          type="number"
+          min="0.1"
+          step="0.1"
+          value={stake}
+          onChange={(e) => setStake(e.target.value)}
+          aria-label="Three-Card Poker preview stake"
+          className="practice-secondary"
+          style={{ width: '96px', textAlign: 'center' }}
+        />
+      </div>
       {player.length > 0 && <><span className="practice-cards-label">YOUR HAND</span>{renderCards(player, false)}<span className="practice-cards-label">DEALER HAND</span>{renderCards(dealer, phase !== 'done' || !result?.startsWith('Player hand wins') && !result?.startsWith('Dealer hand wins') && !result?.startsWith('Tie hand'))}</>}
-      {phase === 'ready' && <button className="practice-primary" type="button" onClick={deal}>DEAL THREE CARDS</button>}
+      {phase === 'ready' && <button className="practice-primary" type="button" onClick={deal}>DEAL THREE CARDS (PRACTICE)</button>}
       {phase === 'decision' && <div className="practice-action-row"><button className="practice-primary" type="button" onClick={() => resolve(false)}>PLAY HAND</button><button className="practice-secondary" type="button" onClick={() => resolve(true)}>FOLD</button></div>}
-      {phase === 'done' && <><ResultCard title={result || 'Round complete'} detail="Demo compares hand categories only. No ante, wager, or payout is involved."/><button className="practice-secondary" type="button" onClick={() => { setPhase('ready'); setPlayer([]); setDealer([]); setResult(null); }}>NEW HAND</button></>}
+      <button className="practice-secondary" type="button" disabled>ON-CHAIN {asset} DEAL LOCKED (PENDING TESTNET ABI REVIEW)</button>
+      {phase === 'done' && <><ResultCard title={result || 'Round complete'} detail={`Single-stake schedule: 1.90x on win (${winReturn.toFixed(3)} ${asset}), 0x tie/loss/fold · 2.5% fee ${feeAmount.toFixed(3)} ${asset}, reserve ${reserveNeeded.toFixed(3)} ${asset}.`}/><button className="practice-secondary" type="button" onClick={() => { setPhase('ready'); setPlayer([]); setDealer([]); setResult(null); }}>NEW HAND</button></>}
+      <p className="practice-footnote">Exact combinatorial RTP: 94.85% gross (407,170,400 matchups). Dealer cards are dealt from Sui Random only after Play.</p>
     </div>
   );
 }

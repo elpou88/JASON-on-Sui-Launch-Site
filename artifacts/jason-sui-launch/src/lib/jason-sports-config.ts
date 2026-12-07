@@ -6,6 +6,10 @@ const jasonCoinType = (
   || import.meta.env.VITE_JASON_COIN_TYPE
   || defaultJasonCoinType
 ).trim();
+const houseMarketBookId = (import.meta.env.VITE_JASON_SPORTS_HOUSE_MARKET_BOOK_ID || '').trim();
+const houseSuiBankId = (import.meta.env.VITE_JASON_SPORTS_HOUSE_SUI_BANK_ID || '').trim();
+const houseJasonBankId = (import.meta.env.VITE_JASON_SPORTS_HOUSE_JASON_BANK_ID || '').trim();
+const houseRailExplicitlyEnabled = import.meta.env.VITE_JASON_SPORTS_HOUSE_ENABLED === 'true';
 
 function isSuiId(value: string) {
   return /^0x[a-fA-F0-9]{1,64}$/.test(value);
@@ -19,6 +23,14 @@ export const jasonSportsConfig = {
   packageId,
   network,
   jasonCoinType,
+  houseMarketBookId,
+  houseSuiBankId,
+  houseJasonBankId,
+  houseEnabled: houseRailExplicitlyEnabled
+    && network === 'mainnet'
+    && isSuiId(packageId)
+    && isSuiId(houseMarketBookId)
+    && (isSuiId(houseSuiBankId) || isSuiId(houseJasonBankId)),
   enabled: network === 'mainnet' && isSuiId(packageId) && isMoveCoinType(jasonCoinType),
   error: !packageId
     ? 'The JASON sports package is not published/configured yet.'

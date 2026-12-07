@@ -1,5 +1,6 @@
 import {
   buildCasinoTarget,
+  isPokerGamesPackageVerified,
   isStandaloneMainnetCasinoPackageId,
   isSharedGamesPackageVerified,
   LEGACY_MAINNET_CASINO_PACKAGE_IDS,
@@ -10,6 +11,7 @@ import {
 
 export {
   buildCasinoTarget,
+  isPokerGamesPackageVerified,
   isStandaloneMainnetCasinoPackageId,
   isSharedGamesPackageVerified,
   LEGACY_MAINNET_CASINO_PACKAGE_IDS,
@@ -37,6 +39,8 @@ export type CasinoConfig = {
   houseGamesVerifiedPackageId: string;
   sharedGamesEnabled: boolean;
   sharedGamesVerifiedPackageId: string;
+  pokerGamesEnabled: boolean;
+  pokerGamesVerifiedPackageId: string;
   commitRevealEnabled: boolean;
   payoutClaimEnabled: boolean;
   claimablePlayEnabled: boolean;
@@ -142,6 +146,14 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     packageId,
     verifiedPackageId: sharedGamesVerifiedPackageId,
   });
+  const configuredPokerGamesEnabled = readId(env, 'VITE_JASON_POKER_GAMES_ENABLED').toLowerCase() === 'true';
+  const pokerGamesVerifiedPackageId = readId(env, 'VITE_JASON_POKER_GAMES_VERIFIED_PACKAGE_ID');
+  const pokerGamesEnabled = isPokerGamesPackageVerified({
+    enabled: configuredPokerGamesEnabled,
+    network,
+    packageId,
+    verifiedPackageId: pokerGamesVerifiedPackageId,
+  });
   const configuredCommitRevealEnabled = readId(env, 'VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED').toLowerCase();
   const commitRevealEnabled = configuredCommitRevealEnabled
     ? configuredCommitRevealEnabled === 'true'
@@ -204,6 +216,8 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     houseGamesVerifiedPackageId,
     sharedGamesEnabled,
     sharedGamesVerifiedPackageId,
+    pokerGamesEnabled,
+    pokerGamesVerifiedPackageId,
     commitRevealEnabled,
     payoutClaimEnabled,
     claimablePlayEnabled,

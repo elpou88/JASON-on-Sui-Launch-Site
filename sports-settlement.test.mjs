@@ -2,9 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildSettlementDigest,
+  getSportsSettlementStatus,
   isFilledSportsOfferStatus,
   isOpenSportsOfferStatus,
   parseFinalEvent,
+  parseHouseBankObject,
+  parseHouseBetObject,
+  parseHouseMarketBookObject,
   parseSportsOfferObject,
   validateSettlementSignerAddresses,
 } from "./sports-settlement.mjs";
@@ -140,4 +144,116 @@ test("matches the Move contract's BLAKE2b-256 settlement digest", () => {
     digest.toString("hex"),
     "5570c70b23bc1161a8545feb382ec225bce842f2c0b1e6cabe0c2113b75d8866",
   );
+});
+
+test("resolves Over/Under 1.5 Goals for soccer fixtures and rejects non-soccer", () => {
+  const soccerTotalOffer = {
+    ...offer,
+    sport_name: "soccer",
+    market_type: "total_goals_1_5",
+  };
+  assert.equal(parseFinalEvent(finalEvent(2, 0), soccerTotalOffer)?.outcome, 1);
+  assert.equal(parseFinalEvent(finalEvent(1, 1), soccerTotalOffer)?.outcome, 1);
+  assert.equal(parseFinalEvent(finalEvent(1, 0), soccerTotalOffer)?.outcome, 0);
+  assert.equal(parseFinalEvent(finalEvent(0, 0), soccerTotalOffer)?.outcome, 0);
+
+  const basketballTotalOffer = {
+    ...offer,
+    sport_name: "basketball",
+    market_type: "total_goals_1_5",
+  };
+  assert.equal(parseFinalEvent(finalEvent(100, 98), basketballTotalOffer), null);
+});
+
+test("parses HouseMarketBook, HouseBank, and HouseBet objects with strict validation", () => {
+  const pkg = "0xec6d86145fb802d0ef2a4baf7eb7b4a7305a73ddf5eb2596355644ea5349e690";
+  const book = parseHouseMarketBookObject("0xabc1", `${pkg}::sports::HouseMarketBook`, {
+    paused: false,
+    lines: [
+      {
+        event_id: "401234567",
+        event_name: "Barcelona FC at Madrid FC",
+        home_team: "Madrid FC",
+        away_team: "Barcelona FC",
+        league_name: "LaLiga",
+        sport_name: "soccer",
+        market_type: "total_goals_1_5",
+        selection: "1",
+        odds_bps: "14500",
+        match_start_ms: "1800000000000",
+        expires_at_ms: "1799999000000",
+        active: true,
+      },
+    ],
+  });
+  assert.equal(book?.lines.length, 1);
+  assert.equal(book?.lines[0].marketType, "total_goals_1_5");
+  assert.equal(book?.lines[0].selection, 1);
+
+  const bank = parseHouseBankObject("0xabc2", `${pkg}::sports::HouseBank<0x2::sui::SUI>`, {
+    vault: "5000000000",
+    locked_liability: "1200000000",
+    max_bet: "1000000000",
+    max_liability: "4000000000",
+    paused: false,
+  });
+  assert.equal(bank?.asset, "SUI");
+  assert.equal(bank?.availableLiquidity, "3800000000");
+
+  const bet = parseHouseBetObject("0xabc3", `${pkg}::sports::HouseBet<0x2::sui::SUI>`, {
+    status: "0",
+    bank_id: "0xabc2",
+    player: "0x123",
+    combined_odds_bps: "14500",
+    stake_amount: "1000000000",
+    locked_liability: "450000000",
+    legs: [
+      {
+        event_id: "401234567",
+        event_name: "Barcelona FC at Madrid FC",
+        home_team: "Madrid FC",
+        away_team: "Barcelona FC",
+        league_name: "LaLiga",
+        sport_name: "soccer",
+        market_type: "total_goals_1_5",
+        prediction: "1",
+        odds_bps: "14500",
+        match_start_ms: "1800000000000",
+      },
+    ],
+  });
+  assert.equal(bet?.legs.length, 1);
+  assert.equal(bet?.lockedLiability, "450000000");
+
+  // Rejects mismatched liability
+  assert.equal(
+    parseHouseBetObject("0xabc3", `${pkg}::sports::HouseBet<0x2::sui::SUI>`, {
+      status: "0",
+      bank_id: "0xabc2",
+      player: "0x123",
+      combined_odds_bps: "14500",
+      stake_amount: "1000000000",
+      locked_liability: "999999999",
+      legs: bet.legs.map((l) => ({
+        event_id: l.eventId,
+        event_name: l.eventName,
+        home_team: l.homeTeam,
+        away_team: l.awayTeam,
+        league_name: l.leagueName,
+        sport_name: l.sportName,
+        market_type: l.marketType,
+        prediction: String(l.prediction),
+        odds_bps: l.oddsBps,
+        match_start_ms: String(l.matchStartMs),
+      })),
+    }),
+    null,
+  );
+});
+
+test("settlement status keeps house and accumulator rails fail-closed by default", () => {
+  const status = getSportsSettlementStatus();
+  assert.equal(status.ready, false);
+  assert.equal(status.accumulatorReady, false);
+  assert.equal(status.houseReady, false);
 });

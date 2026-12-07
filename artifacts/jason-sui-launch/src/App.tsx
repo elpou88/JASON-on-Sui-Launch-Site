@@ -5,6 +5,7 @@ import jasonLabsBackground from '@assets/image_1788186485926.png';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';
+import { HouseSportsAdminControl } from '@/components/HouseSportsAdminControl';
 import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
 import { SuiSlotsHouseAdminControl } from '@/components/SuiSlotsHouseAdminControl';
 const JasonCasino = lazy(() => import('@/components/JasonCasino'));
@@ -301,7 +302,7 @@ const gameMissionBoard: Mission[] = [
   },
 ];
 const missionFilters = ['All', 'Meme contest', 'Street missions', 'Crew challenges'];
-const xUrl = 'https://x.com/jason_sui__';
+const xUrl = 'https://x.com/suibets_royale';
 const telegramUrl = 'https://t.me/suibets_royale';
 const missionUrl = `${import.meta.env.BASE_URL}missions`;
 const homeUrl = import.meta.env.BASE_URL;
@@ -2647,30 +2648,30 @@ function TokenPage() {
   };
 
   return (
-    <main className="destination-page min-h-[100dvh] text-[#f7f8ff]">
+    <main className="destination-page token-home-theme min-h-[100dvh] text-[#f4f7fb]">
       <DashboardDestinationHeader label="SUIBETS ROYALE / TOKEN INFO" />
       <section className="section-wrap py-14 sm:py-24">
-        <div className="max-w-5xl border border-[#ddff3f]/35 bg-[#0b1230]/90 p-5 shadow-[0_0_45px_rgba(221,255,63,.06)] sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-5 border-b border-white/10 pb-6">
+        <div className="token-home-card max-w-5xl p-5 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-5 border-b border-[rgba(210,223,239,.16)] pb-6">
             <div>
-              <p className="mono text-[10px] text-[#ddff3f]">Official token information</p>
-              <h1 className="display mt-3 text-6xl leading-[.82] text-[#f5efd9] sm:text-8xl">$SBR</h1>
-              <p className="mt-4 text-sm text-[#a8b2d0]">Sui Mainnet / SuiPump bonding curve</p>
+              <p className="mono text-[10px] text-[#9bb8d2]">Official token information</p>
+              <h1 className="display mt-3 text-6xl leading-[.82] text-[#f4f7fb] sm:text-8xl">$SBR</h1>
+              <p className="mt-4 text-sm text-[#bfc7d2]">Sui Mainnet / SuiPump bonding curve</p>
             </div>
-            <span className="mono border border-[#ddff3f]/40 px-3 py-2 text-[9px] text-[#ddff3f]">NETWORK / SUI MAINNET</span>
+            <span className="mono border border-[rgba(155,184,210,.38)] bg-[rgba(155,184,210,.06)] px-3 py-2 text-[9px] text-[#9bb8d2]">NETWORK / SUI MAINNET</span>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <div className="border border-white/10 bg-[#050817]/70 p-4">
-              <span className="mono text-[9px] text-[#73878b]">Token address</span>
-              <p className="mt-3 break-all text-xs leading-relaxed text-[#f5efd9]">{tokenAddress}</p>
+            <div className="token-home-tile p-4">
+              <span className="mono text-[9px] text-[#9bb8d2]/80">Token address</span>
+              <p className="mt-3 break-all text-xs leading-relaxed text-[#f4f7fb]">{tokenAddress}</p>
             </div>
-            <div className="border border-white/10 bg-[#050817]/70 p-4">
-              <span className="mono text-[9px] text-[#73878b]">Contract / type</span>
-              <p className="mt-3 break-all text-xs leading-relaxed text-[#f5efd9]">{contractAddress}</p>
-              <button type="button" onClick={() => void copyContract()} className="outline-button mt-4 inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-copy-contract">
+            <div className="token-home-tile p-4">
+              <span className="mono text-[9px] text-[#9bb8d2]/80">Contract / type</span>
+              <p className="mt-3 break-all text-xs leading-relaxed text-[#f4f7fb]">{contractAddress}</p>
+              <button type="button" onClick={() => void copyContract()} className="token-home-secondary mt-4 inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-copy-contract">
                 <Copy size={13} /> Copy contract
               </button>
-              {copyNotice && <p className="mt-3 text-xs text-[#ddff3f]" role="status">{copyNotice}</p>}
+              {copyNotice && <p className="mt-3 text-xs text-[#9bb8d2]" role="status">{copyNotice}</p>}
             </div>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -2679,21 +2680,21 @@ function TokenPage() {
               ['Raised', marketSnapshot.raised],
               ['Venue', marketSnapshot.venue],
             ].map(([label, value]) => (
-              <div key={label} className="border border-white/10 p-4">
-                <span className="mono text-[9px] text-[#73878b]">{label}</span>
-                <strong className="mt-2 block text-lg text-[#ddff3f]">{value}</strong>
+              <div key={label} className="token-home-tile p-4">
+                <span className="mono text-[9px] text-[#9bb8d2]/80">{label}</span>
+                <strong className="mt-2 block text-lg text-[#f4f7fb]">{value}</strong>
               </div>
             ))}
           </div>
-          <div className="mt-3 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-4 text-xs leading-relaxed text-[#d8daeb]">
-            <strong className="block text-[#ffb6a8]">Speculative crypto warning.</strong>
+          <div className="token-home-warning mt-4 p-4 text-xs leading-relaxed text-[#bfc7d2]">
+            <strong className="block text-[#f4f7fb]">Speculative crypto warning.</strong>
             Prices and utility can change. Do your own research and never risk what you cannot afford to lose.
           </div>
           <div className="mt-7 flex flex-wrap gap-3">
-            <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('official_suipump_click')} className="lime-button inline-flex items-center gap-2 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.12em]">
+            <a href={suiPumpUrl} target="_blank" rel="noreferrer" onClick={() => trackConversion('official_suipump_click')} className="token-home-primary inline-flex items-center gap-2 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.12em]">
               Open official SuiPump <ArrowUpRight size={15} />
             </a>
-            <a href={xUrl} target="_blank" rel="noreferrer" className="outline-button inline-flex items-center gap-2 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.12em]">
+            <a href={xUrl} target="_blank" rel="noreferrer" className="token-home-secondary inline-flex items-center gap-2 px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.12em]">
               Open official X feed <ArrowUpRight size={15} />
             </a>
           </div>
@@ -2912,6 +2913,7 @@ function AdminPage() {
           <SuiSlotsHouseAdminControl />
           <JasonSlotsHouseAdminControl />
         </div>
+        <HouseSportsAdminControl />
         <div className="mt-10 grid gap-8 lg:grid-cols-[.86fr_1.14fr] lg:items-start">
           <section>
             <p className="mono text-[10px] text-[#ff2dbd]">{editingId ? 'Edit dispatch' : 'New dispatch'}</p>
