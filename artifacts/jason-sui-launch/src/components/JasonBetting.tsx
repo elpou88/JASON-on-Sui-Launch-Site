@@ -39,7 +39,7 @@ import {
   encodeAccumulatorLegs,
 } from '../../../../sports-accumulator.mjs';
 
-const refreshMs = 45_000;
+const refreshMs = 90_000;
 const mainnet = 'mainnet';
 const suiCoinType = '0x2::sui::SUI';
 const sportsGasBudgetMist = 100_000_000n;
@@ -286,14 +286,22 @@ function isOfferAvailableForAcceptance(offer: OpenOffer, nowMs = Date.now()) {
 
 function OpenOfferCard({ offer, accepting, enabled, onAccept }: { offer: OpenOffer; accepting: boolean; enabled: boolean; onAccept: (offer: OpenOffer) => void }) {
   const asset = offerAsset(offer);
+  const event = offer.kind === 'accumulator' ? offer.legs[0] : offer;
+  const eventTitle = offer.kind === 'accumulator'
+    ? `${offer.legs.length} leg accumulator`
+    : `${offer.awayTeam} at ${offer.homeTeam}`;
+  const leagueTitle = offer.kind === 'accumulator'
+    ? offer.legs.map((leg) => leg.leagueName).filter((name, index, all) => all.indexOf(name) === index).join(' · ')
+    : `${offer.sportName} / ${offer.leagueName}`;
 
   return (
     <article className="betting-open-offer-card">
       <div className="betting-open-offer-heading">
-        <span className="betting-open-offer-league">{offer.sportName} / {offer.leagueName}</span>
+        <span className="betting-open-offer-league">{leagueTitle}</span>
         <span className="betting-live-pill">OPEN</span>
       </div>
-      <h3 className="betting-open-offer-match">{offer.awayTeam} <span>at</span> {offer.homeTeam}</h3>
+      <h3 className="betting-open-offer-match">{eventTitle}</h3>
+      {offer.kind === 'accumulator' && event && <p className="betting-open-offer-event">{event.awayTeam} at {event.homeTeam} + {offer.legs.length - 1} more</p>}
       <div className="betting-open-offer-details">
         <div><span>PICK</span><strong>{offerPredictionLabel(offer)}</strong></div>
         <div><span>PRICE</span><strong>{offerDecimalOdds(offer).toFixed(2)}x</strong></div>
@@ -301,7 +309,7 @@ function OpenOfferCard({ offer, accepting, enabled, onAccept }: { offer: OpenOff
         <div><span>YOUR STAKE</span><strong>{offerAmount(offer.takerStakeRequired, offer)} {displayTokenSymbol(asset)}</strong></div>
       </div>
       <div className="betting-open-offer-footer">
-        <span className="betting-open-offer-time">MATCH {formatFixtureTime(new Date(Number(offer.matchStartMs)).toISOString())}</span>
+        <span className="betting-open-offer-time">{offer.kind === 'accumulator' ? 'FIRST MATCH' : 'MATCH'} {formatFixtureTime(new Date(Number(offer.matchStartMs)).toISOString())}</span>
         <button type="button" onClick={() => onAccept(offer)} disabled={!enabled || accepting} className="lime-button inline-flex items-center justify-center gap-2">
           {!enabled ? 'Locked' : accepting ? 'Checking' : 'Accept'} <ArrowUpRight size={13} />
         </button>
@@ -346,9 +354,9 @@ function OpenOffersSection({
       </div>
       <div className="betting-offers-layout">
         {loading && !offers.length
-          ? <div className="betting-offer-empty"><RefreshCw size={18} className="animate-spin text-[#67c7ff]" /><div><span className="mono text-[9px] text-[#67c7ff]">READING LIVE OFFERS</span></div></div>
+          ? <div className="betting-offers-skeletons" aria-label="Loading open offers" aria-busy="true">{[1, 2].map((item) => <div className="betting-offer-skeleton" key={item} />)}</div>
           : error
-            ? <div className="betting-offer-empty"><CircleAlert size={18} className="text-[#ff6955]" /><div><span className="mono text-[9px] text-[#ff6955]">BOARD UNAVAILABLE</span><p className="mt-1 text-xs text-[#9eadaf]">{error}</p></div></div>
+            ? <div className="betting-offer-empty"><CircleAlert size={18} className="text-[#ff6955]" /><div><span className="mono text-[9px] text-[#ff6955]">BOARD UNAVAILABLE</span><p className="mt-1 text-xs text-[#9eadaf]">{error}</p></div><button type="button" onClick={onRefresh} disabled={refreshing} className="outline-button ml-auto inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]"><RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Retry</button></div>
             : offers.length > 0
               ? <div className="betting-offers-list" role="region" aria-label="Open offers. Scroll horizontally to browse." tabIndex={0} data-testid="open-offers-scroll">
                 {offers.map((offer) => <OpenOfferCard key={offer.offerId} offer={offer} accepting={acceptingOfferId === offer.offerId} enabled={enabled} onAccept={onAccept} />)}
@@ -547,15 +555,20 @@ export default function JasonBetting() {
   const [acceptingOfferId, setAcceptingOfferId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
+  const fixtureScopeRef = useRef({ sport: activeSport, league: activeLeague });
   const walletModalRef = useRef<HTMLElement | null>(null);
   const submittingRef = useRef(false);
+  fixtureScopeRef.current = { sport: activeSport, league: activeLeague };
 
   const availableOffers = useMemo(
     () => offers.filter((offer) => isOfferAvailableForAcceptance(offer, offerNowMs)),
     [offers, offerNowMs],
   );
 
-  const loadFixtures = async (background = false) => {
+  const loadFixtures = async (
+    background = false,
+    scope = { sport: activeSport, league: activeLeague },
+  ) => {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -565,15 +578,17 @@ export default function JasonBetting() {
     setFeedNote('');
     setFeedWarning(false);
     try {
-      const result = await getUpcomingEspnFixtures(controller.signal);
+      const result = await getUpcomingEspnFixtures(controller.signal, scope);
       if (!isCurrentRequest(requestRef.current, controller)) return;
       setFixtures((current) => mergeFixturesForFailedDays(current, result.fixtures, result.failedDayKeys));
       if (result.failedFeeds) {
         setFeedWarning(true);
-        const limitNote = result.deadlineReached ? ' The 10-second response limit was reached.' : '';
+        const limitNote = result.deadlineReached ? ' Some leagues are still loading.' : '';
         setFeedNote(`Showing fixtures from ${result.respondingFeeds} of ${result.feedCount} league schedules. Some requests failed or timed out; previously loaded fixtures are kept for affected dates.${limitNote}`);
+      } else if (scope.sport === 'All sports' && scope.league === 'all') {
+        setFeedNote('Featured leagues are shown first. Choose a sport or league to load its full schedule.');
       } else {
-        setFeedNote('All connected league schedules are responding.');
+        setFeedNote(`Showing the next 7 days for ${scope.league === 'all' ? scope.sport : 'the selected league'}.`);
       }
     } catch (loadError) {
       if (isCurrentRequest(requestRef.current, controller)) {
@@ -615,6 +630,8 @@ export default function JasonBetting() {
       setSettlementStatus({
         enabled: payload.enabled === true,
         ready: payload.ready,
+        accumulatorReady: payload.accumulatorReady === true,
+        accumulatorReadinessReason: payload.accumulatorReadinessReason || 'not_verified',
         readinessReason: payload.readinessReason || 'not_verified',
         lastSuccessAt: payload.lastSuccessAt || null,
       });
@@ -629,7 +646,10 @@ export default function JasonBetting() {
     void loadFixtures();
     void loadOffers();
     void loadSettlementStatus();
-    const interval = window.setInterval(() => void loadFixtures(true), refreshMs);
+    const interval = window.setInterval(
+      () => void loadFixtures(true, fixtureScopeRef.current),
+      refreshMs,
+    );
     const offersInterval = window.setInterval(() => void loadOffers(true), refreshMs);
     const settlementStatusInterval = window.setInterval(() => void loadSettlementStatus(), refreshMs);
     return () => {
@@ -710,11 +730,14 @@ export default function JasonBetting() {
   const chooseSport = (sport: string) => {
     setActiveSport(sport);
     setActiveLeague('all');
+    void loadFixtures(true, { sport, league: 'all' });
   };
   const chooseLeague = (leagueId: string) => {
     setActiveLeague(leagueId);
     const league = supportedLeagues.find((item) => getLeagueFilterId(item) === leagueId);
-    if (league) setActiveSport(league.sportLabel);
+    const sport = league?.sportLabel || activeSport;
+    if (league) setActiveSport(sport);
+    void loadFixtures(true, { sport, league: leagueId });
   };
   const isMainnet = network === mainnet;
   const sportsRailReady = BROWSER_WAGERING_ENABLED && jasonSportsConfig.enabled && settlementStatus?.ready === true;
@@ -1025,6 +1048,19 @@ export default function JasonBetting() {
             <div className="flex flex-wrap items-center gap-2"><span className="betting-kicker"><span className="status-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ddff3f]" /> LIVE SPORTS</span><span className="mono text-[9px] text-[#73878b]">SUIBETS ROYALE / P2P SPORTS BOARD</span></div>
             <a href="#offers" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-view-offers">Open offers <span className="text-[#ddff3f]">{availableOffers.length}</span> <ArrowUpRight size={13} /></a>
             <a href="#fixtures" className="outline-button inline-flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em]" data-testid="button-open-bet">Open a Bet <ArrowUpRight size={13} /></a>
+          </div>
+          <div className="betting-desk-hero">
+            <div className="betting-desk-copy">
+              <span className="betting-desk-index">THE SPORTS DESK <i aria-hidden="true" /></span>
+              <h1 className="display">MAKE THE<br /><em>FIRST MOVE.</em></h1>
+              <p>Real fixtures. Your price. Another wallet takes the other side.</p>
+            </div>
+            <div className={`betting-rail-readout ${sportsRailReady ? 'is-ready' : 'is-locked'}`} role="status" aria-live="polite">
+              <span className="betting-rail-readout-label"><Shield size={13} /> WALLET ACTIONS</span>
+              <strong>{sportsRailReady ? 'Available' : 'Safety locked'}</strong>
+              <span>{sportsRailReady ? 'Verified settlement checks passed.' : sportsRailUnavailableMessage}</span>
+              {!sportsRailReady && <small>No wager can be staged or accepted while locked.</small>}
+            </div>
           </div>
 
       <OpenOffersSection

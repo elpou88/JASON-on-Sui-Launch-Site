@@ -9,6 +9,10 @@ export const ACCUMULATOR_VOID_REASON = Object.freeze({
   abandoned: 1,
   postponedTimeout: 2,
 });
+export const SPORTS_MARKET = Object.freeze({
+  matchWinner: "match_winner",
+  totalGoals15: "total_goals_1_5",
+});
 
 const BASIS_POINTS = 10_000n;
 const MIN_ODDS_BPS = 10_100n;
@@ -118,13 +122,20 @@ export function encodeAccumulatorLegs(legs) {
   const serializedLegs = legs.map((leg) => {
     const eventId = String(leg.eventId ?? "");
     const prediction = Number(leg.prediction);
+    const marketType = String(leg.marketType || SPORTS_MARKET.matchWinner);
+    const sportName = String(leg.sportName || "").toLowerCase();
     const oddsBps = BigInt(leg.oddsBps);
     const matchStartMs = BigInt(leg.matchStartMs);
     if (!eventId || eventIds.has(eventId)) {
       throw new Error("Accumulator fixtures must have unique, non-empty event IDs.");
     }
-    if (![0, 1, 2].includes(prediction)) {
-      throw new Error("Each accumulator leg must select home, away, or draw.");
+    const validPrediction = marketType === SPORTS_MARKET.matchWinner
+      ? [0, 1, 2].includes(prediction)
+      : marketType === SPORTS_MARKET.totalGoals15
+        && sportName === "soccer"
+        && [0, 1].includes(prediction);
+    if (!validPrediction) {
+      throw new Error("Each accumulator leg must use a supported selection for its sport and market.");
     }
     if (!isUint64(oddsBps) || oddsBps < MIN_ODDS_BPS || oddsBps > MAX_ODDS_BPS) {
       throw new Error("Each accumulator price must be between 1.01 and 10.00.");
@@ -140,7 +151,7 @@ export function encodeAccumulatorLegs(legs) {
       away_team: textBytes(leg.awayTeam),
       league_name: textBytes(leg.leagueName),
       sport_name: textBytes(leg.sportName),
-      market_type: textBytes("match_winner"),
+      market_type: textBytes(marketType),
       prediction,
       odds_bps: oddsBps,
       match_start_ms: matchStartMs,

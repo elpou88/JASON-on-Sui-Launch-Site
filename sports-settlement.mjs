@@ -283,13 +283,33 @@ function parseFinalEvent(event, offer) {
   const awayScore = toNumber(away?.score?.value ?? away?.score);
   if (!homeName || !awayName || homeScore === null || awayScore === null) return null;
   if (!sameTeam(homeName, offer.home_team) || !sameTeam(awayName, offer.away_team)) return null;
+  const marketType = String(offer.market_type ?? offer.marketType ?? "match_winner");
+  const sportName = String(offer.sport_name ?? offer.sportName ?? "");
+  const outcome = marketType === "total_goals_1_5"
+    ? (homeScore + awayScore > 1.5 ? 1 : 0)
+    : eventOutcome(homeScore, awayScore);
+  if (!validMarketOutcome(marketType, sportName, outcome)) return null;
   return {
-    outcome: eventOutcome(homeScore, awayScore),
+    outcome,
     homeScore: String(homeScore),
     awayScore: String(awayScore),
     status: "FINAL",
     eventName: event.name || `${awayName} at ${homeName}`,
   };
+}
+
+function validMarketSelection(marketType, sportName, selection) {
+  if (marketType === "match_winner") return selection <= 2;
+  return marketType === "total_goals_1_5"
+    && String(sportName).toLowerCase() === "soccer"
+    && selection <= 1;
+}
+
+function validMarketOutcome(marketType, sportName, outcome) {
+  if (marketType === "match_winner") return outcome <= 2;
+  return marketType === "total_goals_1_5"
+    && String(sportName).toLowerCase() === "soccer"
+    && outcome <= 1;
 }
 
 export function parseAccumulatorVoidEvent(event, leg, nowMs = Date.now()) {
@@ -454,7 +474,14 @@ export function parseSportsOfferObject(offerId, type, value, expectedStatus) {
   const prediction = moveU64(value.prediction);
   const oddsBps = moveU64(value.odds_bps);
   const matchStartMs = moveU64(value.match_start_ms);
-  if (prediction === null || prediction > 2 || oddsBps === null || matchStartMs === null) return null;
+  const marketType = moveText(value.market_type);
+  const sportName = moveText(value.sport_name);
+  if (
+    prediction === null
+    || !validMarketSelection(marketType, sportName, prediction)
+    || oddsBps === null
+    || matchStartMs === null
+  ) return null;
   return {
     offerId: normalizedId(offerId),
     creator: normalizedId(value.creator || ZERO_ADDRESS),
@@ -464,7 +491,7 @@ export function parseSportsOfferObject(offerId, type, value, expectedStatus) {
     awayTeam: moveText(value.away_team),
     leagueName: moveText(value.league_name),
     sportName: moveText(value.sport_name),
-    marketType: moveText(value.market_type),
+    marketType,
     prediction,
     oddsBps,
     makerStake: moveU64(value.maker_stake),
@@ -507,9 +534,8 @@ export function parseAccumulatorOfferObject(offerId, type, value, expectedStatus
       || !leg.eventName
       || !leg.homeTeam
       || !leg.awayTeam
-      || leg.marketType !== "match_winner"
       || prediction === null
-      || prediction > 2
+      || !validMarketSelection(leg.marketType, leg.sportName, prediction)
       || oddsBps === null
       || BigInt(oddsBps) < 10_100n
       || BigInt(oddsBps) > 100_000n

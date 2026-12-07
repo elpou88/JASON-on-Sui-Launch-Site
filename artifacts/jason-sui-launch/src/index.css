@@ -20984,3 +20984,241 @@ mysten-dapp-kit-connect-modal {
   .betting-page .lime-button,
   .betting-page .betting-fixture-card { transition: none; }
 }
+
+/* Sports desk: fast editorial scanlines, precise hierarchy, visible safety gate. */
+.betting-page {
+  --betting-bg: #07151a;
+  --betting-panel: #0d2025;
+  --betting-panel-raised: #132b30;
+  --betting-rule: rgba(163, 196, 185, .16);
+  --betting-copy: #eff4e9;
+  --betting-muted: #9aada7;
+  --betting-cyan: #75d8c3;
+  --betting-lime: #d7f27b;
+  background:
+    radial-gradient(ellipse at 78% 2%, rgba(117,216,195,.12), transparent 32rem),
+    radial-gradient(ellipse at 3% 27%, rgba(215,242,123,.055), transparent 28rem),
+    #07151a;
+}
+.betting-page::before {
+  opacity: .22;
+  background-size: 64px 64px;
+}
+.betting-art-frame { padding-top: 4.8rem; }
+.betting-art-panel {
+  border-color: rgba(163,196,185,.2);
+  background: rgba(8,25,29,.93);
+  box-shadow: 0 28px 80px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.045);
+}
+.betting-panel-intro {
+  min-height: 3.35rem;
+  align-items: center;
+  gap: .65rem;
+}
+.betting-panel-intro > div:first-child { margin-right: auto; }
+.betting-panel-intro > a { min-height: 2.35rem; }
+.betting-desk-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(240px, 330px);
+  align-items: end;
+  gap: 2rem;
+  margin: 1.2rem 0 1.45rem;
+  padding: clamp(1.25rem, 3vw, 2.6rem);
+  overflow: hidden;
+  border: 1px solid rgba(163,196,185,.15);
+  background:
+    linear-gradient(105deg, rgba(17,45,47,.9), rgba(9,29,33,.92) 58%, rgba(15,34,36,.78)),
+    var(--betting-panel);
+}
+.betting-desk-hero::before {
+  content: "SBR";
+  position: absolute;
+  right: 23%;
+  bottom: -1.45em;
+  color: rgba(215,242,123,.035);
+  font: 400 clamp(9rem, 22vw, 20rem)/1 'Bebas Neue', sans-serif;
+  letter-spacing: -.04em;
+  pointer-events: none;
+}
+.betting-desk-copy, .betting-rail-readout { position: relative; z-index: 1; }
+.betting-desk-index {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--betting-cyan);
+  font: 700 .58rem 'Space Mono', monospace;
+  letter-spacing: .16em;
+}
+.betting-desk-index i {
+  width: 2rem;
+  height: 1px;
+  background: var(--betting-cyan);
+}
+.betting-desk-copy h1 {
+  margin: .85rem 0 .65rem;
+  color: var(--betting-copy);
+  font-size: clamp(3.5rem, 9vw, 7.4rem);
+  line-height: .77;
+  letter-spacing: -.015em;
+}
+.betting-desk-copy h1 em {
+  color: var(--betting-lime);
+  font-style: normal;
+}
+.betting-desk-copy p {
+  margin: 1rem 0 0;
+  color: #b6c6bd;
+  font-size: clamp(.83rem, 1.4vw, 1rem);
+}
+.betting-rail-readout {
+  display: grid;
+  gap: .5rem;
+  border: 1px solid rgba(255,255,255,.13);
+  border-left: 2px solid #e5a07f;
+  background: rgba(4,17,20,.64);
+  padding: 1rem 1.05rem;
+}
+.betting-rail-readout.is-ready { border-left-color: var(--betting-lime); }
+.betting-rail-readout-label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  color: #aebdb6;
+  font: 700 .55rem 'Space Mono', monospace;
+  letter-spacing: .12em;
+}
+.betting-rail-readout-label svg { color: var(--betting-cyan); }
+.betting-rail-readout strong {
+  color: #f2c6a9;
+  font: 400 1.75rem/.95 'Bebas Neue', sans-serif;
+  letter-spacing: .04em;
+}
+.betting-rail-readout.is-ready strong { color: var(--betting-lime); }
+.betting-rail-readout > span:not(.betting-rail-readout-label) {
+  color: #b6c6bd;
+  font-size: .7rem;
+  line-height: 1.5;
+}
+.betting-rail-readout small {
+  border-top: 1px solid rgba(255,255,255,.1);
+  padding-top: .5rem;
+  color: #e5bca4;
+  font-size: .63rem;
+  line-height: 1.4;
+}
+.betting-offers-section { padding-block: 1.45rem 1.6rem; }
+.betting-offers-head { align-items: end; margin-bottom: 1rem; }
+.betting-offers-head h2 { margin-top: .3rem; font-size: clamp(1.8rem,3vw,2.5rem); }
+.betting-offers-layout { min-height: 7rem; }
+.betting-open-offer-card {
+  position: relative;
+  min-width: 260px;
+  border-radius: 0;
+  background: linear-gradient(150deg, rgba(20,48,49,.95), rgba(10,30,34,.98));
+  transition: border-color .18s ease, transform .18s ease;
+}
+.betting-open-offer-card:hover { transform: translateY(-2px); border-color: rgba(117,216,195,.5); }
+.betting-open-offer-heading { gap: .65rem; }
+.betting-open-offer-league { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.betting-open-offer-match { font-size: 1.1rem; }
+.betting-open-offer-event { margin: -.35rem 0 .75rem; color: var(--betting-muted); font-size: .68rem; }
+.betting-open-offer-details { gap: .7rem; }
+.betting-open-offer-details div { min-width: 0; }
+.betting-open-offer-details strong { overflow-wrap: anywhere; }
+.betting-offer-empty {
+  min-height: 7rem;
+  border-radius: 0;
+  align-items: center;
+  padding: 1.15rem;
+}
+.betting-offers-skeletons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem; }
+.betting-offer-skeleton {
+  min-height: 7rem;
+  border: 1px solid var(--betting-rule);
+  background: linear-gradient(120deg, rgba(17,42,45,.72), rgba(43,72,69,.55));
+  animation: betting-skeleton-pulse 1.4s ease-in-out infinite;
+}
+@keyframes betting-skeleton-pulse { 0%,100% { opacity: .58; } 50% { opacity: .96; } }
+.betting-section-head { padding-bottom: 1rem; }
+.betting-section-head h2 { margin-top: .65rem; font-size: clamp(3.2rem,7vw,6rem); }
+.betting-filter-toolbar { align-items: end; }
+.betting-filter-row { gap: .45rem; }
+.betting-filter { min-height: 2.3rem; }
+.betting-results-summary { margin-top: 1rem; }
+.betting-board-layout { align-items: start; }
+.betting-betslip {
+  top: 1rem;
+  border-radius: 0;
+  padding: 1.15rem;
+}
+.betting-betslip-header h3 { font-size: 2.6rem; }
+.betting-slip-mode { padding: .25rem; }
+.betting-slip-mode button { min-height: 2.35rem; }
+.betting-slip-matchup, .betting-slip-block, .betting-slip-math { margin-top: .9rem; }
+.betting-slip-matchup { border-radius: 0; }
+.betting-pick { min-height: 2.75rem; }
+.betting-odds-input, .betting-stake-input { min-height: 3rem; }
+.betting-slip-submit { min-height: 3.2rem; }
+.betting-state {
+  border-radius: 0;
+  border-color: var(--betting-rule);
+  background: rgba(15,37,41,.72);
+}
+.betting-state-error { border-left: 2px solid #e5a07f; }
+.betting-skeleton {
+  min-height: 23rem;
+  border-color: var(--betting-rule);
+  border-radius: 0;
+  background: linear-gradient(120deg, rgba(16,39,43,.8), rgba(38,68,67,.62));
+  animation: betting-skeleton-pulse 1.4s ease-in-out infinite;
+}
+.betting-fixture-card { border-radius: 0; }
+.betting-fixture-card:hover { transform: translateY(-3px); }
+.betting-fixture-team { letter-spacing: -.015em; }
+.betting-card-action { min-height: 2.8rem; }
+.betting-market-strip { margin-top: 1.3rem; }
+.betting-market-status { max-width: 32rem; }
+.betting-page button, .betting-page select, .betting-page input { touch-action: manipulation; }
+@media (min-width: 900px) {
+  .betting-board-layout { grid-template-columns: minmax(0,1fr) minmax(20rem,25rem); gap: 1.45rem; }
+}
+@media (max-width: 760px) {
+  .betting-desk-hero { grid-template-columns: minmax(0,1fr); gap: 1.35rem; }
+  .betting-rail-readout { max-width: 34rem; }
+  .betting-desk-copy h1 { font-size: clamp(3.8rem, 16vw, 6rem); }
+}
+@media (max-width: 640px) {
+  .betting-art-frame { padding: 4.2rem .55rem .8rem; }
+  .betting-art-panel { padding: .85rem .7rem 1rem; }
+  .betting-panel-intro { display: flex; flex-wrap: wrap; }
+  .betting-panel-intro > div:first-child { flex: 1 0 100%; }
+  .betting-panel-intro > a { flex: 1 1 auto; justify-content: center; }
+  .betting-desk-hero { margin: .9rem 0 1rem; padding: 1.15rem .9rem; }
+  .betting-desk-copy p { max-width: 20rem; line-height: 1.45; }
+  .betting-offers-head { align-items: center; }
+  .betting-offers-head > div:last-child { gap: .4rem; }
+  .betting-offers-skeletons { grid-template-columns: 1fr; }
+  .betting-open-offer-card { min-width: min(82vw,300px); }
+  .betting-offer-empty { align-items: flex-start; }
+  .betting-offer-empty > button { margin-left: 0; }
+  .betting-section-head { align-items: flex-start; }
+  .betting-section-head h2 { font-size: clamp(3.1rem, 15vw, 4.8rem); }
+  .betting-filter-toolbar { align-items: stretch; }
+  .betting-sport-filter { width: 100%; }
+  .betting-filter-row { flex-wrap: nowrap; overflow-x: auto; padding: .15rem .05rem .4rem; scrollbar-width: thin; }
+  .betting-filter { flex: 0 0 auto; }
+  .betting-results-summary { flex-wrap: wrap; gap: .5rem .75rem; }
+  .betting-results-summary > span { white-space: nowrap; }
+  .betting-board-layout { display: flex; flex-direction: column; }
+  .betting-board-feed, .betting-betslip { width: 100%; }
+  .betting-fixtures-grid { grid-template-columns: minmax(0,1fr); }
+  .betting-fixture-card { min-height: 0; }
+  .betting-betslip { order: 0; }
+  .betting-board-feed { order: 1; }
+  .betting-market-status { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .betting-offer-skeleton, .betting-skeleton { animation: none; opacity: .7; }
+  .betting-open-offer-card:hover, .betting-fixture-card:hover { transform: none; }
+}
