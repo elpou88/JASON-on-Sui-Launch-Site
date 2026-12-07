@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
 import jasonLabsBackground from '@assets/image_1788186485926.png';
@@ -8,10 +8,10 @@ import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';
 import { JasonSlotsHouseAdminControl } from '@/components/JasonSlotsHouseAdminControl';
 import { SuiSlotsHouseAdminControl } from '@/components/SuiSlotsHouseAdminControl';
-import JasonCasino from '@/components/JasonCasino';
-import JasonSlotsArcade from '@/components/slots/JasonSlotsArcade';
-import JasonBetting from '@/components/JasonBetting';
-import FairnessExplorer from '@/pages/FairnessExplorer';
+const JasonCasino = lazy(() => import('@/components/JasonCasino'));
+const JasonSlotsArcade = lazy(() => import('@/components/slots/JasonSlotsArcade'));
+const JasonBetting = lazy(() => import('@/components/JasonBetting'));
+const FairnessExplorer = lazy(() => import('@/pages/FairnessExplorer'));
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -3946,19 +3946,21 @@ function MissionHQ() {
 function Router() {
   return (
     <RoutedErrorBoundary>
-      <Switch>
-        <Route path="/" component={Home} />
-        <Route path="/token" component={TokenPage} />
-        <Route path="/missions" component={MissionHQ} />
-        <Route path="/labs" component={JasonsLabs} />
-        <Route path="/casino/slots" component={JasonSlotsArcade} />
-        <Route path="/casino" component={JasonCasino} />
-        <Route path="/betting" component={JasonBetting} />
-        <Route path="/fairness" component={FairnessExplorer} />
-        <Route path="/consistency" component={ConsistencyRedirect} />
-        <Route path="/admin" component={AdminPage} />
-        <Route component={NotFound} />
-      </Switch>
+      <Suspense fallback={<main className="min-h-screen bg-[#071414] p-8 text-sm text-[#9bb0ac]">Loading page…</main>}>
+        <Switch>
+          <Route path="/" component={Home} />
+          <Route path="/token" component={TokenPage} />
+          <Route path="/missions" component={MissionHQ} />
+          <Route path="/labs" component={JasonsLabs} />
+          <Route path="/casino/slots" component={JasonSlotsArcade} />
+          <Route path="/casino" component={JasonCasino} />
+          <Route path="/betting" component={JasonBetting} />
+          <Route path="/fairness" component={FairnessExplorer} />
+          <Route path="/consistency" component={ConsistencyRedirect} />
+          <Route path="/admin" component={AdminPage} />
+          <Route component={NotFound} />
+        </Switch>
+      </Suspense>
     </RoutedErrorBoundary>
   );
 }

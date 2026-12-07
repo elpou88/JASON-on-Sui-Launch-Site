@@ -74,7 +74,7 @@ test("accumulator serialization rejects duplicate events and invalid picks", () 
   assert.throws(() => encodeAccumulatorLegs([
     sampleLegs[0],
     { ...sampleLegs[1], prediction: 3 },
-  ]), /home, away, or draw/i);
+  ]), /supported selection/i);
 });
 
 test("settlement digest binds the offer and ordered outcomes", () => {

@@ -12,6 +12,7 @@ import { getCrew, joinCrew, loadCrewRegistry, publicCrewSummary, recordCrewProof
 import { handleCasinoApi } from '../../casino-store.mjs';
 import { resolveTwitterPost } from '../../twitter-post.mjs';
 import { listOpenSportsAccumulatorOffers, listOpenSportsOffers } from '../../sports-settlement.mjs';
+import { getUpcomingSportsFixtures } from '../../sports-fixtures.mjs';
 
 function suiBetsBrandColorPlugin(): Plugin {
   const sourceRoot = `${path.resolve(import.meta.dirname, 'src')}${path.sep}`;
@@ -815,6 +816,34 @@ const sportsOffersDevApi: Plugin = {
   },
 };
 
+const sportsFixturesDevApi: Plugin = {
+  name: 'sports-fixtures-api',
+  configureServer(server) {
+    server.middlewares.use('/api/sports/fixtures', async (request, response) => {
+      if (request.method !== 'GET') {
+        response.writeHead(405, { Allow: 'GET' });
+        response.end('Method Not Allowed');
+        return;
+      }
+      try {
+        const requestUrl = new URL(request.url || '/', 'http://localhost');
+        const result = await getUpcomingSportsFixtures({
+          sport: requestUrl.searchParams.get('sport') || '',
+          league: requestUrl.searchParams.get('league') || '',
+          days: requestUrl.searchParams.get('days') || 7,
+        });
+        sendJson(response, 200, result, {
+          'Cache-Control': 'public, max-age=15, stale-while-revalidate=60',
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'The fixture schedule is unavailable.';
+        const status = /supported|window|days/i.test(message) ? 400 : 502;
+        sendJson(response, status, { error: message });
+      }
+    });
+  },
+};
+
 const sportsSettlementStatusDevApi: Plugin = {
   name: 'sports-settlement-status-api',
   configureServer(server) {
@@ -922,6 +951,7 @@ export default defineConfig({
     scamCasesDevApi,
     crewDevApi,
     casinoDevApi,
+    sportsFixturesDevApi,
       sportsOffersDevApi,
       sportsSettlementStatusDevApi,
     xNewsDevApi,

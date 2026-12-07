@@ -21020,7 +21020,7 @@ mysten-dapp-kit-connect-modal {
 .betting-desk-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(240px, 330px);
+  grid-template-columns: minmax(0,1fr);
   align-items: end;
   gap: 2rem;
   margin: 1.2rem 0 1.45rem;
@@ -21041,7 +21041,7 @@ mysten-dapp-kit-connect-modal {
   letter-spacing: -.04em;
   pointer-events: none;
 }
-.betting-desk-copy, .betting-rail-readout { position: relative; z-index: 1; }
+.betting-desk-copy { position: relative; z-index: 1; }
 .betting-desk-index {
   display: flex;
   align-items: center;
@@ -21070,42 +21070,6 @@ mysten-dapp-kit-connect-modal {
   margin: 1rem 0 0;
   color: #b6c6bd;
   font-size: clamp(.83rem, 1.4vw, 1rem);
-}
-.betting-rail-readout {
-  display: grid;
-  gap: .5rem;
-  border: 1px solid rgba(255,255,255,.13);
-  border-left: 2px solid #e5a07f;
-  background: rgba(4,17,20,.64);
-  padding: 1rem 1.05rem;
-}
-.betting-rail-readout.is-ready { border-left-color: var(--betting-lime); }
-.betting-rail-readout-label {
-  display: flex;
-  align-items: center;
-  gap: .4rem;
-  color: #aebdb6;
-  font: 700 .55rem 'Space Mono', monospace;
-  letter-spacing: .12em;
-}
-.betting-rail-readout-label svg { color: var(--betting-cyan); }
-.betting-rail-readout strong {
-  color: #f2c6a9;
-  font: 400 1.75rem/.95 'Bebas Neue', sans-serif;
-  letter-spacing: .04em;
-}
-.betting-rail-readout.is-ready strong { color: var(--betting-lime); }
-.betting-rail-readout > span:not(.betting-rail-readout-label) {
-  color: #b6c6bd;
-  font-size: .7rem;
-  line-height: 1.5;
-}
-.betting-rail-readout small {
-  border-top: 1px solid rgba(255,255,255,.1);
-  padding-top: .5rem;
-  color: #e5bca4;
-  font-size: .63rem;
-  line-height: 1.4;
 }
 .betting-offers-section { padding-block: 1.45rem 1.6rem; }
 .betting-offers-head { align-items: end; margin-bottom: 1rem; }
@@ -21185,7 +21149,6 @@ mysten-dapp-kit-connect-modal {
 }
 @media (max-width: 760px) {
   .betting-desk-hero { grid-template-columns: minmax(0,1fr); gap: 1.35rem; }
-  .betting-rail-readout { max-width: 34rem; }
   .betting-desk-copy h1 { font-size: clamp(3.8rem, 16vw, 6rem); }
 }
 @media (max-width: 640px) {

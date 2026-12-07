@@ -1,14 +1,14 @@
 /* SuiBets brand cleanup for the home page only */
 .home-page {
-  --home-black: #08090e;
+  --home-black: #090d13;
   --home-panel: #11131b;
   --home-silver: #c4ceda;
   --home-silver-bright: #f4f7fb;
-  --home-pink: #ff2dbd;
-  --home-silver-gradient: linear-gradient(112deg, #8390a0 0%, #e3e9f0 18%, #fff 28%, #a7b2c0 48%, #f5f8fb 62%, #b8c3d0 82%, #f6f8fb 100%);
+  --home-blue: #9bb8d2;
+  --home-silver-gradient: linear-gradient(112deg, #8390a0 0%, #e3e9f0 18%, #f7f9fb 28%, #a7b2c0 48%, #f5f8fb 62%, #b8c3d0 82%, #f6f8fb 100%);
   background:
     radial-gradient(circle at 78% 20%, rgba(202, 216, 233, .12), transparent 31rem),
-    radial-gradient(circle at 12% 62%, rgba(255, 45, 189, .08), transparent 28rem),
+    radial-gradient(circle at 12% 62%, rgba(84, 119, 151, .09), transparent 28rem),
     var(--home-black);
 }
 
@@ -37,7 +37,6 @@
   background: var(--home-panel);
   object-fit: contain;
   padding: 2px;
-  filter: hue-rotate(95deg) saturate(.82);
 }
 
 .home-page .home-brand-wordmark {
@@ -69,7 +68,7 @@
 
 .home-page .home-nav-link:hover,
 .home-page .home-nav-link:focus-visible {
-  color: var(--home-pink);
+  color: var(--home-blue);
 }
 
 .home-page .home-nav-cta {
@@ -100,8 +99,8 @@
   width: 42px;
   height: 42px;
   place-items: center;
-  border: 1px solid rgba(255, 45, 189, .42);
-  background: rgba(255, 45, 189, .06);
+  border: 1px solid rgba(155, 184, 210, .38);
+  background: rgba(155, 184, 210, .055);
   color: var(--home-silver-bright);
 }
 
@@ -115,7 +114,7 @@
   border-color: rgba(210, 223, 239, .18);
   background:
     radial-gradient(circle at 72% 42%, rgba(202, 216, 233, .15), transparent 27rem),
-    radial-gradient(circle at 16% 60%, rgba(255, 45, 189, .08), transparent 25rem),
+    radial-gradient(circle at 16% 60%, rgba(84, 119, 151, .1), transparent 25rem),
     var(--home-black);
 }
 
@@ -138,12 +137,12 @@
 }
 
 .home-page .jason-hero-kicker {
-  color: var(--home-pink);
+  color: var(--home-blue);
 }
 
 .home-page .jason-hero-kicker .status-dot {
-  background: var(--home-pink);
-  box-shadow: 0 0 12px rgba(255, 45, 189, .5);
+  background: var(--home-blue);
+  box-shadow: 0 0 12px rgba(155, 184, 210, .5);
 }
 
 .home-page .jason-hero-title strong {
@@ -152,8 +151,8 @@
 }
 
 .home-page .jason-hero-title em {
-  color: var(--home-pink);
-  text-shadow: 0 0 26px rgba(255, 45, 189, .18);
+  color: var(--home-silver-bright);
+  text-shadow: 0 0 24px rgba(202, 216, 233, .14);
 }
 
 .home-page .jason-hero-lede {
@@ -178,14 +177,14 @@
 }
 
 .home-page .jason-hero-secondary {
-  border-color: rgba(255, 45, 189, .42);
+  border-color: rgba(155, 184, 210, .42);
   color: var(--home-silver-bright);
 }
 
 .home-page .jason-hero-secondary:hover,
 .home-page .jason-hero-secondary:focus-visible {
-  border-color: var(--home-pink);
-  color: var(--home-pink);
+  border-color: var(--home-blue);
+  color: var(--home-blue);
 }
 
 .home-page .jason-hero-stats {
@@ -197,12 +196,12 @@
 }
 
 .home-page .jason-hero-live {
-  color: var(--home-pink) !important;
+  color: var(--home-blue) !important;
 }
 
 .home-page .jason-hero-live i {
-  background: var(--home-pink);
-  box-shadow: 0 0 10px rgba(255, 45, 189, .58);
+  background: var(--home-blue);
+  box-shadow: 0 0 10px rgba(155, 184, 210, .58);
 }
 
 .home-page .jason-hero-character {
@@ -211,7 +210,7 @@
 
 .home-page .jason-hero-character-glow {
   width: min(70%, 420px);
-  background: radial-gradient(circle, rgba(202, 216, 233, .16), rgba(255, 45, 189, .12) 48%, transparent 72%);
+  background: radial-gradient(circle, rgba(202, 216, 233, .17), rgba(84, 119, 151, .1) 48%, transparent 72%);
   filter: blur(12px);
 }
 
@@ -221,7 +220,7 @@
   border-radius: 18px;
   background:
     linear-gradient(145deg, rgba(17, 19, 27, .28), rgba(8, 9, 14, .42)),
-    radial-gradient(circle at 50% 40%, rgba(255, 45, 189, .07), transparent 54%);
+    radial-gradient(circle at 50% 40%, rgba(126, 157, 188, .075), transparent 54%);
 }
 
 .home-page .jason-hero-character-frame::before {
@@ -241,7 +240,7 @@
   height: 90%;
   object-fit: contain;
   object-position: center;
-  filter: hue-rotate(95deg) saturate(.82) drop-shadow(0 16px 24px rgba(0, 0, 0, .27)) drop-shadow(0 0 18px rgba(255, 45, 189, .1));
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .3)) drop-shadow(0 0 18px rgba(107, 145, 181, .1));
   animation: home-logo-float 7s ease-in-out infinite;
 }
 
@@ -255,7 +254,7 @@
 }
 
 .home-page .jason-hero-orbit-two {
-  border-color: rgba(255, 45, 189, .18);
+  border-color: rgba(123, 157, 190, .15);
 }
 
 .home-page .jason-hero-quick-access {
@@ -269,8 +268,8 @@
 
 .home-page .jason-hero-quick-link:hover,
 .home-page .jason-hero-quick-link:focus-visible {
-  background: rgba(255, 45, 189, .06);
-  color: var(--home-pink);
+  background: rgba(155, 184, 210, .07);
+  color: var(--home-blue);
 }
 
 .home-page .jason-hero-quick-link.cyan:hover,
@@ -279,7 +278,7 @@
 .home-page .jason-hero-quick-link.blue:focus-visible,
 .home-page .jason-hero-quick-link.community:hover,
 .home-page .jason-hero-quick-link.community:focus-visible {
-  color: var(--home-pink);
+  color: var(--home-blue);
 }
 
 @media (max-width: 900px) {

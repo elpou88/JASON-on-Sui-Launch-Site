@@ -16,6 +16,7 @@ import {
   listOpenSportsOffers,
   startSportsSettlementWorker,
 } from "./sports-settlement.mjs";
+import { getUpcomingSportsFixtures } from "./sports-fixtures.mjs";
 
 const publicDir = resolve(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -878,6 +879,30 @@ const server = createServer(async (request, response) => {
       return;
     }
     sendJson(response, 200, getSportsSettlementStatus());
+    return;
+  }
+
+  if (requestPath === "/api/sports/fixtures") {
+    if (request.method !== "GET") {
+      response.writeHead(405, { Allow: "GET" });
+      response.end("Method Not Allowed");
+      return;
+    }
+    try {
+      const requestUrl = new URL(request.url || "/", "http://localhost");
+      const result = await getUpcomingSportsFixtures({
+        sport: requestUrl.searchParams.get("sport") || "",
+        league: requestUrl.searchParams.get("league") || "",
+        days: requestUrl.searchParams.get("days") || 7,
+      });
+      sendJson(response, 200, result, {
+        "Cache-Control": "public, max-age=15, stale-while-revalidate=60",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The fixture schedule is unavailable.";
+      const status = /supported|window|days/i.test(message) ? 400 : 502;
+      sendJson(response, status, { error: message });
+    }
     return;
   }
 

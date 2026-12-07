@@ -13,6 +13,7 @@
 - [Published Move ABI verification](published-move-abi.md) — Local Move sources can be ahead of the live package; verify entrypoints against the published ABI before building wallet calls.
 - [Shared Blackjack turn UX](shared-blackjack-turn-ux.md) — Show controls only on the connected wallet’s turn; recheck owner, phase, sequence, and deadline before signing.
 - [JASON sports settlement](jason-sports-settlement.md) — Verify live ABI before wallet calls; the deployed v1 sports package lacks local accumulator entrypoints.
+- [ESPN fixture access](espn-fixture-access.md) — Public scoreboard feeds may work server-side but fail in browsers due to CORS; proxy and cache them same-origin.
 - [Wallet serialized PTBs](wallet-serialized-ptb.md) — Pre-resolve generic Sui PTBs before wallet approval when extensions reject their own object-type reconstruction.
 - [Free-tier character motion](free-tier-character-motion.md) — When AI video/background removal is unavailable, use locally masked character layers so actors move independently from the scene.
 - [Three.js preview fallback](threejs-preview-fallback.md) — Replit browser previews may lack WebGL; gate Canvas and keep a local visual fallback.

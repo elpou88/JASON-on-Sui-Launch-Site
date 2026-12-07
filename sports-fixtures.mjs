@@ -120,11 +120,13 @@ async function loadFixtures(key, leagues, days) {
 
   const fixtures = [];
   const failedDayKeys = new Set();
+  const failedLeagues = new Set();
   const respondingLeagues = new Set();
   outcomes.forEach((outcome, index) => {
     const { date, league } = jobs[index];
     if (outcome.status === "rejected") {
       failedDayKeys.add(getFixtureFeedKey(league.sport, league.league, utcDayKey(date)));
+      failedLeagues.add(`${league.sport}:${league.league}`);
       return;
     }
     respondingLeagues.add(`${league.sport}:${league.league}`);
@@ -139,7 +141,7 @@ async function loadFixtures(key, leagues, days) {
     fixtures: dedupeById(fixtures).sort((left, right) =>
       Date.parse(left.startTime) - Date.parse(right.startTime),
     ),
-    failedFeeds: leagues.length - respondingLeagues.size,
+    failedFeeds: failedLeagues.size,
     respondingFeeds: respondingLeagues.size,
     feedCount: leagues.length,
     deadlineReached,

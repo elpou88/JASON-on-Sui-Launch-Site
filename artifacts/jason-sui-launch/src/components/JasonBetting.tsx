@@ -1055,12 +1055,6 @@ export default function JasonBetting() {
               <h1 className="display">MAKE THE<br /><em>FIRST MOVE.</em></h1>
               <p>Real fixtures. Your price. Another wallet takes the other side.</p>
             </div>
-            <div className={`betting-rail-readout ${sportsRailReady ? 'is-ready' : 'is-locked'}`} role="status" aria-live="polite">
-              <span className="betting-rail-readout-label"><Shield size={13} /> WALLET ACTIONS</span>
-              <strong>{sportsRailReady ? 'Available' : 'Safety locked'}</strong>
-              <span>{sportsRailReady ? 'Verified settlement checks passed.' : sportsRailUnavailableMessage}</span>
-              {!sportsRailReady && <small>No wager can be staged or accepted while locked.</small>}
-            </div>
           </div>
 
       <OpenOffersSection

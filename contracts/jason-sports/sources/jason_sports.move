@@ -62,6 +62,7 @@ const E_INVALID_MARKET: u64 = 18;
 const E_HOUSE_PAUSED: u64 = 19;
 const E_HOUSE_LIABILITY: u64 = 20;
 const E_INVALID_HOUSE_BET: u64 = 21;
+const E_INVALID_DEADLINE: u64 = 22;
 
 /// This capability configures the oracle key. Keep it in multisig or
 /// timelocked custody; it must never reach the browser.
@@ -955,7 +956,7 @@ fun house_legs(
 ): (vector<AccumulatorLeg>, u64, u64) {
     let leg_count = vector::length(line_indices);
     assert!(leg_count > 0 && leg_count <= MAX_ACCUMULATOR_LEGS, E_INVALID_HOUSE_BET);
-    let mut legs = vector[];
+    let mut legs: vector<AccumulatorLeg> = vector[];
     let mut combined_odds_bps = BASIS_POINTS;
     let mut first_match_start_ms = 0;
     let mut index = 0;
@@ -1484,4 +1485,20 @@ fun accumulator_rejects_duplicate_fixtures() {
         test_accumulator_leg(b"event-1", 15000, 2000),
     ];
     calculate_accumulator_odds(&legs);
+}
+
+#[test]
+fun house_liability_uses_integer_profit_and_floor_rounding() {
+    assert!(house_bet_liability(1000000, 15000) == 500000, E_INVALID_HOUSE_BET);
+    assert!(house_bet_liability(1000001, 12500) == 250000, E_INVALID_HOUSE_BET);
+}
+
+#[test, expected_failure(abort_code = E_INVALID_HOUSE_BET)]
+fun house_liability_rejects_zero_profit_odds() {
+    house_bet_liability(1000000, BASIS_POINTS);
+}
+
+#[test, expected_failure(abort_code = E_INVALID_HOUSE_BET)]
+fun house_liability_rejects_overflowing_profit() {
+    house_bet_liability(0xffffffffffffffff, 20001);
 }

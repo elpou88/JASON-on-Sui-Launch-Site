@@ -30,6 +30,7 @@ import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
+import RoyalVipPassport from '@/components/RoyalVipPassport';
 import ReleaseReadinessBoard from '@/components/ReleaseReadinessBoard';
 import { BROWSER_WAGERING_ENABLED } from '@/lib/browser-wagering';
 import './jason-casino-games.css';
@@ -2236,6 +2237,9 @@ export default function JasonCasino() {
   const jasonTableV2Enabled = assetIsJason && casinoConfig.jasonTableV2Enabled;
   const assetLabel = assetIsJason ? displayTokenSymbol('JASON') : 'SUI';
   const assetDecimals = assetIsJason ? 6 : 9;
+  const currentLeaderboardMember = account
+    ? casinoLeaderboard.find((entry) => sameSuiAddress(entry.playerAddress, account.address)) || null
+    : null;
   const activeHouseId = assetIsJason ? casinoConfig.jasonHouseId : casinoConfig.houseId;
   const activeHouseEnabled = assetIsJason ? casinoConfig.jasonEnabled : casinoConfig.enabled;
   const activeHousePaused = Boolean(houseStatus?.paused);
@@ -2324,7 +2328,12 @@ export default function JasonCasino() {
     }
     setCasinoLeaderboardLoading(true);
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}api/casino/leaderboard?network=${encodeURIComponent(casinoConfig.network)}&asset=${assetIsJason ? 'JASON' : 'SUI'}`, { cache: 'no-store' });
+      const params = new URLSearchParams({
+        network: casinoConfig.network,
+        asset: assetIsJason ? 'JASON' : 'SUI',
+        limit: '100',
+      });
+      const response = await fetch(`${import.meta.env.BASE_URL}api/casino/leaderboard?${params.toString()}`, { cache: 'no-store' });
       const payload = await response.json() as { entries?: unknown; error?: string };
       if (!response.ok || !Array.isArray(payload.entries)) {
         throw new Error(payload.error || 'The saved casino leaderboard is unavailable.');
@@ -5311,7 +5320,39 @@ export default function JasonCasino() {
            })}
          </div>}
        </section>
-       <section id="leaderboard" className="casino-modern-ledger"><div><span className="modern-eyebrow">SETTLED ROUNDS / {assetLabel}</span><h2>House ledger.</h2><p>On-chain results, saved for the floor.</p></div>{casinoLeaderboard.length > 0 ? <div className="modern-ledger-list">{casinoLeaderboard.slice(0, 5).map((entry) => <div key={entry.playerAddress}><span>{String(entry.rank).padStart(2, '0')}</span><b>{shortenAddress(entry.playerAddress)}</b><small>{entry.wins} wins / {entry.gamesPlayed} games</small><strong>{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} {assetLabel}</strong></div>)}</div> : <p className="modern-empty-ledger">No settled rounds yet.</p>}</section>
+        <section id="leaderboard" className="casino-modern-ledger">
+          <div>
+            <span className="modern-eyebrow">SETTLED ROUNDS / {assetLabel}</span>
+            <h2>House ledger.</h2>
+            <p>On-chain results, saved for the floor.</p>
+          </div>
+          <div>
+            {casinoLeaderboardError && <p className="modern-empty-ledger" role="alert">{casinoLeaderboardError}</p>}
+            {casinoLeaderboardLoading && !casinoLeaderboard.length && <p className="modern-empty-ledger" role="status">Reading settled rounds…</p>}
+            {!casinoLeaderboardLoading && !casinoLeaderboardError && !casinoLeaderboard.length && <p className="modern-empty-ledger">No settled rounds yet.</p>}
+            {casinoLeaderboard.length > 0 && <div className="modern-ledger-list">{casinoLeaderboard.slice(0, 5).map((entry) => <div key={entry.playerAddress}><span>{String(entry.rank).padStart(2, '0')}</span><b>{shortenAddress(entry.playerAddress)}</b><small>{entry.wins} wins / {entry.gamesPlayed} games</small><strong>{formatStoredTokenAmount(entry.totalPayout, assetDecimals)} {assetLabel}</strong></div>)}</div>}
+          </div>
+        </section>
+        <div className="casino-modern-vip-wrap">
+          <RoyalVipPassport
+            walletAddress={account?.address || null}
+            network={casinoConfig.network || currentNetwork || 'Sui'}
+            assetLabel={assetLabel}
+            loading={casinoLeaderboardLoading}
+            error={casinoLeaderboardError}
+            member={currentLeaderboardMember ? {
+              rank: currentLeaderboardMember.rank,
+              gamesPlayed: currentLeaderboardMember.gamesPlayed,
+              wins: currentLeaderboardMember.wins,
+              winRate: currentLeaderboardMember.winRate,
+              totalStaked: `${formatStoredTokenAmount(currentLeaderboardMember.totalStaked, assetDecimals)} ${assetLabel}`,
+              totalPayout: `${formatStoredTokenAmount(currentLeaderboardMember.totalPayout, assetDecimals)} ${assetLabel}`,
+              bestPayout: `${formatStoredTokenAmount(currentLeaderboardMember.bestPayout, assetDecimals)} ${assetLabel}`,
+              lastPlayedAt: currentLeaderboardMember.lastPlayedAt,
+            } : null}
+            onConnect={openWalletPicker}
+          />
+        </div>
       <footer className="casino-modern-footer"><span>SUIBETS ROYALE / HOUSE RULES</span><small>Every round is signed on Sui.</small></footer>
     </main>
   );
