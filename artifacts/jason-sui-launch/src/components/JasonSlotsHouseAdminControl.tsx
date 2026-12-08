@@ -15,6 +15,7 @@ import {
 } from '@/lib/jason-slots-config';
 import { JasonSlotsHouseActivationControl } from './JasonSlotsHouseActivationControl';
 import {
+  SLOTS_MAINNET_RELEASE_ENABLED,
   SLOTS_MAINNET,
   SLOTS_MAINNET_ADMIN_CAP_TYPE,
   slotsHouseType,
@@ -231,6 +232,9 @@ export function JasonSlotsHouseAdminControl() {
   }, [dAppKit]);
 
   const inspectHouse = useCallback(async (): Promise<AdminSnapshot> => {
+    if (!SLOTS_MAINNET_RELEASE_ENABLED) {
+      throw new Error('Mainnet Slots v2 is not approved for deposits or limit changes. Wait for the fresh secure package and Houses.');
+    }
     if (!SLOTS_MAINNET.packageId || !SLOTS_MAINNET.jasonHouseId || !SLOTS_MAINNET.adminCapId) {
       throw new Error('Slots admin actions are disabled until the isolated package and new House are verified.');
     }

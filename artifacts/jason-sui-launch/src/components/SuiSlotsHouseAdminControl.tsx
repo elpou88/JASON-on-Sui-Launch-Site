@@ -9,6 +9,7 @@ import {
   normalizeSuiAddress,
 } from '@/lib/sui-coin-discovery';
 import {
+  SLOTS_MAINNET_RELEASE_ENABLED,
   SLOTS_MAINNET,
   SLOTS_MAINNET_ADMIN_CAP_TYPE,
   slotsHouseType,
@@ -168,6 +169,9 @@ export function SuiSlotsHouseAdminControl() {
   }, [dAppKit]);
 
   const inspectHouse = useCallback(async (): Promise<AdminSnapshot> => {
+    if (!SLOTS_MAINNET_RELEASE_ENABLED) {
+      throw new Error('Mainnet Slots v2 is not approved for deposits. Wait for the fresh secure package and Houses.');
+    }
     const client = dAppKit.getClient('mainnet');
     const [packageResponse, houseResponse] = await Promise.all([
       client.getObject({ objectId: SLOTS_MAINNET.packageId }),

@@ -8,7 +8,11 @@ export const SLOTS_MAINNET = {
   jasonCoinType: "0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP",
 } as const;
 
-// Must remain null until a compatible live package passes private-entrypoint
+// The existing isolated v2 package failed the compatible-upgrade safety check.
+// Keep its House-admin controls closed until a fresh secure package is live.
+export const SLOTS_MAINNET_RELEASE_ENABLED = false;
+
+// Must remain null until the fresh live package passes private-entrypoint
 // verification and controlled real-wallet preview review.
 export const SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID: string | null = null;
 

@@ -23,8 +23,9 @@ export const JASON_SLOTS_MAX_BET_MIST = 2_500_000_000n;
 // SlotHouse and AdminCap types originate in v1; calls use the compatible v2 package.
 export const STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID =
   "0x6aab91065da794ec6f9bd2c3fa1a0103b5eb27a39c6976172309501a07c20c8e";
-export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID =
-  "0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb";
+// Set only after the fresh secure lineage is published and verified. Keeping
+// this blank rejects the unsafe isolated v2 package on mainnet.
+export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID = "";
 
 const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env || {};
 

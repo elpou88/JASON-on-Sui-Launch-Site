@@ -1,0 +1,6 @@
+[package]
+name = "jason_slots_secure"
+edition = "2024.beta"
+
+[dependencies]
+suipump = { local = "../suipump" }

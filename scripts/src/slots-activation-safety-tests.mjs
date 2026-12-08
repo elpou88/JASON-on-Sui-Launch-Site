@@ -7,6 +7,7 @@ import {
   isSlotsHouseActivationAllowed,
   requiredSlotsActivationReserve,
   SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID,
+  SLOTS_MAINNET_RELEASE_ENABLED,
   SLOTS_MAINNET,
 } from '../../artifacts/jason-sui-launch/src/lib/slots-admin-config.ts';
 
@@ -16,6 +17,22 @@ const adminControlSource = readFileSync(
 );
 const activationSource = readFileSync(
   new URL('../../artifacts/jason-sui-launch/src/components/JasonSlotsHouseActivationControl.tsx', import.meta.url),
+  'utf8',
+);
+const suiHouseAdminSource = readFileSync(
+  new URL('../../artifacts/jason-sui-launch/src/components/SuiSlotsHouseAdminControl.tsx', import.meta.url),
+  'utf8',
+);
+const secureSlotsManifest = readFileSync(
+  new URL('../../contracts/jason-slots-secure/Move.toml', import.meta.url),
+  'utf8',
+);
+const secureSlotsSource = readFileSync(
+  new URL('../../contracts/jason-slots-secure/sources/slots.move', import.meta.url),
+  'utf8',
+);
+const slotsConfigSource = readFileSync(
+  new URL('../../artifacts/jason-sui-launch/src/lib/jason-slots-config.ts', import.meta.url),
   'utf8',
 );
 const house = {
@@ -43,6 +60,21 @@ test('activation remains unavailable until the deployed package passes release v
   }), false);
   assert.match(activationSource, /if \(!releaseVerified\)/);
   assert.match(activationSource, /disabled=\{!canActivate\}/);
+});
+
+test('unsafe isolated v2 stays blocked from mainnet slots admin actions', () => {
+  assert.equal(SLOTS_MAINNET_RELEASE_ENABLED, false);
+  assert.equal(SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID, null);
+  assert.match(slotsConfigSource, /export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID = "";/);
+  assert.match(adminControlSource, /if \(!SLOTS_MAINNET_RELEASE_ENABLED\)/);
+  assert.match(suiHouseAdminSource, /if \(!SLOTS_MAINNET_RELEASE_ENABLED\)/);
+});
+
+test('fresh Slots package uses a new type namespace and transaction-only safe reveal', () => {
+  assert.match(secureSlotsManifest, /name = "jason_slots_secure"/);
+  assert.match(secureSlotsSource, /module jason_slots_secure::slots;/);
+  assert.match(secureSlotsSource, /^\s*entry fun reveal_slot_spin_safe/m);
+  assert.doesNotMatch(secureSlotsSource, /^\s*public entry fun reveal_slot_spin_safe/m);
 });
 
 test('activation rejects wrong package, wallet, network, and an already active House', () => {
