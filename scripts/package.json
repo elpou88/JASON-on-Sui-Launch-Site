@@ -9,7 +9,7 @@
     "test:casino": "tsx ./src/jason-casino-transaction-tests.ts",
     "test:poker-games-safety": "tsx ./src/poker-games-safety-tests.ts",
     "test:sicbo-safety": "tsx ./src/sicbo-safety-tests.ts",
-    "test:slots-activation-safety": "tsx ./src/slots-activation-safety-tests.ts",
+    "test:slots-activation-safety": "tsx ./src/slots-activation-safety-tests.mjs",
     "test:shared-games-safety": "tsx ./src/shared-games-safety-tests.ts",
     "test:wallet-discovery": "tsx ./src/sui-wallet-token-discovery.test.mjs",
     "upgrade:isolated-slots": "node ./src/upgrade-jason-slots-isolated.mjs",

@@ -18,6 +18,7 @@ import {
   SLOTS_MAINNET,
   SLOTS_MAINNET_ADMIN_CAP_TYPE,
   slotsHouseType,
+  type SlotsActivationHouseState,
 } from '@/lib/slots-admin-config';
 
 const JASON_DECIMALS = 6;
@@ -28,13 +29,7 @@ const SUI_COIN_TYPE = '0x2::sui::SUI';
 const EXPECTED_HOUSE_TYPES = [slotsHouseType(SLOTS_MAINNET.jasonCoinType)];
 const EXPECTED_CAP_TYPES = [SLOTS_MAINNET_ADMIN_CAP_TYPE];
 
-type SlotHouseSnapshot = {
-  paused: boolean;
-  vaultMist: bigint;
-  lockedReserveMist: bigint;
-  minBetMist: bigint;
-  maxBetMist: bigint;
-};
+type SlotHouseSnapshot = SlotsActivationHouseState;
 
 type AdminSnapshot = {
   house: SlotHouseSnapshot;
@@ -95,6 +90,7 @@ function parseSlotHouse(value: unknown): SlotHouseSnapshot {
     lockedReserveMist: readBigIntField(fields, 'locked_reserve'),
     minBetMist: readBigIntField(fields, 'min_bet'),
     maxBetMist: readBigIntField(fields, 'max_bet'),
+    round: readBigIntField(fields, 'round'),
   };
 }
 
@@ -162,6 +158,18 @@ export function JasonSlotsHouseAdminControl() {
   const [transactionDigest, setTransactionDigest] = useState('');
   const busyRef = useRef(false);
   const walletModalRef = useRef<HTMLElement | null>(null);
+
+  const acquireAdminAction = useCallback(() => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setSubmitting(true);
+    return true;
+  }, []);
+
+  const releaseAdminAction = useCallback(() => {
+    busyRef.current = false;
+    setSubmitting(false);
+  }, []);
 
   const isExpectedWallet = Boolean(
     account?.address
@@ -786,6 +794,8 @@ export function JasonSlotsHouseAdminControl() {
         submitting={submitting}
         inspectHouse={inspectHouse}
         onRefresh={refreshStatus}
+        onAcquireAdminAction={acquireAdminAction}
+        onReleaseAdminAction={releaseAdminAction}
       />
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">

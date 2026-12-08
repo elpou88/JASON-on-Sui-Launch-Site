@@ -4,20 +4,18 @@ import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp
 import { Transaction } from '@mysten/sui/transactions';
 import { normalizeSuiAddress } from '@/lib/sui-coin-discovery';
 import {
+  assertSlotsActivationSimulationSucceeded,
+  isSameSlotsActivationHouseState,
   isSlotsHouseActivationAllowed,
   requiredSlotsActivationReserve,
   SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID,
   SLOTS_MAINNET,
+  type SlotsActivationHouseState,
 } from '@/lib/slots-admin-config';
 
 const GAS_BUDGET = 100_000_000;
 
-type ActivationHouse = {
-  paused: boolean;
-  vaultMist: bigint;
-  lockedReserveMist: bigint;
-  maxBetMist: bigint;
-};
+type ActivationHouse = SlotsActivationHouseState;
 
 type ActivationSnapshot = {
   house: ActivationHouse;
@@ -32,6 +30,8 @@ type Props = {
   submitting: boolean;
   inspectHouse: () => Promise<ActivationSnapshot>;
   onRefresh: () => Promise<void>;
+  onAcquireAdminAction: () => boolean;
+  onReleaseAdminAction: () => void;
 };
 
 function formatJason(mist: bigint) {
@@ -55,6 +55,8 @@ export function JasonSlotsHouseActivationControl({
   submitting,
   inspectHouse,
   onRefresh,
+  onAcquireAdminAction,
+  onReleaseAdminAction,
 }: Props) {
   const dAppKit = useDAppKit();
   const connection = useWalletConnection();
@@ -102,6 +104,10 @@ export function JasonSlotsHouseActivationControl({
       return;
     }
     if (activating || submitting) return;
+    if (!onAcquireAdminAction()) {
+      setError('Another slots admin action is already in progress. Refresh status before retrying.');
+      return;
+    }
 
     setActivating(true);
     try {
@@ -139,17 +145,27 @@ export function JasonSlotsHouseActivationControl({
         transaction: resolvedBytes,
         include: { effects: true },
       });
-      if ('FailedTransaction' in simulation) {
-        throw new Error(simulation.FailedTransaction?.status.error?.message || 'The exact activation failed mainnet simulation.');
+      assertSlotsActivationSimulationSucceeded(simulation);
+
+      const afterSimulation = await inspectHouse();
+      if (
+        !afterSimulation.ownsAdminCap
+        || !isSameSlotsActivationHouseState(initial.house, afterSimulation.house)
+      ) {
+        throw new Error('The House or AdminCap changed during simulation. Refresh live status; no wallet approval was requested.');
       }
-      if (!('Transaction' in simulation) || !simulation.Transaction) {
-        throw new Error('Mainnet simulation returned no transaction result. No wallet approval was requested.');
-      }
-      const simulationEffects = simulation.Transaction.effects as unknown as {
-        status?: { success?: boolean; error?: string };
-      };
-      if (!simulationEffects.status?.success) {
-        throw new Error(simulationEffects.status?.error || 'The exact activation did not pass mainnet simulation.');
+      if (!isSlotsHouseActivationAllowed({
+        targetPackageId: SLOTS_MAINNET.packageId,
+        verifiedPackageId: SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID,
+        paused: afterSimulation.house.paused,
+        vaultMist: afterSimulation.house.vaultMist,
+        lockedReserveMist: afterSimulation.house.lockedReserveMist,
+        maxBetMist: afterSimulation.house.maxBetMist,
+        ownsAdminCap: afterSimulation.ownsAdminCap,
+        expectedWallet: isExpectedWallet,
+        mainnet: currentNetwork === 'mainnet',
+      })) {
+        throw new Error('The refreshed House no longer meets every activation gate.');
       }
 
       const approved = window.confirm(
@@ -162,6 +178,25 @@ export function JasonSlotsHouseActivationControl({
         + `This enables new spins for all five slot games. The exact transaction passed simulation and will still require final wallet review and signature.`,
       );
       if (!approved) return;
+
+      const beforeApproval = await inspectHouse();
+      if (
+        !beforeApproval.ownsAdminCap
+        || !isSameSlotsActivationHouseState(initial.house, beforeApproval.house)
+        || !isSlotsHouseActivationAllowed({
+          targetPackageId: SLOTS_MAINNET.packageId,
+          verifiedPackageId: SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID,
+          paused: beforeApproval.house.paused,
+          vaultMist: beforeApproval.house.vaultMist,
+          lockedReserveMist: beforeApproval.house.lockedReserveMist,
+          maxBetMist: beforeApproval.house.maxBetMist,
+          ownsAdminCap: beforeApproval.ownsAdminCap,
+          expectedWallet: isExpectedWallet,
+          mainnet: currentNetwork === 'mainnet',
+        })
+      ) {
+        throw new Error('The live House state changed before wallet approval. Refresh and simulate again; no wallet approval was requested.');
+      }
 
       setMessage('Simulation passed. Waiting for the AdminCap wallet to approve the exact activation.');
       const transactionJson = await Transaction.from(resolvedBytes).toJSON();
@@ -194,6 +229,7 @@ export function JasonSlotsHouseActivationControl({
       setError(activationError instanceof Error ? activationError.message : 'The JASON Slots House activation failed.');
     } finally {
       setActivating(false);
+      onReleaseAdminAction();
     }
   };
 
