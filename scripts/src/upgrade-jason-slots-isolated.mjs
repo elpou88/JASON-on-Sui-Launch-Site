@@ -14,7 +14,6 @@ const ADMIN_CAP_ID = "0xa10de64a2182f52a4e5164b51495e4e110084f7261a3bc87d1ef8d0e
 const UPGRADE_CAP_ID = "0x73e709cd4c13f2573dd40aa5fde4d7aee3e0be914d82ec96c50d7628e38d0086";
 const GAS_BUDGET = 1_250_000_000;
 const HOUSE_GAS_RESERVE = 100_000_000;
-const CONVERSION_GAS_BUDGET = 100_000_000;
 const SUI_TYPE = "0x2::sui::SUI";
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -34,13 +33,6 @@ const buildInfoPath = path.join(
   workspace,
   "contracts/jason-slots-isolated/build/jason_slots_isolated/BuildInfo.yaml",
 );
-const signerKey = process.env.admin_private_key;
-
-if (!signerKey) throw new Error("The admin signing secret is unavailable.");
-const decoded = decodeSuiPrivateKey(signerKey);
-if (decoded.scheme !== "ED25519") throw new Error("Unexpected admin signing scheme.");
-const signer = Ed25519Keypair.fromSecretKey(decoded.secretKey);
-if (signer.toSuiAddress() !== ADMIN_ADDRESS) throw new Error("Signer is not the slots admin.");
 
 const [bundleText, moduleBytes, buildInfo, source] = await Promise.all([
   fs.readFile(bundlePath, "utf8"),
@@ -96,7 +88,7 @@ async function simulateExact(bytes, label) {
   return result.Transaction;
 }
 
-async function executeExact(bytes, label) {
+async function executeExact(bytes, label, signer) {
   const { signature } = await signer.signTransaction(bytes);
   const result = await client.executeTransaction({
     transaction: bytes,
@@ -111,43 +103,6 @@ async function executeExact(bytes, label) {
     include: { effects: true, events: true, balanceChanges: true, objectTypes: true },
   });
   return result.Transaction;
-}
-
-async function makeAddressBalanceSpendable(balance) {
-  const coinBalance = BigInt(balance.coinBalance ?? "0");
-  const addressBalance = BigInt(balance.addressBalance ?? "0");
-  const targetCoinBalance = BigInt(GAS_BUDGET + HOUSE_GAS_RESERVE);
-  if (coinBalance >= targetCoinBalance) return balance;
-
-  const amount = targetCoinBalance - coinBalance;
-  if (addressBalance < amount + BigInt(CONVERSION_GAS_BUDGET)) {
-    throw new Error(
-      `Need at least ${targetCoinBalance} MIST in spendable Coin<SUI> plus conversion gas. ` +
-      `Current coin balance: ${coinBalance}; address balance: ${addressBalance}. ` +
-      "No transaction was sent.",
-    );
-  }
-
-  const transaction = new Transaction();
-  transaction.setSender(ADMIN_ADDRESS);
-  transaction.setGasPayment([]);
-  transaction.setGasBudget(CONVERSION_GAS_BUDGET);
-  const withdrawal = transaction.withdrawal({ amount, type: SUI_TYPE });
-  const coin = transaction.moveCall({
-    target: "0x2::coin::redeem_funds",
-    typeArguments: [SUI_TYPE],
-    arguments: [withdrawal],
-  });
-  transaction.transferObjects([coin], transaction.pure.address(ADMIN_ADDRESS));
-  const bytes = await transaction.build({ client });
-  await simulateExact(bytes, "Address-balance conversion");
-  await executeExact(bytes, "Address-balance conversion");
-
-  const updated = await client.getBalance({ owner: ADMIN_ADDRESS, coinType: SUI_TYPE });
-  if (BigInt(updated.balance?.coinBalance ?? "0") < targetCoinBalance) {
-    throw new Error("Conversion finalized, but spendable SUI remains below the required gas reserve.");
-  }
-  return updated.balance;
 }
 
 const [upgradeCapResult, adminCapResult, packageResult] = await Promise.all([
@@ -172,9 +127,12 @@ if (
 }
 
 const balanceResult = await client.getBalance({ owner: ADMIN_ADDRESS, coinType: SUI_TYPE });
-const spendableBalance = await makeAddressBalanceSpendable(balanceResult.balance);
-if (BigInt(spendableBalance.coinBalance ?? "0") < BigInt(GAS_BUDGET + HOUSE_GAS_RESERVE)) {
-  throw new Error("Spendable SUI is below the upgrade and House-creation reserve; no upgrade was sent.");
+const spendableBalance = BigInt(balanceResult.balance?.coinBalance ?? "0");
+if (spendableBalance < BigInt(GAS_BUDGET + HOUSE_GAS_RESERVE)) {
+  throw new Error(
+    `Spendable Coin<SUI> is below the upgrade and House-creation reserve: ${spendableBalance} MIST. ` +
+    "No balance conversion or upgrade transaction was sent.",
+  );
 }
 
 const transaction = new Transaction();
@@ -191,7 +149,7 @@ const ticket = transaction.moveCall({
 const receipt = transaction.upgrade({
   modules: bundle.modules.map((module) => Array.from(Buffer.from(module, "base64"))),
   dependencies: bundle.dependencies,
-  package: PACKAGE_ORIGIN_ID,
+  package: CURRENT_PACKAGE_ID,
   ticket,
 });
 transaction.moveCall({
@@ -201,7 +159,29 @@ transaction.moveCall({
 
 const bytes = await transaction.build({ client });
 const simulated = await simulateExact(bytes, "Isolated slots compatible upgrade");
-const upgradeResult = await executeExact(bytes, "Isolated slots compatible upgrade");
+if (!process.argv.includes("--execute")) {
+  console.log(JSON.stringify({
+    packageOriginId: PACKAGE_ORIGIN_ID,
+    currentPackageId: CURRENT_PACKAGE_ID,
+    adminCapId: ADMIN_CAP_ID,
+    upgradeCapId: UPGRADE_CAP_ID,
+    upgradeCapVersion: CURRENT_UPGRADE_VERSION,
+    packageDigest: Buffer.from(bundle.digest).toString("hex"),
+    gasBudget: GAS_BUDGET,
+    gasUsed: simulated.effects?.gasUsed,
+    transactionBytes: bytes.length,
+    preparedOnly: true,
+  }, null, 2));
+  process.exit(0);
+}
+
+const signerKey = process.env.admin_private_key;
+if (!signerKey) throw new Error("The admin signing secret is unavailable.");
+const decoded = decodeSuiPrivateKey(signerKey);
+if (decoded.scheme !== "ED25519") throw new Error("Unexpected admin signing scheme.");
+const signer = Ed25519Keypair.fromSecretKey(decoded.secretKey);
+if (signer.toSuiAddress() !== ADMIN_ADDRESS) throw new Error("Signer is not the slots admin.");
+const upgradeResult = await executeExact(bytes, "Isolated slots compatible upgrade", signer);
 const updatedCap = await client.getObject({ objectId: UPGRADE_CAP_ID, include: { json: true } });
 const currentPackageId = updatedCap.object?.json?.package;
 if (!currentPackageId || currentPackageId === PACKAGE_ORIGIN_ID) {

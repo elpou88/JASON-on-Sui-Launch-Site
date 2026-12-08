@@ -10,11 +10,12 @@ Afterburn/Sunforge virtual stake. Compatible version 2 is published at
 `0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb`.
 
 **Mainnet v2 is not ready for funding or activation.** Its live ABI exposes
-`reveal_slot_spin_safe` as a public entrypoint, which permits composable Move
-calls and does not rule out wrapper-controlled abort behavior. The local source
-now makes safe reveal transaction-only; that source change is **not live** until
-a compatible upgrade is published and the live ABI confirms `PRIVATE` visibility.
-Keep both new Houses empty and paused meanwhile.
+`reveal_slot_spin_safe` as a public entrypoint. The local source makes safe
+reveal transaction-only, but the live package's `COMPATIBLE` upgrade policy
+rejects that public-to-private ABI change (`IncompatibleUpgrade`). The older v2
+package also remains callable after any upgrade. Keep both Houses empty and
+paused; safe play needs a new package/type lineage for new Houses, not a simple
+visibility change on this lineage.
 
 The new package's AdminCap is
 `0xa10de64a2182f52a4e5164b51495e4e110084f7261a3bc87d1ef8d0ef8fd764c`; its
@@ -26,3 +27,7 @@ new JASON House is
 `0x157ec730e2f2c4705b1d0247ae669b6c5a4961233065b2b9c4e239e961ea9515`. Both
 were verified at round 0, paused, and empty with no locked reserve. Do not fund
 or unpause them without a separate explicit decision.
+
+The isolated upgrade script now defaults to a read-only simulation. It never
+converts address balance into a spendable coin automatically; `--execute` is a
+separate explicit step and still requires the admin signer.

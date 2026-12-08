@@ -39,3 +39,4 @@
 - [Casino admin stake changes](casino-admin-stakes.md) — Casino House stake-limit changes belong in `/admin` and must be approved by the connected AdminCap wallet.
 - [Casino release scope](casino-game-release-scope.md) — Current scope is 10 House games plus five backlog games; two unused poker variants are removed for now.
 - [JCloud platform target](jcloud-platform-target.md) — JCloud is intended to grow into a Railway-scale platform with Sui features; DOKS is the initial Kubernetes target, not yet provisioned.
+- [Isolated Slots v2 upgrade boundary](isolated-slots-v2-upgrade.md) — Its public safe-reveal entrypoint cannot be made transaction-only by a compatible upgrade; new Houses need a fresh type boundary.
