@@ -34,17 +34,17 @@ const contractRequests = [
   {
     id: 'battlefield-pvp' as const,
     name: 'Battlefield PvP',
-    detail: 'Two-user escrow, turns, timeouts, and claims',
+    detail: 'Hidden ships with circuit-specific move proofs',
   },
   {
     id: 'dominoes' as const,
     name: 'Dominoes',
-    detail: 'Hidden hands and fair turn-state handling',
+    detail: 'Private hands with proofs for valid plays',
   },
   {
     id: 'hangman' as const,
     name: 'Hangman',
-    detail: 'Committed word, guess limits, and settlement',
+    detail: 'Committed word with privacy-safe guess proofs',
   },
 ];
 
@@ -167,6 +167,10 @@ export default function ReleaseReadinessBoard({
           <p className="release-board__contract-intro">
             These rooms remain unavailable until their Move contracts and settlement flows are complete.
           </p>
+          <aside className="release-board__duck-note" aria-label="Hidden game privacy status">
+            <span className="release-board__duck-mark" aria-hidden="true">!</span>
+            <p><strong>Practice screens do not provide private on-chain play.</strong> Battlefield, Dominoes, and Hangman stay locked until circuit-specific proofs and verifying keys receive independent review.</p>
+          </aside>
           <aside className="release-board__duck-note" aria-label="Shared game release status">
             <span className="release-board__duck-mark" aria-hidden="true">S</span>
             <p><strong>Horse-Race Pools and Tic-Tac-Toe are source-only.</strong> Shared-object contract logic and browser rooms are present, but they remain locked until package compatibility, published ABI, and wallet-preview checks pass.</p>

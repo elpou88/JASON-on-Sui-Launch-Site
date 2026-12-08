@@ -2148,7 +2148,20 @@ export default function JasonCasino() {
       : 'blackjack';
   });
   useEffect(() => {
-    const requestedGame = new URLSearchParams(window.location.search).get('game');
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('sharedTable')) {
+      let secondFrame: number | null = null;
+      const frame = window.requestAnimationFrame(() => {
+        secondFrame = window.requestAnimationFrame(() => {
+          document.getElementById('shared-games')?.scrollIntoView({ block: 'start' });
+        });
+      });
+      return () => {
+        window.cancelAnimationFrame(frame);
+        if (secondFrame !== null) window.cancelAnimationFrame(secondFrame);
+      };
+    }
+    const requestedGame = params.get('game');
     if (!requestedGame || !casinoUiGameOptions.some((game) => game.id === requestedGame)) return;
     const frame = window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {

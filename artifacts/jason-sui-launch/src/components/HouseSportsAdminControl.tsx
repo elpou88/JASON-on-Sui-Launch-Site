@@ -69,7 +69,7 @@ export function HouseSportsAdminControl() {
   }, []);
 
   const checkAdminCap = useCallback(async () => {
-    if (!account?.address || !jasonSportsConfig.packageId) {
+    if (!account?.address || !jasonSportsConfig.packageId || !jasonSportsConfig.houseAdminVerified) {
       setAdminCapId('');
       return;
     }
@@ -95,6 +95,10 @@ export function HouseSportsAdminControl() {
   }, [checkAdminCap]);
 
   const signAdminTx = async (buildFn: (tx: Transaction, capId: string) => void, successLabel: string) => {
+    if (!jasonSportsConfig.houseAdminVerified) {
+      setStatusMessage('Sportsbook House controls are locked until a package with the AdminCap ABI passes controlled testnet verification.');
+      return;
+    }
     if (!account) {
       setStatusMessage('Connect the operator Sui wallet first.');
       return;
@@ -112,12 +116,33 @@ export function HouseSportsAdminControl() {
       return;
     }
     setSubmitting(true);
-    setStatusMessage('Waiting for operator wallet signature…');
+    setStatusMessage('Building and simulating the exact sportsbook admin transaction…');
     try {
       const tx = new Transaction();
+      tx.setSender(account.address);
       tx.setGasBudget(ADMIN_GAS_BUDGET);
       buildFn(tx, adminCapId);
-      const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
+      const client = dAppKit.getClient('mainnet');
+      const resolvedBytes = await tx.build({ client });
+      const simulation = await client.simulateTransaction({
+        transaction: resolvedBytes,
+        include: { effects: true },
+      });
+      if ('FailedTransaction' in simulation) {
+        throw new Error(simulation.FailedTransaction?.status.error?.message || 'The exact sportsbook admin action failed mainnet simulation.');
+      }
+      if (!('Transaction' in simulation) || !simulation.Transaction) {
+        throw new Error('Mainnet simulation returned no transaction result. No wallet approval was requested.');
+      }
+      const simulationEffects = simulation.Transaction.effects as unknown as {
+        status?: { success?: boolean; error?: string };
+      };
+      if (!simulationEffects.status?.success) {
+        throw new Error(simulationEffects.status?.error || 'The sportsbook admin action did not pass mainnet simulation.');
+      }
+      const transactionJson = await Transaction.from(resolvedBytes).toJSON();
+      setStatusMessage('Simulation passed. Waiting for the operator wallet to approve the exact admin action…');
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: transactionJson });
       if ('FailedTransaction' in result) {
         throw new Error(result.FailedTransaction?.status.error?.message || 'Transaction failed.');
       }
@@ -205,7 +230,9 @@ export function HouseSportsAdminControl() {
         </div>
         <div className="flex items-center gap-2">
           <span className="mono text-[10px] text-[#9eadaf]">
-            {adminCapId ? `AdminCap ${adminCapId.slice(0, 8)}…` : 'AdminCap not detected'}
+            {jasonSportsConfig.houseAdminVerified
+              ? adminCapId ? `AdminCap ${adminCapId.slice(0, 8)}…` : 'AdminCap not detected'
+              : 'House ABI not verified'}
           </span>
           <button
             type="button"
@@ -250,7 +277,7 @@ export function HouseSportsAdminControl() {
               </strong>
               <p className="mt-1 text-xs text-[#9eadaf]">
                 {bank
-                  ? `Locked: ${formatBaseUnits(bank.lockedLiability, decimals)} · Max Bet: ${formatBaseUnits(bank.maxBet, decimals)} · ${bank.paused ? 'PAUSED' : 'LIVE'}`
+                  ? `Locked: ${formatBaseUnits(bank.lockedLiability, decimals)} · Max Bet: ${formatBaseUnits(bank.maxBet, decimals)} · Max Liability: ${formatBaseUnits(bank.maxLiability, decimals)} · ${bank.paused ? 'PAUSED' : 'LIVE'}`
                   : `Configure ${asset} HouseBank ID to manage limits.`}
               </p>
               {bank && (

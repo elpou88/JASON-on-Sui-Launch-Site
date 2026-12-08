@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   buildSettlementDigest,
   getSportsSettlementStatus,
@@ -12,6 +13,15 @@ import {
   parseSportsOfferObject,
   validateSettlementSignerAddresses,
 } from "./sports-settlement.mjs";
+
+const sportsConfigSource = readFileSync(
+  new URL("./artifacts/jason-sui-launch/src/lib/jason-sports-config.ts", import.meta.url),
+  "utf8",
+);
+const sportsAdminSource = readFileSync(
+  new URL("./artifacts/jason-sui-launch/src/components/HouseSportsAdminControl.tsx", import.meta.url),
+  "utf8",
+);
 
 const offer = {
   offer_id: "0x1234",
@@ -283,4 +293,11 @@ test("settlement status keeps house and accumulator rails fail-closed by default
   assert.equal(status.ready, false);
   assert.equal(status.accumulatorReady, false);
   assert.equal(status.houseReady, false);
+});
+
+test("sportsbook House wagers and admin transactions stay locked without a verified AdminCap ABI", () => {
+  assert.match(sportsConfigSource, /JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID: string \| null = null/);
+  assert.match(sportsConfigSource, /houseRailExplicitlyEnabled\s*&&\s*JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID === packageId/);
+  assert.match(sportsAdminSource, /if \(!jasonSportsConfig\.houseAdminVerified\)/);
+  assert.match(sportsAdminSource, /client\.simulateTransaction/);
 });

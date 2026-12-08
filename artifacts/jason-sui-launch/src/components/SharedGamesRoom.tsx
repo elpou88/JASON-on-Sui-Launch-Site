@@ -211,8 +211,12 @@ function readSharedGameInvite() {
 
 async function copyText(value: string) {
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
+    try {
+      await navigator.clipboard.writeText(value);
+      return;
+    } catch {
+      // Fall through to the browser's synchronous clipboard fallback.
+    }
   }
   const textArea = document.createElement('textarea');
   textArea.value = value;
@@ -490,11 +494,6 @@ export default function SharedGamesRoom() {
     const interval = window.setInterval(() => void refreshRooms(), refreshIntervalMs);
     return () => window.clearInterval(interval);
   }, [refreshRooms]);
-
-  useEffect(() => {
-    if (!invite.tableId) return;
-    document.getElementById('shared-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [invite.tableId]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNowMs(Date.now()), 1_000);

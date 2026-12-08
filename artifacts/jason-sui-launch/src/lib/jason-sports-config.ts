@@ -10,6 +10,9 @@ const houseMarketBookId = (import.meta.env.VITE_JASON_SPORTS_HOUSE_MARKET_BOOK_I
 const houseSuiBankId = (import.meta.env.VITE_JASON_SPORTS_HOUSE_SUI_BANK_ID || '').trim();
 const houseJasonBankId = (import.meta.env.VITE_JASON_SPORTS_HOUSE_JASON_BANK_ID || '').trim();
 const houseRailExplicitlyEnabled = import.meta.env.VITE_JASON_SPORTS_HOUSE_ENABLED === 'true';
+// The currently pinned mainnet v1 package has no HouseBook/AdminCap ABI.
+// Replace this only after a package passes controlled testnet verification.
+export const JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID: string | null = null;
 
 function isSuiId(value: string) {
   return /^0x[a-fA-F0-9]{1,64}$/.test(value);
@@ -26,7 +29,9 @@ export const jasonSportsConfig = {
   houseMarketBookId,
   houseSuiBankId,
   houseJasonBankId,
+  houseAdminVerified: JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID === packageId,
   houseEnabled: houseRailExplicitlyEnabled
+    && JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID === packageId
     && network === 'mainnet'
     && isSuiId(packageId)
     && isSuiId(houseMarketBookId)
