@@ -233,7 +233,7 @@ export function JasonSlotsHouseAdminControl() {
 
   const inspectHouse = useCallback(async (): Promise<AdminSnapshot> => {
     if (!SLOTS_MAINNET_RELEASE_ENABLED) {
-      throw new Error('Mainnet Slots v2 is not approved for deposits or limit changes. Wait for the fresh secure package and Houses.');
+      throw new Error('The secure Slots package is published, but its new JASON House is not approved for deposits or limit changes.');
     }
     if (!SLOTS_MAINNET.packageId || !SLOTS_MAINNET.jasonHouseId || !SLOTS_MAINNET.adminCapId) {
       throw new Error('Slots admin actions are disabled until the isolated package and new House are verified.');
@@ -695,9 +695,9 @@ export function JasonSlotsHouseAdminControl() {
         <div className="border border-white/10 bg-[#050817]/60 p-4">
           <p className="mono text-[8px] text-[#73878b]">LIVE MAINNET HOUSE</p>
           <p className="mt-2 text-sm font-semibold text-[#f5efd9]">
-            {loading && !house ? 'Reading mainnet…' : house ? (house.paused ? 'PAUSED' : 'ACTIVE') : 'STATUS UNAVAILABLE'}
+            {!SLOTS_MAINNET.jasonHouseId ? 'NOT CREATED' : loading && !house ? 'Reading mainnet…' : house ? (house.paused ? 'PAUSED' : 'ACTIVE') : 'STATUS UNAVAILABLE'}
           </p>
-          <p className="mt-2 break-all text-[10px] leading-relaxed text-[#73878b]">{SLOTS_MAINNET.jasonHouseId}</p>
+          <p className="mt-2 break-all text-[10px] leading-relaxed text-[#73878b]">{SLOTS_MAINNET.jasonHouseId || 'Pending secure JASON House creation'}</p>
           {house && (
             <div className="mt-4 space-y-1 text-xs text-[#a8b2d0]">
               <p>Vault: <strong className="text-[#f5efd9]">{formatJason(house.vaultMist)}</strong></p>

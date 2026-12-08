@@ -150,6 +150,12 @@ if (signer.toSuiAddress() !== ADMIN_ADDRESS) {
   throw new Error("Signer does not own the mainnet Slots admin address.");
 }
 
+const ownedBefore = await client.listOwnedObjects({
+  owner: ADMIN_ADDRESS,
+  limit: 1000,
+  include: { json: true },
+});
+const objectIdsBefore = new Set((ownedBefore.objects ?? []).map((object) => object.objectId));
 const { signature } = await signer.signTransaction(bytes);
 const result = await client.executeTransaction({
   transaction: bytes,
@@ -166,29 +172,23 @@ await client.waitForTransaction({
   include: { effects: true, events: true, balanceChanges: true, objectTypes: true },
 });
 
-const created = [];
-for (const reference of result.Transaction.effects?.created ?? []) {
-  const objectId = reference.objectId ?? reference.object_id;
-  if (!objectId) continue;
-  const object = await client.getObject({ objectId, include: { json: true } });
-  created.push({
-    objectId,
-    type: object.object?.type,
-    owner: object.object?.owner?.AddressOwner,
-    json: object.object?.json,
-  });
-}
+const ownedAfter = await client.listOwnedObjects({
+  owner: ADMIN_ADDRESS,
+  limit: 1000,
+  include: { json: true },
+});
+const created = (ownedAfter.objects ?? []).filter((object) => !objectIdsBefore.has(object.objectId));
 const adminCap = created.find(
   (object) => object.type?.endsWith("::slots::AdminCap")
-    && object.owner?.toLowerCase() === ADMIN_ADDRESS.toLowerCase(),
+    && object.owner?.AddressOwner?.toLowerCase() === ADMIN_ADDRESS.toLowerCase(),
 );
 const packageId = adminCap?.type?.split("::")[0];
 const packageObject = packageId
-  ? await client.getObject({ objectId: packageId })
+  ? await client.getObject({ objectId: packageId, include: { previousTransaction: true } })
   : null;
 const upgradeCapability = created.find(
   (object) => object.type?.endsWith("::package::UpgradeCap")
-    && object.owner?.toLowerCase() === ADMIN_ADDRESS.toLowerCase()
+    && object.owner?.AddressOwner?.toLowerCase() === ADMIN_ADDRESS.toLowerCase()
     && object.json?.package === packageId,
 );
 if (
@@ -198,6 +198,7 @@ if (
 ) {
   throw new Error("Package published, but the new package or owned capabilities could not be verified.");
 }
+const publishDigest = packageObject.object.previousTransaction ?? result.Transaction.digest;
 
 await fs.writeFile(deploymentRecordPath, `${JSON.stringify({
   network: "mainnet",
@@ -205,13 +206,13 @@ await fs.writeFile(deploymentRecordPath, `${JSON.stringify({
   module: `${packageId}::slots`,
   adminCapId: adminCap.objectId,
   upgradeCapId: upgradeCapability.objectId,
-  publishDigest: result.Transaction.digest,
+  publishDigest,
   packageDigest,
 }, null, 2)}\n`, { flag: "wx", mode: 0o644 });
 
 console.log(JSON.stringify({
   packageId,
-  publishDigest: result.Transaction.digest,
+  publishDigest,
   adminCapId: adminCap.objectId,
   upgradeCapId: upgradeCapability.objectId,
   gasBudgetMist: GAS_BUDGET,

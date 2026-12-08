@@ -1,19 +1,17 @@
 export const SLOTS_MAINNET = {
-  packageId: "0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb",
-  typeOriginPackageId: "0x6aab91065da794ec6f9bd2c3fa1a0103b5eb27a39c6976172309501a07c20c8e",
-  suiHouseId: "0x7a421452ecfd25eb48fcb0b789beaf994aaa860f07ae32428a3f1f2045b5dc7e",
-  jasonHouseId: "0x157ec730e2f2c4705b1d0247ae669b6c5a4961233065b2b9c4e239e961ea9515",
-  adminCapId: "0xa10de64a2182f52a4e5164b51495e4e110084f7261a3bc87d1ef8d0ef8fd764c",
+  packageId: "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41",
+  typeOriginPackageId: "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41",
+  suiHouseId: "",
+  jasonHouseId: "",
+  adminCapId: "0xdd03f31eefb7e6ddbb92645bd494ba8b9303250298ffc6c72512ebe3b3cf5c2d",
   adminOwner: "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4",
   jasonCoinType: "0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP",
 } as const;
 
-// The existing isolated v2 package failed the compatible-upgrade safety check.
-// Keep its House-admin controls closed until a fresh secure package is live.
+// The secure package is published, but its new Houses and launch checks are pending.
 export const SLOTS_MAINNET_RELEASE_ENABLED = false;
 
-// Must remain null until the fresh live package passes private-entrypoint
-// verification and controlled real-wallet preview review.
+// Keep null until new Houses, reserve policy, and a controlled wallet preview pass.
 export const SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID: string | null = null;
 
 export type SlotsActivationHouseState = {

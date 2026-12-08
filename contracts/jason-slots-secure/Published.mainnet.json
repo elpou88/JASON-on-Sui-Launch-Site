@@ -1,0 +1,9 @@
+{
+  "network": "mainnet",
+  "packageId": "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41",
+  "module": "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41::slots",
+  "adminCapId": "0xdd03f31eefb7e6ddbb92645bd494ba8b9303250298ffc6c72512ebe3b3cf5c2d",
+  "upgradeCapId": "0xc09ca5cf41435886372e7eb6ed45af91bdc3bf0bee38d494f68450bb2073597a",
+  "publishDigest": "M1zUK3aU34nXcUfFcFYCcG7MkHWALWBRxARXpAfBrLP",
+  "packageDigest": "6bc14ad315d4db10f7937b6b091beec7d558dcd0dad59d40ce7d113a01f70c72"
+}

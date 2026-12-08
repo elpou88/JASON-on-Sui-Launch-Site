@@ -170,7 +170,7 @@ export function SuiSlotsHouseAdminControl() {
 
   const inspectHouse = useCallback(async (): Promise<AdminSnapshot> => {
     if (!SLOTS_MAINNET_RELEASE_ENABLED) {
-      throw new Error('Mainnet Slots v2 is not approved for deposits. Wait for the fresh secure package and Houses.');
+      throw new Error('The secure Slots package is published, but its new SUI House is not approved for deposits.');
     }
     const client = dAppKit.getClient('mainnet');
     const [packageResponse, houseResponse] = await Promise.all([
@@ -431,9 +431,9 @@ export function SuiSlotsHouseAdminControl() {
         <div className="border border-white/10 bg-[#050817]/60 p-4">
           <p className="mono text-[8px] text-[#73878b]">LIVE MAINNET SLOTS HOUSE</p>
           <p className="mt-2 text-sm font-semibold text-[#f5efd9]">
-            {loading && !snapshot ? 'Reading mainnet…' : snapshot ? (snapshot.house.paused ? 'PAUSED' : 'ACTIVE') : 'STATUS UNAVAILABLE'}
+            {!SLOTS_MAINNET.suiHouseId ? 'NOT CREATED' : loading && !snapshot ? 'Reading mainnet…' : snapshot ? (snapshot.house.paused ? 'PAUSED' : 'ACTIVE') : 'STATUS UNAVAILABLE'}
           </p>
-          <p className="mt-2 break-all text-[10px] leading-relaxed text-[#73878b]">{SLOTS_MAINNET.suiHouseId}</p>
+          <p className="mt-2 break-all text-[10px] leading-relaxed text-[#73878b]">{SLOTS_MAINNET.suiHouseId || 'Pending secure SUI House creation'}</p>
           {snapshot && (
             <div className="mt-4 space-y-1 text-xs text-[#a8b2d0]">
               <p>Vault: <strong className="text-[#f5efd9]">{formatSui(snapshot.house.vaultMist)}</strong></p>

@@ -9,6 +9,13 @@ wallets can call it as a top-level transaction command but wrappers cannot
 compose it and selectively abort. Keep the old isolated v2 Houses empty and
 paused; old package IDs remain callable.
 
-This package is not yet published. Do not enable mainnet wagering, publish,
-fund, or unpause any House until the exact package, dependencies, ABI, wallet
-preview, reserve requirements, and mainnet transactions are reviewed.
+This package is published on mainnet as package
+`0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41`.
+Its live ABI confirms `reveal_slot_spin_safe` is a private entrypoint. The
+admin and upgrade capabilities are recorded in `Published.mainnet.json`.
+
+The new SUI and JASON Houses have not been created. Keep wagering and the
+admin controls disabled until both Houses are created empty and paused, their
+limits and reserve are reviewed, and the wallet flow is verified. Do not fund
+or unpause either House without separate approval. The old v2 package remains
+callable and its Houses must stay empty and paused.
