@@ -1,17 +1,17 @@
 export const SLOTS_MAINNET = {
   packageId: "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41",
   typeOriginPackageId: "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41",
-  suiHouseId: "",
-  jasonHouseId: "",
+  suiHouseId: "0x38645a914e4c48ad8646af9c2c337950de60feea2cd893d2233547ba11972081",
+  jasonHouseId: "0xe15f2d49492178305ab981ede632939e3c8da5170c9fc7d10acedf756c620224",
   adminCapId: "0xdd03f31eefb7e6ddbb92645bd494ba8b9303250298ffc6c72512ebe3b3cf5c2d",
   adminOwner: "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4",
   jasonCoinType: "0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP",
 } as const;
 
-// The secure package is published, but its new Houses and launch checks are pending.
+// The secure package and empty paused Houses are live, but funding and launch checks remain pending.
 export const SLOTS_MAINNET_RELEASE_ENABLED = false;
 
-// Keep null until new Houses, reserve policy, and a controlled wallet preview pass.
+// Keep null until reserves and a controlled wallet preview pass.
 export const SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID: string | null = null;
 
 export type SlotsActivationHouseState = {

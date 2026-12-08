@@ -1,0 +1,27 @@
+{
+  "network": "mainnet",
+  "packageId": "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41",
+  "houseCreateDigest": "Ez6GtqfdRbRsqxhWDFbX5ZkE8yq6PMkD5McrreF7rBfG",
+  "houses": [
+    {
+      "objectId": "0x38645a914e4c48ad8646af9c2c337950de60feea2cd893d2233547ba11972081",
+      "type": "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41::slots::SlotHouse<0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI>",
+      "paused": true,
+      "vault": "0",
+      "lockedReserve": "0",
+      "round": "0",
+      "minBet": "1000000",
+      "maxBet": "100000000"
+    },
+    {
+      "objectId": "0xe15f2d49492178305ab981ede632939e3c8da5170c9fc7d10acedf756c620224",
+      "type": "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41::slots::SlotHouse<0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP>",
+      "paused": true,
+      "vault": "0",
+      "lockedReserve": "0",
+      "round": "0",
+      "minBet": "1000000",
+      "maxBet": "2500000000"
+    }
+  ]
+}

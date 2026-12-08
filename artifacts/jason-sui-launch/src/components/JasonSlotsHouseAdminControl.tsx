@@ -233,7 +233,7 @@ export function JasonSlotsHouseAdminControl() {
 
   const inspectHouse = useCallback(async (): Promise<AdminSnapshot> => {
     if (!SLOTS_MAINNET_RELEASE_ENABLED) {
-      throw new Error('The secure Slots package is published, but its new JASON House is not approved for deposits or limit changes.');
+      throw new Error('The secure JASON House is empty and paused. Deposits and limit changes remain locked until its reserve and wallet preview are reviewed.');
     }
     if (!SLOTS_MAINNET.packageId || !SLOTS_MAINNET.jasonHouseId || !SLOTS_MAINNET.adminCapId) {
       throw new Error('Slots admin actions are disabled until the isolated package and new House are verified.');

@@ -62,10 +62,14 @@ test('activation remains unavailable until the deployed package passes release v
   assert.match(activationSource, /disabled=\{!canActivate\}/);
 });
 
-test('unsafe isolated v2 stays blocked from mainnet slots admin actions', () => {
+test('published secure package is pinned while mainnet admin actions stay blocked', () => {
   assert.equal(SLOTS_MAINNET_RELEASE_ENABLED, false);
   assert.equal(SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID, null);
-  assert.match(slotsConfigSource, /export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID = "";/);
+  assert.equal(SLOTS_MAINNET.packageId, '0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41');
+  assert.equal(SLOTS_MAINNET.typeOriginPackageId, SLOTS_MAINNET.packageId);
+  assert.equal(SLOTS_MAINNET.suiHouseId, '0x38645a914e4c48ad8646af9c2c337950de60feea2cd893d2233547ba11972081');
+  assert.equal(SLOTS_MAINNET.jasonHouseId, '0xe15f2d49492178305ab981ede632939e3c8da5170c9fc7d10acedf756c620224');
+  assert.match(slotsConfigSource, /export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID =\s+"0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41";/);
   assert.match(adminControlSource, /if \(!SLOTS_MAINNET_RELEASE_ENABLED\)/);
   assert.match(suiHouseAdminSource, /if \(!SLOTS_MAINNET_RELEASE_ENABLED\)/);
 });

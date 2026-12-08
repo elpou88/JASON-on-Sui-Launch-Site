@@ -14,8 +14,9 @@ This package is published on mainnet as package
 Its live ABI confirms `reveal_slot_spin_safe` is a private entrypoint. The
 admin and upgrade capabilities are recorded in `Published.mainnet.json`.
 
-The new SUI and JASON Houses have not been created. Keep wagering and the
-admin controls disabled until both Houses are created empty and paused, their
-limits and reserve are reviewed, and the wallet flow is verified. Do not fund
-or unpause either House without separate approval. The old v2 package remains
-callable and its Houses must stay empty and paused.
+The new SUI and JASON Houses are recorded in `Houses.mainnet.json`. Both are
+empty, paused, at round zero, and have zero locked reserve. Keep wagering and
+the admin controls disabled until limits, reserve requirements, and the wallet
+flow are reviewed. Do not fund or unpause either House without separate
+approval. The old v2 package remains callable and its Houses must stay empty
+and paused.

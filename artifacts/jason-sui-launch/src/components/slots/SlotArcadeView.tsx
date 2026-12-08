@@ -1123,7 +1123,7 @@ export function SlotArcadeView({
                     ? reelStatus
                     : resultMatchesGame
                       ? "RESULT CONFIRMED"
-                      : !enabled ? "CONFIGURATION REQUIRED"
+                      : !enabled ? "LAUNCH LOCKED"
                         : wageringEnabled ? "DEPLOYMENT READY" : "BROWSER WAGERING PAUSED"}
                 </span>
               </div>

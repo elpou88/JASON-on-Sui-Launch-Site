@@ -77,8 +77,10 @@ UpgradeCap `0x85b08c4200d10de9a54d2e25b7a362c9a68855fb6dc4d9f7aaede4e1b939abbe`
 is now at version 3 and points to the active package.
 
 This in-place upgrade does not retire the previous package ID; old package
-entrypoints remain callable. Pause the existing Houses and complete the documented
-cutover before treating direct-call exposure as closed.
+entrypoints remain callable. The Houses created under the upgraded package still
+have the original `0x008b…` type origin, so the upgrade did not isolate them from
+older package versions. Pause/cut over the existing Houses before treating
+direct-call exposure as closed.
 
 Keep the new AdminCap and the new UpgradeCap in separate multisig or timelock
 custody. Neither capability belongs in the browser or a server environment
@@ -105,15 +107,27 @@ $HOME/.local/bin/sui client call \
   --gas-budget 100000000
 ```
 
-The confirmed creation transactions produced these fresh shared objects:
+These are the current object IDs, but live mainnet reads confirm they are not a
+fresh type lineage:
 
 - `RevenueConfig`: `0x4870bd514c4c171237889d4f2d727794063b09280aae0ed677b1a2f14be7641c`
   from `9jhJf2JMTFZ4NQgnscEznyeH4DkTwX7u6KBE8WYeJjJp`
 - `JasonHouse`: `0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86`
   from `GVgccckKUk9GDSCAndN49mEkt7VDpVeqQHS4LBhqADvK`
 
-Both are shared objects whose types begin with the new package ID. The new
-JasonHouse starts paused by design and remains unfunded.
+Both object types still begin with original package ID
+`0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0`, so
+older packages can still target them. Current on-chain state:
+
+- SUI House `0x2b699747b029164c9391bd2fa03b4db3d8205a8e5faefc7fad1e7c5c9f523fc2`:
+  unpaused, zero vault, round 0, 0.001–10 SUI limits.
+- JasonHouse `0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86`:
+  unpaused, vault `29,406,735,460` base units (29.40673546 JASON), round 261,
+  max bet 100 JASON.
+
+The current v3 package and its AdminCap do not by themselves close the old
+package exposure. Do not enable browser wagers or claim a complete mainnet
+cutover while these House states and the Sic Bo result mismatch remain unresolved.
 
 ## 4. Verify before funding
 

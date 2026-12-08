@@ -22,9 +22,9 @@ export type JasonSlotsConfig = {
 export const JASON_SLOTS_MAX_BET_MIST = 2_500_000_000n;
 // SlotHouse and AdminCap types originate in v1; calls use the compatible v2 package.
 export const STANDALONE_MAINNET_SLOTS_ORIGINAL_PACKAGE_ID =
-  "0x6aab91065da794ec6f9bd2c3fa1a0103b5eb27a39c6976172309501a07c20c8e";
-// Published secure lineage. Mainnet wagering remains disabled until new
-// Houses, reserves, and the wallet flow have been verified.
+  "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41";
+// Published secure lineage. Mainnet wagering remains disabled until House
+// reserves and the wallet flow have been reviewed.
 export const STANDALONE_MAINNET_SLOTS_PACKAGE_ID =
   "0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41";
 

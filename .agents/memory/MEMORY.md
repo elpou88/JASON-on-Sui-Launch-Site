@@ -6,7 +6,7 @@
 - [Sui upgrade signing](sui-upgrade-signing.md) — Match the CLI, signer, and UpgradeCap; dry-run exact bytes compiled from the current source and compatible with deployed layouts.
 - [Sui upgrade gas budgeting](sui-upgrade-gas-budgeting.md) — Upgrade dry runs need an explicit budget and enough spendable Coin<SUI>; aggregate address balance is not a substitute.
 - [Sui object package lineage](sui-object-package-lineage.md) — Upgrades add a new callable ID; old packages can still target compatible shared objects.
-- [Sui gRPC consistency](sui-grpc-consistency.md) — Poll mutated object versions before dependent mainnet transactions; reads can lag finalized shared-object state.
+- [Sui gRPC consistency](sui-grpc-consistency.md) — Poll mutated objects before dependent transactions; after package publish, reconcile owned capabilities before retrying.
 - [Sui wallet approval previews](sui-wallet-preview.md) — Wallet approval may show simulated net settlement, not the exact token amount supplied as the wager.
 - [dApp Kit theme values](dapp-kit-theme.md) — dApp Kit CSS variables need complete colors, not Tailwind-style HSL component strings.
 - [dApp Kit wallet selection](dapp-kit-wallet-selection.md) — Disable auto-reconnect and persisted wallet storage when a financial flow must never silently reuse an old account.

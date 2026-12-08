@@ -170,7 +170,7 @@ export function SuiSlotsHouseAdminControl() {
 
   const inspectHouse = useCallback(async (): Promise<AdminSnapshot> => {
     if (!SLOTS_MAINNET_RELEASE_ENABLED) {
-      throw new Error('The secure Slots package is published, but its new SUI House is not approved for deposits.');
+      throw new Error('The secure SUI House is empty and paused. Deposits remain locked until its reserve and wallet preview are reviewed.');
     }
     const client = dAppKit.getClient('mainnet');
     const [packageResponse, houseResponse] = await Promise.all([
