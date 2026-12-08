@@ -250,6 +250,31 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   } satisfies CasinoConfig;
 }
 
+export function houseGamesPendingReleaseChecks(
+  config: Pick<
+    CasinoConfig,
+    | 'network'
+    | 'packageId'
+    | 'houseGamesEnabled'
+    | 'houseGamesPackageVerified'
+    | 'houseGamesAbiVerified'
+    | 'houseGamesWalletPreviewVerified'
+    | 'houseGamesHousesVerified'
+  >,
+) {
+  const pending: string[] = [];
+  const unsupportedMainnetPackage = config.network === 'mainnet'
+    && config.packageId.toLowerCase() === STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase();
+
+  if (!config.houseGamesPackageVerified || unsupportedMainnetPackage) pending.push('package');
+  if (!config.houseGamesAbiVerified) pending.push('ABI');
+  if (!config.houseGamesWalletPreviewVerified) pending.push('wallet preview');
+  if (!config.houseGamesHousesVerified) pending.push('House');
+  if (!pending.length && !config.houseGamesEnabled) pending.push('release approval');
+
+  return pending;
+}
+
 export function expectedStructType(
   config: Pick<CasinoConfig, 'packageId' | 'originalPackageId' | 'packageLineage'>,
   structName: 'House' | 'JasonHouse' | 'RevenueConfig' | 'JasonBlackjackTable' | 'JasonBlackjackTableV2',

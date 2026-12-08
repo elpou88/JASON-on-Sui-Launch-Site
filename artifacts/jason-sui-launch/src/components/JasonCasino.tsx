@@ -39,6 +39,7 @@ import './jason-casino-premium.css';
 import {
   expectedStructType,
   buildCasinoTarget,
+  houseGamesPendingReleaseChecks,
   loadCasinoConfig,
   parseHouseObject,
   parseRevenueConfig,
@@ -5181,6 +5182,8 @@ export default function JasonCasino() {
           {availableGameOptions.map((game, index) => {
             const Icon = game.icon;
             const active = activeGame === game.id;
+            const packLocked = housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled;
+            const pendingReleaseChecks = packLocked ? houseGamesPendingReleaseChecks(casinoConfig) : [];
             return (
               <button
                 type="button"
@@ -5188,7 +5191,9 @@ export default function JasonCasino() {
                 onClick={() => selectModernGame(game)}
                 className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`}
                 data-testid={`button-casino-game-${game.id}`}
-                aria-label={`Open ${game.label}`}
+                aria-label={packLocked
+                  ? `${game.label} locked. Waiting on ${pendingReleaseChecks.join(', ')}.`
+                  : `Open ${game.label}`}
               >
                 <img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" />
                 <span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span>
@@ -5196,7 +5201,8 @@ export default function JasonCasino() {
                 <span className="modern-card-info">
                   <small>{game.kicker.split(' / ')[1] || game.kicker}</small>
                   <strong>{game.label}</strong>
-                <em>{housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled ? 'LOCKED' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em>
+                  <em>{packLocked ? 'LOCKED' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em>
+                  {packLocked && <span className="modern-card-lock-reason">Waiting on: {pendingReleaseChecks.join(', ')}</span>}
                 </span>
               </button>
             );

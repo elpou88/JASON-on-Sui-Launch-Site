@@ -18243,6 +18243,13 @@ mysten-dapp-kit-connect-modal {
   color: var(--game-accent, var(--modern-mint));
   font-size: .42rem;
 }
+.casino-modern-page .casino-modern-game-card .modern-card-lock-reason {
+  max-width: 30ch;
+  color: rgba(245, 240, 228, .9);
+  font: 500 .52rem/1.4 'Space Mono', monospace;
+  letter-spacing: .015em;
+  overflow-wrap: anywhere;
+}
 .casino-modern-page .modern-game-card-jackpot { --game-accent: #f6d777; }
 .casino-modern-page .modern-game-card-wheel { --game-accent: #80e3c3; }
 .casino-modern-page .modern-game-card-dice { --game-accent: #ff9c72; }
