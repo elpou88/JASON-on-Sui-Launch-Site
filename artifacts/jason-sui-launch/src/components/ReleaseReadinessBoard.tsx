@@ -13,48 +13,75 @@ const sourceOnlyGames = [
   { id: 'duckRace' as const, number: '10', name: 'Duck Race', note: 'Solo prediction only' },
 ];
 
-const releaseGates = [
-  'Package published',
-  'Required ABI verified',
-  'Wallet preview verified',
-  'House configured',
-];
+const releaseGateDefinitions = [
+  { key: 'package', label: 'Package compatible with local rules' },
+  { key: 'abi', label: 'Required ABI independently verified' },
+  { key: 'walletPreview', label: 'Controlled wallet preview verified' },
+  { key: 'houses', label: 'SUI and JASON Houses configured' },
+] as const;
 
 const contractRequests = [
   {
     id: 'video-poker' as const,
     name: 'Video Poker',
     detail: 'Hold / draw session state and settlement',
+    status: 'CONTRACT WORK',
   },
   {
     id: 'three-card-poker' as const,
     name: 'Three-Card Poker',
     detail: 'Payout rules and Move settlement',
+    status: 'CONTRACT WORK',
   },
   {
     id: 'battlefield-pvp' as const,
     name: 'Battlefield PvP',
     detail: 'Hidden ships with circuit-specific move proofs',
+    status: 'CONTRACT WORK',
   },
   {
     id: 'dominoes' as const,
     name: 'Dominoes',
     detail: 'Private hands with proofs for valid plays',
+    status: 'CONTRACT WORK',
   },
   {
     id: 'hangman' as const,
     name: 'Hangman',
     detail: 'Committed word with privacy-safe guess proofs',
+    status: 'CONTRACT WORK',
+  },
+  {
+    id: 'horse-race-pools' as const,
+    name: 'Horse-Race Pools',
+    detail: 'Shared pool funding and winner settlement',
+    status: 'SOURCE ONLY · LOCKED',
+  },
+  {
+    id: 'tic-tac-toe' as const,
+    name: 'Tic-Tac-Toe',
+    detail: 'Shared board actions and turn validation',
+    status: 'SOURCE ONLY · LOCKED',
   },
 ];
 
 export default function ReleaseReadinessBoard({
-  packageVerified,
+  gates,
+  wageringEnabled,
   network,
 }: {
-  packageVerified: boolean;
+  gates: {
+    package: boolean;
+    abi: boolean;
+    walletPreview: boolean;
+    houses: boolean;
+  };
+  wageringEnabled: boolean;
   network: string | null;
 }) {
+  const verifiedGateCount = Object.values(gates).filter(Boolean).length;
+  const allGatesVerified = verifiedGateCount === releaseGateDefinitions.length;
+  const readyForWagers = allGatesVerified && wageringEnabled;
   return (
     <section
       className="release-board"
@@ -71,9 +98,7 @@ export default function ReleaseReadinessBoard({
         </div>
         <div
           className="release-board__package"
-          aria-label={packageVerified
-            ? 'Exact reviewed House game package is configured'
-            : 'House game package verification is not configured'}
+          aria-label={`${verifiedGateCount} of 4 independent release gates are verified`}
         >
           <div className="release-board__package-orbit release-board__package-orbit--outer" aria-hidden="true" />
           <div className="release-board__package-orbit release-board__package-orbit--inner" aria-hidden="true" />
@@ -87,24 +112,22 @@ export default function ReleaseReadinessBoard({
             {network ? `${network.toUpperCase()} PACKAGE` : 'TARGET PACKAGE'}
           </span>
           <strong className="release-board__package-state">
-            {packageVerified ? 'PACKAGE VERIFIED' : 'VERIFICATION REQUIRED'}
+            {readyForWagers ? 'RELEASE READY' : 'RELEASE LOCKED'}
           </strong>
           <span className="release-board__package-caption">
-            {packageVerified
-              ? '10 game codes · live House checks still apply'
-              : '10 game codes · wager controls locked'}
+            {`${verifiedGateCount} / 4 gates verified · ${wageringEnabled ? 'global wager rail enabled' : 'global wager rail locked'}`}
           </span>
         </div>
       </header>
 
-      <div className={`release-board__notice ${packageVerified ? 'is-verified' : ''}`} role="note">
+      <div className={`release-board__notice ${readyForWagers ? 'is-verified' : ''}`} role="note">
         <span className="release-board__notice-mark" aria-hidden="true">!</span>
         <p>
-          <strong>{packageVerified ? 'PACKAGE PIN MATCHED' : 'LOCKED — NOT WAGERABLE'}</strong>
+          <strong>{readyForWagers ? 'ALL RELEASE GATES PASSED' : 'LOCKED — NOT WAGERABLE'}</strong>
           <span>
-            {packageVerified
-              ? 'The app package matches the explicitly verified package pin. Each wager remains subject to live House, balance, reserve, and settlement checks.'
-              : 'Move source and controls exist for this pack. Wagering stays locked until the exact published package is verified and pinned in app configuration.'}
+            {readyForWagers
+              ? 'The package, ABI, wallet preview, Houses, and global wager rail are verified. Live limits, reserve, and settlement checks still apply.'
+              : 'The ten games exist in local source. Each release gate is tracked separately; no game is wagerable until every gate and the global wager rail are enabled.'}
           </span>
         </p>
       </div>
@@ -114,12 +137,12 @@ export default function ReleaseReadinessBoard({
           <div className="release-board__section-head">
             <div>
               <p className="release-board__eyebrow">
-                {packageVerified ? 'HOUSE GAME PACK / 10' : 'SOURCE-ONLY PACK / 10'}
+                SOURCE IMPLEMENTED / 10
               </p>
-              <h3 id="source-pack-title">{packageVerified ? 'Release checks configured' : 'Awaiting release gates'}</h3>
+              <h3 id="source-pack-title">{readyForWagers ? 'Release gates verified' : 'Awaiting release gates'}</h3>
             </div>
-            <span className={`release-board__state-tag ${packageVerified ? 'is-verified' : ''}`}>
-              {packageVerified ? 'PACKAGE MATCHED' : 'LOCKED'}
+            <span className={`release-board__state-tag ${readyForWagers ? 'is-verified' : ''}`}>
+              {readyForWagers ? 'READY' : 'LOCKED'}
             </span>
           </div>
 
@@ -131,7 +154,9 @@ export default function ReleaseReadinessBoard({
                   <strong>{game.name}</strong>
                   <small>{game.note}</small>
                 </span>
-                <span className="release-board__lock" aria-label="Locked pending release">LOCKED</span>
+                <span className="release-board__lock" aria-label={readyForWagers ? 'Ready after release checks' : 'Locked pending release'}>
+                  {readyForWagers ? 'READY' : 'LOCKED'}
+                </span>
               </li>
             ))}
           </ul>
@@ -145,11 +170,11 @@ export default function ReleaseReadinessBoard({
               </div>
             </div>
             <ul>
-              {releaseGates.map((gate, index) => (
-                <li key={gate}>
+              {releaseGateDefinitions.map((gate, index) => (
+                <li key={gate.key}>
                   <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                  <span>{gate}</span>
-                  <b>{packageVerified ? 'VERIFIED' : 'OPEN'}</b>
+                  <span>{gate.label}</span>
+                  <b>{gates[gate.key] ? 'VERIFIED' : 'OPEN'}</b>
                 </li>
               ))}
             </ul>
@@ -159,13 +184,13 @@ export default function ReleaseReadinessBoard({
         <section className="release-board__contracts" aria-labelledby="contract-work-title">
           <div className="release-board__section-head">
             <div>
-              <p className="release-board__eyebrow">BACKLOG / CONTRACT WORK</p>
+              <p className="release-board__eyebrow">BACKLOG / 7 GAMES</p>
               <h3 id="contract-work-title">Contract backlog</h3>
             </div>
-            <span className="release-board__state-tag release-board__state-tag--muted">5 REQUESTS</span>
+            <span className="release-board__state-tag release-board__state-tag--muted">7 GAMES</span>
           </div>
           <p className="release-board__contract-intro">
-            These rooms remain unavailable until their Move contracts and settlement flows are complete.
+            Five games still need contract work. Two shared games have local source but remain locked pending independent release checks.
           </p>
           <aside className="release-board__duck-note" aria-label="Hidden game privacy status">
             <span className="release-board__duck-mark" aria-hidden="true">!</span>
@@ -183,7 +208,7 @@ export default function ReleaseReadinessBoard({
                   <strong>{request.name}</strong>
                   <small>{request.detail}</small>
                 </span>
-                <span className="release-board__request-state">CONTRACT WORK</span>
+                <span className="release-board__request-state">{request.status}</span>
               </li>
             ))}
           </ul>
@@ -195,9 +220,9 @@ export default function ReleaseReadinessBoard({
       </div>
       <footer className="release-board__footer">
         <span className="release-board__footer-line" aria-hidden="true" />
-        <p><strong>WAGERABILITY STATUS</strong><span>Source code is not a release. Settlement clarity comes first.</span></p>
+        <p><strong>WAGERABILITY STATUS</strong><span>Source code is not a release. Every gate and the global wager control must pass.</span></p>
           <span className="release-board__footer-stamp">
-            {packageVerified ? 'LIVE HOUSE CHECKS' : 'NO LIVE WAGERS'}
+            {readyForWagers ? 'LIVE HOUSE CHECKS' : 'NO LIVE WAGERS'}
           </span>
       </footer>
     </section>

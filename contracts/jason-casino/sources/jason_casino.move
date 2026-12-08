@@ -849,7 +849,11 @@ public(package) fun reserve_sui_slot(house: &mut House, amount: u64, reserve: u6
     assert!(fee > 0, E_INVALID_STAKE);
     assert!(reserve == amount * SLOTS_MAX_PAYOUT_X100 / 100 + fee, E_INVALID_STAKE);
     assert!(
-        balance::value(&house.vault) >= locked_reserve(&house.id) + reserve,
+        house_has_reserve_room(
+            balance::value(&house.vault),
+            locked_reserve(&house.id),
+            reserve,
+        ),
         E_INSUFFICIENT_VAULT,
     );
     add_locked_reserve(&mut house.id, reserve);
@@ -870,7 +874,11 @@ public(package) fun reserve_jason_slot(
     assert!(fee > 0, E_INVALID_STAKE);
     assert!(reserve == amount * SLOTS_MAX_PAYOUT_X100 / 100 + fee, E_INVALID_STAKE);
     assert!(
-        balance::value(&house.vault) >= locked_reserve(&house.id) + reserve,
+        house_has_reserve_room(
+            balance::value(&house.vault),
+            locked_reserve(&house.id),
+            reserve,
+        ),
         E_INSUFFICIENT_VAULT,
     );
     add_locked_reserve(&mut house.id, reserve);
@@ -1874,6 +1882,14 @@ fun house_pack_required_payout_bps(game: u8, target: u8): u64 {
 
 fun house_pack_payout_cap_sufficient(game: u8, target: u8, max_payout_bps: u64): bool {
     max_payout_bps >= house_pack_required_payout_bps(game, target)
+}
+
+fun house_has_reserve_room(vault: u64, locked: u64, requested: u64): bool {
+    if (vault < locked) {
+        false
+    } else {
+        requested <= vault - locked
+    }
 }
 
 fun settle_sui_commitment(
@@ -3674,8 +3690,12 @@ fun resolve_sic_bo(generator: &mut RandomGenerator, side: u8): (u64, bool, u64) 
     let won = sic_bo_wins(first, second, third, side);
     // Preserve the exact dice in the confirmed event so clients can verify
     // that every triple loses, including triples whose total is low or high.
-    let encoded_dice = (first as u64) * 100 + (second as u64) * 10 + (third as u64);
+    let encoded_dice = encode_sic_bo_outcome(first, second, third);
     (encoded_dice, won, if (won) { SIC_BO_PAYOUT_BPS } else { 0 })
+}
+
+fun encode_sic_bo_outcome(first: u8, second: u8, third: u8): u64 {
+    (first as u64) * 100 + (second as u64) * 10 + (third as u64)
 }
 
 fun sic_bo_wins(first: u8, second: u8, third: u8, side: u8): bool {
@@ -4112,6 +4132,10 @@ fun test_sic_bo_exhaustive_totals_and_triples() {
             while (third <= 6) {
                 let low = sic_bo_wins(first, second, third, 0);
                 let high = sic_bo_wins(first, second, third, 1);
+                let encoded = encode_sic_bo_outcome(first, second, third);
+                assert!(encoded / 100 == first as u64, 79);
+                assert!((encoded / 10) % 10 == second as u64, 80);
+                assert!(encoded % 10 == third as u64, 81);
                 assert!(!(low && high), 75);
                 if (first == second && second == third) {
                     assert!(!low && !high, 76);
@@ -4150,28 +4174,58 @@ fun test_house_pack_random_dispatch_and_reserve_bounds() {
                 assert!(payout <= reserve, 79);
                 assert!(won == (payout > 0), 80);
                 if (game == GAME_CRASH) {
-                    assert!(outcome >= 1 && outcome <= 100, 81);
-                    assert!(won == (outcome <= (100 / target as u64)), 82);
+                    assert!(outcome >= 1 && outcome <= 100, 82);
+                    assert!(won == (outcome <= (100 / target as u64)), 83);
+                    assert!(payout == if (won) { (target as u64) * 95 } else { 0 }, 119);
                 } else if (game == GAME_SIC_BO) {
-                    assert!(outcome >= 3 && outcome <= 18, 83);
-                    if (won) {
-                        assert!(if (target == 0) { outcome >= 4 && outcome <= 10 }
-                            else { outcome >= 11 && outcome <= 17 }, 84);
-                    };
+                    let first = (outcome / 100) as u8;
+                    let second = ((outcome / 10) % 10) as u8;
+                    let third = (outcome % 10) as u8;
+                    assert!(first >= 1 && first <= 6, 84);
+                    assert!(second >= 1 && second <= 6, 85);
+                    assert!(third >= 1 && third <= 6, 86);
+                    assert!(outcome == encode_sic_bo_outcome(first, second, third), 87);
+                    assert!(won == sic_bo_wins(first, second, third, target), 88);
+                    assert!(payout == if (won) { SIC_BO_PAYOUT_BPS } else { 0 }, 120);
                 } else if (game == GAME_CRAPS) {
-                    assert!(outcome / 100 >= 2 && outcome / 100 <= 12, 85);
-                    assert!(outcome % 100 >= 2 && outcome % 100 <= 12, 86);
+                    let come_out = outcome / 100;
+                    let final_roll = outcome % 100;
+                    assert!(come_out >= 2 && come_out <= 12, 89);
+                    assert!(final_roll >= 2 && final_roll <= 12, 90);
+                    let expected_win = come_out == 7 || come_out == 11
+                        || (come_out != 2 && come_out != 3 && come_out != 12 && final_roll == come_out);
+                    assert!(won == expected_win, 121);
+                    assert!(payout == if (won) { CRAPS_PASS_PAYOUT_BPS } else { 0 }, 122);
                 } else if (game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) {
-                    assert!(outcome / 100 >= 1 && outcome / 100 <= 13, 87);
-                    assert!(outcome % 100 >= 1 && outcome % 100 <= 13, 88);
-                    if (outcome / 100 == outcome % 100) assert!(payout == 100, 89);
+                    assert!(outcome / 100 >= 1 && outcome / 100 <= 13, 91);
+                    assert!(outcome % 100 >= 1 && outcome % 100 <= 13, 92);
+                    let player_rank = outcome / 100;
+                    let house_rank = outcome % 100;
+                    let player_value = if (player_rank == 1) { 14 } else { player_rank };
+                    let house_value = if (house_rank == 1) { 14 } else { house_rank };
+                    let selected_side_wins = if (target == 0) {
+                        player_value > house_value
+                    } else {
+                        house_value > player_value
+                    };
+                    let expected_win = player_rank == house_rank || selected_side_wins;
+                    assert!(won == expected_win, 123);
+                    let expected_payout = if (player_rank == house_rank) { 100 }
+                        else if (won) { RANK_DUEL_PAYOUT_BPS }
+                        else { 0 };
+                    assert!(payout == expected_payout, 124);
                 } else if (game == GAME_TEDDY_PICKER) {
-                    assert!(outcome < 100, 90);
-                    assert!(payout == teddy_picker_payout(outcome as u8), 91);
+                    assert!(outcome < 100, 94);
+                    assert!(payout == teddy_picker_payout(outcome as u8), 95);
                 } else {
                     let lanes = if (game == GAME_THREE_DOORS) { 3 } else { 4 };
-                    assert!(outcome < lanes, 92);
-                    assert!(won == (outcome == target as u64), 93);
+                    assert!(outcome < lanes, 96);
+                    assert!(won == (outcome == target as u64), 97);
+                    let scheduled_payout = if (game == GAME_THREE_DOORS) { THREE_DOORS_PAYOUT_BPS }
+                        else if (game == GAME_DUCK_RACE) { DUCK_RACE_PAYOUT_BPS }
+                        else if (game == GAME_BINGO) { BINGO_PAYOUT_BPS }
+                        else { DARTS_PAYOUT_BPS };
+                    assert!(payout == if (won) { scheduled_payout } else { 0 }, 125);
                 };
                 sample = sample + 1;
             };
@@ -4197,6 +4251,267 @@ fun test_house_pack_rejects_invalid_door() {
 #[expected_failure(abort_code = E_INVALID_LIMITS)]
 fun test_house_pack_rejects_underreserved_teddy_cap() {
     validate_round(GAME_TEDDY_PICKER, 0, false, TEDDY_MAX_PAYOUT_BPS - 1);
+}
+
+#[test]
+fun test_house_pack_minimum_caps_and_reserve_boundaries() {
+    let mut game = GAME_CRASH;
+    while (game <= GAME_DUCK_RACE) {
+        let min_target = if (game == GAME_CRASH) { 2u8 } else { 0u8 };
+        let max_target = if (game == GAME_CRASH) { 5u8 }
+            else if (game == GAME_CRAPS) { 0u8 }
+            else if (game == GAME_SIC_BO || game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) { 1u8 }
+            else if (game == GAME_THREE_DOORS) { 2u8 }
+            else { 3u8 };
+        let mut target = min_target;
+        while (target <= max_target) {
+            let required = house_pack_required_payout_bps(game, target);
+            assert!(house_pack_payout_cap_sufficient(game, target, required), 104);
+            if (required > 0) {
+                assert!(!house_pack_payout_cap_sufficient(game, target, required - 1), 105);
+            };
+            validate_round(game, target, false, required);
+            target = target + 1;
+        };
+        game = game + 1;
+    };
+    assert!(house_has_reserve_room(1_000, 600, 400), 106);
+    assert!(!house_has_reserve_room(1_000, 600, 401), 107);
+    assert!(!house_has_reserve_room(500, 501, 0), 108);
+    assert!(house_has_reserve_room(0, 0, 0), 109);
+    let mut ctx = tx_context::dummy();
+    let mut reserve_uid = object::new(&mut ctx);
+    add_locked_reserve(&mut reserve_uid, 100);
+    add_locked_reserve(&mut reserve_uid, 300);
+    assert!(locked_reserve(&reserve_uid) == 400, 116);
+    release_locked_reserve(&mut reserve_uid, 100);
+    assert!(locked_reserve(&reserve_uid) == 300, 117);
+    release_locked_reserve(&mut reserve_uid, 300);
+    assert!(locked_reserve(&reserve_uid) == 0, 118);
+    object::delete(reserve_uid);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_sic_bo_side() {
+    validate_round(GAME_SIC_BO, 2, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_craps_target() {
+    validate_round(GAME_CRAPS, 1, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_casino_war_side() {
+    validate_round(GAME_CASINO_WAR, 2, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_dragon_tiger_side() {
+    validate_round(GAME_DRAGON_TIGER, 2, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_bingo_cell() {
+    validate_round(GAME_BINGO, 4, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_darts_zone() {
+    validate_round(GAME_DARTS, 4, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_teddy_lane() {
+    validate_round(GAME_TEDDY_PICKER, 4, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_duck_lane() {
+    validate_round(GAME_DUCK_RACE, 4, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_crash_cap() {
+    validate_round(GAME_CRASH, 5, false, 474);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_sic_bo_cap() {
+    validate_round(GAME_SIC_BO, 0, false, SIC_BO_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_craps_cap() {
+    validate_round(GAME_CRAPS, 0, false, CRAPS_PASS_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_rank_duel_cap() {
+    validate_round(GAME_CASINO_WAR, 0, false, RANK_DUEL_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_dragon_tiger_cap() {
+    validate_round(GAME_DRAGON_TIGER, 1, false, RANK_DUEL_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_bingo_cap() {
+    validate_round(GAME_BINGO, 0, false, BINGO_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_darts_cap() {
+    validate_round(GAME_DARTS, 0, false, DARTS_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_doors_cap() {
+    validate_round(GAME_THREE_DOORS, 0, false, THREE_DOORS_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_duck_race_cap() {
+    validate_round(GAME_DUCK_RACE, 0, false, DUCK_RACE_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun test_house_pack_underfunded_sui_commit_aborts_atomically() {
+    let mut ctx = tx_context::dummy();
+    let house_funds = coin::mint_for_testing<SUI>(1_000_000, &mut ctx);
+    let mut house = House {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(house_funds),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    };
+    let revenue = RevenueConfig {
+        id: object::new(&mut ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    };
+    let clock = clock::create_for_testing(&mut ctx);
+    let stake = coin::mint_for_testing<SUI>(1_000_000, &mut ctx);
+    commit_sui_round(&mut house, &revenue, GAME_CRASH, 5, false, stake, &clock, &mut ctx);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun test_house_pack_underfunded_jason_commit_aborts_atomically() {
+    let mut ctx = tx_context::dummy();
+    let house_funds = coin::mint_for_testing<SUIPUMP>(1_000_000, &mut ctx);
+    let mut house = JasonHouse {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(house_funds),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    };
+    let revenue = RevenueConfig {
+        id: object::new(&mut ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    };
+    let clock = clock::create_for_testing(&mut ctx);
+    let stake = coin::mint_for_testing<SUIPUMP>(1_000_000, &mut ctx);
+    commit_jason_round(&mut house, &revenue, GAME_CRASH, 5, false, stake, &clock, &mut ctx);
+}
+
+#[test]
+fun test_house_pack_expiry_releases_both_asset_reserves() {
+    let player = @0xA11CE;
+    let mut scenario = test_scenario::begin(@0x0);
+    let ctx = scenario.ctx();
+    let starting_vault = 1_000_000_000;
+    let house_funds = coin::mint_for_testing<SUI>(starting_vault, ctx);
+    let jason_funds = coin::mint_for_testing<SUIPUMP>(starting_vault, ctx);
+    transfer::share_object(House {
+        id: object::new(ctx),
+        vault: coin::into_balance(house_funds),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    });
+    transfer::share_object(JasonHouse {
+        id: object::new(ctx),
+        vault: coin::into_balance(jason_funds),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    });
+    transfer::share_object(RevenueConfig {
+        id: object::new(ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    });
+    let clock = clock::create_for_testing(ctx);
+    clock::share_for_testing(clock);
+    let wager = 1_234_567;
+    let fee = wager * REVENUE_FEE_BPS / BASIS_POINTS;
+
+    scenario.next_tx(player);
+    let mut sui_house = scenario.take_shared<House>();
+    let mut jason_house = scenario.take_shared<JasonHouse>();
+    let revenue = scenario.take_shared<RevenueConfig>();
+    let clock = scenario.take_shared<Clock>();
+    let sui_stake = coin::mint_for_testing<SUI>(wager, scenario.ctx());
+    let jason_stake = coin::mint_for_testing<SUIPUMP>(wager, scenario.ctx());
+    commit_sui_round(&mut sui_house, &revenue, GAME_CRASH, 5, false, sui_stake, &clock, scenario.ctx());
+    commit_jason_round(&mut jason_house, &revenue, GAME_DUCK_RACE, 2, false, jason_stake, &clock, scenario.ctx());
+    assert!(locked_reserve(&sui_house.id) > 0, 110);
+    assert!(locked_reserve(&jason_house.id) > 0, 111);
+    test_scenario::return_shared(sui_house);
+    test_scenario::return_shared(jason_house);
+    test_scenario::return_shared(revenue);
+    test_scenario::return_shared(clock);
+
+    scenario.next_tx(player);
+    let mut sui_house = scenario.take_shared<House>();
+    let mut jason_house = scenario.take_shared<JasonHouse>();
+    let revenue = scenario.take_shared<RevenueConfig>();
+    let mut clock = scenario.take_shared<Clock>();
+    clock::increment_for_testing(&mut clock, ROUND_REVEAL_WINDOW_MS + 1);
+    let sui_commitment = scenario.take_from_sender<RoundCommitment<SUI>>();
+    let jason_commitment = scenario.take_from_sender<RoundCommitment<SUIPUMP>>();
+    expire_sui_round(sui_commitment, &mut sui_house, &revenue, &clock, scenario.ctx());
+    expire_jason_round(jason_commitment, &mut jason_house, &revenue, &clock, scenario.ctx());
+    assert!(locked_reserve(&sui_house.id) == 0 && locked_reserve(&jason_house.id) == 0, 112);
+    assert!(sui_house.round == 1 && jason_house.round == 1, 113);
+    assert!(balance::value(&sui_house.vault) == starting_vault + wager - fee, 114);
+    assert!(balance::value(&jason_house.vault) == starting_vault + wager - fee, 115);
+    test_scenario::return_shared(sui_house);
+    test_scenario::return_shared(jason_house);
+    test_scenario::return_shared(revenue);
+    test_scenario::return_shared(clock);
+    scenario.end();
 }
 
 /// Full multi-transaction escrow/reveal/claim coverage for both real coin types.

@@ -85,7 +85,7 @@ commit/reveal/claim settlement path:
 | Code | Game | Contract result and gross payout |
 | --- | --- | --- |
 | 14 | Crash | Cash-out `2x`–`5x`; discrete crash signal; selected multiplier × 95% |
-| 15 | Sic Bo | Three dice; low `4`–`10` or high `11`–`17`; triples lose; `1.90x` |
+| 15 | Sic Bo | Three dice; low `4`–`10` or high `11`–`17`; every triple loses; event encodes all three dice; `1.90x` |
 | 16 | Craps | Pass line; point repeats before seven; bounded to 32 point rolls; `1.89x` |
 | 17 | Casino War | Higher of two ranks wins; tie returns `1.00x`; win returns `1.89x` |
 | 18 | Dragon Tiger | Higher of two ranks wins; tie returns `1.00x`; win returns `1.89x` |
@@ -99,22 +99,31 @@ Read-only mainnet inspection of standalone v3
 `0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f`
 confirmed that its `casino` module contains these resolver functions,
 `validate_round` accepts codes through `23`, and `resolve_round` dispatches
-to the additional game resolvers. The earlier description of all ten as
-"source-only" was stale. This bytecode check does not establish release
-readiness, wallet-preview safety, or end-to-end browser wagerability.
+to the additional game resolvers. That does not make this local pack release
+ready: the published Sic Bo implementation emits only a total and does not
+exclude every triple, while local source emits the three exact dice and rejects
+all triples. The ten local implementations remain locked until a compatible
+package and every independent release gate pass.
 
-The current local Sic Bo implementation additionally makes **all triples
-lose**, matching the table above. The published v3 implementation checks
-totals without excluding every triple; that correction is not live until a
-compatible upgrade is approved and published.
+The current local Sic Bo event stores `first * 100 + second * 10 + third`
+(valid dice digits 1–6). The browser decodes and verifies each die, the total,
+triple-loss rule, win flag, and exact payout before clearing a pending
+commitment or showing a settlement.
 
-The browser requires both `VITE_JASON_HOUSE_GAMES_ENABLED=true` and
-`VITE_JASON_HOUSE_GAMES_VERIFIED_PACKAGE_ID=<exact-package-id>` to match
-`VITE_JASON_CASINO_PACKAGE_ID`. The verified-package pin must only be set after
-the package has been built, tested, independently reviewed, published, and its
-ABI and wallet preview have been verified. A different package ID by itself
-cannot unlock the games. The 2.5% fee remains separate from the listed gross
-payout schedules.
+The browser requires `VITE_JASON_HOUSE_GAMES_ENABLED=true` plus all four exact
+package-ID pins to match `VITE_JASON_CASINO_PACKAGE_ID`:
+
+- `VITE_JASON_HOUSE_GAMES_VERIFIED_PACKAGE_ID` — source/package compatibility.
+- `VITE_JASON_HOUSE_GAMES_ABI_VERIFIED_PACKAGE_ID` — required published ABI.
+- `VITE_JASON_HOUSE_GAMES_WALLET_PREVIEW_VERIFIED_PACKAGE_ID` — controlled
+  wallet preview for both SUI and JASON.
+- `VITE_JASON_HOUSE_GAMES_HOUSES_VERIFIED_PACKAGE_ID` — SUI/JASON House
+  configuration and reserve checks.
+
+Set each pin only after that check passes for the exact package. A package pin
+alone cannot unlock the games. The 2.5% fee remains separate from the listed
+gross payout schedules. The global browser-wagering kill switch and the mainnet
+pause remain separate and must stay active until explicitly reviewed.
 
 The current configuration explicitly excludes the existing v3 package from
 the House-game release pin. Do not remove that exclusion or set feature flags
@@ -148,12 +157,16 @@ repository root. The suite includes:
 - Actual random resolver dispatch across all valid choices for the ten games,
   checking result domains, wins/pushes, and maximum payout reserve bounds.
 - Exhaustive enumeration of all 216 Sic Bo dice combinations, with 105 winning
-  combinations per side and all six triples losing.
+  combinations per side and all six triples losing; every event encoding keeps
+  all three dice available for independent client verification.
 - Multi-transaction SUI **and** JASON commit/reveal/claim scenarios for every
   additional game, checking stake escrow, exact fee rounding, locked reserve
   release, vault accounting, round counts, and owned payout claim amounts.
-- Invalid Crash cash-out, invalid door selection, and inadequate Teddy Picker
-  payout-cap rejection.
+- Every game's valid target domain and minimum payout-cap boundary, plus
+  invalid target and under-cap rejection cases.
+- Concurrent reserve accumulation/release, overflow-safe vault availability,
+  underfunded SUI/JASON commit aborts, and five-minute expiry settlement for
+  both assets (expired stakes are losses, not refunds).
 
 These are local Move tests, not mainnet wager transactions or real-wallet
 preview tests. They do not complete the seven-game backlog described below.
@@ -187,8 +200,10 @@ The transaction-construction checks use local test networks only; they are not
 evidence that a package has been published or that a real wallet preview is
 safe.
 
-The remaining backlog is Video Poker, Three-Card Poker, Battlefield PvP,
-Dominoes, and Hangman. The owner approved the poker schedules for locked
+The remaining seven-game backlog is Video Poker, Three-Card Poker, Battlefield
+PvP, Dominoes, Hangman, Horse-Race Pools, and Tic-Tac-Toe. The first five still
+need contract work; Horse-Race Pools and Tic-Tac-Toe have local shared-game
+source and browser rooms, but remain release-locked. The owner approved the poker schedules for locked
 drafting only. Their payout helpers are isolated in `sources/poker_draft.move`;
 no poker session or wager entrypoint uses them, and wagering is disabled. Battlefield,
 Dominoes, and Hangman contain hidden information; do not put private state in

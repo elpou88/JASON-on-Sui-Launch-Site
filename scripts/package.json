@@ -8,6 +8,7 @@
     "test:batch": "node ./src/jason-batch-test.mjs",
     "test:casino": "tsx ./src/jason-casino-transaction-tests.ts",
     "test:poker-games-safety": "tsx ./src/poker-games-safety-tests.ts",
+    "test:house-games-safety": "tsx ./src/house-games-safety-tests.mjs",
     "test:sicbo-safety": "tsx ./src/sicbo-safety-tests.ts",
     "test:slots-activation-safety": "tsx ./src/slots-activation-safety-tests.mjs",
     "test:shared-games-safety": "tsx ./src/shared-games-safety-tests.ts",

@@ -42,7 +42,6 @@ const practiceGameInfo: Record<PracticeGameId, { title: string; category: string
 };
 
 const randomInt = (max: number) => Math.floor(Math.random() * max);
-const randomBetween = (min: number, max: number) => min + Math.random() * (max - min);
 
 type Card = { rank: number; suit: string };
 const suits = ['♠', '♥', '♦', '♣'];
@@ -209,10 +208,11 @@ function SourceGamePractice({ gameId }: { gameId: PracticeGameId }) {
     let won: boolean | undefined;
     if (gameId === 'crash') {
       const target = choice + 2;
-      const crashAt = randomBetween(1, 5.4);
-      won = crashAt >= target;
-      title = won ? `Cashed out at ${target}×` : `Signal stopped at ${crashAt.toFixed(2)}×`;
-      detail = won ? `The local demo signal cleared your ${target}× target.` : `The demo signal ended before your ${target}× target.`;
+      const signal = randomInt(100) + 1;
+      const crashAt = 100 / signal;
+      won = signal <= Math.floor(100 / target);
+      title = won ? `Cashed out at ${target}×` : `Signal ${signal}/100 · ${crashAt.toFixed(2)}×`;
+      detail = `Local demo signal ${signal}/100 ${won ? 'cleared' : 'missed'} your ${target}× target.`;
     } else if (gameId === 'sicbo') {
       const dice = [randomInt(6) + 1, randomInt(6) + 1, randomInt(6) + 1];
       const total = dice.reduce((sum, die) => sum + die, 0);
@@ -239,21 +239,29 @@ function SourceGamePractice({ gameId }: { gameId: PracticeGameId }) {
         do {
           roll = randomInt(6) + 1 + randomInt(6) + 1;
           pointRolls += 1;
-        } while (roll !== opening && roll !== 7 && pointRolls < 40);
+        } while (roll !== opening && roll !== 7 && pointRolls < 32);
+        const cappedOut = roll !== opening && roll !== 7 && pointRolls === 32;
         won = roll === opening;
-        title = `Point ${opening} · ${roll === 7 ? 'SEVEN-OUT' : `REPEATED ON ROLL ${pointRolls}`}`;
-        detail = won ? 'The point repeated before a seven.' : 'The seven came before the point.';
+        title = `Point ${opening} · ${cappedOut ? '32-ROLL CAP' : roll === 7 ? 'SEVEN-OUT' : `REPEATED ON ROLL ${pointRolls}`}`;
+        detail = won
+          ? 'The point repeated before a seven.'
+          : cappedOut
+            ? 'The 32-roll contract cap was reached; the round is settled as a loss.'
+            : 'The seven came before the point.';
       }
     } else if (gameId === 'casinoWar' || gameId === 'dragonTiger') {
       const left = randomInt(13) + 1;
       const right = randomInt(13) + 1;
+      const leftValue = left === 1 ? 14 : left;
+      const rightValue = right === 1 ? 14 : right;
       const leftName = gameId === 'casinoWar' ? 'PLAYER' : 'DRAGON';
       const rightName = gameId === 'casinoWar' ? 'HOUSE' : 'TIGER';
       const pickedLeft = choice === 0;
-      const picked = pickedLeft ? left : right;
-      const opposing = pickedLeft ? right : left;
-      won = picked === opposing ? undefined : picked > opposing;
-      title = `${leftName} ${left}  ·  ${rightName} ${right}`;
+      const picked = pickedLeft ? leftValue : rightValue;
+      const opposing = pickedLeft ? rightValue : leftValue;
+      const rankLabel = (rank: number) => ['?', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][rank] || String(rank);
+      won = left === right ? undefined : picked > opposing;
+      title = `${leftName} ${rankLabel(left)}  ·  ${rightName} ${rankLabel(right)}`;
       detail = won === undefined ? 'Tie: push in the practice rules.' : won ? `${pickedLeft ? leftName : rightName} wins the rank duel.` : `${pickedLeft ? rightName : leftName} wins the rank duel.`;
     } else if (gameId === 'bingo') {
       const draw = randomInt(4);
