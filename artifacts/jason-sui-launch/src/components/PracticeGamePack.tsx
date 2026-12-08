@@ -125,7 +125,7 @@ function PracticeRoomShell({
       </div>
       <footer className="practice-room__disclaimer">
         <ShieldAlert size={15} />
-        <span><strong>LOCAL PRACTICE ONLY</strong> — no wallet, tokens, wagers, pooled users, or on-chain randomness.</span>
+        <span><strong>LOCAL PRACTICE ONLY</strong> — no wallet, tokens, wagers, pooled users, or on-chain randomness. Hidden-game state lives in this browser and is visible to the device owner; it is not private online play.</span>
       </footer>
     </section>
   );

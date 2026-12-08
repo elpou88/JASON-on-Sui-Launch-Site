@@ -36,20 +36,20 @@ const contractRequests = [
   {
     id: 'battlefield-pvp' as const,
     name: 'Battlefield PvP',
-    detail: 'Hidden ships with circuit-specific move proofs',
-    status: 'CONTRACT WORK',
+    detail: 'Hidden fleets need reviewed circuit proofs and keys',
+    status: 'BLOCKED · PROOF SETUP',
   },
   {
     id: 'dominoes' as const,
     name: 'Dominoes',
-    detail: 'Private hands with proofs for valid plays',
-    status: 'CONTRACT WORK',
+    detail: 'Private deal, shuffle, and proof keys are missing',
+    status: 'BLOCKED · PROOF SETUP',
   },
   {
     id: 'hangman' as const,
     name: 'Hangman',
-    detail: 'Committed word with privacy-safe guess proofs',
-    status: 'CONTRACT WORK',
+    detail: 'Word circuit, reviewed keys, and dictionary are missing',
+    status: 'BLOCKED · PROOF SETUP',
   },
   {
     id: 'horse-race-pools' as const,
@@ -194,7 +194,7 @@ export default function ReleaseReadinessBoard({
           </p>
           <aside className="release-board__duck-note" aria-label="Hidden game privacy status">
             <span className="release-board__duck-mark" aria-hidden="true">!</span>
-            <p><strong>Practice screens do not provide private on-chain play.</strong> Battlefield, Dominoes, and Hangman stay locked until circuit-specific proofs and verifying keys receive independent review.</p>
+            <p><strong>Hidden-game proof setup is blocked.</strong> The project has no game circuits, proving keys, trusted-setup records, or reviewed verifying keys. Dominoes also needs a trustless private shuffle and hand-delivery design. Practice screens do not provide private on-chain play.</p>
           </aside>
           <aside className="release-board__duck-note" aria-label="Shared game release status">
             <span className="release-board__duck-mark" aria-hidden="true">S</span>

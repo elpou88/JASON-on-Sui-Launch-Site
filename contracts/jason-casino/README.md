@@ -211,7 +211,12 @@ public Move objects or unlock them without circuit-specific Groth16 proofs,
 pinned verifying keys from a reviewed trusted setup, and end-to-end tests.
 The owner selected a trustless proof-based privacy model for Dominoes and
 Hangman. Battlefield ship placement is also secret in the practice rules and
-must follow the same privacy gate. The existing Duck Race is a solo
+must follow the same privacy gate. The repository currently has the Sui
+Groth16/Poseidon primitives but no game circuits, proving keys, trusted-setup
+records, or reviewed game verifying keys. Dominoes also needs a trustless
+private shuffle and hand-delivery design. See
+[`PRIVACY_GAMES_DESIGN.md`](PRIVACY_GAMES_DESIGN.md) for proposed proof inputs,
+settlement rules, and the full blocker list. The existing Duck Race is a solo
 prediction, not a shared pool. Do not represent any source-only code as live
 or playable until its package, UI, and release gates are complete.
 
@@ -354,6 +359,11 @@ The repository includes a deterministic safety suite and an opt-in testnet trans
 ```sh
 pnpm --filter @workspace/scripts run test:casino
 ```
+
+The hidden-game blocker guard is `pnpm --filter @workspace/scripts run test:hidden-game-privacy`.
+It checks that the three games remain visibly locked and have no on-chain
+entrypoints while reviewed circuit artifacts are missing. It does not verify a
+Groth16 proof.
 
 The live cases require `SUI_CASINO_RUN_LIVE_TESTS=1`, a fresh testnet package/House/underfunded House/RevenueConfig, an AdminCap, a deposit coin, a wrong RevenueConfig fixture, two player SUI coins, and dedicated testnet Ed25519 keys in `SUI_CASINO_TEST_PRIVATE_KEY` and `SUI_CASINO_TEST_SECOND_PRIVATE_KEY`. They cover wrong RevenueConfig, preservation of rejected user stake coins, underfunded play, paused play, unpaused withdrawal, invalid limits, invalid dice targets, SUI-only deposit/play, and two funded rounds from independent users. Each successful round asserts both the `RevenueEvent` and the actual balance change crediting exactly 2.5% to the fixed revenue recipient. Never point these variables at mainnet.
 
