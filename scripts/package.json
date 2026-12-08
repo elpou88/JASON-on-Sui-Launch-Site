@@ -7,7 +7,6 @@
     "hello": "tsx ./src/hello.ts",
     "test:batch": "node ./src/jason-batch-test.mjs",
     "test:casino": "tsx ./src/jason-casino-transaction-tests.ts",
-    "test:poker-games-safety": "tsx ./src/poker-games-safety-tests.ts",
     "test:house-games-safety": "tsx ./src/house-games-safety-tests.mjs",
     "test:hidden-game-privacy": "tsx ./src/hidden-game-privacy-tests.mjs",
     "test:sicbo-safety": "tsx ./src/sicbo-safety-tests.ts",

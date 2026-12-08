@@ -129,26 +129,6 @@ The current configuration explicitly excludes the existing v3 package from
 the House-game release pin. Do not remove that exclusion or set feature flags
 to unlock play until the package upgrade, ABI check, and wallet preview pass.
 
-## Video Poker & Three-Card Poker (`poker_games.move`, release-gated)
-
-`contracts/jason-casino/sources/poker_games.move` implements full SUI and JASON
-session settlement for both backlog poker games using `jason_casino::poker_draft`
-schedules, private `entry fun` randomness targets, 5-minute permissionless
-timeout settlement, and separate `PokerPayout<T>` claims:
-
-- **Video Poker (5-card Jacks or Better)**:
-  - Schedule (`poker_draft::video_poker_gross_return_bps`): Jacks or Better `1.25x`, Two Pair `2.00x`, Three of a Kind `2.63x`, Straight `2.81x`, Flush `2.81x`, Full House `3.00x`, Four of a Kind / Straight Flush / Royal Flush `3.13x`.
-  - Optimal-hold gross RTP: `~78.43%` (strictly house-safe before the separate 2.5% fee).
-  - Worst-case bankroll reserve per active session: `3.13x stake + 2.5% fee` (`3.155x stake`), locked in `PokerBank<T>.locked_liability` at deal and released on draw or timeout.
-- **Three-Card Poker (single-stake Play/Fold)**:
-  - Schedule (`poker_draft::three_card_gross_return_bps`): Win `1.90x`, Tie/Loss/Fold `0x`. Dealer cards are dealt from Sui `Random` only after Play, preventing state inspection before the decision.
-  - Exact combinatorial analysis across all `407,170,400` (`22,100 × 18,424`) matchups: `P(Win) = 49.9229%`, `P(Tie) = 0.1090%`, `P(Loss) = 49.9681%`, exact gross RTP = `94.8536%` (`~92.48%` net after 2.5% fee).
-  - Note: A naive Ante+Play structure without dealer Queen-high qualification would yield `102.17%` player RTP and is explicitly rejected; the single-stake `1.90x` model stays strictly house-safe.
-  - Worst-case bankroll reserve per active session: `1.90x stake + 2.5% fee` (`1.925x stake`).
-- Both games require `VITE_JASON_POKER_GAMES_ENABLED=true` and an exact non-mainnet `VITE_JASON_POKER_GAMES_VERIFIED_PACKAGE_ID` pin; browser wagering stays locked until Move tests, testnet deployment, and wallet previews pass review.
-merely because resolver symbols exist: the live/source difference and the
-other release gates must be resolved first.
-
 ### Local House-game verification
 
 Run `sui move test --path contracts/jason-casino --silence-warnings` from the
@@ -169,7 +149,7 @@ repository root. The suite includes:
   both assets (expired stakes are losses, not refunds).
 
 These are local Move tests, not mainnet wager transactions or real-wallet
-preview tests. They do not complete the seven-game backlog described below.
+preview tests. They do not complete the five-game backlog described below.
 
 The package source includes shared-pool escrow and settlement for Horse-Race
 Pools, plus two-player escrow, turn sequencing, timeouts, draws, refunds, and
@@ -200,13 +180,10 @@ The transaction-construction checks use local test networks only; they are not
 evidence that a package has been published or that a real wallet preview is
 safe.
 
-The remaining seven-game backlog is Video Poker, Three-Card Poker, Battlefield
-PvP, Dominoes, Hangman, Horse-Race Pools, and Tic-Tac-Toe. The first five still
-need contract work; Horse-Race Pools and Tic-Tac-Toe have local shared-game
-source and browser rooms, but remain release-locked. The owner approved the poker schedules for locked
-drafting only. Their payout helpers are isolated in `sources/poker_draft.move`;
-no poker session or wager entrypoint uses them, and wagering is disabled. Battlefield,
-Dominoes, and Hangman contain hidden information; do not put private state in
+The remaining five-game backlog is Battlefield PvP, Dominoes, Hangman,
+Horse-Race Pools, and Tic-Tac-Toe. The first three still need contract work.
+Horse-Race Pools and Tic-Tac-Toe have local shared-game source and browser
+rooms, but remain release-locked. Battlefield, Dominoes, and Hangman contain hidden information; do not put private state in
 public Move objects or unlock them without circuit-specific Groth16 proofs,
 pinned verifying keys from a reviewed trusted setup, and end-to-end tests.
 The owner selected a trustless proof-based privacy model for Dominoes and
@@ -219,32 +196,6 @@ private shuffle and hand-delivery design. See
 settlement rules, and the full blocker list. The existing Duck Race is a solo
 prediction, not a shared pool. Do not represent any source-only code as live
 or playable until its package, UI, and release gates are complete.
-
-### Draft poker payout schedule (approved for drafting only; not active)
-
-The owner selected a proposal targeting 95% gross RTP; the existing 2.5% fee
-is separate. The first Video Poker estimate uses these gross returns:
-
-| Final hand | Gross return |
-| --- | ---: |
-| Jacks or better | 1.25x |
-| Two pair | 2.00x |
-| Three of a kind | 2.63x |
-| Straight | 2.81x |
-| Flush | 2.81x |
-| Full house | 3.00x |
-| Four of a kind | 3.13x |
-| Straight flush | 3.13x |
-| Royal flush | 3.13x |
-
-This is a preliminary Monte Carlo estimate after scaling a higher-return table
-to 95%; it is not an exact optimal-strategy RTP result. Three-Card Poker's
-draft is 1.90x gross on a win, with tie, loss, and fold returning 0. That
-keeps gross RTP at or below 95% by symmetry, before the fee. The payout helper
-tests only the draft values; neither game has a Move gameplay/session flow yet.
-Both proposals must remain locked until an exhaustive/independent RTP
-calculation, payout-liquidity review, final payout approval, and end-to-end
-implementation tests pass.
 
 The current direction is to use the existing casino and slots package
 lineages only; do not create another package. Attempt an in-place upgrade only

@@ -24,8 +24,7 @@
 }
 
 .practice-room__eyebrow,
-.practice-controls__label,
-.practice-cards-label {
+.practice-controls__label {
   color: var(--practice-cyan);
   font: 700 .55rem/1.5 'Space Mono', monospace;
   letter-spacing: .14em;
@@ -609,73 +608,6 @@
   color: #909aac;
   font-size: .67rem;
   line-height: 1.5;
-}
-
-.practice-card-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .45rem;
-}
-
-.practice-playing-card {
-  position: relative;
-  display: grid;
-  width: 66px;
-  height: 87px;
-  flex: 0 0 auto;
-  align-content: start;
-  justify-items: start;
-  border: 1px solid #d7e2ed;
-  border-radius: 7px;
-  background: linear-gradient(150deg, #fff, #d8edf0);
-  padding: .42rem;
-  color: #152538;
-  font: 700 .9rem 'Space Mono', monospace;
-}
-
-button.practice-playing-card {
-  cursor: pointer;
-}
-
-.practice-playing-card.is-red {
-  color: #c33264;
-}
-
-.practice-playing-card span {
-  font-size: 1.3rem;
-  line-height: 1;
-}
-
-.practice-playing-card small {
-  position: absolute;
-  right: 0;
-  bottom: .25rem;
-  left: 0;
-  color: #6a7580;
-  font: 700 .38rem 'Space Mono', monospace;
-  text-align: center;
-}
-
-.practice-playing-card.is-held {
-  border-color: #69e3ed;
-  box-shadow: 0 0 0 2px rgba(105, 227, 237, .25), 0 8px 18px #0005;
-  transform: translateY(-5px);
-}
-
-.practice-playing-card.is-hidden {
-  place-items: center;
-  background: repeating-linear-gradient(45deg, #24425a, #24425a 6px, #1c3349 6px, #1c3349 12px);
-  color: #b0f3ef;
-}
-
-.practice-card-row--three .practice-playing-card {
-  width: 57px;
-  height: 75px;
-}
-
-.practice-cards-label {
-  margin: .25rem 0 -.55rem;
-  color: #96a4b8;
 }
 
 .practice-action-row {

@@ -1,5 +1,8 @@
+export { decodeSicBoOutcome, expectedSicBoWin } from './sicbo';
+export type { SicBoOutcome } from './sicbo';
+
 export type CasinoTargetNetwork = 'testnet' | 'devnet' | 'mainnet';
-export type CasinoMoveModule = 'casino' | 'poker' | 'shared_games' | 'poker_games';
+export type CasinoMoveModule = 'casino' | 'poker' | 'shared_games';
 
 // These package IDs belong to the retired casino lineage. They remain callable
 // on Sui, so a mainnet browser must never target them.
@@ -36,18 +39,6 @@ function isSuiId(value: string) {
 }
 
 export function isSharedGamesPackageVerified(input: {
-  enabled: boolean;
-  network: CasinoTargetNetwork | null;
-  packageId: string;
-  verifiedPackageId: string;
-}) {
-  return input.enabled
-    && isSuiId(input.verifiedPackageId)
-    && input.packageId.toLowerCase() === input.verifiedPackageId.toLowerCase()
-    && input.network !== 'mainnet';
-}
-
-export function isPokerGamesPackageVerified(input: {
   enabled: boolean;
   network: CasinoTargetNetwork | null;
   packageId: string;

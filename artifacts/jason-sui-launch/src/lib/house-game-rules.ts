@@ -1,3 +1,6 @@
+import { decodeSicBoOutcome, expectedSicBoWin } from '@workspace/casino-target';
+export { decodeSicBoOutcome } from '@workspace/casino-target';
+
 export const HOUSE_GAME_IDS = [
   'crash',
   'sicbo',
@@ -49,21 +52,6 @@ export function houseGameOutcomeBounds(game: HouseGameId): [number, number] {
   return [0, 99];
 }
 
-export function decodeSicBoOutcome(outcome: number) {
-  if (!Number.isInteger(outcome) || outcome < 111 || outcome > 666) return null;
-  const dice = [
-    Math.floor(outcome / 100),
-    Math.floor(outcome / 10) % 10,
-    outcome % 10,
-  ] as const;
-  if (dice.some((die) => die < 1 || die > 6)) return null;
-  return {
-    dice,
-    total: dice[0] + dice[1] + dice[2],
-    triple: dice[0] === dice[1] && dice[1] === dice[2],
-  };
-}
-
 export function isValidHouseGameOutcome(game: HouseGameId, outcome: number) {
   if (!Number.isInteger(outcome)) return false;
   const [minimum, maximum] = houseGameOutcomeBounds(game);
@@ -92,13 +80,7 @@ export function expectedHouseGameWin(game: HouseGameId, target: number, outcome:
     return null;
   }
   if (game === 'crash') return outcome <= Math.floor(100 / target);
-  if (game === 'sicbo') {
-    const decoded = decodeSicBoOutcome(outcome);
-    if (!decoded || decoded.triple) return false;
-    return target === 0
-      ? decoded.total >= 4 && decoded.total <= 10
-      : decoded.total >= 11 && decoded.total <= 17;
-  }
+  if (game === 'sicbo') return expectedSicBoWin(target, outcome);
   if (game === 'craps') {
     const comeOut = Math.floor(outcome / 100);
     const finalRoll = outcome % 100;

@@ -13,8 +13,6 @@ export type PracticeGameId =
   | 'threeDoors'
   | 'teddyPicker'
   | 'duckRace'
-  | 'video-poker'
-  | 'three-card-poker'
   | 'horse-race-pools'
   | 'battlefield-pvp'
   | 'tic-tac-toe'
@@ -32,8 +30,6 @@ const practiceGameInfo: Record<PracticeGameId, { title: string; category: string
   threeDoors: { title: 'Three Doors', category: 'HOUSE PACK / 08', description: 'Choose a door and reveal the demo prize location.', object: '🚪' },
   teddyPicker: { title: 'Teddy Picker', category: 'HOUSE PACK / 09', description: 'Pick a capsule and reveal one of the fixed demo prize tiers.', object: '🧸' },
   duckRace: { title: 'Duck Race', category: 'HOUSE PACK / 10', description: 'Choose a lane and run a solo local race. No shared pool is simulated.', object: '🦆' },
-  'video-poker': { title: 'Video Poker', category: 'CONTRACT BACKLOG / 01', description: 'Deal five cards, hold the ones you like, then draw replacements.', object: '🂠' },
-  'three-card-poker': { title: 'Three-Card Poker', category: 'CONTRACT BACKLOG / 02', description: 'Play or fold after seeing your three-card hand; compare hands locally.', object: '🂱' },
   'horse-race-pools': { title: 'Horse-Race Pools', category: 'SOURCE-ONLY SHARED GAME', description: 'Local practice race only. Shared wallet pools are shown separately and remain release-gated.', object: '🐎' },
   'battlefield-pvp': { title: 'Battlefield PvP', category: 'CONTRACT BACKLOG / 04', description: 'A two-player, same-device hot-seat prototype. Online rooms are not connected.', object: '⚔️' },
   'tic-tac-toe': { title: 'Tic-Tac-Toe', category: 'SOURCE-ONLY SHARED GAME', description: 'Local practice match only. The two-wallet room is separate and remains release-gated.', object: '✕' },
@@ -42,60 +38,6 @@ const practiceGameInfo: Record<PracticeGameId, { title: string; category: string
 };
 
 const randomInt = (max: number) => Math.floor(Math.random() * max);
-
-type Card = { rank: number; suit: string };
-const suits = ['♠', '♥', '♦', '♣'];
-const rankNames: Record<number, string> = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
-const cardLabel = (card: Card) => `${rankNames[card.rank] || card.rank}${card.suit}`;
-const newDeck = () => {
-  const deck = Array.from({ length: 52 }, (_, index) => ({
-    rank: (index % 13) + 2,
-    suit: suits[Math.floor(index / 13)],
-  }));
-  for (let index = deck.length - 1; index > 0; index -= 1) {
-    const swap = randomInt(index + 1);
-    [deck[index], deck[swap]] = [deck[swap], deck[index]];
-  }
-  return deck;
-};
-
-function fiveCardRank(hand: Card[]) {
-  const values = hand.map((card) => card.rank).sort((a, b) => a - b);
-  const counts = new Map<number, number>();
-  values.forEach((value) => counts.set(value, (counts.get(value) || 0) + 1));
-  const groups = [...counts.values()].sort((a, b) => b - a);
-  const flush = hand.every((card) => card.suit === hand[0]?.suit);
-  const straight = values[4] - values[0] === 4 && new Set(values).size === 5
-    || values.join(',') === '2,3,4,5,14';
-  if (flush && straight) return 'Straight flush';
-  if (groups[0] === 4) return 'Four of a kind';
-  if (groups[0] === 3 && groups[1] === 2) return 'Full house';
-  if (flush) return 'Flush';
-  if (straight) return 'Straight';
-  if (groups[0] === 3) return 'Three of a kind';
-  if (groups[0] === 2 && groups[1] === 2) return 'Two pair';
-  if (groups[0] === 2) {
-    const pair = [...counts.entries()].find(([, count]) => count === 2)?.[0] || 0;
-    return pair >= 11 ? 'Jacks or better' : 'One pair';
-  }
-  return 'High card';
-}
-
-function threeCardRank(hand: Card[]) {
-  const values = hand.map((card) => card.rank).sort((a, b) => a - b);
-  const counts = new Map<number, number>();
-  values.forEach((value) => counts.set(value, (counts.get(value) || 0) + 1));
-  const groups = [...counts.values()].sort((a, b) => b - a);
-  const flush = hand.every((card) => card.suit === hand[0]?.suit);
-  const straight = values[2] - values[0] === 2 && new Set(values).size === 3
-    || values.join(',') === '2,3,14';
-  if (flush && straight) return { label: 'Straight flush', score: 6 };
-  if (groups[0] === 3) return { label: 'Three of a kind', score: 5 };
-  if (straight) return { label: 'Straight', score: 4 };
-  if (flush) return { label: 'Flush', score: 3 };
-  if (groups[0] === 2) return { label: 'Pair', score: 2 };
-  return { label: 'High card', score: 1 };
-}
 
 function PracticeRoomShell({
   gameId,
@@ -155,7 +97,7 @@ function DemoArt({ gameId }: { gameId: PracticeGameId }) {
           ))}
           <b>FINISH</b>
         </div>
-      ) : gameId === 'video-poker' || gameId === 'three-card-poker' || gameId === 'casinoWar' || gameId === 'dragonTiger' ? (
+      ) : gameId === 'casinoWar' || gameId === 'dragonTiger' ? (
         <div className="practice-art__cards" aria-hidden="true"><i>J</i><i>A</i><i>K</i></div>
       ) : gameId === 'sicbo' || gameId === 'craps' ? (
         <div className="practice-art__dice" aria-hidden="true"><i>⚄</i><i>⚂</i><i>⚅</i></div>
@@ -308,140 +250,6 @@ function SourceGamePractice({ gameId }: { gameId: PracticeGameId }) {
       {result && <ResultCard {...result} />}
       {gameId === 'teddyPicker' && <p className="practice-footnote">Fixed demo tiers: 35% empty · 30% standard · 20% rare · 10% premium · 5% legendary. No token value.</p>}
       {gameId === 'duckRace' && <p className="practice-footnote">Four equal demo lanes. This is not a shared horse-race or duck-race pool.</p>}
-    </div>
-  );
-}
-
-function VideoPokerPractice() {
-  const [phase, setPhase] = useState<'ready' | 'hold' | 'done'>('ready');
-  const [hand, setHand] = useState<Card[]>([]);
-  const [held, setHeld] = useState<number[]>([]);
-  const [result, setResult] = useState<string | null>(null);
-  const [asset, setAsset] = useState<'SUI' | 'JASON'>('SUI');
-  const [stake, setStake] = useState('1');
-  const numericStake = Number(stake);
-  const validStake = Number.isFinite(numericStake) && numericStake > 0;
-  const maxReturn = validStake ? numericStake * 3.13 : 0;
-  const feeAmount = validStake ? numericStake * 0.025 : 0;
-  const reserveNeeded = maxReturn + feeAmount;
-  const paytable: Array<[string, string]> = [
-    ['Royal / Straight Flush / 4K', '3.13x'],
-    ['Full House', '3.00x'],
-    ['Flush / Straight', '2.81x'],
-    ['Three of a Kind', '2.63x'],
-    ['Two Pair', '2.00x'],
-    ['Jacks or Better', '1.25x'],
-  ];
-  const deal = () => {
-    setHand(newDeck().slice(0, 5));
-    setHeld([]);
-    setResult(null);
-    setPhase('hold');
-  };
-  const draw = () => {
-    const deck = newDeck().filter((card) => !hand.some((heldCard) => heldCard.rank === card.rank && heldCard.suit === card.suit));
-    let nextCard = 0;
-    const nextHand = hand.map((card, index) => {
-      if (held.includes(index)) return card;
-      const replacement = deck[nextCard];
-      nextCard += 1;
-      return replacement;
-    });
-    setHand(nextHand);
-    setResult(fiveCardRank(nextHand));
-    setPhase('done');
-  };
-  return (
-    <div className="practice-controls">
-      <p className="practice-controls__label">{phase === 'ready' ? 'VIDEO POKER · SUI / JASON PREVIEW' : phase === 'hold' ? 'TAP CARDS TO HOLD' : 'FINAL HAND'}</p>
-      <div className="practice-action-row">
-        {(['SUI', 'JASON'] as const).map((coin) => (
-          <button key={coin} type="button" className={asset === coin ? 'practice-primary' : 'practice-secondary'} onClick={() => setAsset(coin)}>
-            {coin} RAIL
-          </button>
-        ))}
-        <input
-          type="number"
-          min="0.1"
-          step="0.1"
-          value={stake}
-          onChange={(e) => setStake(e.target.value)}
-          aria-label="Video Poker preview stake"
-          className="practice-secondary"
-          style={{ width: '96px', textAlign: 'center' }}
-        />
-      </div>
-      <div className="practice-card-row">
-        {hand.map((card, index) => <button type="button" key={`${card.rank}-${card.suit}`} className={`practice-playing-card ${card.suit === '♥' || card.suit === '♦' ? 'is-red' : ''} ${held.includes(index) ? 'is-held' : ''}`} onClick={() => setHeld((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index])} disabled={phase !== 'hold'} aria-pressed={held.includes(index)}><b>{rankNames[card.rank] || card.rank}</b><span>{card.suit}</span>{phase === 'hold' && <small>{held.includes(index) ? 'HELD' : 'HOLD?'}</small>}</button>)}
-      </div>
-      <button className="practice-primary" type="button" onClick={phase === 'hold' ? draw : deal}>{phase === 'hold' ? 'DRAW NEW CARDS (PRACTICE)' : phase === 'done' ? 'DEAL NEXT HAND' : 'DEAL FIVE CARDS (PRACTICE)'}</button>
-      <button className="practice-secondary" type="button" disabled>ON-CHAIN {asset} DEAL LOCKED (PENDING TESTNET ABI REVIEW)</button>
-      {result && <ResultCard title={result} detail={`Practice hand complete · On-chain ${asset} max gross return ${maxReturn.toFixed(3)} ${asset} (2.5% fee ${feeAmount.toFixed(3)} ${asset}, bank reserve ${reserveNeeded.toFixed(3)} ${asset}).`} />}
-      <div className="practice-footnote">
-        <strong>Bounded Paytable (poker_draft · ~78.43% optimal gross RTP):</strong>{' '}
-        {paytable.map(([label, mult]) => `${label} ${mult}`).join(' · ')}
-      </div>
-    </div>
-  );
-}
-
-function ThreeCardPokerPractice() {
-  const [player, setPlayer] = useState<Card[]>([]);
-  const [dealer, setDealer] = useState<Card[]>([]);
-  const [result, setResult] = useState<string | null>(null);
-  const [phase, setPhase] = useState<'ready' | 'decision' | 'done'>('ready');
-  const [asset, setAsset] = useState<'SUI' | 'JASON'>('SUI');
-  const [stake, setStake] = useState('1');
-  const numericStake = Number(stake);
-  const validStake = Number.isFinite(numericStake) && numericStake > 0;
-  const winReturn = validStake ? numericStake * 1.9 : 0;
-  const feeAmount = validStake ? numericStake * 0.025 : 0;
-  const reserveNeeded = winReturn + feeAmount;
-  const deal = () => {
-    const deck = newDeck();
-    setPlayer(deck.slice(0, 3));
-    setDealer(deck.slice(3, 6));
-    setResult(null);
-    setPhase('decision');
-  };
-  const resolve = (fold: boolean) => {
-    if (fold) {
-      setResult('Folded · round over');
-    } else {
-      const playerRank = threeCardRank(player);
-      const dealerRank = threeCardRank(dealer);
-      const winner = playerRank.score === dealerRank.score ? 'Tie hand' : playerRank.score > dealerRank.score ? 'Player hand wins' : 'Dealer hand wins';
-      setResult(`${winner} · ${playerRank.label} vs ${dealerRank.label}`);
-    }
-    setPhase('done');
-  };
-  const renderCards = (cards: Card[], hidden: boolean) => <div className="practice-card-row practice-card-row--three">{cards.map((card, index) => <div key={`${card.rank}-${card.suit}-${index}`} className={`practice-playing-card ${card.suit === '♥' || card.suit === '♦' ? 'is-red' : ''} ${hidden ? 'is-hidden' : ''}`}>{hidden ? 'J' : <><b>{rankNames[card.rank] || card.rank}</b><span>{card.suit}</span></>}</div>)}</div>;
-  return (
-    <div className="practice-controls">
-      <p className="practice-controls__label">THREE-CARD POKER · SUI / JASON PREVIEW</p>
-      <div className="practice-action-row">
-        {(['SUI', 'JASON'] as const).map((coin) => (
-          <button key={coin} type="button" className={asset === coin ? 'practice-primary' : 'practice-secondary'} onClick={() => setAsset(coin)}>
-            {coin} RAIL
-          </button>
-        ))}
-        <input
-          type="number"
-          min="0.1"
-          step="0.1"
-          value={stake}
-          onChange={(e) => setStake(e.target.value)}
-          aria-label="Three-Card Poker preview stake"
-          className="practice-secondary"
-          style={{ width: '96px', textAlign: 'center' }}
-        />
-      </div>
-      {player.length > 0 && <><span className="practice-cards-label">YOUR HAND</span>{renderCards(player, false)}<span className="practice-cards-label">DEALER HAND</span>{renderCards(dealer, phase !== 'done' || !result?.startsWith('Player hand wins') && !result?.startsWith('Dealer hand wins') && !result?.startsWith('Tie hand'))}</>}
-      {phase === 'ready' && <button className="practice-primary" type="button" onClick={deal}>DEAL THREE CARDS (PRACTICE)</button>}
-      {phase === 'decision' && <div className="practice-action-row"><button className="practice-primary" type="button" onClick={() => resolve(false)}>PLAY HAND</button><button className="practice-secondary" type="button" onClick={() => resolve(true)}>FOLD</button></div>}
-      <button className="practice-secondary" type="button" disabled>ON-CHAIN {asset} DEAL LOCKED (PENDING TESTNET ABI REVIEW)</button>
-      {phase === 'done' && <><ResultCard title={result || 'Round complete'} detail={`Single-stake schedule: 1.90x on win (${winReturn.toFixed(3)} ${asset}), 0x tie/loss/fold · 2.5% fee ${feeAmount.toFixed(3)} ${asset}, reserve ${reserveNeeded.toFixed(3)} ${asset}.`}/><button className="practice-secondary" type="button" onClick={() => { setPhase('ready'); setPlayer([]); setDealer([]); setResult(null); }}>NEW HAND</button></>}
-      <p className="practice-footnote">Exact combinatorial RTP: 94.85% gross (407,170,400 matchups). Dealer cards are dealt from Sui Random only after Play.</p>
     </div>
   );
 }
@@ -643,9 +451,7 @@ function HangmanPractice() {
 
 export default function PracticeGamePack({ gameId, onClose }: { gameId: PracticeGameId; onClose: () => void }) {
   let game: ReactNode;
-  if (gameId === 'video-poker') game = <VideoPokerPractice />;
-  else if (gameId === 'three-card-poker') game = <ThreeCardPokerPractice />;
-  else if (gameId === 'horse-race-pools') game = <HorseRacePractice />;
+  if (gameId === 'horse-race-pools') game = <HorseRacePractice />;
   else if (gameId === 'battlefield-pvp') game = <BattlefieldPractice />;
   else if (gameId === 'tic-tac-toe') game = <TicTacToePractice />;
   else if (gameId === 'dominoes') game = <DominoesPractice />;

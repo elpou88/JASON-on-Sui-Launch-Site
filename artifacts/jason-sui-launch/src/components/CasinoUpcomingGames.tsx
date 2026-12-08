@@ -9,8 +9,6 @@ import dartsArt from '@/assets/upcoming-games/darts.png';
 import threeDoorsArt from '@/assets/upcoming-games/three-doors.png';
 import teddyPickerArt from '@/assets/upcoming-games/teddy-picker.png';
 import duckRaceArt from '@/assets/upcoming-games/duck-race.png';
-import videoPokerArt from '@/assets/upcoming-games/video-poker.png';
-import threeCardPokerArt from '@/assets/upcoming-games/three-card-poker.png';
 import battlefieldArt from '@/assets/upcoming-games/battlefield.png';
 import dominoesArt from '@/assets/upcoming-games/dominoes.png';
 import hangmanArt from '@/assets/upcoming-games/hangman.png';
@@ -26,11 +24,9 @@ const upcomingGames = [
   { name: 'Three Doors', format: 'Prize reveal', category: 'HOUSE PACK / 08', artSrc: threeDoorsArt },
   { name: 'Teddy Picker', format: 'Capsule pick', category: 'HOUSE PACK / 09', artSrc: teddyPickerArt },
   { name: 'Duck Race', format: 'Solo lane race', category: 'HOUSE PACK / 10', artSrc: duckRaceArt },
-  { name: 'Video Poker', format: 'Hold and draw', category: 'CONTRACT WORK / 11', artSrc: videoPokerArt },
-  { name: 'Three-Card Poker', format: 'Three-card hand', category: 'CONTRACT WORK / 12', artSrc: threeCardPokerArt },
-  { name: 'Battlefield', format: 'Hidden-fleet match', category: 'CONTRACT WORK / 13', artSrc: battlefieldArt },
-  { name: 'Dominoes', format: 'Private-hand table', category: 'CONTRACT WORK / 14', artSrc: dominoesArt },
-  { name: 'Hangman', format: 'Committed-word game', category: 'CONTRACT WORK / 15', artSrc: hangmanArt },
+  { name: 'Battlefield', format: 'Hidden-fleet match', category: 'CONTRACT WORK / 11', artSrc: battlefieldArt },
+  { name: 'Dominoes', format: 'Private-hand table', category: 'CONTRACT WORK / 12', artSrc: dominoesArt },
+  { name: 'Hangman', format: 'Committed-word game', category: 'CONTRACT WORK / 13', artSrc: hangmanArt },
 ];
 
 export default function CasinoUpcomingGames() {
@@ -43,7 +39,7 @@ export default function CasinoUpcomingGames() {
     >
       <div className="casino-modern-section-heading">
         <div>
-          <span className="modern-eyebrow">15 NEW GAME ROOMS</span>
+          <span className="modern-eyebrow">13 NEW GAME ROOMS</span>
           <h2 id="casino-upcoming-games-title">Ready for<br /><em>their release.</em></h2>
         </div>
         <div className="casino-modern-section-copy">
