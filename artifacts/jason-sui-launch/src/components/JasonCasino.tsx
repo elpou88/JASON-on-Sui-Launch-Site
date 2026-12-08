@@ -24,6 +24,15 @@ import slotRoomChronodriftArt from '@/assets/slot-rooms/chronodrift.jpg';
 import slotRoomJadefireArt from '@/assets/slot-rooms/jadefire.jpg';
 import slotRoomSunforgeArt from '@/assets/slot-rooms/sunforge.jpg';
 import slotRoomTidalVaultArt from '@/assets/slot-rooms/tidal-vault.jpg';
+import houseSicboArt from '@/assets/upcoming-games/sicbo.png';
+import houseCrapsArt from '@/assets/upcoming-games/craps.png';
+import houseWarArt from '@/assets/upcoming-games/war.png';
+import houseDragonTigerArt from '@/assets/upcoming-games/dragon-tiger.png';
+import houseBingoArt from '@/assets/upcoming-games/bingo.png';
+import houseDartsArt from '@/assets/upcoming-games/darts.png';
+import houseThreeDoorsArt from '@/assets/upcoming-games/three-doors.png';
+import houseTeddyPickerArt from '@/assets/upcoming-games/teddy-picker.png';
+import houseDuckRaceArt from '@/assets/upcoming-games/duck-race.png';
 import { getReadClient, getWalletReadClient } from '@/lib/dapp-kit';
 import { displayTokenSymbol } from '@/lib/brand';
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
@@ -500,6 +509,17 @@ function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk, arca
 }
 
 const housePackGameIds: GameId[] = [...HOUSE_GAME_IDS];
+const houseGameArtwork: Partial<Record<GameId, string>> = {
+  sicbo: houseSicboArt,
+  craps: houseCrapsArt,
+  casinoWar: houseWarArt,
+  dragonTiger: houseDragonTigerArt,
+  bingo: houseBingoArt,
+  darts: houseDartsArt,
+  threeDoors: houseThreeDoorsArt,
+  teddyPicker: houseTeddyPickerArt,
+  duckRace: houseDuckRaceArt,
+};
 const newGameIds: GameId[] = ['coinflip', 'rps', 'limbo', 'mines', 'keno', 'hilo', 'range', 'tower', 'baccarat', ...housePackGameIds];
 const gameOptions = allGameOptions.filter((game) =>
   housePackGameIds.includes(game.id)
@@ -5113,13 +5133,13 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><span><b>SuiBets Royale</b><small>CASINO / SUI</small></span></a>
-       <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#new-games">New games</a><a href="#shared-games">Shared games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
+        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#new-games">In development</a><a href="#shared-games">Shared games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
        <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>{casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
       <section className="casino-modern-hero">
          <div className="casino-modern-hero-copy"><span className="modern-eyebrow">SUIBETS ROYALE / PRIVATE FLOOR</span><h1>PLAY<br /><em>AFTER DARK.</em></h1><p>On-chain rooms. One round at a time. Built for the Sui night shift.</p><a href="#games" className="modern-primary-cta">Enter the floor <ArrowLeft size={16} className="rotate-180" /></a></div>
-          <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><div className="modern-hero-emblem"><img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><i /></div><span className="modern-hero-tag">THE HOUSE<br /><b>IS ONLINE</b></span></div>
+          <div className="casino-modern-hero-art"><div className="modern-hero-orbit" /><div className="modern-hero-emblem"><img src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><i /></div><span className="modern-hero-tag">THE HOUSE<br /><b>{casinoRailPaused ? 'WAGERS PAUSED' : 'IS ONLINE'}</b></span></div>
         <div className="casino-modern-hero-stats"><span><small>NETWORK</small><b>{casinoConfig.network || 'OFFLINE'}</b></span><span><small>ROUND</small><b>{houseStatus?.round.toString() || '—'}</b></span><span><small>VAULT</small><b>{houseStatus ? `${formatTokenAmount(houseStatus.vaultMist, assetDecimals, 2)} ${assetLabel}` : '—'}</b></span></div>
       </section>
       <section id="slot-rooms" className="casino-slot-collection" aria-labelledby="casino-slot-collection-title">
@@ -5174,7 +5194,7 @@ export default function JasonCasino() {
            </div>
          </div>
          <div className="casino-modern-game-toolbar">
-           <span><b>{availableGameOptions.length}</b> ROOMS AVAILABLE</span>
+            <span><b>{availableGameOptions.length}</b> ROOMS LISTED</span>
            <span className="casino-modern-toolbar-live"><i /> {casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE STATUS / ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span>
            <span>SWIPE TO EXPLORE</span>
          </div>
@@ -5184,6 +5204,7 @@ export default function JasonCasino() {
             const active = activeGame === game.id;
             const packLocked = housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled;
             const pendingReleaseChecks = packLocked ? houseGamesPendingReleaseChecks(casinoConfig) : [];
+            const cardStatus = packLocked ? 'LOCKED' : casinoRailPaused ? 'WAGERS PAUSED' : 'OPEN';
             return (
               <button
                 type="button"
@@ -5193,15 +5214,17 @@ export default function JasonCasino() {
                 data-testid={`button-casino-game-${game.id}`}
                 aria-label={packLocked
                   ? `${game.label} locked. Waiting on ${pendingReleaseChecks.join(', ')}.`
-                  : `Open ${game.label}`}
+                  : casinoRailPaused
+                    ? `${game.label} selected for preview. Browser wagering is paused.`
+                    : `Open ${game.label}`}
               >
-                <img src={`${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" />
+                <img src={houseGameArtwork[game.id] || `${import.meta.env.BASE_URL}${game.art}`} alt={`${game.label} game artwork`} loading="lazy" draggable="false" />
                 <span className="modern-card-number">{String(index + 1).padStart(2, '0')}</span>
                 <span className="modern-card-icon"><Icon size={17} /></span>
                 <span className="modern-card-info">
                   <small>{game.kicker.split(' / ')[1] || game.kicker}</small>
                   <strong>{game.label}</strong>
-                  <em>{packLocked ? 'LOCKED' : 'OPEN'} <ArrowLeft size={13} className="rotate-180" /></em>
+                  <em>{cardStatus} <ArrowLeft size={13} className="rotate-180" /></em>
                   {packLocked && <span className="modern-card-lock-reason">Waiting on: {pendingReleaseChecks.join(', ')}</span>}
                 </span>
               </button>

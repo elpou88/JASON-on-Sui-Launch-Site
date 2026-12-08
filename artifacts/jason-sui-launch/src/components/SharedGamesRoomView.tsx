@@ -421,12 +421,7 @@ export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
         </div>
       )}
 
-      <section className="shared-games__settlement">
-        <div className="shared-games__settlement-heading"><div><span className="shared-games__eyebrow">TRANSACTION REVIEW</span><h2>Before anything moves.</h2></div><span>{pinReady ? 'PIN STATUS / READY' : 'PIN STATUS / LOCKED'}</span></div>
-        <div className="shared-games__preview">
-          <div className="shared-games__preview-title"><span className="shared-games__preview-dot" /> PREVIEW LINES</div>
-          {props.previewLines.length ? <ol>{props.previewLines.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ol> : <p>No transaction preview is available. A preview must be supplied before an action can be reviewed.</p>}
-        </div>
+      <section className="shared-games__settlement" aria-label="Claimable payouts">
         <div className="shared-games__payouts">
           <div className="shared-games__payout-head"><h3>Claimable payouts</h3><span>{props.payouts.length} OBJECT{props.payouts.length === 1 ? '' : 'S'}</span></div>
           {props.payouts.length ? props.payouts.map((payout) => (

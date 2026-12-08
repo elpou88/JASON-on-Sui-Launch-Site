@@ -1,32 +1,13 @@
 import { LockKeyhole } from 'lucide-react';
 import './casino-upcoming-games.css';
-import sicboArt from '@/assets/upcoming-games/sicbo.png';
-import crapsArt from '@/assets/upcoming-games/craps.png';
-import warArt from '@/assets/upcoming-games/war.png';
-import dragonTigerArt from '@/assets/upcoming-games/dragon-tiger.png';
-import bingoArt from '@/assets/upcoming-games/bingo.png';
-import dartsArt from '@/assets/upcoming-games/darts.png';
-import threeDoorsArt from '@/assets/upcoming-games/three-doors.png';
-import teddyPickerArt from '@/assets/upcoming-games/teddy-picker.png';
-import duckRaceArt from '@/assets/upcoming-games/duck-race.png';
 import battlefieldArt from '@/assets/upcoming-games/battlefield.png';
 import dominoesArt from '@/assets/upcoming-games/dominoes.png';
 import hangmanArt from '@/assets/upcoming-games/hangman.png';
 
 const upcomingGames = [
-  { name: 'Crash', format: 'Cash-out run', category: 'HOUSE PACK / 01', artSrc: `${import.meta.env.BASE_URL}jason-casino-crash.png` },
-  { name: 'Sic Bo', format: 'Three-dice table', category: 'HOUSE PACK / 02', artSrc: sicboArt },
-  { name: 'Craps', format: 'Pass-line table', category: 'HOUSE PACK / 03', artSrc: crapsArt },
-  { name: 'Casino War', format: 'High-card duel', category: 'HOUSE PACK / 04', artSrc: warArt },
-  { name: 'Dragon Tiger', format: 'Rank duel', category: 'HOUSE PACK / 05', artSrc: dragonTigerArt },
-  { name: 'Bingo', format: 'Four-cell draw', category: 'HOUSE PACK / 06', artSrc: bingoArt },
-  { name: 'Darts', format: 'Target zones', category: 'HOUSE PACK / 07', artSrc: dartsArt },
-  { name: 'Three Doors', format: 'Prize reveal', category: 'HOUSE PACK / 08', artSrc: threeDoorsArt },
-  { name: 'Teddy Picker', format: 'Capsule pick', category: 'HOUSE PACK / 09', artSrc: teddyPickerArt },
-  { name: 'Duck Race', format: 'Solo lane race', category: 'HOUSE PACK / 10', artSrc: duckRaceArt },
-  { name: 'Battlefield', format: 'Hidden-fleet match', category: 'CONTRACT WORK / 11', artSrc: battlefieldArt },
-  { name: 'Dominoes', format: 'Private-hand table', category: 'CONTRACT WORK / 12', artSrc: dominoesArt },
-  { name: 'Hangman', format: 'Committed-word game', category: 'CONTRACT WORK / 13', artSrc: hangmanArt },
+  { name: 'Battlefield', format: 'Hidden-fleet match', category: 'CONTRACT BACKLOG / 01', artSrc: battlefieldArt },
+  { name: 'Dominoes', format: 'Private-hand table', category: 'CONTRACT BACKLOG / 02', artSrc: dominoesArt },
+  { name: 'Hangman', format: 'Committed-word game', category: 'CONTRACT BACKLOG / 03', artSrc: hangmanArt },
 ];
 
 export default function CasinoUpcomingGames() {
@@ -39,11 +20,11 @@ export default function CasinoUpcomingGames() {
     >
       <div className="casino-modern-section-heading">
         <div>
-          <span className="modern-eyebrow">13 NEW GAME ROOMS</span>
-          <h2 id="casino-upcoming-games-title">Ready for<br /><em>their release.</em></h2>
+          <span className="modern-eyebrow">3 GAMES IN DEVELOPMENT</span>
+          <h2 id="casino-upcoming-games-title">The next<br /><em>tables.</em></h2>
         </div>
         <div className="casino-modern-section-copy">
-          <p>Casino-style game cards are prepared here. They will open when their real contracts and release checks are complete.</p>
+          <p>These rooms are in contract development. They will appear on the floor only after their contracts and release checks are complete.</p>
         </div>
       </div>
       <div className="casino-modern-game-grid casino-upcoming-games__grid">
@@ -65,7 +46,7 @@ export default function CasinoUpcomingGames() {
             <span className="modern-card-info">
               <small>{game.category} · {game.format}</small>
               <strong>{game.name}</strong>
-              <em>COMING SOON <LockKeyhole size={12} /></em>
+              <em>IN DEVELOPMENT <LockKeyhole size={12} /></em>
             </span>
           </article>
         ))}

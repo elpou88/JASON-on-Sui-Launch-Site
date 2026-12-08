@@ -20,7 +20,8 @@ const root = new URL('../../', import.meta.url);
 const moveSource = readFileSync(new URL('contracts/jason-casino/sources/jason_casino.move', root), 'utf8');
 const configSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/casino-config.ts', root), 'utf8');
 const casinoSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonCasino.tsx', root), 'utf8');
-const boardSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/ReleaseReadinessBoard.tsx', root), 'utf8');
+const upcomingGamesSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/CasinoUpcomingGames.tsx', root), 'utf8');
+const sharedRoomViewSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SharedGamesRoomView.tsx', root), 'utf8');
 const practiceSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/PracticeGamePack.tsx', root), 'utf8');
 const browserWageringSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/browser-wagering.ts', root), 'utf8');
 
@@ -135,16 +136,25 @@ test('each release gate must match the package; mainnet v3 remains excluded', ()
   assert.equal(loadCasinoConfig(mainnetV3Env).houseGamesEnabled, false);
 });
 
-test('the browser exposes the ten games as locked previews and independently reports seven backlog games', () => {
+test('the browser keeps release gates closed and avoids duplicate House-game cards', () => {
   assert.match(casinoSource, /const casinoUiGameOptions = gameOptions\.filter\(\(game\) => game\.id !== 'poker'\)/);
   assert.match(casinoSource, /housePackGameIds\.includes\(game\.id\)\s*\|\|\s*casinoConfig\.newGamesEnabled/);
   assert.match(casinoSource, /houseGameRevenueEventMatches/);
   assert.match(casinoSource, /houseGamePayoutMatches/);
+  assert.match(casinoSource, /houseGameArtwork\[game\.id\]/);
+  assert.match(casinoSource, /const cardStatus = packLocked \? 'LOCKED' : casinoRailPaused \? 'WAGERS PAUSED'/);
+  assert.match(casinoSource, /WAGERS PAUSED/);
+  assert.match(casinoSource, /ROOMS LISTED/);
   assert.match(configSource, /VITE_JASON_HOUSE_GAMES_ABI_VERIFIED_PACKAGE_ID/);
-  assert.match(boardSource, /Horse-Race Pools/);
-  assert.match(boardSource, /Tic-Tac-Toe/);
-  assert.match(boardSource, /7 GAMES/);
-  assert.match(boardSource, /Controlled wallet preview verified/);
+  assert.match(upcomingGamesSource, /3 GAMES IN DEVELOPMENT/);
+  for (const backlogGame of ['Battlefield', 'Dominoes', 'Hangman']) {
+    assert.match(upcomingGamesSource, new RegExp(`name: '${backlogGame}'`));
+  }
+  for (const duplicatedHouseGame of ['Crash', 'Sic Bo', 'Craps', 'Casino War', 'Dragon Tiger', 'Bingo', 'Darts', 'Three Doors', 'Teddy Picker', 'Duck Race']) {
+    assert.doesNotMatch(upcomingGamesSource, new RegExp(`name: '${duplicatedHouseGame}'`));
+  }
+  assert.doesNotMatch(sharedRoomViewSource, /TRANSACTION REVIEW|PREVIEW LINES|Before anything moves/);
+  assert.match(sharedRoomViewSource, /Claimable payouts/);
   assert.match(browserWageringSource, /BROWSER_WAGERING_ENABLED\s*=\s*false/);
   assert.match(casinoSource, /const casinoMainnetWageringPaused = casinoConfig\.network === 'mainnet'/);
 });
