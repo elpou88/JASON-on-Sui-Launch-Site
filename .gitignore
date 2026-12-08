@@ -51,6 +51,7 @@ Thumbs.db
 /generated-artifacts/
 
 contracts/jason-slots-isolated/build/
+contracts/jason-slots-secure/build/
 
 # Added by cargo
 
