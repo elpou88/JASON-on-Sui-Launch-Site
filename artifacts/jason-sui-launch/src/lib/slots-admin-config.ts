@@ -8,6 +8,39 @@ export const SLOTS_MAINNET = {
   jasonCoinType: "0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP",
 } as const;
 
+// Must remain null until a compatible live package passes private-entrypoint
+// verification and controlled real-wallet preview review.
+export const SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID: string | null = null;
+
+export function requiredSlotsActivationReserve(maxBetMist: bigint) {
+  return maxBetMist * 2_500n / 100n + (maxBetMist * 250n) / 10_000n;
+}
+
+export function isSlotsHouseActivationAllowed(input: {
+  targetPackageId: string;
+  verifiedPackageId: string | null;
+  paused: boolean;
+  vaultMist: bigint;
+  lockedReserveMist: bigint;
+  maxBetMist: bigint;
+  ownsAdminCap: boolean;
+  expectedWallet: boolean;
+  mainnet: boolean;
+}) {
+  const reserve = requiredSlotsActivationReserve(input.maxBetMist);
+  return Boolean(
+    input.verifiedPackageId
+    && input.verifiedPackageId === input.targetPackageId
+    && input.paused
+    && input.maxBetMist > 0n
+    && input.vaultMist > 0n
+    && input.vaultMist >= input.lockedReserveMist + reserve
+    && input.ownsAdminCap
+    && input.expectedWallet
+    && input.mainnet,
+  );
+}
+
 export const SLOTS_MAINNET_ADMIN_CAP_TYPE =
   `${SLOTS_MAINNET.typeOriginPackageId}::slots::AdminCap`;
 

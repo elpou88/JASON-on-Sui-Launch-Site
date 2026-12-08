@@ -190,28 +190,71 @@ function friendlyError(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+function readSharedGameInvite() {
+  if (typeof window === 'undefined') return { asset: 'sui' as const, tableId: null, error: null };
+  const params = new URLSearchParams(window.location.search);
+  const requestedAsset = params.get('sharedAsset');
+  const rawTableId = params.get('sharedTable')?.trim() || '';
+  if (rawTableId && !/^0x[0-9a-f]{1,64}$/i.test(rawTableId)) {
+    return {
+      asset: requestedAsset === 'jason' ? 'jason' as const : 'sui' as const,
+      tableId: null,
+      error: 'This Tic-Tac-Toe invite has an invalid table ID.',
+    };
+  }
+  return {
+    asset: requestedAsset === 'jason' ? 'jason' as const : 'sui' as const,
+    tableId: rawTableId || null,
+    error: null,
+  };
+}
+
+async function copyText(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  const textArea = document.createElement('textarea');
+  textArea.value = value;
+  textArea.setAttribute('readonly', '');
+  textArea.style.position = 'fixed';
+  textArea.style.opacity = '0';
+  document.body.appendChild(textArea);
+  textArea.select();
+  const copied = document.execCommand('copy');
+  document.body.removeChild(textArea);
+  if (!copied) throw new Error('Clipboard access is unavailable. Copy the table ID from the room details instead.');
+}
+
 export default function SharedGamesRoom() {
   const dAppKit = useDAppKit();
   const connection = useWalletConnection();
   const currentNetwork = useCurrentNetwork();
   const account = connection.account;
-  const [asset, setAsset] = useState<SharedGamesAsset>('sui');
+  const [invite] = useState(readSharedGameInvite);
+  const [asset, setAsset] = useState<SharedGamesAsset>(invite.asset);
   const [stake, setStake] = useState('0.01');
   const [selectedRunner, setSelectedRunner] = useState(0);
   const [pools, setPools] = useState<HorsePool[]>([]);
   const [tables, setTables] = useState<TicTable[]>([]);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [selectedPoolId, setSelectedPoolId] = useState<string | null>(null);
-  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(invite.tableId);
   const [loading, setLoading] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [poolsHaveOlder, setPoolsHaveOlder] = useState(false);
+  const [tablesHaveOlder, setTablesHaveOlder] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(invite.error);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [copiedTableInviteId, setCopiedTableInviteId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(Date.now());
   const submittingRef = useRef(false);
   const refreshGenerationRef = useRef(0);
   const knownPoolIds = useRef<string[]>([]);
   const knownTableIds = useRef<string[]>([]);
+  const poolEventCursors = useRef(new Map<string, string | null>());
+  const tableEventCursors = useRef(new Map<string, string | null>());
 
   const decimals = asset === 'sui' ? 9 : 6;
   const coinType = assetCoinType(asset);
@@ -226,7 +269,7 @@ export default function SharedGamesRoom() {
       return 'Horse-Race Pools and Tic-Tac-Toe are source-only and are never enabled on mainnet.';
     }
     if (!casinoConfig.sharedGamesEnabled) {
-      return 'The source exists, but this package has not passed the shared-game ABI and wallet-preview gates. Set the separate exact package pin only after those checks pass.';
+      return 'Room state is read-only. Transactions stay locked until the exact non-mainnet package, ABI, and wallet-preview gates pass.';
     }
     if (!connectedAddress) return 'Room state is read-only until a wallet connects; transaction submission remains disabled.';
     if (currentNetwork !== casinoConfig.network) {
@@ -238,14 +281,6 @@ export default function SharedGamesRoom() {
   const refreshRooms = useCallback(async () => {
     const requestId = ++refreshGenerationRef.current;
     const network = casinoConfig.network;
-    if (!casinoConfig.sharedGamesEnabled) {
-      setPools([]);
-      setTables([]);
-      setPayouts([]);
-      setError(null);
-      setLoading(false);
-      return;
-    }
     if (!network || !casinoConfig.packageId || !/^0x[0-9a-f]{1,64}$/i.test(casinoConfig.packageId)) {
       setPools([]);
       setTables([]);
@@ -270,6 +305,24 @@ export default function SharedGamesRoom() {
           order: 'descending',
         }))),
       ]);
+      for (const [index, packageId] of packageIds.entries()) {
+        const poolPage = poolEventPages[index];
+        const tablePage = tableEventPages[index];
+        if (!poolEventCursors.current.has(packageId)) {
+          if (poolPage.hasNextPage && !poolPage.endCursor) {
+            throw new Error('The wallet returned an incomplete Horse-Race event page.');
+          }
+          poolEventCursors.current.set(packageId, poolPage.hasNextPage ? poolPage.endCursor : null);
+        }
+        if (!tableEventCursors.current.has(packageId)) {
+          if (tablePage.hasNextPage && !tablePage.endCursor) {
+            throw new Error('The wallet returned an incomplete Tic-Tac-Toe event page.');
+          }
+          tableEventCursors.current.set(packageId, tablePage.hasNextPage ? tablePage.endCursor : null);
+        }
+      }
+      setPoolsHaveOlder([...poolEventCursors.current.values()].some(Boolean));
+      setTablesHaveOlder([...tableEventCursors.current.values()].some(Boolean));
       const newPoolIds = poolEventPages.flatMap((page) => page.events.map((event) => {
         const data = eventData(event);
         return typeof data?.pool_id === 'string' ? data.pool_id : '';
@@ -278,8 +331,8 @@ export default function SharedGamesRoom() {
         const data = eventData(event);
         return typeof data?.table_id === 'string' ? data.table_id : '';
       }).filter(Boolean));
-      const poolIds = [...new Set([...newPoolIds, ...knownPoolIds.current])].slice(0, 50);
-      const tableIds = [...new Set([...newTableIds, ...knownTableIds.current])].slice(0, 50);
+      const poolIds = [...new Set([...newPoolIds, ...knownPoolIds.current])];
+      const tableIds = [...new Set([...newTableIds, ...knownTableIds.current, ...(invite.tableId ? [invite.tableId] : [])])];
       const [poolResults, tableResults] = await Promise.all([
         Promise.all(poolIds.map(async (id) => {
           try {
@@ -295,9 +348,15 @@ export default function SharedGamesRoom() {
           try {
             const response = await client.getObject({ objectId: id, include: { json: true } });
             const object = response.object as { type?: string; json?: MoveRecord | null };
-            if (!isSharedStructType(object.type, 'TicTacToeTable', asset)) return null;
+            if (!isSharedStructType(object.type, 'TicTacToeTable', asset)) {
+              if (id === invite.tableId) {
+                throw new Error('This invite does not point to a Tic-Tac-Toe table for the selected asset and package.');
+              }
+              return null;
+            }
             return parseTicTable(id, object.json);
-          } catch {
+          } catch (tableError) {
+            if (id === invite.tableId) throw tableError;
             return null;
           }
         })),
@@ -311,6 +370,7 @@ export default function SharedGamesRoom() {
       setTables(nextTables);
       setSelectedPoolId((current) => nextPools.some((pool) => pool.id === current) ? current : nextPools[0]?.id ?? null);
       setSelectedTableId((current) => nextTables.some((table) => table.id === current) ? current : nextTables[0]?.id ?? null);
+      if (invite.error) setError(invite.error);
 
       if (connectedAddress) {
         const owned: Payout[] = [];
@@ -359,13 +419,82 @@ export default function SharedGamesRoom() {
     } finally {
       if (requestId === refreshGenerationRef.current) setLoading(false);
     }
-  }, [asset, connectedAddress, dAppKit]);
+  }, [asset, connectedAddress, dAppKit, invite]);
+
+  const loadOlderRooms = useCallback(async (room: 'horse' | 'tic') => {
+    if (loadingOlder || !casinoConfig.network) return;
+    const cursors = room === 'horse' ? poolEventCursors.current : tableEventCursors.current;
+    const available = [...cursors.entries()].filter((entry): entry is [string, string] => Boolean(entry[1]));
+    if (available.length === 0) {
+      room === 'horse' ? setPoolsHaveOlder(false) : setTablesHaveOlder(false);
+      return;
+    }
+    setLoadingOlder(true);
+    setError(null);
+    try {
+      const client = dAppKit.getClient(casinoConfig.network);
+      const pages = await Promise.all(available.map(([packageId, cursor]) => client.listEvents({
+        filter: {
+          eventType: `${packageId}::shared_games::${room === 'horse' ? 'HorseRacePoolCreatedEvent' : 'TicTacToeCreatedEvent'}`,
+        },
+        limit: 50,
+        order: 'descending',
+        before: cursor,
+      })));
+      const olderIds = pages.flatMap((page) => page.events.map((event) => {
+        const data = eventData(event);
+        const id = room === 'horse' ? data?.pool_id : data?.table_id;
+        return typeof id === 'string' ? id : '';
+      }).filter(Boolean));
+      pages.forEach((page, index) => {
+        const [packageId] = available[index];
+        if (page.hasNextPage && !page.endCursor) {
+          throw new Error(`The wallet returned an incomplete ${room === 'horse' ? 'Horse-Race' : 'Tic-Tac-Toe'} event page.`);
+        }
+        cursors.set(packageId, page.hasNextPage ? page.endCursor : null);
+      });
+      if (room === 'horse') {
+        knownPoolIds.current = [...new Set([...knownPoolIds.current, ...olderIds])];
+        setPoolsHaveOlder([...poolEventCursors.current.values()].some(Boolean));
+      } else {
+        knownTableIds.current = [...new Set([...knownTableIds.current, ...olderIds])];
+        setTablesHaveOlder([...tableEventCursors.current.values()].some(Boolean));
+      }
+      await refreshRooms();
+    } catch (pageError) {
+      setError(friendlyError(pageError));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [dAppKit, loadingOlder, refreshRooms]);
+
+  const copyTableInvite = useCallback(async (tableId: string) => {
+    const inviteUrl = new URL(
+      `${import.meta.env.BASE_URL.replace(/\/$/, '')}/casino`,
+      window.location.origin,
+    );
+    inviteUrl.searchParams.set('sharedTable', tableId);
+    inviteUrl.searchParams.set('sharedAsset', asset);
+    inviteUrl.hash = 'shared-games';
+    try {
+      await copyText(inviteUrl.toString());
+      setCopiedTableInviteId(tableId);
+      setStatusMessage('Tic-Tac-Toe invite link copied.');
+    } catch (copyError) {
+      setStatusMessage(friendlyError(copyError));
+    }
+  }, [asset]);
 
   useEffect(() => {
     void refreshRooms();
     const interval = window.setInterval(() => void refreshRooms(), refreshIntervalMs);
     return () => window.clearInterval(interval);
   }, [refreshRooms]);
+
+  useEffect(() => {
+    if (!invite.tableId) return;
+    document.getElementById('shared-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [invite.tableId]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNowMs(Date.now()), 1_000);
@@ -659,6 +788,11 @@ export default function SharedGamesRoom() {
       statusMessage={statusMessage}
       previewLines={previewLines}
       nowMs={nowMs}
+      initialRoom={invite.tableId ? 'tic' : 'horse'}
+      copiedTableInviteId={copiedTableInviteId}
+      poolsHaveOlder={poolsHaveOlder}
+      tablesHaveOlder={tablesHaveOlder}
+      loadingOlder={loadingOlder}
       onAssetChange={setAsset}
       onStakeChange={setStake}
       onRunnerChange={setSelectedRunner}
@@ -679,6 +813,8 @@ export default function SharedGamesRoom() {
         if (payout) void submit('claim-payout', id, undefined, payout);
       }}
       onRefresh={() => void refreshRooms()}
+      onCopyTableInvite={(id) => void copyTableInvite(id)}
+      onLoadOlder={(room) => void loadOlderRooms(room)}
     />
   );
 }

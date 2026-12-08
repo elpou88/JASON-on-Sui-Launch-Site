@@ -198,7 +198,34 @@ test("parses HouseMarketBook, HouseBank, and HouseBet objects with strict valida
     paused: false,
   });
   assert.equal(bank?.asset, "SUI");
-  assert.equal(bank?.availableLiquidity, "3800000000");
+  assert.equal(bank?.availableLiquidity, "2800000000");
+
+  const paddedSuiBank = parseHouseBankObject(
+    "0xabc4",
+    `${pkg}::sports::HouseBank<0x${"0".repeat(63)}2::sui::SUI>`,
+    {
+      vault: "5000000000",
+      locked_liability: "4000000000",
+      max_bet: "1000000000",
+      max_liability: "4000000000",
+      paused: false,
+    },
+  );
+  assert.equal(paddedSuiBank?.asset, "SUI");
+  assert.equal(paddedSuiBank?.availableLiquidity, "0");
+
+  const vaultBoundBank = parseHouseBankObject(
+    "0xabc5",
+    `${pkg}::sports::HouseBank<0x2::sui::SUI>`,
+    {
+      vault: "2000000000",
+      locked_liability: "500000000",
+      max_bet: "1000000000",
+      max_liability: "4000000000",
+      paused: false,
+    },
+  );
+  assert.equal(vaultBoundBank?.availableLiquidity, "1500000000");
 
   const bet = parseHouseBetObject("0xabc3", `${pkg}::sports::HouseBet<0x2::sui::SUI>`, {
     status: "0",

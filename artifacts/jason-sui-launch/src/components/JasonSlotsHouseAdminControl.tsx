@@ -13,6 +13,7 @@ import {
 import {
   JASON_SLOTS_MAX_BET_MIST,
 } from '@/lib/jason-slots-config';
+import { JasonSlotsHouseActivationControl } from './JasonSlotsHouseActivationControl';
 import {
   SLOTS_MAINNET,
   SLOTS_MAINNET_ADMIN_CAP_TYPE,
@@ -776,6 +777,16 @@ export function JasonSlotsHouseAdminControl() {
           </div>
         </div>
       </div>
+
+      <JasonSlotsHouseActivationControl
+        house={house ?? null}
+        ownsAdminCap={capOwned}
+        isExpectedWallet={isExpectedWallet}
+        loading={loading}
+        submitting={submitting}
+        inspectHouse={inspectHouse}
+        onRefresh={refreshStatus}
+      />
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <div className="border border-white/10 bg-[#050817]/60 p-4" data-testid="admin-jason-slots-limits">

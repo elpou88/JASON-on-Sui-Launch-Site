@@ -45,6 +45,11 @@ export type SharedGamesRoomViewProps = {
   payouts: Payout[];
   selectedPoolId: string | null;
   selectedTableId: string | null;
+  initialRoom: 'horse' | 'tic';
+  copiedTableInviteId: string | null;
+  poolsHaveOlder: boolean;
+  tablesHaveOlder: boolean;
+  loadingOlder: boolean;
   stake: string;
   selectedRunner: number;
   loading: boolean;
@@ -70,6 +75,8 @@ export type SharedGamesRoomViewProps = {
   onRefundTable: (id: string) => void;
   onClaimPayout: (id: string) => void;
   onRefresh: () => void;
+  onCopyTableInvite: (id: string) => void;
+  onLoadOlder: (room: 'horse' | 'tic') => void;
 };
 
 type GameRoom = 'horse' | 'tic';
@@ -119,7 +126,7 @@ function ticPhaseLabel(phase: number) {
 }
 
 export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
-  const [room, setRoom] = useState<GameRoom>('horse');
+  const [room, setRoom] = useState<GameRoom>(props.initialRoom);
   const selectedPool = props.pools.find((pool) => pool.id === props.selectedPoolId) ?? null;
   const selectedTable = props.tables.find((table) => table.id === props.selectedTableId) ?? null;
   const pinReady = props.enabled
@@ -262,6 +269,16 @@ export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
               ) : (
                 <div className="shared-games__empty"><span className="shared-games__empty-rule" /><strong>{pinReady ? 'No public pools found' : 'Pool discovery is locked'}</strong><p>{pinReady ? 'No pool objects were returned for this package and asset. Refresh to check again.' : props.sourceOnlyReason}</p></div>
               )}
+              {props.poolsHaveOlder && (
+                <button
+                  type="button"
+                  className="shared-games__button mt-3 w-full"
+                  onClick={() => props.onLoadOlder('horse')}
+                  disabled={props.loadingOlder || props.loading || props.busy}
+                >
+                  {props.loadingOlder ? 'Loading older pools…' : 'Load older pools'}
+                </button>
+              )}
             </div>
 
             <div className="shared-games__detail-panel">
@@ -327,12 +344,32 @@ export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
               ) : (
                 <div className="shared-games__empty"><span className="shared-games__empty-rule" /><strong>{pinReady ? 'No public tables found' : 'Table discovery is locked'}</strong><p>{pinReady ? 'No table objects were returned for this package and asset. Refresh to check again.' : props.sourceOnlyReason}</p></div>
               )}
+              {props.tablesHaveOlder && (
+                <button
+                  type="button"
+                  className="shared-games__button mt-3 w-full"
+                  onClick={() => props.onLoadOlder('tic')}
+                  disabled={props.loadingOlder || props.loading || props.busy}
+                >
+                  {props.loadingOlder ? 'Loading older tables…' : 'Load older tables'}
+                </button>
+              )}
             </div>
 
             <div className="shared-games__detail-panel">
               {selectedTable ? (
                 <>
-                  <div className="shared-games__panel-head"><h3>Table record</h3><span>OBJECT STATE</span></div>
+                  <div className="shared-games__panel-head">
+                    <h3>Table record</h3>
+                    <button
+                      type="button"
+                      className="shared-games__button is-quiet"
+                      onClick={() => props.onCopyTableInvite(selectedTable.id)}
+                      disabled={props.busy}
+                    >
+                      {props.copiedTableInviteId === selectedTable.id ? 'Copied link' : 'Copy invite link'}
+                    </button>
+                  </div>
                   <div className="shared-games__object-id"><small>TABLE OBJECT ID</small><code title={selectedTable.id}>{selectedTable.id}</code></div>
                   <div className="shared-games__seats">
                     <div><small>HOST</small><b>{addressLabel(selectedTable.host)}</b><span>{formatAmount(selectedTable.hostStake, props.asset)} stake</span></div>

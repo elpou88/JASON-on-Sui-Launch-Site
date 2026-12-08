@@ -22,40 +22,59 @@
 }
 
 .home-page .home-brand-lockup {
+  display: inline-flex;
+  min-width: 0;
   flex: 0 0 auto;
+  align-items: center;
+  gap: .72rem;
   color: var(--home-silver-bright);
   text-decoration: none;
 }
 
 .home-page .home-brand-logo {
   display: block;
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   flex: none;
-  border: 1px solid rgba(210, 223, 239, .42);
-  border-radius: 10px;
-  background: var(--home-panel);
+  border: 1px solid rgba(210, 223, 239, .36);
+  border-radius: 9px;
+  background: #080d14;
   object-fit: contain;
-  padding: 2px;
+  padding: 1px;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 5px 18px rgba(0, 0, 0, .24);
 }
 
 .home-page .home-brand-wordmark {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: .12rem;
+  gap: .28rem;
   line-height: 1;
 }
 
 .home-page .home-brand-wordmark strong {
   color: var(--home-silver-bright);
-  font: 700 1.1rem/1 'Space Grotesk', sans-serif;
-  letter-spacing: .015em;
+  font: 700 1.05rem/1 'Space Grotesk', sans-serif;
+  letter-spacing: .005em;
+  white-space: nowrap;
 }
 
 .home-page .home-brand-wordmark small {
-  color: #a6afbb;
-  font: 700 .52rem/1 'Space Mono', monospace;
-  letter-spacing: .24em;
+  color: var(--home-blue);
+  font: 700 .54rem/1 'Space Mono', monospace;
+  letter-spacing: .3em;
+  padding-left: .035em;
+}
+
+.home-page .home-brand-lockup:hover .home-brand-logo,
+.home-page .home-brand-lockup:focus-visible .home-brand-logo {
+  border-color: rgba(155, 184, 210, .68);
+}
+
+.home-page .home-brand-lockup:focus-visible {
+  outline: 2px solid var(--home-blue);
+  outline-offset: 5px;
+  border-radius: 2px;
 }
 
 .home-page .home-nav-links {
@@ -296,12 +315,21 @@
 
 @media (max-width: 680px) {
   .home-page .home-brand-logo {
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
+  }
+
+  .home-page .home-brand-lockup {
+    gap: .58rem;
   }
 
   .home-page .home-brand-wordmark strong {
-    font-size: 1rem;
+    font-size: .98rem;
+  }
+
+  .home-page .home-brand-wordmark small {
+    font-size: .5rem;
+    letter-spacing: .26em;
   }
 
   .home-page .jason-hero-inner {

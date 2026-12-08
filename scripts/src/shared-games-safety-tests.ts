@@ -7,6 +7,7 @@ const testPackageId = '0xabc';
 const sourceRoot = new URL('../../', import.meta.url);
 const moveSource = readFileSync(new URL('contracts/jason-casino/sources/shared_games.move', sourceRoot), 'utf8');
 const browserSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SharedGamesRoom.tsx', sourceRoot), 'utf8');
+const viewSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SharedGamesRoomView.tsx', sourceRoot), 'utf8');
 const configSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/casino-config.ts', sourceRoot), 'utf8');
 
 test('shared-game transactions require an exact package pin and stay off mainnet', () => {
@@ -74,4 +75,25 @@ test('shared-game entrypoints are private and include both asset paths', () => {
   }
   assert.match(browserSource, /buildCasinoTarget\(casinoConfig, 'shared_games', functionName\)/);
   assert.match(browserSource, /waitForTransaction/);
+});
+
+test('Tic-Tac-Toe invites select the requested table without opening the wagering gate', () => {
+  assert.match(browserSource, /params\.get\('sharedTable'\)/);
+  assert.match(browserSource, /params\.get\('sharedAsset'\)/);
+  assert.match(browserSource, /inviteUrl\.searchParams\.set\('sharedTable', tableId\)/);
+  assert.match(browserSource, /inviteUrl\.hash = 'shared-games'/);
+  assert.match(browserSource, /useState<string \| null>\(invite\.tableId\)/);
+  assert.match(browserSource, /scrollIntoView/);
+  assert.match(viewSource, /const canAct = pinReady && !props\.busy && Boolean\(props\.connectedAddress\)/);
+  assert.match(viewSource, /Copy invite link/);
+});
+
+test('shared-game lists paginate older events and retain selected objects across pages', () => {
+  assert.match(browserSource, /before: cursor/);
+  assert.match(browserSource, /setPoolsHaveOlder/);
+  assert.match(browserSource, /setTablesHaveOlder/);
+  assert.match(browserSource, /knownTableIds\.current = \[\.\.\.new Set\(\[\.\.\.knownTableIds\.current, \.\.\.olderIds\]\)\]/);
+  assert.match(browserSource, /nextTables\.some\(\(table\) => table\.id === current\)/);
+  assert.match(viewSource, /Load older pools/);
+  assert.match(viewSource, /Load older tables/);
 });

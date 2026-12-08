@@ -213,6 +213,13 @@ function normalizedId(value) {
   return `0x${value.replace(/^0x/i, "").toLowerCase().padStart(64, "0")}`;
 }
 
+function normalizedMoveType(value) {
+  return String(value)
+    .replace(/\s+/g, "")
+    .replace(/0x([a-f0-9]{1,64})/gi, (_match, address) => `0x${address.toLowerCase().padStart(64, "0")}`)
+    .toLowerCase();
+}
+
 export function validateSettlementSignerAddresses(oracleAddress, settlementAddress) {
   if (!isSuiId(oracleAddress) || !isSuiId(settlementAddress)) {
     throw new Error("Oracle and settlement signers must be valid Sui addresses.");
@@ -654,8 +661,11 @@ export function parseHouseMarketBookObject(bookId, type, value) {
 }
 
 export function parseHouseBankObject(bankId, type, value) {
-  if (!value || !type.startsWith(HOUSE_BANK_TYPE_PREFIX)) return null;
-  const assetType = type.slice(HOUSE_BANK_TYPE_PREFIX.length).replace(/>$/, "");
+  const normalizedType = normalizedMoveType(type);
+  const normalizedPrefix = normalizedMoveType(HOUSE_BANK_TYPE_PREFIX);
+  if (!value || !normalizedType.startsWith(normalizedPrefix) || !normalizedType.endsWith(">")) return null;
+  const assetType = type.slice(type.indexOf("<") + 1).replace(/>\s*$/, "").trim();
+  const normalizedAssetType = normalizedMoveType(normalizedType.slice(normalizedPrefix.length, -1));
   const vaultBalance = moveU64String(value.vault?.value ?? value.vault);
   const lockedLiability = moveU64String(value.locked_liability);
   const maxBet = moveU64String(value.max_bet);
@@ -670,11 +680,13 @@ export function parseHouseBankObject(bankId, type, value) {
   }
   const vaultBig = BigInt(vaultBalance);
   const lockedBig = BigInt(lockedLiability);
-  const availableLiquidity = vaultBig > lockedBig ? (vaultBig - lockedBig).toString() : "0";
+  const maxLiabilityBig = BigInt(maxLiability);
+  const cappedVault = vaultBig < maxLiabilityBig ? vaultBig : maxLiabilityBig;
+  const availableLiquidity = cappedVault > lockedBig ? (cappedVault - lockedBig).toString() : "0";
   return {
     bankId: normalizedId(bankId),
     assetType,
-    asset: assetType === "0x2::sui::SUI" ? "SUI" : "JASON",
+    asset: normalizedAssetType === normalizedMoveType("0x2::sui::SUI") ? "SUI" : "JASON",
     vaultBalance,
     lockedLiability,
     availableLiquidity,

@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, CarFront, Check, ChevronDown, Clock3, Copy, Disc3, FileText, Gamepad2, Image as ImageIcon, LockKeyhole, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Save, Send, Share2, ShieldAlert, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react';
-import jasonLabsBackground from '@assets/image_1788186485926.png';
+import jasonLabsBackground from '@/assets/nft-characters/nft-night-circuit.jpg';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { JasonHouseAdminControl } from '@/components/JasonHouseAdminControl';
 import { SuiHouseAdminControl } from '@/components/SuiHouseAdminControl';

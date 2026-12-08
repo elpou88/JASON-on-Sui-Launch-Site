@@ -430,6 +430,7 @@ type BetslipProps = {
   onLegOddsChange: (fixtureId: string, odds: string) => void;
   houseBoard: HouseSportsBoard | null;
   houseLinesSelected: HouseMarketLine[];
+  setHouseLinesSelected: (update: (current: HouseMarketLine[]) => HouseMarketLine[]) => void;
   onRemoveHouseLine: (lineIndex: number) => void;
 };
 
@@ -461,6 +462,7 @@ function Betslip({
   onLegOddsChange,
   houseBoard,
   houseLinesSelected,
+  setHouseLinesSelected,
   onRemoveHouseLine,
 }: BetslipProps) {
   const isHouseRail = rail === 'house';
@@ -531,7 +533,16 @@ function Betslip({
       </div>
 
       <div className="betting-slip-mode mt-2">
-        <button type="button" className={!accumulatorMode ? 'is-active' : ''} onClick={() => setAccumulatorMode(false)}>Single line</button>
+        <button
+          type="button"
+          className={!accumulatorMode ? 'is-active' : ''}
+          onClick={() => {
+            setHouseLinesSelected((current) => current.slice(0, 1));
+            setAccumulatorMode(false);
+          }}
+        >
+          Single line
+        </button>
         <button type="button" className={accumulatorMode ? 'is-active' : ''} onClick={() => setAccumulatorMode(true)}>Accumulator <span>2+ legs</span></button>
       </div>
 
@@ -1630,6 +1641,7 @@ export default function JasonBetting() {
              onLegOddsChange={changeLegOdds}
              houseBoard={houseBoard}
              houseLinesSelected={houseLinesSelected}
+             setHouseLinesSelected={setHouseLinesSelected}
              onRemoveHouseLine={removeHouseLine}
            />
         </div>
