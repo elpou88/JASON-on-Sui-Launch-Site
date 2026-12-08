@@ -1840,6 +1840,40 @@ fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
     } else if (game == GAME_DUCK_RACE) {
         assert!(target <= 3, E_INVALID_TARGET);
     };
+    if (game >= GAME_CRASH) {
+        assert!(
+            house_pack_payout_cap_sufficient(game, target, max_payout_bps),
+            E_INVALID_LIMITS,
+        );
+    };
+}
+
+fun house_pack_required_payout_bps(game: u8, target: u8): u64 {
+    if (game == GAME_CRASH) {
+        (target as u64) * 95
+    } else if (game == GAME_SIC_BO) {
+        SIC_BO_PAYOUT_BPS
+    } else if (game == GAME_CRAPS) {
+        CRAPS_PASS_PAYOUT_BPS
+    } else if (game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) {
+        RANK_DUEL_PAYOUT_BPS
+    } else if (game == GAME_BINGO) {
+        BINGO_PAYOUT_BPS
+    } else if (game == GAME_DARTS) {
+        DARTS_PAYOUT_BPS
+    } else if (game == GAME_THREE_DOORS) {
+        THREE_DOORS_PAYOUT_BPS
+    } else if (game == GAME_TEDDY_PICKER) {
+        TEDDY_MAX_PAYOUT_BPS
+    } else if (game == GAME_DUCK_RACE) {
+        DUCK_RACE_PAYOUT_BPS
+    } else {
+        0
+    }
+}
+
+fun house_pack_payout_cap_sufficient(game: u8, target: u8, max_payout_bps: u64): bool {
+    max_payout_bps >= house_pack_required_payout_bps(game, target)
 }
 
 fun settle_sui_commitment(
@@ -3637,9 +3671,11 @@ fun resolve_sic_bo(generator: &mut RandomGenerator, side: u8): (u64, bool, u64) 
     let first = random::generate_u8_in_range(generator, 1, 6);
     let second = random::generate_u8_in_range(generator, 1, 6);
     let third = random::generate_u8_in_range(generator, 1, 6);
-    let total = first + second + third;
     let won = sic_bo_wins(first, second, third, side);
-    (total as u64, won, if (won) { SIC_BO_PAYOUT_BPS } else { 0 })
+    // Preserve the exact dice in the confirmed event so clients can verify
+    // that every triple loses, including triples whose total is low or high.
+    let encoded_dice = (first as u64) * 100 + (second as u64) * 10 + (third as u64);
+    (encoded_dice, won, if (won) { SIC_BO_PAYOUT_BPS } else { 0 })
 }
 
 fun sic_bo_wins(first: u8, second: u8, third: u8, side: u8): bool {

@@ -8,6 +8,7 @@ import {
   STANDALONE_MAINNET_CASINO_PACKAGE_LINEAGE,
   STANDALONE_MAINNET_CASINO_PACKAGE_ID,
 } from '@workspace/casino-target';
+import { isHouseGameId, requiredHouseGamePayoutBps } from './house-game-rules';
 
 export {
   buildCasinoTarget,
@@ -37,6 +38,10 @@ export type CasinoConfig = {
   newGamesEnabled: boolean;
   houseGamesEnabled: boolean;
   houseGamesVerifiedPackageId: string;
+  houseGamesPackageVerified: boolean;
+  houseGamesAbiVerified: boolean;
+  houseGamesWalletPreviewVerified: boolean;
+  houseGamesHousesVerified: boolean;
   sharedGamesEnabled: boolean;
   sharedGamesVerifiedPackageId: string;
   pokerGamesEnabled: boolean;
@@ -126,14 +131,26 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
   const newGamesEnabled = configuredNewGamesEnabled
     ? configuredNewGamesEnabled === 'true'
     : useVerifiedMainnetDefaults;
-  // The additive JASON House game pack is not part of the current published
-  // ABI. Require an explicit opt-in and an exact package-ID pin that an
-  // operator sets only after publishing and verifying the matching package.
+  // Keep the ten additional House games locked until each release check is
+  // independently attested for the exact target package.
   const configuredHouseGamesEnabled = readId(env, 'VITE_JASON_HOUSE_GAMES_ENABLED').toLowerCase() === 'true';
   const houseGamesVerifiedPackageId = readId(env, 'VITE_JASON_HOUSE_GAMES_VERIFIED_PACKAGE_ID');
+  const houseGamesAbiVerifiedPackageId = readId(env, 'VITE_JASON_HOUSE_GAMES_ABI_VERIFIED_PACKAGE_ID');
+  const houseGamesWalletPreviewVerifiedPackageId = readId(env, 'VITE_JASON_HOUSE_GAMES_WALLET_PREVIEW_VERIFIED_PACKAGE_ID');
+  const houseGamesHousesVerifiedPackageId = readId(env, 'VITE_JASON_HOUSE_GAMES_HOUSES_VERIFIED_PACKAGE_ID');
+  const houseGamesPackageVerified = isSuiId(houseGamesVerifiedPackageId)
+    && packageId.toLowerCase() === houseGamesVerifiedPackageId.toLowerCase();
+  const houseGamesAbiVerified = isSuiId(houseGamesAbiVerifiedPackageId)
+    && packageId.toLowerCase() === houseGamesAbiVerifiedPackageId.toLowerCase();
+  const houseGamesWalletPreviewVerified = isSuiId(houseGamesWalletPreviewVerifiedPackageId)
+    && packageId.toLowerCase() === houseGamesWalletPreviewVerifiedPackageId.toLowerCase();
+  const houseGamesHousesVerified = isSuiId(houseGamesHousesVerifiedPackageId)
+    && packageId.toLowerCase() === houseGamesHousesVerifiedPackageId.toLowerCase();
   const houseGamesEnabled = configuredHouseGamesEnabled
-    && isSuiId(houseGamesVerifiedPackageId)
-    && packageId.toLowerCase() === houseGamesVerifiedPackageId.toLowerCase()
+    && houseGamesPackageVerified
+    && houseGamesAbiVerified
+    && houseGamesWalletPreviewVerified
+    && houseGamesHousesVerified
     && (network !== 'mainnet' || packageId.toLowerCase() !== STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase());
   const configuredSharedGamesEnabled = readId(env, 'VITE_JASON_CASINO_SHARED_GAMES_ENABLED').toLowerCase() === 'true';
   const sharedGamesVerifiedPackageId = readId(env, 'VITE_JASON_CASINO_SHARED_GAMES_VERIFIED_PACKAGE_ID');
@@ -214,6 +231,10 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     newGamesEnabled,
     houseGamesEnabled,
     houseGamesVerifiedPackageId,
+    houseGamesPackageVerified,
+    houseGamesAbiVerified,
+    houseGamesWalletPreviewVerified,
+    houseGamesHousesVerified,
     sharedGamesEnabled,
     sharedGamesVerifiedPackageId,
     pokerGamesEnabled,
@@ -291,6 +312,11 @@ export function parseRevenueConfig(json: Record<string, unknown> | null | undefi
 }
 
 export function worstCasePayoutPercent(game: string, target: number, above: boolean, maxPayoutBps: bigint) {
+  if (isHouseGameId(game)) {
+    // The House-games contract rejects a cap below its advertised schedule.
+    // Reserve the full rule payout here; a lower cap is a separate UI blocker.
+    return BigInt(requiredHouseGamePayoutBps(game, target));
+  }
   let gamePayout: bigint;
   if (game === 'jackpot') {
     gamePayout = 1_960n;
