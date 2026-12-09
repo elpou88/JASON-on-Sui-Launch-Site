@@ -8,7 +8,7 @@ import { Transaction } from "@mysten/sui/transactions";
 
 const ADMIN_ADDRESS = "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4";
 const SUIPUMP_PACKAGE = "0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab";
-const APPROVED_GAS_BUDGET_MIST = 100_000_000;
+const APPROVED_GAS_BUDGET_MIST = 2_000_000_000;
 const EXECUTE = process.argv.includes("--execute");
 const simulationBudgetArg = process.argv
   .find((argument) => argument.startsWith("--simulate-gas-budget-mist="))

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   decodeSicBoOutcome,
   expectedSicBoWin,
+  isStandaloneMainnetCasinoPackageId,
   STANDALONE_MAINNET_CASINO_PACKAGE_ID,
 } from '@workspace/casino-target';
 
@@ -71,11 +72,15 @@ test('Sic Bo Move event encoding matches the client verifier for all 216 rolls',
   }
 });
 
-test('Sic Bo and additional House games stay excluded from the live v3 mainnet package pin', () => {
-  // v3 mainnet lacks the all-triples-lose fix, so houseGamesEnabled MUST exclude STANDALONE_MAINNET_CASINO_PACKAGE_ID
-  assert.match(
-    configSource,
-    /packageId\.toLowerCase\(\)\s*!==\s*STANDALONE_MAINNET_CASINO_PACKAGE_ID\.toLowerCase\(\)/,
+test('the fresh mainnet package is the only supported Casino target', () => {
+  assert.equal(
+    STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+    '0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030',
   );
-  assert.ok(STANDALONE_MAINNET_CASINO_PACKAGE_ID.startsWith('0x'));
+  assert.equal(isStandaloneMainnetCasinoPackageId(STANDALONE_MAINNET_CASINO_PACKAGE_ID), true);
+  assert.equal(
+    isStandaloneMainnetCasinoPackageId('0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f'),
+    false,
+  );
+  assert.match(configSource, /isStandaloneMainnetCasinoPackageId\(packageId\)/);
 });

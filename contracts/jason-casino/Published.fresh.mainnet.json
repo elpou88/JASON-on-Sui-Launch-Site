@@ -1,0 +1,31 @@
+{
+  "network": "mainnet",
+  "packageId": "0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030",
+  "modules": [
+    "casino",
+    "poker",
+    "shared_games",
+    "slots"
+  ],
+  "adminCapId": "0xe020f000ac3375e67a425dee897b3a6b24849750895998aa62a771b63b9f113b",
+  "upgradeCapId": "0x52705ea9725913b2d9435e0edb08f270c9d6aa7ba3cfde8ba2f085b930fa8784",
+  "suiHouseId": "0x335d3b6fd98005bd82f621f1a988c54bd7e83ed68295866cad9beb7b12454be0",
+  "suiHouse": {
+    "type": "0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030::casino::House",
+    "paused": true,
+    "vault": "0",
+    "round": "0"
+  },
+  "publishDigest": "8MUQSivTGdt1513NQMbfoSWFdFThkHFFdWnUGcFgCY4C",
+  "packageDigest": "22b96409ad08a7f9ff855da7d17d153b00289af989d8798432a97d25db2db106",
+  "gasBudgetMist": 2000000000,
+  "simulatedGas": {
+    "computationCost": "1070464000",
+    "storageCost": "484044000",
+    "storageRebate": "987901",
+    "nonRefundableStorageFee": "99"
+  },
+  "wageringEnabled": false,
+  "jasonHouseCreated": false,
+  "revenueConfigCreated": false
+}

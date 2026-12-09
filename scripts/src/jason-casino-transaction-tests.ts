@@ -186,6 +186,10 @@ test('mainnet accepts only the current standalone package', () => {
   }).enabled, false);
   assert.equal(loadCasinoConfig({
     ...base,
+    VITE_JASON_CASINO_PACKAGE_ID: '0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f',
+  }).enabled, false);
+  assert.equal(loadCasinoConfig({
+    ...base,
     VITE_JASON_CASINO_PACKAGE_ID: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   }).enabled, true);
   assert.equal(loadCasinoConfig({

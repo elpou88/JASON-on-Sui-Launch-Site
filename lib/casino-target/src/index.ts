@@ -7,6 +7,9 @@ export type CasinoMoveModule = 'casino' | 'poker' | 'shared_games';
 // These package IDs belong to the retired casino lineage. They remain callable
 // on Sui, so a mainnet browser must never target them.
 export const LEGACY_MAINNET_CASINO_PACKAGE_IDS = [
+  '0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0',
+  '0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde',
+  '0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f',
   '0x3e3c6e11f502a40e696c62e9299f830c69e66e80c4d71024efba6e9bc10e499',
   '0x96c40614b4aac3f26691859dde24ccc33d309ac5130f3f66f92c8a0a85ff8b64',
   '0x2e8ab7383bf6310a49310645ab74814a313bd6fc8b266672a36eb5043b02ab03',
@@ -18,19 +21,20 @@ export const LEGACY_MAINNET_CASINO_PACKAGE_IDS = [
   '0x99d3caafe2e4a26d6f8da03773a672190c13da099c1715aac789254046db99f4',
 ] as const;
 
-// Current call target. Sui keeps previous package versions callable, so the
-// frontend must address only this package ID on mainnet.
+// The current mainnet package is a fresh type lineage. The prior v1-v3
+// lineage remains callable, so the frontend must reject every old package ID.
+export const FRESH_MAINNET_CASINO_PACKAGE_ID =
+  '0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030';
+
 export const STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID =
-  '0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0';
+  FRESH_MAINNET_CASINO_PACKAGE_ID;
 
 export const STANDALONE_MAINNET_CASINO_PACKAGE_LINEAGE = [
-  STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
-  '0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde',
-  '0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f',
+  FRESH_MAINNET_CASINO_PACKAGE_ID,
 ] as const;
 
 export const STANDALONE_MAINNET_CASINO_PACKAGE_ID =
-  '0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f';
+  FRESH_MAINNET_CASINO_PACKAGE_ID;
 
 export const MAINNET_CASINO_PACKAGE_ID = STANDALONE_MAINNET_CASINO_PACKAGE_ID;
 

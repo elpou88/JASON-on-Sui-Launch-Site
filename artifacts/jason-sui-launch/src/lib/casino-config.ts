@@ -65,9 +65,9 @@ const networks = new Set<CasinoNetwork>(['testnet', 'devnet', 'mainnet']);
 const defaultJasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP';
 const verifiedMainnetDeployment = {
   packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
-  houseId: '0x2b699747b029164c9391bd2fa03b4db3d8205a8e5faefc7fad1e7c5c9f523fc2',
-  jasonHouseId: '0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86',
-  revenueConfigId: '0x4870bd514c4c171237889d4f2d727794063b09280aae0ed677b1a2f14be7641c',
+  houseId: '0x335d3b6fd98005bd82f621f1a988c54bd7e83ed68295866cad9beb7b12454be0',
+  jasonHouseId: '',
+  revenueConfigId: '',
   originalPackageId: STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
 };
 
@@ -147,7 +147,7 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     && houseGamesAbiVerified
     && houseGamesWalletPreviewVerified
     && houseGamesHousesVerified
-    && (network !== 'mainnet' || packageId.toLowerCase() !== STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase());
+    && (network !== 'mainnet' || isStandaloneMainnetCasinoPackageId(packageId));
   const configuredSharedGamesEnabled = readId(env, 'VITE_JASON_CASINO_SHARED_GAMES_ENABLED').toLowerCase() === 'true';
   const sharedGamesVerifiedPackageId = readId(env, 'VITE_JASON_CASINO_SHARED_GAMES_VERIFIED_PACKAGE_ID');
   // Horse-Race Pools and Tic-Tac-Toe are source-only until the exact package
@@ -250,10 +250,10 @@ export function houseGamesPendingReleaseChecks(
 ) {
   const pending: string[] = [];
   const unsupportedMainnetPackage = config.network === 'mainnet'
-    && config.packageId.toLowerCase() === STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase();
+    && !isStandaloneMainnetCasinoPackageId(config.packageId);
 
   if (!config.houseGamesPackageVerified) pending.push('package pin');
-  if (unsupportedMainnetPackage) pending.push('mainnet v3 result semantics');
+  if (unsupportedMainnetPackage) pending.push('supported mainnet package');
   if (!config.houseGamesAbiVerified) pending.push('live ABI/result review');
   if (!config.houseGamesWalletPreviewVerified) pending.push('wallet preview');
   if (!config.houseGamesHousesVerified) pending.push('House lineage/reserve');

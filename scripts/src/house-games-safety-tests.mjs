@@ -181,7 +181,7 @@ test('the other seven game results use their exact rank, timeout, lane, and payo
   assert.equal(isHouseGameId('poker'), false);
 });
 
-test('each release gate must match the package; mainnet v3 remains excluded', () => {
+test('each release gate must match the fresh package; old mainnet lineage stays excluded', () => {
   const packageOnly = loadCasinoConfig({
     ...enabledTestnetEnv,
     VITE_JASON_HOUSE_GAMES_ABI_VERIFIED_PACKAGE_ID: '',
@@ -200,16 +200,27 @@ test('each release gate must match the package; mainnet v3 remains excluded', ()
     VITE_JASON_HOUSE_GAMES_ENABLED: 'false',
   }).houseGamesEnabled, false);
 
-  const mainnetV3Env = {
+  const mainnetFreshEnv = {
     ...enabledTestnetEnv,
     VITE_JASON_CASINO_NETWORK: 'mainnet',
     VITE_JASON_CASINO_PACKAGE_ID: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
     ...Object.fromEntries(gateKeys.map((key) => [key, STANDALONE_MAINNET_CASINO_PACKAGE_ID])),
   };
-  assert.equal(loadCasinoConfig(mainnetV3Env).houseGamesEnabled, false);
+  assert.equal(loadCasinoConfig(mainnetFreshEnv).houseGamesEnabled, true);
+  assert.deepEqual(houseGamesPendingReleaseChecks(loadCasinoConfig(mainnetFreshEnv)), []);
+
+  const oldMainnetV3Env = {
+    ...mainnetFreshEnv,
+    VITE_JASON_CASINO_PACKAGE_ID: '0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f',
+    ...Object.fromEntries(gateKeys.map((key) => [
+      key,
+      '0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f',
+    ])),
+  };
+  assert.equal(loadCasinoConfig(oldMainnetV3Env).houseGamesEnabled, false);
   assert.deepEqual(
-    houseGamesPendingReleaseChecks(loadCasinoConfig(mainnetV3Env)),
-    ['mainnet v3 result semantics'],
+    houseGamesPendingReleaseChecks(loadCasinoConfig(oldMainnetV3Env)),
+    ['supported mainnet package'],
   );
   assert.deepEqual(
     houseGamesPendingReleaseChecks(packageOnly),

@@ -32,6 +32,15 @@ function normalizeAddress(value) {
   return `0x${value.replace(/^0x/i, "").toLowerCase().replace(/^0+/, "") || "0"}`;
 }
 
+function addressBytes(value) {
+  return Buffer.from(normalizeAddress(value).slice(2).padStart(64, "0"), "hex");
+}
+
+function inputAddressMatches(input, expected) {
+  return input?.$kind === "Pure"
+    && Buffer.from(input.Pure?.bytes ?? "", "base64").equals(addressBytes(expected));
+}
+
 async function readCoins() {
   const coins = [];
   let cursor = null;
@@ -93,6 +102,14 @@ async function main() {
 
   const txData = transaction.getData();
   const withdrawals = txData.inputs.filter((input) => input.$kind === "FundsWithdrawal");
+  const firstMoveCall = txData.commands[0]?.MoveCall;
+  const splitCommand = txData.commands[1]?.SplitCoins;
+  const secondMoveCall = txData.commands[2]?.MoveCall;
+  const transferCommand = txData.commands[3]?.TransferObjects;
+  const splitAmountInput = splitCommand?.amounts?.[0];
+  const splitAmountBytes = splitAmountInput?.$kind === "Input"
+    ? Buffer.from(txData.inputs[splitAmountInput.Input]?.Pure?.bytes ?? "", "base64")
+    : Buffer.alloc(0);
   if (
     withdrawals.length !== 1
     || withdrawals[0].FundsWithdrawal?.reservation?.MaxAmountU64
@@ -102,13 +119,26 @@ async function main() {
   ) {
     fail("The resolved transaction does not withdraw exactly 6 SUI from the sender.");
   }
-  const moveCalls = txData.commands.filter((command) => command.$kind === "MoveCall");
-  const transfers = txData.commands.filter((command) => command.$kind === "TransferObjects");
+  const splitAmount = splitAmountBytes.length === 8
+    ? splitAmountBytes.readBigUInt64LE(0)
+    : -1n;
   if (
-    moveCalls.length !== 1
-    || !String(moveCalls[0].MoveCall?.target ?? "").endsWith("::coin::redeem_funds")
-    || transfers.length !== 1
-    || txData.commands.length !== 2
+    txData.commands.length !== 4
+    || firstMoveCall?.module !== "coin"
+    || firstMoveCall?.function !== "redeem_funds"
+    || normalizeAddress(firstMoveCall?.package) !== normalizeAddress("0x2")
+    || splitCommand?.coin?.Result !== 0
+    || splitAmount !== BigInt(CONVERT_AMOUNT_MIST)
+    || secondMoveCall?.module !== "coin"
+    || secondMoveCall?.function !== "send_funds"
+    || normalizeAddress(secondMoveCall?.package) !== normalizeAddress("0x2")
+    || secondMoveCall.arguments?.[0]?.Result !== 0
+    || secondMoveCall.arguments?.[1]?.Input !== 3
+    || transferCommand?.objects?.[0]?.NestedResult?.[0] !== 1
+    || transferCommand?.objects?.[0]?.NestedResult?.[1] !== 0
+    || transferCommand?.address?.Input !== 0
+    || !inputAddressMatches(txData.inputs[0], ADMIN_ADDRESS)
+    || !inputAddressMatches(txData.inputs[3], ADMIN_ADDRESS)
   ) {
     fail("The resolved transaction includes commands outside the approved coin conversion.");
   }
@@ -142,8 +172,9 @@ async function main() {
   ) {
     fail("Simulation changed the approved gas coin.");
   }
+  const existingCoinIds = new Set(coins.map((coin) => normalizeAddress(coin.objectId)));
   const newCoinTypes = Object.entries(simulated.objectTypes ?? {}).filter(
-    ([objectId, type]) => normalizeAddress(objectId) !== normalizeAddress(gasCoin.objectId)
+    ([objectId, type]) => !existingCoinIds.has(normalizeAddress(objectId))
       && String(type).includes("::coin::Coin<")
       && String(type).endsWith("::sui::SUI>"),
   );

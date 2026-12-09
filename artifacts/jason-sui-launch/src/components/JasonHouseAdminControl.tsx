@@ -36,8 +36,8 @@ const JASON_HOUSE_OPERATOR_CONFIG = {
     STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
     STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   ],
-  jasonHouseId: '0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86',
-  revenueConfigId: '0x4870bd514c4c171237889d4f2d727794063b09280aae0ed677b1a2f14be7641c',
+  jasonHouseId: '',
+  revenueConfigId: '',
 };
 
 type HouseSnapshot = {

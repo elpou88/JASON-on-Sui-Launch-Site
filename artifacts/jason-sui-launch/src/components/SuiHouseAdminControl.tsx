@@ -29,7 +29,7 @@ const SUI_HOUSE_CONFIG = {
     STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
     STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   ],
-  houseId: '0x2b699747b029164c9391bd2fa03b4db3d8205a8e5faefc7fad1e7c5c9f523fc2',
+  houseId: '0x335d3b6fd98005bd82f621f1a988c54bd7e83ed68295866cad9beb7b12454be0',
 } satisfies Pick<CasinoConfig, 'packageId' | 'originalPackageId' | 'packageLineage'> & {
   houseId: string;
 };
