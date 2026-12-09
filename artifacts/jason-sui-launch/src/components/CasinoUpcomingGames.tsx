@@ -52,7 +52,7 @@ export default function CasinoUpcomingGames() {
         ))}
       </div>
       <p className="casino-upcoming-games__note">
-        Horse-Race Pools and Tic-Tac-Toe remain in the separate Shared Games room.
+        Horse-Race Pools and Tic-Tac-Toe are listed on the main casino floor.
       </p>
     </section>
   );

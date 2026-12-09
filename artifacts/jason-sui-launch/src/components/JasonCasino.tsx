@@ -10,8 +10,9 @@ import {
   ShieldAlert,
   Sparkles,
   Spade,
-   WalletCards,
-   X,
+  Users,
+  WalletCards,
+  X,
   Zap,
 } from 'lucide-react';
 import { useCurrentNetwork, useDAppKit, useWalletConnection } from '@mysten/dapp-kit-react';
@@ -520,6 +521,24 @@ const houseGameArtwork: Partial<Record<GameId, string>> = {
   teddyPicker: houseTeddyPickerArt,
   duckRace: houseDuckRaceArt,
 };
+const sharedRoomOptions = [
+  {
+    id: 'shared-horse',
+    room: 'horse' as const,
+    label: 'Horse-Race Pools',
+    kicker: 'SHARED POOL / HORSE-RACE',
+    description: 'Enter a public pool, pick a runner, and inspect entries before any move.',
+    icon: Dices,
+  },
+  {
+    id: 'shared-tic',
+    room: 'tic' as const,
+    label: 'Tic-Tac-Toe',
+    kicker: 'HEAD-TO-HEAD / SHARED TABLE',
+    description: 'Join an open table and inspect both seats, turns, and the board state.',
+    icon: Users,
+  },
+];
 const newGameIds: GameId[] = ['coinflip', 'rps', 'limbo', 'mines', 'keno', 'hilo', 'range', 'tower', 'baccarat', ...housePackGameIds];
 const gameOptions = allGameOptions.filter((game) =>
   housePackGameIds.includes(game.id)
@@ -2183,13 +2202,16 @@ export default function JasonCasino() {
       ? requestedGame as GameId
       : 'blackjack';
   });
+  const [selectedSharedRoom, setSelectedSharedRoom] = useState<'horse' | 'tic' | null>(() => (
+    new URLSearchParams(window.location.search).has('sharedTable') ? 'tic' : null
+  ));
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('sharedTable')) {
       let secondFrame: number | null = null;
       const frame = window.requestAnimationFrame(() => {
         secondFrame = window.requestAnimationFrame(() => {
-          document.getElementById('shared-games')?.scrollIntoView({ block: 'start' });
+          document.getElementById('floor')?.scrollIntoView({ block: 'start' });
         });
       });
       return () => {
@@ -5099,6 +5121,7 @@ export default function JasonCasino() {
     if (isSubmitting || !blackjackCanSwitch) return;
     if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand();
 
+    setSelectedSharedRoom(null);
     setActiveGame(game.id);
     setArcadeChoice(0);
     setArcadeReveal(null);
@@ -5120,6 +5143,21 @@ export default function JasonCasino() {
     });
   };
 
+  const selectSharedRoom = (room: 'horse' | 'tic') => {
+    const blackjackCanSwitch = !blackjackSession || blackjackPhase === 'settled';
+    if (isSubmitting || !blackjackCanSwitch) return;
+    if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand();
+    setSelectedSharedRoom(room);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.getElementById('floor')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    });
+  };
+
   const renderModernCasino = () => (
     <main className="casino-modern-page" data-testid="casino-modern-page">
       {winCelebrationOpen && lastSettlement && <div className={`casino-payout-celebration ${lastSettlement.payout > 0n ? 'is-cash-out' : 'is-loss'}`} role="dialog" aria-modal="true" aria-labelledby="casino-payout-title">
@@ -5133,7 +5171,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><span><b>SuiBets Royale</b><small>CASINO / SUI</small></span></a>
-        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#new-games">In development</a><a href="#shared-games">Shared games</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
+        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#new-games">In development</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
        <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>{casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -5194,14 +5232,14 @@ export default function JasonCasino() {
            </div>
          </div>
          <div className="casino-modern-game-toolbar">
-            <span><b>{availableGameOptions.length}</b> ROOMS LISTED</span>
+            <span><b>{availableGameOptions.length + sharedRoomOptions.length}</b> ROOMS LISTED</span>
            <span className="casino-modern-toolbar-live"><i /> {casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE STATUS / ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span>
            <span>SWIPE TO EXPLORE</span>
          </div>
         <div className="casino-modern-game-grid">
           {availableGameOptions.map((game, index) => {
             const Icon = game.icon;
-            const active = activeGame === game.id;
+            const active = !selectedSharedRoom && activeGame === game.id;
             const packLocked = housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled;
             const pendingReleaseChecks = packLocked ? houseGamesPendingReleaseChecks(casinoConfig) : [];
             const cardStatus = packLocked ? 'LOCKED' : casinoRailPaused ? 'WAGERS PAUSED' : 'OPEN';
@@ -5213,7 +5251,7 @@ export default function JasonCasino() {
                 className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} ${game.id === 'poker' ? 'is-poker' : ''}`}
                 data-testid={`button-casino-game-${game.id}`}
                 aria-label={packLocked
-                  ? `${game.label} locked. Waiting on ${pendingReleaseChecks.join(', ')}.`
+                  ? `${game.label} locked. Release checks still required: ${pendingReleaseChecks.join(', ')}.`
                   : casinoRailPaused
                     ? `${game.label} selected for preview. Browser wagering is paused.`
                     : `Open ${game.label}`}
@@ -5225,7 +5263,31 @@ export default function JasonCasino() {
                   <small>{game.kicker.split(' / ')[1] || game.kicker}</small>
                   <strong>{game.label}</strong>
                   <em>{cardStatus} <ArrowLeft size={13} className="rotate-180" /></em>
-                  {packLocked && <span className="modern-card-lock-reason">Waiting on: {pendingReleaseChecks.join(', ')}</span>}
+                  {packLocked && <span className="modern-card-lock-reason">Release checks: {pendingReleaseChecks.join(', ')}</span>}
+                </span>
+              </button>
+            );
+          })}
+          {sharedRoomOptions.map((shared, index) => {
+            const Icon = shared.icon;
+            const active = selectedSharedRoom === shared.room;
+            return (
+              <button
+                type="button"
+                key={shared.id}
+                onClick={() => selectSharedRoom(shared.room)}
+                className={`casino-modern-game-card casino-modern-shared-game-card modern-game-card-${shared.id} ${active ? 'is-active' : ''}`}
+                data-testid={`button-casino-game-${shared.id}`}
+                aria-pressed={active}
+                aria-label={`Select ${shared.label}. Opens shared room details; any action remains subject to its existing wallet and package gates.`}
+              >
+                <span className="modern-shared-card-mark" aria-hidden="true"><Icon size={52} strokeWidth={1.25} /></span>
+                <span className="modern-card-number">{String(availableGameOptions.length + index + 1).padStart(2, '0')}</span>
+                <span className="modern-card-icon"><Icon size={17} /></span>
+                <span className="modern-card-info">
+                  <small>{shared.kicker}</small>
+                  <strong>{shared.label}</strong>
+                  <em>{casinoConfig.sharedGamesEnabled && !casinoRailPaused ? 'ROOM STATE LIVE' : 'WAGERS LOCKED'} <ArrowLeft size={13} className="rotate-180" /></em>
                 </span>
               </button>
             );
@@ -5233,12 +5295,14 @@ export default function JasonCasino() {
         </div>
       </section>
       <CasinoUpcomingGames />
-      <section id="shared-games" aria-label="Source-only shared games">
-        <SharedGamesRoom />
-      </section>
       <section id="floor" className="casino-modern-floor">
-        <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {activeOption.label}</span><h2>{activeOption.label}</h2></div><span className={`modern-room-status ${wagerState.toLowerCase()}`}><i /> {wagerState}</span></div>
-        <div className="casino-modern-room">
+        <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {selectedSharedRoom ? 'SHARED TABLES' : activeOption.label}</span><h2>{selectedSharedRoom === 'horse' ? 'Horse-Race Pools' : selectedSharedRoom === 'tic' ? 'Tic-Tac-Toe' : activeOption.label}</h2></div><span className={`modern-room-status ${selectedSharedRoom ? 'pending' : wagerState.toLowerCase()}`}><i /> {selectedSharedRoom ? 'SHARED ROOM' : wagerState}</span></div>
+        <div className={`casino-modern-room ${selectedSharedRoom ? 'casino-modern-room-shared' : ''}`}>
+          {selectedSharedRoom ? (
+            <div className="casino-modern-stage casino-modern-stage-shared">
+              <SharedGamesRoom room={selectedSharedRoom} />
+            </div>
+          ) : <>
           <div className="casino-modern-stage">{renderModernGameStage()}</div>
           <aside className="casino-modern-wager">
             <div className="modern-wager-head"><span className="modern-eyebrow">WAGER CONTROL</span><h3>Set your stake.</h3><div><span>{assetLabel}</span><span>{activeOption.risk}</span></div></div>
@@ -5355,6 +5419,7 @@ export default function JasonCasino() {
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
               {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{availableGameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{payoutClaim ? 'PAYOUT READY TO CLAIM' : `${formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${settlementTokenSymbol(lastSettlement)}`}</strong>{payoutClaim && <div className="modern-payout-claim"><span>SEPARATE CLAIM / WALLET PREVIEW SAFE</span><b>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {displayTokenSymbol(payoutClaim.asset === 'jason' ? 'JASON' : 'SUI')}</b><button type="button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={14} /></button></div>}<a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
           </aside>
+          </>}
         </div>
       </section>
        <section id="dashboard" className="casino-modern-dashboard">

@@ -197,23 +197,33 @@ settlement rules, and the full blocker list. The existing Duck Race is a solo
 prediction, not a shared pool. Do not represent any source-only code as live
 or playable until its package, UI, and release gates are complete.
 
-The current direction is to use the existing casino and slots package
-lineages only; do not create another package. Attempt an in-place upgrade only
-after the Move compiler confirms compatibility with the live ABI and UpgradeCap
-policy. The current local casino source changes visibility for other deployed
-entrypoints, so compatibility is not established. If that check fails, stop and
-keep wagering locked rather than publishing a different package.
+The current mainnet release plan is documented in
+[`STANDALONE_MAINNET_RELEASE.md`](STANDALONE_MAINNET_RELEASE.md). Local source
+and successful tests do not make the live v3 package or its existing Houses
+safe; keep release gates closed until the fresh-lineage cutover is verified.
+
+## Mainnet release direction
+
+Use this source for one fresh Casino package lineage. Do not in-place upgrade
+the current package: older package IDs remain callable and upgraded House
+objects keep the original type origin. This fresh-lineage cutover supersedes
+the earlier direction to stay within the existing package lineage; do not
+create additional Casino packages beyond this cutover.
+
+Build and test with the toolchain recorded in `Published.toml`. Mainnet publish,
+House creation, reserve funding, legacy House pause or withdrawal, and wager
+enablement each require review of exact effects and separate approval. Keep all
+browser wagering gates closed until the published ABI, House state, reserve,
+and wallet-preview checks pass.
 
 ## Build and publish
 
-Run these commands from this directory with a current Sui CLI:
-
 ```sh
-$HOME/.local/bin/sui --version # expected: 1.80.1 for the recorded deployment
+$HOME/.local/bin/sui --version # expected: 1.85.2 for the recorded deployment
 $HOME/.local/bin/sui move build
 $HOME/.local/bin/sui move test
 $HOME/.local/bin/sui client switch --env mainnet
-$HOME/.local/bin/sui client upgrade --upgrade-capability <UPGRADE_CAP_ID> --gas-budget 100000000 .
+$HOME/.local/bin/sui client publish --gas-budget 100000000 .
 ```
 
 After the initial publish, record the package ID, shared `House` object ID, `AdminCap`, and `UpgradeCap`. Create exactly one shared `RevenueConfig` with the `AdminCap`; the current mainnet deployment already has one:

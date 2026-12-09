@@ -247,11 +247,24 @@ public entry fun set_paused<T>(
     _cap: &AdminCap,
     paused: bool,
 ) {
+    if (!paused) {
+        assert!(
+            balance::value(&house.vault)
+                >= required_activation_reserve(house.max_bet, house.locked_reserve),
+            E_INSUFFICIENT_VAULT,
+        );
+    };
     house.paused = paused;
     event::emit(SlotHousePauseEvent {
         house_id: object::uid_to_inner(&house.id),
         paused,
     });
+}
+
+fun required_activation_reserve(max_bet: u64, locked_reserve: u64): u64 {
+    locked_reserve
+        + max_bet * MAX_PAYOUT_X100 / 100
+        + max_bet * FEE_BPS / BASIS_POINTS
 }
 
 public entry fun set_sui_limits(
@@ -1002,4 +1015,138 @@ fun fewer_than_three_scatters_do_not_start_a_bonus() {
             && vector::length(&prize_codes) == 0,
         131,
     );
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun unpause_rejects_empty_sui_house() {
+    let mut ctx = tx_context::dummy();
+    let mut house = SlotHouse<SUI> {
+        id: object::new(&mut ctx),
+        vault: balance::zero<SUI>(),
+        min_bet: MIN_SUI_BET,
+        max_bet: MAX_SUI_BET,
+        paused: true,
+        round: 0,
+        locked_reserve: 0,
+    };
+    let cap = AdminCap { id: object::new(&mut ctx) };
+    set_paused(&mut house, &cap, false);
+    transfer::share_object(house);
+    transfer::public_transfer(cap, @0xA11CE);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun unpause_rejects_empty_jason_house() {
+    let mut ctx = tx_context::dummy();
+    let mut house = SlotHouse<SUIPUMP> {
+        id: object::new(&mut ctx),
+        vault: balance::zero<SUIPUMP>(),
+        min_bet: MIN_JASON_BET,
+        max_bet: MAX_JASON_BET,
+        paused: true,
+        round: 0,
+        locked_reserve: 0,
+    };
+    let cap = AdminCap { id: object::new(&mut ctx) };
+    set_paused(&mut house, &cap, false);
+    transfer::share_object(house);
+    transfer::public_transfer(cap, @0xA11CE);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun unpause_rejects_underreserved_sui_house() {
+    let mut ctx = tx_context::dummy();
+    let locked = 1_000_000;
+    let funds = coin::mint_for_testing<SUI>(
+        required_activation_reserve(MAX_SUI_BET, locked) - 1,
+        &mut ctx,
+    );
+    let mut house = SlotHouse<SUI> {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(funds),
+        min_bet: MIN_SUI_BET,
+        max_bet: MAX_SUI_BET,
+        paused: true,
+        round: 0,
+        locked_reserve: locked,
+    };
+    let cap = AdminCap { id: object::new(&mut ctx) };
+    set_paused(&mut house, &cap, false);
+    transfer::share_object(house);
+    transfer::public_transfer(cap, @0xA11CE);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun unpause_rejects_underreserved_jason_house() {
+    let mut ctx = tx_context::dummy();
+    let locked = 1_000_000;
+    let funds = coin::mint_for_testing<SUIPUMP>(
+        required_activation_reserve(MAX_JASON_BET, locked) - 1,
+        &mut ctx,
+    );
+    let mut house = SlotHouse<SUIPUMP> {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(funds),
+        min_bet: MIN_JASON_BET,
+        max_bet: MAX_JASON_BET,
+        paused: true,
+        round: 0,
+        locked_reserve: locked,
+    };
+    let cap = AdminCap { id: object::new(&mut ctx) };
+    set_paused(&mut house, &cap, false);
+    transfer::share_object(house);
+    transfer::public_transfer(cap, @0xA11CE);
+}
+
+#[test]
+fun unpause_allows_fully_reserved_sui_house() {
+    let mut ctx = tx_context::dummy();
+    let locked = 1_000_000;
+    let funds = coin::mint_for_testing<SUI>(
+        required_activation_reserve(MAX_SUI_BET, locked),
+        &mut ctx,
+    );
+    let mut house = SlotHouse<SUI> {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(funds),
+        min_bet: MIN_SUI_BET,
+        max_bet: MAX_SUI_BET,
+        paused: true,
+        round: 0,
+        locked_reserve: locked,
+    };
+    let cap = AdminCap { id: object::new(&mut ctx) };
+    set_paused(&mut house, &cap, false);
+    assert!(!house.paused, E_PAUSED);
+    transfer::share_object(house);
+    transfer::public_transfer(cap, @0xA11CE);
+}
+
+#[test]
+fun unpause_allows_fully_reserved_jason_house() {
+    let mut ctx = tx_context::dummy();
+    let locked = 1_000_000;
+    let funds = coin::mint_for_testing<SUIPUMP>(
+        required_activation_reserve(MAX_JASON_BET, locked),
+        &mut ctx,
+    );
+    let mut house = SlotHouse<SUIPUMP> {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(funds),
+        min_bet: MIN_JASON_BET,
+        max_bet: MAX_JASON_BET,
+        paused: true,
+        round: 0,
+        locked_reserve: locked,
+    };
+    let cap = AdminCap { id: object::new(&mut ctx) };
+    set_paused(&mut house, &cap, false);
+    assert!(!house.paused, E_PAUSED);
+    transfer::share_object(house);
+    transfer::public_transfer(cap, @0xA11CE);
 }

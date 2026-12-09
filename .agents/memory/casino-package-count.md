@@ -1,10 +1,10 @@
 ---
-name: Casino package count decision
-description: The user's direction to keep the existing casino and slots packages instead of creating another package.
+name: Casino fresh-lineage decision
+description: The current package-scope decision for the Casino mainnet lineage cutover.
 ---
 
-The user chose to continue with the existing casino and slots packages and not create an additional casino package.
+The user previously chose to stay with the existing Casino and Slots packages. They have now authorized a fresh Casino package lineage to complete the mainnet cutover because existing House objects retain the old type origin. Do not create any additional package beyond that cutover without a new direction.
 
-**Why:** The user changed their plan and wants to work with the two current packages.
+**Why:** In-place upgrades leave older package IDs callable against the same House type origin, so a new package lineage is necessary to isolate the replacement Casino Houses.
 
-**How to apply:** Keep requested package work within the existing casino and slots packages. This decision does not itself update published Move code or make live Houses safe; check deployed package/object state and clearly distinguish local source from mainnet behavior.
+**How to apply:** Use one fresh Casino package for the approved lineage cutover and keep Slots on its separately approved secure package. This decision does not authorize publishing, creating or funding Houses, moving legacy funds, pausing objects, or enabling wagers; review exact effects and obtain separate transaction approval.

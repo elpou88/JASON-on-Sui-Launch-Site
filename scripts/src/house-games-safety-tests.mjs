@@ -11,14 +11,24 @@ import {
   isHouseGameId,
   isHouseGamePayoutCapSufficient,
   isValidHouseGameOutcome,
+  maximumHouseGamePayoutBps,
   requiredHouseGamePayoutBps,
   HOUSE_GAME_IDS,
 } from '../../artifacts/jason-sui-launch/src/lib/house-game-rules.ts';
-import { loadCasinoConfig } from '../../artifacts/jason-sui-launch/src/lib/casino-config.ts';
+import {
+  calculateHouseGameReserveRows,
+} from '../../artifacts/jason-sui-launch/src/lib/house-game-reserve.ts';
+import {
+  houseGamesPendingReleaseChecks,
+  loadCasinoConfig,
+} from '../../artifacts/jason-sui-launch/src/lib/casino-config.ts';
 
 const root = new URL('../../', import.meta.url);
 const moveSource = readFileSync(new URL('contracts/jason-casino/sources/jason_casino.move', root), 'utf8');
+const pokerMoveSource = readFileSync(new URL('contracts/jason-casino/sources/poker.move', root), 'utf8');
+const sharedGamesMoveSource = readFileSync(new URL('contracts/jason-casino/sources/shared_games.move', root), 'utf8');
 const configSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/casino-config.ts', root), 'utf8');
+const reserveReaderSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/casino-house-reserve-reader.ts', root), 'utf8');
 const casinoSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonCasino.tsx', root), 'utf8');
 const upcomingGamesSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/CasinoUpcomingGames.tsx', root), 'utf8');
 const sharedRoomViewSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SharedGamesRoomView.tsx', root), 'utf8');
@@ -64,6 +74,69 @@ test('the ten source games have explicit target domains and full House payout ca
   }
   assert.throws(() => requiredHouseGamePayoutBps('crash', 1), /between 2 and 5/);
   assert.throws(() => requiredHouseGamePayoutBps('craps', 1), /between 0 and 0/);
+});
+
+test('per-game reserve estimates include maximum payout, fee, and locked liabilities', () => {
+  const requiredCaps = {
+    crash: 475n,
+    sicbo: 190n,
+    craps: 189n,
+    casinoWar: 189n,
+    dragonTiger: 189n,
+    bingo: 380n,
+    darts: 380n,
+    threeDoors: 285n,
+    teddyPicker: 300n,
+    duckRace: 380n,
+  };
+  for (const [game, cap] of Object.entries(requiredCaps)) {
+    assert.equal(maximumHouseGamePayoutBps(game), cap);
+  }
+
+  const rows = calculateHouseGameReserveRows({
+    maxBetMist: 100_000_000n,
+    housePayoutCapBps: 500n,
+    vaultMist: 10_000_000_000n,
+    lockedReserveMist: 100_000_000n,
+  });
+  assert.equal(rows.length, 10);
+  const crash = rows.find((row) => row.game === 'crash');
+  assert.ok(crash);
+  assert.equal(crash.maxPayoutMist, 475_000_000n);
+  assert.equal(crash.feeReserveMist, 2_500_000n);
+  assert.equal(crash.requiredReserveMist, 477_500_000n);
+  assert.equal(crash.freeVaultMist, 9_900_000_000n);
+  assert.equal(crash.capSufficient, true);
+  assert.equal(crash.reserveCovered, true);
+
+  const short = calculateHouseGameReserveRows({
+    maxBetMist: 100_000_000n,
+    housePayoutCapBps: 300n,
+    vaultMist: 500_000_000n,
+    lockedReserveMist: 250_000_000n,
+  });
+  const shortCrash = short.find((row) => row.game === 'crash');
+  assert.ok(shortCrash);
+  assert.equal(shortCrash.capSufficient, false);
+  assert.equal(shortCrash.reserveCovered, false);
+  assert.equal(shortCrash.shortfallMist, 227_500_000n);
+
+  const inconsistent = calculateHouseGameReserveRows({
+    maxBetMist: 100_000_000n,
+    housePayoutCapBps: 500n,
+    vaultMist: 10n,
+    lockedReserveMist: 11n,
+  });
+  assert.equal(inconsistent[0].lockedReserveExceedsVault, true);
+  assert.equal(inconsistent[0].freeVaultMist, 0n);
+  assert.equal(inconsistent[0].reserveCovered, false);
+});
+
+test('Casino reserve UI reads the live locked-reserve dynamic field and fails on malformed data', () => {
+  assert.match(reserveReaderSource, /listDynamicFields/);
+  assert.match(reserveReaderSource, /LockedReserveKey/);
+  assert.match(reserveReaderSource, /decodeU64Bcs/);
+  assert.match(reserveReaderSource, /incomplete page/);
 });
 
 test('Sic Bo preserves each die and every triple loses regardless of its total', () => {
@@ -134,6 +207,14 @@ test('each release gate must match the package; mainnet v3 remains excluded', ()
     ...Object.fromEntries(gateKeys.map((key) => [key, STANDALONE_MAINNET_CASINO_PACKAGE_ID])),
   };
   assert.equal(loadCasinoConfig(mainnetV3Env).houseGamesEnabled, false);
+  assert.deepEqual(
+    houseGamesPendingReleaseChecks(loadCasinoConfig(mainnetV3Env)),
+    ['mainnet v3 result semantics'],
+  );
+  assert.deepEqual(
+    houseGamesPendingReleaseChecks(packageOnly),
+    ['live ABI/result review'],
+  );
 });
 
 test('the browser keeps release gates closed and avoids duplicate House-game cards', () => {
@@ -145,6 +226,7 @@ test('the browser keeps release gates closed and avoids duplicate House-game car
   assert.match(casinoSource, /const cardStatus = packLocked \? 'LOCKED' : casinoRailPaused \? 'WAGERS PAUSED'/);
   assert.match(casinoSource, /WAGERS PAUSED/);
   assert.match(casinoSource, /ROOMS LISTED/);
+  assert.match(casinoSource, /Release checks: \{pendingReleaseChecks\.join\(', '\)\}/);
   assert.match(configSource, /VITE_JASON_HOUSE_GAMES_ABI_VERIFIED_PACKAGE_ID/);
   assert.match(upcomingGamesSource, /3 GAMES IN DEVELOPMENT/);
   for (const backlogGame of ['Battlefield', 'Dominoes', 'Hangman']) {
@@ -166,8 +248,18 @@ test('local practice follows the discrete Crash and bounded Craps contract rules
 });
 
 test('Move source enforces full caps, safe reserve arithmetic, and expired-commit settlement', () => {
+  assert.doesNotMatch(moveSource, /public entry fun/);
+  assert.doesNotMatch(pokerMoveSource, /public entry fun/);
+  assert.doesNotMatch(sharedGamesMoveSource, /public entry fun/);
+  assert.match(pokerMoveSource, /Texas Hold'em/);
+  assert.doesNotMatch(pokerMoveSource, /Video Poker|Three-Card Poker|video_poker|three_card_poker/i);
   assert.match(moveSource, /house_pack_payout_cap_sufficient\(game, target, max_payout_bps\)/);
   assert.match(moveSource, /fun house_has_reserve_room\(vault: u64, locked: u64, requested: u64\): bool/);
+  assert.match(moveSource, /fun require_activation_reserve\(id: &UID, vault: u64, max_bet: u64, max_payout_bps: u64\)/);
+  assert.match(moveSource, /entry fun set_paused[\s\S]*?require_activation_reserve/);
+  assert.match(moveSource, /entry fun set_jason_paused[\s\S]*?require_activation_reserve/);
+  assert.match(moveSource, /entry fun set_limits[\s\S]*?require_activation_reserve/);
+  assert.match(moveSource, /entry fun set_jason_limits[\s\S]*?require_activation_reserve/);
   assert.match(moveSource, /encode_sic_bo_outcome\(first, second, third\)/);
   assert.match(moveSource, /fun test_house_pack_minimum_caps_and_reserve_boundaries\(\)/);
   assert.match(moveSource, /fun test_house_pack_expiry_releases_both_asset_reserves\(\)/);

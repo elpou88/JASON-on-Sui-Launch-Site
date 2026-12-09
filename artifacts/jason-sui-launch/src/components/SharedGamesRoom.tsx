@@ -230,7 +230,7 @@ async function copyText(value: string) {
   if (!copied) throw new Error('Clipboard access is unavailable. Copy the table ID from the room details instead.');
 }
 
-export default function SharedGamesRoom() {
+export default function SharedGamesRoom({ room }: { room: 'horse' | 'tic' }) {
   const dAppKit = useDAppKit();
   const connection = useWalletConnection();
   const currentNetwork = useCurrentNetwork();
@@ -290,6 +290,16 @@ export default function SharedGamesRoom() {
       setTables([]);
       setPayouts([]);
       setError('A valid configured casino package and network are required to read shared-game state.');
+      return;
+    }
+    if (network.toLowerCase() === 'mainnet') {
+      setPools([]);
+      setTables([]);
+      setPayouts([]);
+      setPoolsHaveOlder(false);
+      setTablesHaveOlder(false);
+      setError(invite.error);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -479,7 +489,7 @@ export default function SharedGamesRoom() {
     );
     inviteUrl.searchParams.set('sharedTable', tableId);
     inviteUrl.searchParams.set('sharedAsset', asset);
-    inviteUrl.hash = 'shared-games';
+    inviteUrl.hash = 'floor';
     try {
       await copyText(inviteUrl.toString());
       setCopiedTableInviteId(tableId);
@@ -770,7 +780,7 @@ export default function SharedGamesRoom() {
     <SharedGamesRoomView
       asset={asset}
       network={casinoConfig.network}
-      packageId={casinoConfig.sharedGamesVerifiedPackageId}
+      verifiedPackageId={casinoConfig.sharedGamesVerifiedPackageId}
       connectedAddress={connectedAddress}
       enabled={enabled}
       sourceOnlyReason={sourceOnlyReason}
@@ -787,7 +797,7 @@ export default function SharedGamesRoom() {
       statusMessage={statusMessage}
       previewLines={previewLines}
       nowMs={nowMs}
-      initialRoom={invite.tableId ? 'tic' : 'horse'}
+      room={room}
       copiedTableInviteId={copiedTableInviteId}
       poolsHaveOlder={poolsHaveOlder}
       tablesHaveOlder={tablesHaveOlder}

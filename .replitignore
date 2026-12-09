@@ -3,6 +3,9 @@
 
 # No need to store the pnpm store twice.
 .local
+/.cache/
 /generated-artifacts/
 contracts/jason-slots-isolated/build/
 contracts/jason-slots-secure/build/
+contracts/jason-casino/build/
+contracts/jason-casino/.cache/

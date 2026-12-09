@@ -17,6 +17,11 @@ package also remains callable after any upgrade. Keep both Houses empty and
 paused; safe play needs a new package/type lineage for new Houses, not a simple
 visibility change on this lineage.
 
+The local source now checks locked obligations plus the maximum-bet payout cap
+and fee before unpausing. This change is not present in the published v2
+package; do not treat a local source update as a live safety fix or publish an
+in-place v2 update.
+
 The new package's AdminCap is
 `0xa10de64a2182f52a4e5164b51495e4e110084f7261a3bc87d1ef8d0ef8fd764c`; its
 UpgradeCap is

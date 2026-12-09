@@ -16,6 +16,19 @@ export const HOUSE_GAME_IDS = [
 
 export type HouseGameId = typeof HOUSE_GAME_IDS[number];
 
+export const HOUSE_GAME_LABELS: Record<HouseGameId, string> = {
+  crash: 'Crash',
+  sicbo: 'Sic Bo',
+  craps: 'Craps',
+  casinoWar: 'Casino War',
+  dragonTiger: 'Dragon Tiger',
+  bingo: 'Bingo',
+  darts: 'Darts',
+  threeDoors: 'Three Doors',
+  teddyPicker: 'Teddy Picker',
+  duckRace: 'Duck Race',
+};
+
 export function isHouseGameId(game: string): game is HouseGameId {
   return (HOUSE_GAME_IDS as readonly string[]).includes(game);
 }
@@ -40,6 +53,15 @@ export function requiredHouseGamePayoutBps(game: HouseGameId, target: number): n
   if (game === 'bingo' || game === 'darts' || game === 'duckRace') return 380;
   if (game === 'threeDoors') return 285;
   return 300;
+}
+
+export function maximumHouseGamePayoutBps(game: HouseGameId): bigint {
+  const [minimum, maximum] = houseGameTargetLimits(game);
+  let highest = 0;
+  for (let target = minimum; target <= maximum; target += 1) {
+    highest = Math.max(highest, requiredHouseGamePayoutBps(game, target));
+  }
+  return BigInt(highest);
 }
 
 export function houseGameOutcomeBounds(game: HouseGameId): [number, number] {

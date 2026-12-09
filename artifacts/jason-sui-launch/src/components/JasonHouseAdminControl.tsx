@@ -21,6 +21,8 @@ import {
   normalizeSuiAddress,
   readFungibleBalance,
 } from '@/lib/sui-coin-discovery';
+import { readCasinoHouseLockedReserve } from '@/lib/casino-house-reserve-reader';
+import { HouseGameReserveMatrix } from '@/components/HouseGameReserveMatrix';
 
 const JASON_DECIMALS = 6;
 const MAX_JASON_HOUSE_BET_MIST = 1_000_000_000_000n;
@@ -41,6 +43,7 @@ const JASON_HOUSE_OPERATOR_CONFIG = {
 type HouseSnapshot = {
   house: ValidatedHouse;
   reserveMist: bigint;
+  lockedReserveMist: bigint;
   adminCapIds: string[];
   adminCapError: string;
   walletJasonBalanceMist: bigint | null;
@@ -100,6 +103,7 @@ export function JasonHouseAdminControl() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [house, setHouse] = useState<ValidatedHouse | null>(null);
+  const [lockedReserveMist, setLockedReserveMist] = useState<bigint | null>(null);
   const [adminCapIds, setAdminCapIds] = useState<string[]>([]);
   const [adminCapScan, setAdminCapScan] = useState<'idle' | 'checking' | 'checked' | 'failed'>('idle');
   const [adminCapError, setAdminCapError] = useState('');
@@ -182,10 +186,11 @@ export function JasonHouseAdminControl() {
     if (configurationError) throw new Error(configurationError);
 
     const client = dAppKit.getClient('mainnet');
-    const [packageResponse, houseResponse, revenueResponse] = await Promise.all([
+    const [packageResponse, houseResponse, revenueResponse, currentLockedReserveMist] = await Promise.all([
       client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.packageId }),
       client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId, include: { json: true } }),
       client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.revenueConfigId, include: { json: true } }),
+      readCasinoHouseLockedReserve(JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId),
     ]);
     if (packageResponse.object.type !== 'package') {
       throw new Error('The configured casino package is not a published Move package.');
@@ -226,6 +231,7 @@ export function JasonHouseAdminControl() {
     return {
       house: currentHouse,
       reserveMist,
+      lockedReserveMist: currentLockedReserveMist,
       adminCapIds: foundAdminCaps,
       adminCapError: foundAdminCapError,
       walletJasonBalanceMist,
@@ -242,6 +248,7 @@ export function JasonHouseAdminControl() {
     try {
       const snapshot = await inspectHouse();
       setHouse(snapshot.house);
+      setLockedReserveMist(snapshot.lockedReserveMist);
       setMaximumBetInput(formatJasonAmount(snapshot.house.maxBet));
       setAdminCapIds(snapshot.adminCapIds);
       setAdminCapError(snapshot.adminCapError);
@@ -253,6 +260,7 @@ export function JasonHouseAdminControl() {
       ));
     } catch (refreshError) {
       setHouse(null);
+      setLockedReserveMist(null);
       setMaximumBetInput('');
       setAdminCapIds([]);
       setSelectedAdminCapId('');
@@ -291,7 +299,10 @@ export function JasonHouseAdminControl() {
     try {
       const initial = await inspectHouse();
       if (!initial.house.paused) throw new Error('The JASON House is already unpaused.');
-      if (initial.house.vaultMist < initial.reserveMist) {
+      if (
+        initial.house.vaultMist < initial.lockedReserveMist
+        || initial.house.vaultMist - initial.lockedReserveMist < initial.reserveMist
+      ) {
         throw new Error(`The vault is below the required reserve (${formatJason(initial.reserveMist)}). No transaction was created.`);
       }
       const adminCapId = selectedAdminCapId || initial.adminCapIds[0];
@@ -303,6 +314,8 @@ export function JasonHouseAdminControl() {
         `Unpause the JASON House on Sui mainnet?\n\n`
         + `House: ${JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId}\n`
         + `Vault: ${formatJason(initial.house.vaultMist)}\n`
+        + `Locked liabilities: ${formatJason(initial.lockedReserveMist)}\n`
+        + `Free vault: ${formatJason(initial.house.vaultMist - initial.lockedReserveMist)}\n`
         + `Required reserve: ${formatJason(initial.reserveMist)}\n`
         + `Max bet: ${formatJason(initial.house.maxBet)}\n`
         + `Payout cap: ${(Number(initial.house.maxPayoutBps) / 100).toFixed(2)}x\n\n`
@@ -314,8 +327,14 @@ export function JasonHouseAdminControl() {
       // never submit based on a stale pause state or a capability moved away.
       const latest = await inspectHouse();
       if (!latest.house.paused) throw new Error('The JASON House was unpaused before this transaction was submitted.');
-      if (latest.house.vaultMist < latest.reserveMist) {
+      if (
+        latest.house.vaultMist < latest.lockedReserveMist
+        || latest.house.vaultMist - latest.lockedReserveMist < latest.reserveMist
+      ) {
         throw new Error(`The vault is now below the required reserve (${formatJason(latest.reserveMist)}). No transaction was created.`);
+      }
+      if (latest.lockedReserveMist !== initial.lockedReserveMist) {
+        throw new Error('The JASON House locked reserve changed while you reviewed the transaction. Refresh and retry.');
       }
       if (!latest.adminCapIds.includes(adminCapId)) {
         throw new Error(latest.adminCapError || 'The selected AdminCap is no longer owned by the connected wallet. No transaction was created.');
@@ -376,6 +395,7 @@ export function JasonHouseAdminControl() {
 
       if (verifiedHouse) {
         setHouse(verifiedHouse);
+        setLockedReserveMist(latest.lockedReserveMist);
         setNotice('JASON House is unpaused. The live mainnet object was re-read and verified.');
       } else if (pauseEventData?.new_paused === false) {
         setNotice('The unpause event is confirmed on-chain. The shared-house read is still catching up; refresh status shortly.');
@@ -428,6 +448,7 @@ export function JasonHouseAdminControl() {
       }
       if (maxBetMist === initial.house.maxBet) {
         setHouse(initial.house);
+        setLockedReserveMist(initial.lockedReserveMist);
         setNotice('That maximum bet is already live on the JASON House.');
         return;
       }
@@ -477,7 +498,11 @@ export function JasonHouseAdminControl() {
 
       const transactionJson = await Transaction.from(resolvedBytes).toJSON();
       const targetReserveMist = requiredLiquidityMist(maxBetMist, initial.house.maxPayoutBps);
-      const targetReserveCovered = initial.house.vaultMist >= targetReserveMist;
+      const freeVaultMist = initial.house.vaultMist >= initial.lockedReserveMist
+        ? initial.house.vaultMist - initial.lockedReserveMist
+        : 0n;
+      const targetReserveCovered = initial.house.vaultMist >= initial.lockedReserveMist
+        && freeVaultMist >= targetReserveMist;
       const approved = window.confirm(
         `Update the JASON House maximum bet on Sui mainnet?\n\n`
         + `House: ${JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId}\n`
@@ -486,10 +511,12 @@ export function JasonHouseAdminControl() {
         + `Minimum bet remains: ${formatJason(initial.house.minBet)}\n`
         + `Payout cap remains: ${(Number(initial.house.maxPayoutBps) / 100).toFixed(2)}x\n`
         + `Vault: ${formatJason(initial.house.vaultMist)}\n`
+        + `Locked liabilities: ${formatJason(initial.lockedReserveMist)}\n`
+        + `Free vault: ${formatJason(freeVaultMist)}\n`
         + `Reserve needed at the new maximum: ${formatJason(targetReserveMist)}\n`
         + `${targetReserveCovered
-          ? 'The current vault covers this reserve.'
-          : 'The current vault does not cover this reserve; wagers requiring it will fail until the house is funded.'}\n\n`
+          ? 'The free vault after locked liabilities covers this reserve.'
+          : 'The free vault does not cover this reserve; wagers requiring it will fail until the House is funded.'}\n\n`
         + `This package must already be upgraded to allow the 1,000,000 JASON ceiling. The transaction passed simulation and will be shown in your wallet for final review and signature.`,
       );
       if (!approved) return;
@@ -502,6 +529,7 @@ export function JasonHouseAdminControl() {
         latest.house.minBet !== initial.house.minBet
         || latest.house.maxBet !== initial.house.maxBet
         || latest.house.maxPayoutBps !== initial.house.maxPayoutBps
+        || latest.lockedReserveMist !== initial.lockedReserveMist
       ) {
         throw new Error('The live House limits changed while you were reviewing the transaction. Refresh status and try again.');
       }
@@ -556,6 +584,7 @@ export function JasonHouseAdminControl() {
         throw new Error(`The max-bet update is confirmed in ${digest}, but the live House read has not caught up. Refresh status before playing.`);
       }
       setHouse(verifiedHouse);
+      setLockedReserveMist(latest.lockedReserveMist);
       setMaximumBetInput(formatJasonAmount(maxBetMist));
       setNotice(`Confirmed: the live JASON House maximum bet is ${formatJason(maxBetMist)}. The minimum and payout cap are unchanged.`);
     } catch (submitError) {
@@ -679,7 +708,11 @@ export function JasonHouseAdminControl() {
 
       const requiredReserveMist = requiredLiquidityMist(latest.house.maxBet, latest.house.maxPayoutBps);
       const projectedVaultMist = latest.house.vaultMist + depositMist;
-      const projectedReserveCovered = projectedVaultMist >= requiredReserveMist;
+      const projectedFreeVaultMist = projectedVaultMist >= latest.lockedReserveMist
+        ? projectedVaultMist - latest.lockedReserveMist
+        : 0n;
+      const projectedReserveCovered = projectedVaultMist >= latest.lockedReserveMist
+        && projectedFreeVaultMist >= requiredReserveMist;
       const approved = window.confirm(
         `Deposit JASON into the casino House on Sui mainnet?\n\n`
         + `Funding wallet: ${account.address}\n`
@@ -687,10 +720,12 @@ export function JasonHouseAdminControl() {
         + `Deposit: ${formatJason(depositMist)}\n`
         + `Current vault: ${formatJason(latest.house.vaultMist)}\n`
         + `Vault after deposit: ${formatJason(projectedVaultMist)}\n`
+        + `Locked liabilities: ${formatJason(latest.lockedReserveMist)}\n`
+        + `Free vault after deposit: ${formatJason(projectedFreeVaultMist)}\n`
         + `Required reserve for the live max bet: ${formatJason(requiredReserveMist)}\n`
         + `${projectedReserveCovered
-          ? 'The projected vault covers the reserve.'
-          : `The projected vault remains short by ${formatJason(requiredReserveMist - projectedVaultMist)}.`}\n`
+          ? 'The projected free vault covers the reserve.'
+          : `The projected free vault remains short by ${formatJason(requiredReserveMist - projectedFreeVaultMist)}.`}\n`
         + `House state: ${latest.house.paused ? 'remains paused' : 'remains active'}; limits and pause state will not change.\n\n`
         + `The deposit passed simulation. Your connected AdminCap wallet must review and sign it.`,
       );
@@ -746,6 +781,7 @@ export function JasonHouseAdminControl() {
       setWalletJasonBalanceMist(latest.walletJasonBalanceMist - depositMist);
       if (verifiedHouse) {
         setHouse(verifiedHouse);
+        setLockedReserveMist(latest.lockedReserveMist);
         setNotice(`Confirmed: ${formatJason(depositMist)} deposited into the JASON House. The live vault is ${formatJason(verifiedHouse.vaultMist)}.`);
       } else {
         setNotice(`The deposit is confirmed in ${digest}. The shared-house read is catching up; refresh status before any further action.`);
@@ -758,7 +794,12 @@ export function JasonHouseAdminControl() {
     }
   };
 
-  const reserveCovered = Boolean(house && house.vaultMist >= requiredLiquidityMist(house.maxBet, house.maxPayoutBps));
+  const reserveCovered = Boolean(
+    house
+    && lockedReserveMist !== null
+    && house.vaultMist >= lockedReserveMist
+    && house.vaultMist - lockedReserveMist >= requiredLiquidityMist(house.maxBet, house.maxPayoutBps),
+  );
   const selectedCapIsOwned = Boolean(selectedAdminCapId && adminCapIds.includes(selectedAdminCapId));
   const targetMaxBetMist = parseJasonAmount(maximumBetInput);
   const targetMaxBetValid = Boolean(
@@ -772,8 +813,10 @@ export function JasonHouseAdminControl() {
     : null;
   const targetMaxBetReserveCovered = Boolean(
     house
+    && lockedReserveMist !== null
     && targetMaxBetReserveMist !== null
-    && house.vaultMist >= targetMaxBetReserveMist,
+    && house.vaultMist >= lockedReserveMist
+    && house.vaultMist - lockedReserveMist >= targetMaxBetReserveMist,
   );
   const canUpdateMaximumBet = Boolean(
     targetMaxBetValid
@@ -799,8 +842,10 @@ export function JasonHouseAdminControl() {
   const depositReserveMist = house ? requiredLiquidityMist(house.maxBet, house.maxPayoutBps) : null;
   const projectedDepositReserveCovered = Boolean(
     projectedDepositVaultMist !== null
+    && lockedReserveMist !== null
     && depositReserveMist !== null
-    && projectedDepositVaultMist >= depositReserveMist,
+    && projectedDepositVaultMist >= lockedReserveMist
+    && projectedDepositVaultMist - lockedReserveMist >= depositReserveMist,
   );
   const canDeposit = Boolean(
     depositBalanceReady
@@ -853,6 +898,10 @@ export function JasonHouseAdminControl() {
           {house && (
             <div className="mt-4 space-y-1 text-xs text-[#a8b2d0]">
               <p>Vault: <strong className="text-[#f5efd9]">{formatJason(house.vaultMist)}</strong></p>
+              <p>Locked liabilities: {lockedReserveMist === null ? 'Reading…' : formatJason(lockedReserveMist)}</p>
+              <p>Free vault: {lockedReserveMist === null || house.vaultMist < lockedReserveMist
+                ? 'Not verified'
+                : formatJason(house.vaultMist - lockedReserveMist)}</p>
               <p>Required reserve: <strong className={reserveCovered ? 'text-[#ddff3f]' : 'text-[#ffb6a8]'}>{formatJason(requiredLiquidityMist(house.maxBet, house.maxPayoutBps))}</strong></p>
               <p>Max bet: {formatJason(house.maxBet)} · Payout cap: {(Number(house.maxPayoutBps) / 100).toFixed(2)}x</p>
             </div>
@@ -948,6 +997,17 @@ export function JasonHouseAdminControl() {
         </div>
       </div>
 
+      {house && lockedReserveMist !== null && (
+        <HouseGameReserveMatrix
+          asset="JASON"
+          maxBetMist={house.maxBet}
+          housePayoutCapBps={house.maxPayoutBps}
+          vaultMist={house.vaultMist}
+          lockedReserveMist={lockedReserveMist}
+          formatAmount={formatJason}
+        />
+      )}
+
       <div className="mt-5 border border-white/10 bg-[#050817]/60 p-4" data-testid="admin-jason-house-limits">
         <p className="mono text-[8px] text-[#ddff3f]">JASON HOUSE MAXIMUM BET</p>
         <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#9eadaf]">
@@ -981,8 +1041,10 @@ export function JasonHouseAdminControl() {
                   ? 'Reading the live House reserve…'
                   : `Reserve required at this maximum: ${formatJason(targetMaxBetReserveMist)}. ${
                       targetMaxBetReserveCovered
-                        ? 'The current vault covers it.'
-                        : 'The vault is short; wagers requiring this reserve will fail until the House is funded.'
+                        ? 'The free vault after locked liabilities covers it.'
+                        : lockedReserveMist !== null && house && house.vaultMist >= lockedReserveMist
+                          ? `The free vault is short by ${formatJason(targetMaxBetReserveMist - (house.vaultMist - lockedReserveMist))}.`
+                          : 'Locked liabilities could not be subtracted from the vault.'
                     }`}
         </p>
         <p className="mt-2 text-[10px] leading-relaxed text-[#73878b]">
@@ -1039,8 +1101,10 @@ export function JasonHouseAdminControl() {
         <p className="mt-2 text-[10px] leading-relaxed text-[#9eadaf]" data-testid="status-admin-jason-house-deposit-reserve">
           {projectedDepositVaultMist !== null && depositReserveMist !== null
             ? projectedDepositReserveCovered
-              ? `After deposit, the vault will cover the live reserve of ${formatJason(depositReserveMist)}. The deposit will not change the House’s pause state.`
-              : `After deposit, the vault will remain below the live reserve of ${formatJason(depositReserveMist)}. The House will stay ${house?.paused ? 'paused' : 'active'}; this deposit does not change its pause state.`
+              ? `After locked liabilities, the free vault will cover the live reserve of ${formatJason(depositReserveMist)}. The deposit will not change the House’s pause state.`
+              : lockedReserveMist === null
+                ? 'Reading locked liabilities before checking reserve coverage.'
+                : `After locked liabilities, the free vault will remain below the live reserve of ${formatJason(depositReserveMist)}. The House will stay ${house?.paused ? 'paused' : 'active'}; this deposit does not change its pause state.`
             : 'Deposits add to the House vault and do not change its pause state.'}
         </p>
         <button

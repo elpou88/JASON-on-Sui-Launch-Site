@@ -252,10 +252,11 @@ export function houseGamesPendingReleaseChecks(
   const unsupportedMainnetPackage = config.network === 'mainnet'
     && config.packageId.toLowerCase() === STANDALONE_MAINNET_CASINO_PACKAGE_ID.toLowerCase();
 
-  if (!config.houseGamesPackageVerified || unsupportedMainnetPackage) pending.push('package');
-  if (!config.houseGamesAbiVerified) pending.push('ABI');
+  if (!config.houseGamesPackageVerified) pending.push('package pin');
+  if (unsupportedMainnetPackage) pending.push('mainnet v3 result semantics');
+  if (!config.houseGamesAbiVerified) pending.push('live ABI/result review');
   if (!config.houseGamesWalletPreviewVerified) pending.push('wallet preview');
-  if (!config.houseGamesHousesVerified) pending.push('House');
+  if (!config.houseGamesHousesVerified) pending.push('House lineage/reserve');
   if (!pending.length && !config.houseGamesEnabled) pending.push('release approval');
 
   return pending;

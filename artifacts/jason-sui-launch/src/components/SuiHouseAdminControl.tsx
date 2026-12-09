@@ -15,6 +15,8 @@ import {
   type ValidatedHouse,
 } from '@/lib/casino-config';
 import { normalizeSuiAddress } from '@/lib/sui-coin-discovery';
+import { readCasinoHouseLockedReserve } from '@/lib/casino-house-reserve-reader';
+import { HouseGameReserveMatrix } from '@/components/HouseGameReserveMatrix';
 
 const SUI_DECIMALS = 9;
 const SUI_SCALE = 10n ** BigInt(SUI_DECIMALS);
@@ -34,6 +36,7 @@ const SUI_HOUSE_CONFIG = {
 
 type HouseSnapshot = {
   house: ValidatedHouse;
+  lockedReserveMist: bigint;
   adminCapIds: string[];
 };
 
@@ -78,6 +81,7 @@ export function SuiHouseAdminControl() {
   const currentNetwork = useCurrentNetwork();
   const account = connection.account;
   const [house, setHouse] = useState<ValidatedHouse | null>(null);
+  const [lockedReserveMist, setLockedReserveMist] = useState<bigint | null>(null);
   const [maximumBetInput, setMaximumBetInput] = useState('');
   const [adminCapIds, setAdminCapIds] = useState<string[]>([]);
   const [selectedAdminCapId, setSelectedAdminCapId] = useState('');
@@ -136,9 +140,10 @@ export function SuiHouseAdminControl() {
 
   const inspectHouse = useCallback(async (): Promise<HouseSnapshot> => {
     const client = dAppKit.getClient('mainnet');
-    const [packageResponse, houseResponse] = await Promise.all([
+    const [packageResponse, houseResponse, currentLockedReserveMist] = await Promise.all([
       client.getObject({ objectId: SUI_HOUSE_CONFIG.packageId }),
       client.getObject({ objectId: SUI_HOUSE_CONFIG.houseId, include: { json: true } }),
+      readCasinoHouseLockedReserve(SUI_HOUSE_CONFIG.houseId),
     ]);
     if (packageResponse.object.type !== 'package') {
       throw new Error('The configured casino package is not a published Move package.');
@@ -149,7 +154,11 @@ export function SuiHouseAdminControl() {
     const currentHouse = parseHouseObject(houseResponse.object.json);
     let foundAdminCaps: string[] = [];
     if (account?.address) foundAdminCaps = await discoverAdminCaps(client, account.address);
-    return { house: currentHouse, adminCapIds: foundAdminCaps };
+    return {
+      house: currentHouse,
+      lockedReserveMist: currentLockedReserveMist,
+      adminCapIds: foundAdminCaps,
+    };
   }, [account?.address, dAppKit, discoverAdminCaps]);
 
   const refreshStatus = useCallback(async () => {
@@ -161,6 +170,7 @@ export function SuiHouseAdminControl() {
     try {
       const snapshot = await inspectHouse();
       setHouse(snapshot.house);
+      setLockedReserveMist(snapshot.lockedReserveMist);
       setMaximumBetInput(formatSuiAmount(snapshot.house.maxBet));
       setAdminCapIds(snapshot.adminCapIds);
       setSelectedAdminCapId((current) => (
@@ -169,6 +179,7 @@ export function SuiHouseAdminControl() {
       setCapScan(account?.address ? 'checked' : 'idle');
     } catch (refreshError) {
       setHouse(null);
+      setLockedReserveMist(null);
       setMaximumBetInput('');
       setAdminCapIds([]);
       setSelectedAdminCapId('');
@@ -222,6 +233,7 @@ export function SuiHouseAdminControl() {
       }
       if (targetMaxBet === initial.house.maxBet) {
         setHouse(initial.house);
+        setLockedReserveMist(initial.lockedReserveMist);
         setNotice('That maximum bet is already live on the SUI House.');
         return;
       }
@@ -266,7 +278,11 @@ export function SuiHouseAdminControl() {
       }
 
       const targetReserve = requiredLiquidityMist(targetMaxBet, initial.house.maxPayoutBps);
-      const reserveCovered = initial.house.vaultMist >= targetReserve;
+      const freeVaultMist = initial.house.vaultMist >= initial.lockedReserveMist
+        ? initial.house.vaultMist - initial.lockedReserveMist
+        : 0n;
+      const reserveCovered = initial.house.vaultMist >= initial.lockedReserveMist
+        && freeVaultMist >= targetReserve;
       const transactionJson = await Transaction.from(resolvedBytes).toJSON();
       const approved = window.confirm(
         `Update the SUI House maximum bet on Sui mainnet?\n\n`
@@ -275,10 +291,12 @@ export function SuiHouseAdminControl() {
         + `New maximum: ${formatSuiAmount(targetMaxBet, true)} SUI\n`
         + `Minimum and payout cap remain unchanged.\n`
         + `Vault: ${formatSuiAmount(initial.house.vaultMist, true)} SUI\n`
+        + `Locked liabilities: ${formatSuiAmount(initial.lockedReserveMist, true)} SUI\n`
+        + `Free vault: ${formatSuiAmount(freeVaultMist, true)} SUI\n`
         + `Required reserve: ${formatSuiAmount(targetReserve, true)} SUI\n`
         + `${reserveCovered
-          ? 'The current vault covers this reserve.'
-          : 'The vault is short; wagers requiring this reserve will fail until the House is funded.'}\n\n`
+          ? 'The free vault after locked liabilities covers this reserve.'
+          : 'The free vault is short; wagers requiring this reserve will fail until the House is funded.'}\n\n`
         + `The transaction passed simulation. Your connected wallet must review and sign it.`,
       );
       if (!approved) return;
@@ -291,6 +309,7 @@ export function SuiHouseAdminControl() {
         latest.house.minBet !== initial.house.minBet
         || latest.house.maxBet !== initial.house.maxBet
         || latest.house.maxPayoutBps !== initial.house.maxPayoutBps
+        || latest.lockedReserveMist !== initial.lockedReserveMist
       ) {
         throw new Error('The live SUI House limits changed while you reviewed the transaction. Refresh and retry.');
       }
@@ -343,6 +362,7 @@ export function SuiHouseAdminControl() {
         throw new Error(`The update is confirmed in ${digest}, but the live House read has not caught up. Refresh before playing.`);
       }
       setHouse(verifiedHouse);
+      setLockedReserveMist(latest.lockedReserveMist);
       setMaximumBetInput(formatSuiAmount(targetMaxBet));
       setNotice(`Confirmed: the live SUI House maximum bet is ${formatSuiAmount(targetMaxBet, true)} SUI.`);
     } catch (submitError) {
@@ -364,7 +384,11 @@ export function SuiHouseAdminControl() {
     ? requiredLiquidityMist(targetMaxBet, house.maxPayoutBps)
     : null;
   const targetReserveCovered = Boolean(
-    house && targetReserve !== null && house.vaultMist >= targetReserve,
+    house
+    && lockedReserveMist !== null
+    && targetReserve !== null
+    && house.vaultMist >= lockedReserveMist
+    && house.vaultMist - lockedReserveMist >= targetReserve,
   );
   const hasSelectedCap = Boolean(selectedAdminCapId && adminCapIds.includes(selectedAdminCapId));
   const canUpdate = Boolean(
@@ -410,8 +434,12 @@ export function SuiHouseAdminControl() {
           {house && (
             <div className="mt-4 space-y-1 text-xs text-[#a8b2d0]">
               <p>Vault: <strong className="text-[#f5efd9]">{formatSuiAmount(house.vaultMist, true)} SUI</strong></p>
+              <p>Locked liabilities: {lockedReserveMist === null ? 'Reading…' : `${formatSuiAmount(lockedReserveMist, true)} SUI`}</p>
+              <p>Free vault: {lockedReserveMist === null || house.vaultMist < lockedReserveMist
+                ? 'Not verified'
+                : `${formatSuiAmount(house.vaultMist - lockedReserveMist, true)} SUI`}</p>
               <p>Max bet: {formatSuiAmount(house.maxBet, true)} SUI · Payout cap: {(Number(house.maxPayoutBps) / 100).toFixed(2)}x</p>
-              <p>Current reserve: {formatSuiAmount(requiredLiquidityMist(house.maxBet, house.maxPayoutBps), true)} SUI</p>
+              <p>Current max-bet reserve: {formatSuiAmount(requiredLiquidityMist(house.maxBet, house.maxPayoutBps), true)} SUI</p>
             </div>
           )}
         </div>
@@ -480,6 +508,17 @@ export function SuiHouseAdminControl() {
         </div>
       </div>
 
+      {house && lockedReserveMist !== null && (
+        <HouseGameReserveMatrix
+          asset="SUI"
+          maxBetMist={house.maxBet}
+          housePayoutCapBps={house.maxPayoutBps}
+          vaultMist={house.vaultMist}
+          lockedReserveMist={lockedReserveMist}
+          formatAmount={(amount) => `${formatSuiAmount(amount, true)} SUI`}
+        />
+      )}
+
       <div className="mt-5 border border-white/10 bg-[#050817]/60 p-4" data-testid="admin-sui-house-limits">
         <p className="mono text-[8px] text-[#67c7ff]">SUI HOUSE MAXIMUM BET</p>
         <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#9eadaf]">
@@ -513,8 +552,10 @@ export function SuiHouseAdminControl() {
                   ? 'Reading the live House reserve…'
                   : `Reserve required at this maximum: ${formatSuiAmount(targetReserve, true)} SUI. ${
                       targetReserveCovered
-                        ? 'The current vault covers this reserve.'
-                        : 'The vault is short; wagers requiring this reserve will fail until the House is funded.'
+                        ? 'The free vault after locked liabilities covers this reserve.'
+                        : lockedReserveMist !== null && house && house.vaultMist >= lockedReserveMist
+                          ? `The free vault is short by ${formatSuiAmount(targetReserve - (house.vaultMist - lockedReserveMist), true)} SUI.`
+                          : 'Locked liabilities could not be subtracted from the vault.'
                     }`}
         </p>
         <button

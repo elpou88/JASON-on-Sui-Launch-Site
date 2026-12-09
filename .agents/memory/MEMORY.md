@@ -29,12 +29,14 @@
 - [Sui live object reads](sui-live-object-reads.md) — Public Sui JSON-RPC is deprecated; use GraphQL for live object JSON and gRPC for wallet/read-client flows.
 - [Sui address-balance withdrawal tooling](sui-address-balance-withdrawal.md) — A pinned CLI may lag current PTB withdrawal syntax; use the SDK to convert same-address balance into spendable gas.
 - [Sui approved transaction bytes](sui-approved-transaction-bytes.md) — Preserve and sign the exact serialized bytes from the approved dry run; rebuilding can change transaction and object IDs.
-- [Live v11 casino safety boundary](casino-v11-safety-boundary.md) — Mainnet casino targets are forced to v11; direct-payout Poker stays locked until its published settlement is claim-safe.
+- [Casino package-call safety](casino-v11-safety-boundary.md) — In-place upgrades leave older package IDs callable against the same House type origins; UI locks do not replace on-chain verification.
+- [Hidden-game rule approval](hidden-games-rules.md) — The owner approved the candidate Battlefield, Dominoes, and Hangman rule direction; proof setup and unresolved details still block play.
+- [Bingo card format](casino-bingo-card-format.md) — Bingo cards use 100 unique numbers from 1–200; ten drawn matches win, but pricing and card limits remain undecided.
 - [JASON slots RTP funding gate](jason-slots-rtp-gate.md) — The user confirmed the schedule correction lowered RTP; internal estimates still need independent review before funding or unpausing.
 - [JASON slots mainnet deployment](jason-slots-mainnet.md) — Legacy v1 remains drainable; local fixes need fresh package/houses and a cutover before they protect live funds.
 - [Slot result presentation](slot-result-presentation.md) — Show confirmed reels/paylines on the machine and explain gross payout, stake, fee, net result, and claim together.
 - [Standalone casino upgrade authority](standalone-casino-upgrade-authority.md) — Verify the active UpgradeCap and owner before every upgrade; do not use historical Published.toml caps.
-- [Casino package count decision](casino-package-count.md) — Continue with the existing casino and slots packages; do not create another package unless the user changes direction.
+- [Casino fresh-lineage decision](casino-package-count.md) — The user now authorizes one fresh Casino package for the old-House lineage cutover; keep Slots separate and secure.
 - [Filtered workspace dependency recovery](filtered-workspace-dependency-recovery.md) — Filtered frozen installs can build the target artifact when unrelated workspace dependencies are blocked.
 - [Casino admin stake changes](casino-admin-stakes.md) — Casino House stake-limit changes belong in `/admin` and must be approved by the connected AdminCap wallet.
 - [Casino release scope](casino-game-release-scope.md) — Current scope is 10 House games plus five backlog games; two unused poker variants are removed for now.

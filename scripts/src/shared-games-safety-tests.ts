@@ -82,12 +82,25 @@ test('Tic-Tac-Toe invites select the requested table without opening the wagerin
   assert.match(browserSource, /params\.get\('sharedTable'\)/);
   assert.match(browserSource, /params\.get\('sharedAsset'\)/);
   assert.match(browserSource, /inviteUrl\.searchParams\.set\('sharedTable', tableId\)/);
-  assert.match(browserSource, /inviteUrl\.hash = 'shared-games'/);
+  assert.match(browserSource, /inviteUrl\.hash = 'floor'/);
   assert.match(browserSource, /useState<string \| null>\(invite\.tableId\)/);
   assert.match(casinoPageSource, /if \(params\.get\('sharedTable'\)\)/);
-  assert.match(casinoPageSource, /getElementById\('shared-games'\)\?\.scrollIntoView/);
+  assert.match(casinoPageSource, /getElementById\('floor'\)\?\.scrollIntoView/);
+  assert.match(casinoPageSource, /const sharedRoomOptions = \[/);
+  assert.match(casinoPageSource, /<SharedGamesRoom room=\{selectedSharedRoom\} \/>/);
+  assert.doesNotMatch(casinoPageSource, /id="shared-games"/);
+  assert.doesNotMatch(viewSource, /shared-games__tabs/);
+  assert.match(viewSource, /VERIFICATION PIN/);
+  assert.match(viewSource, /NOT VERIFIED/);
   assert.match(viewSource, /const canAct = pinReady && !props\.busy && Boolean\(props\.connectedAddress\)/);
   assert.match(viewSource, /Copy invite link/);
+});
+
+test('mainnet shared rooms skip unsupported event discovery and remain locked', () => {
+  assert.match(browserSource, /network\.toLowerCase\(\) === 'mainnet'/);
+  assert.match(browserSource, /setPools\(\[\]\);\s*setTables\(\[\]\);\s*setPayouts\(\[\]\)/);
+  assert.match(casinoPageSource, /'WAGERS LOCKED'/);
+  assert.match(viewSource, /wagering is locked on mainnet/i);
 });
 
 test('shared-game lists paginate older events and retain selected objects across pages', () => {

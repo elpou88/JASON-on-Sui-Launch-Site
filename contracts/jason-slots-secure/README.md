@@ -20,3 +20,8 @@ the admin controls disabled until limits, reserve requirements, and the wallet
 flow are reviewed. Do not fund or unpause either House without separate
 approval. The old v2 package remains callable and its Houses must stay empty
 and paused.
+
+The source now enforces reserve headroom on-chain before `set_paused(false)`.
+The vault must cover all locked obligations plus the maximum-bet payout cap and
+fee. This source change has not been published; the live package remains
+unchanged until a separately approved deployment.

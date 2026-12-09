@@ -1,16 +1,10 @@
 ---
-name: Live v11 casino safety boundary
-description: The distinction between frontend v11 routing, claim-safe browser flows, and the still-pending on-chain vault reserve guard.
+name: Casino package-call safety
+description: Mainnet casino releases must account for callable old package IDs and shared House type origins, not just the current frontend target.
 ---
 
-Mainnet casino calls must use the verified v11 package ID. Single-round casino, Blackjack, and shared Blackjack flows are only browser-safe when settlement creates a separate owned payout claim; Poker's published direct-transfer settlement must remain locked.
+An in-place package upgrade does not retire older package IDs or change shared objects' original type origins. A frontend package pin and a disabled button do not prevent direct calls to older public entrypoints.
 
-**Why:** A frontend can point at v11 and still expose an unsafe published entrypoint. Also, a Move source change does not protect the live vault until the package is upgraded and its ABI and behavior are verified.
+**Why:** The casino's live package and Houses can be newer while older packages remain callable against the same House types; local source and UI state do not prove on-chain settlement behavior.
 
-**How to apply:** Keep v11 target enforcement and fail-closed browser guards. Treat any source-only withdrawal reserve change as pending until the live package upgrade, ABI check, dry run, and real-wallet preview verification are complete.
-
-The mainnet browser must keep the one-transaction `play_*_round_claimable` rail disabled, even if an old deployment variable tries to enable it; use commit/reveal with a separate payout claim instead.
-
-**Why:** The retired v10 flow can continue submitting claimable rounds from a stale browser or cached deployment even when the configured package target has moved forward.
-
-**How to apply:** Treat `VITE_JASON_CASINO_CLAIMABLE_PLAY_ENABLED` as non-authoritative on mainnet. It may only opt in explicitly configured non-mainnet environments after their ABI and wallet-preview checks pass.
+**How to apply:** Before enabling any mainnet game, verify the live package lineage, House type origins and state, published ABI and result semantics, and a controlled wallet preview. Keep the UI locked until old-package exposure and House cutover are addressed.

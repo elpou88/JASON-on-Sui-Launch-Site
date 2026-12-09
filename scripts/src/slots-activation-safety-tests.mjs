@@ -31,6 +31,10 @@ const secureSlotsSource = readFileSync(
   new URL('../../contracts/jason-slots-secure/sources/slots.move', import.meta.url),
   'utf8',
 );
+const isolatedSlotsSource = readFileSync(
+  new URL('../../contracts/jason-slots-isolated/sources/slots.move', import.meta.url),
+  'utf8',
+);
 const slotsConfigSource = readFileSync(
   new URL('../../artifacts/jason-sui-launch/src/lib/jason-slots-config.ts', import.meta.url),
   'utf8',
@@ -79,6 +83,17 @@ test('fresh Slots package uses a new type namespace and transaction-only safe re
   assert.match(secureSlotsSource, /module jason_slots_secure::slots;/);
   assert.match(secureSlotsSource, /^\s*entry fun reveal_slot_spin_safe/m);
   assert.doesNotMatch(secureSlotsSource, /^\s*public entry fun reveal_slot_spin_safe/m);
+});
+
+test('both local Slots sources enforce reserve headroom before unpausing', () => {
+  for (const source of [secureSlotsSource, isolatedSlotsSource]) {
+    assert.match(source, /if \(!paused\)\s*\{\s*assert!\([\s\S]*required_activation_reserve/);
+    assert.match(source, /fun required_activation_reserve\(max_bet: u64, locked_reserve: u64\): u64/);
+    assert.match(source, /fun unpause_rejects_empty_sui_house\(\)/);
+    assert.match(source, /fun unpause_rejects_underreserved_jason_house\(\)/);
+    assert.match(source, /fun unpause_allows_fully_reserved_sui_house\(\)/);
+    assert.match(source, /fun unpause_allows_fully_reserved_jason_house\(\)/);
+  }
 });
 
 test('activation rejects wrong package, wallet, network, and an already active House', () => {

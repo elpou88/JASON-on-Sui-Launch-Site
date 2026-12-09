@@ -2,6 +2,11 @@
 
 ## Status: blocked before Move implementation
 
+The owner approved the candidate game-rule direction as written on 2026-12-09.
+That approval does not approve proof circuits, a Dominoes private-deal protocol,
+production dictionary contents, on-chain publication, House changes, or wagers.
+Resolve the remaining open details below before implementation.
+
 The repository contains the Sui framework's native Groth16 verifier and
 BN254 Poseidon hash API. The verifier supports BN254 and BLS12-381 and accepts
 at most eight public field inputs. This is useful infrastructure, but it is not
@@ -46,9 +51,9 @@ may be built or submitted.
 
 ## Battlefield PvP
 
-### Candidate private state
+### Approved private-state rules
 
-Keep the current practice variant as the initial rules proposal: a 5×5 board
+Use the current practice variant: a 5×5 board
 with three distinct single-cell ships per player. The private witness is the
 three sorted cell indices and a high-entropy salt. Each player commits to a
 separately domain-tagged fleet.
@@ -66,16 +71,15 @@ separately domain-tagged fleet.
   player wins after hitting all three cells. A turn timeout awards the match
   to the other player.
 
-### Candidate settlement
+### Approved settlement rules
 
 Equal stakes enter escrow after both placements verify. A winner receives the
 pot less the existing 2.5% protocol fee in an owned claim. An expired, unjoined
-lobby refunds its host. These stake, timeout, and fee rules are proposals and
-need approval before implementation.
+lobby refunds its host.
 
 ## Dominoes
 
-### Candidate private state
+### Approved private-state rules
 
 Use the standard double-six set of 28 unique tiles, seven tiles per player,
 and a 14-tile boneyard. Commit to each hand and the remaining boneyard without
@@ -108,7 +112,7 @@ server or public deck state is not an acceptable substitute.
 
 ## Hangman
 
-### Candidate private state
+### Approved private-state rules
 
 The setter holds a word and salt. The word is committed with a domain tag and
 must belong to a fixed, versioned, reviewed dictionary. The existing short
@@ -127,22 +131,22 @@ practice word list is not an approved production dictionary.
   otherwise the setter wins. The word itself is revealed only after settlement
   or an agreed end-of-match reveal.
 
-### Candidate settlement
+### Approved settlement direction
 
 The initial proposal is setter versus guesser with equal stakes, an owned
 winner claim net of the 2.5% fee, and lobby timeout refund. Role selection,
 dictionary version, word-length bounds, and timeout treatment need approval
-before implementation.
+before implementation; the owner has not selected those details yet.
 
 ## Required before implementation or release
 
-1. Approve the proposed game variants, public disclosures, stake model, fees,
-   timeout behavior, and refund rules.
-2. Provide reviewed circuit source and constraint manifests for each proof
+1. Finalize Hangman roles, production dictionary/version, word-length bounds,
+   and timeout treatment.
+2. Design and review a Dominoes private shuffle and hand-delivery protocol that
+   does not give one player or a server control of the whole hidden deal.
+3. Provide reviewed circuit source and constraint manifests for each proof
    statement, plus reproducible build instructions and canonical signal-order
    documentation.
-3. For Dominoes, approve a private shuffle and hand-delivery design that does
-   not give one player or a server control of the whole hidden deal.
 4. Provide a reviewed trusted-setup ceremony record and the resulting
    circuit-specific verifying keys. Pin key fingerprints, curve, circuit
    version, and source/build digests; do not accept keys from a transaction.
@@ -160,7 +164,8 @@ before implementation.
 - No game circuits, proving keys, or trusted-setup records are available here.
 - No game-specific verifying keys have completed independent review.
 - Dominoes has no trustless private shuffle or secret-hand delivery protocol.
-- Hangman has no approved production dictionary or finalized role rules.
+- Hangman still needs a selected production dictionary, role, word-length, and
+  timeout details.
 - The project has no valid/invalid proof vectors, so a passing cryptographic
   verifier test cannot be written without inventing trusted artifacts.
 

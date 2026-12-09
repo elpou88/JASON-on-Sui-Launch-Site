@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import './shared-games-room-view.css';
 
 export type SharedGamesAsset = 'sui' | 'jason';
@@ -36,7 +35,7 @@ export type Payout = {
 export type SharedGamesRoomViewProps = {
   asset: SharedGamesAsset;
   network: string | null;
-  packageId: string;
+  verifiedPackageId: string;
   connectedAddress: string | null;
   enabled: boolean;
   sourceOnlyReason: string;
@@ -45,7 +44,7 @@ export type SharedGamesRoomViewProps = {
   payouts: Payout[];
   selectedPoolId: string | null;
   selectedTableId: string | null;
-  initialRoom: 'horse' | 'tic';
+  room: 'horse' | 'tic';
   copiedTableInviteId: string | null;
   poolsHaveOlder: boolean;
   tablesHaveOlder: boolean;
@@ -126,11 +125,11 @@ function ticPhaseLabel(phase: number) {
 }
 
 export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
-  const [room, setRoom] = useState<GameRoom>(props.initialRoom);
+  const room: GameRoom = props.room;
   const selectedPool = props.pools.find((pool) => pool.id === props.selectedPoolId) ?? null;
   const selectedTable = props.tables.find((table) => table.id === props.selectedTableId) ?? null;
   const pinReady = props.enabled
-    && Boolean(props.packageId.trim())
+    && Boolean(props.verifiedPackageId.trim())
     && Boolean(props.network)
     && props.network?.toLowerCase() !== 'mainnet';
   const selectedTableGuestEmpty = Boolean(
@@ -192,19 +191,7 @@ export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
   );
 
   return (
-    <section className="shared-games" aria-labelledby="shared-games-title">
-      <header className="shared-games__header">
-        <div>
-          <span className="shared-games__eyebrow">SUIBETS ROYALE / SHARED TABLES</span>
-          <h1 id="shared-games-title">The public <em>rooms.</em></h1>
-          <p>Every room is an on-chain object. Read the table state before you make a move.</p>
-        </div>
-        <div className={`shared-games__readiness ${pinReady ? 'is-ready' : 'is-locked'}`} role="status">
-          <span className="shared-games__signal" aria-hidden="true" />
-          <span>{pinReady ? 'PACKAGE PIN READY' : 'WAGERING LOCKED'}</span>
-        </div>
-      </header>
-
+    <section className="shared-games" aria-label={`${room === 'horse' ? 'Horse-Race Pools' : 'Tic-Tac-Toe'} shared room`}>
       <div className="shared-games__safety" aria-live="polite">
         <div className="shared-games__safety-mark" aria-hidden="true">!</div>
         <div className="shared-games__safety-copy">
@@ -215,7 +202,7 @@ export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
         </div>
         <div className="shared-games__safety-meta">
           <span>NETWORK <b>{props.network || 'UNSET'}</b></span>
-          <span>PACKAGE <b title={props.packageId}>{props.packageId ? shortId(props.packageId) : 'NOT PINNED'}</b></span>
+          <span>VERIFICATION PIN <b title={props.verifiedPackageId}>{props.verifiedPackageId ? shortId(props.verifiedPackageId) : 'NOT VERIFIED'}</b></span>
         </div>
       </div>
 
@@ -232,15 +219,6 @@ export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
           <span aria-hidden="true">↻</span> {props.loading ? 'Reading rooms' : 'Refresh state'}
         </button>
       </div>
-
-      <nav className="shared-games__tabs" aria-label="Shared game rooms">
-        <button type="button" className={room === 'horse' ? 'is-active' : ''} aria-pressed={room === 'horse'} onClick={() => setRoom('horse')}>
-          <span className="shared-games__tab-index">01</span><span><b>Horse-Race</b><small>Pool / shared entries</small></span>
-        </button>
-        <button type="button" className={room === 'tic' ? 'is-active' : ''} aria-pressed={room === 'tic'} onClick={() => setRoom('tic')}>
-          <span className="shared-games__tab-index">02</span><span><b>Tic-Tac-Toe</b><small>Head-to-head / turns</small></span>
-        </button>
-      </nav>
 
       {props.error && <div className="shared-games__notice is-error" role="alert"><strong>Shared-game error</strong><span>{props.error}</span></div>}
       {props.statusMessage && <div className="shared-games__notice is-status" role="status" aria-live="polite">{props.statusMessage}</div>}

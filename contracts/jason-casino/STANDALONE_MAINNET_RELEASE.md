@@ -21,6 +21,11 @@ callable until their funds and traffic are fully migrated or retired. Do not
 broadcast either publish or house-funding transaction until the exact packages,
 object IDs, custody, and cutover plan have been independently checked.
 
+The fresh Casino source also rejects unpausing either asset House, or raising
+limits on an active House, unless the vault covers all locked liabilities plus
+the configured max-bet payout and 2.5% fee reserve. This does not protect the
+currently published v3 package or its old-lineage Houses.
+
 The existing source in this directory is the complete casino surface. Do not
 copy only the JASON functions or remove the SUI paths: the package includes:
 
@@ -31,7 +36,7 @@ copy only the JASON functions or remove the SUI paths: the package includes:
 - commit/reveal/expire settlement
 - separate SUI and JASON payout claims
 - V1 and V2 Blackjack entrypoints
-- the published Poker module
+- the six-seat Texas Hold'em module; Video Poker and Three-Card Poker are out of scope
 - public play, payout, revenue, deposit, pause, and limit events
 
 ## 1. Build and test the exact source
@@ -122,8 +127,8 @@ older packages can still target them. Current on-chain state:
 - SUI House `0x2b699747b029164c9391bd2fa03b4db3d8205a8e5faefc7fad1e7c5c9f523fc2`:
   unpaused, zero vault, round 0, 0.001–10 SUI limits.
 - JasonHouse `0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86`:
-  unpaused, vault `29,406,735,460` base units (29.40673546 JASON), round 261,
-  max bet 100 JASON.
+  unpaused, vault `29,406,735,460` base units (29,406.73546 SBR at 6 decimals),
+  round 261, max bet 100,000 SBR.
 
 The current v3 package and its AdminCap do not by themselves close the old
 package exposure. Do not enable browser wagers or claim a complete mainnet
