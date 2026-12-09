@@ -535,3 +535,124 @@
     height: 60px;
   }
 }
+
+.casino-modern-page .modern-stage-arcade .house-pack-warning {
+  grid-column: 1 / -1;
+  align-self: start;
+  min-height: 0;
+  margin: 0;
+}
+
+.house-pack-practice-button,
+.house-pack-bingo-preview__rules button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: fit-content;
+  min-height: 38px;
+  margin-top: 12px;
+  border: 1px solid rgba(111, 208, 245, .46);
+  background: linear-gradient(110deg, rgba(18, 91, 135, .28), rgba(63, 36, 119, .24));
+  padding: 0 13px;
+  color: #e4f7ff;
+  cursor: pointer;
+  font: 700 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+
+.house-pack-practice-button:hover,
+.house-pack-bingo-preview__rules button:hover {
+  transform: translateY(-1px);
+  border-color: #80e8ff;
+  background: rgba(38, 126, 166, .34);
+}
+
+.house-pack-practice-button:focus-visible,
+.house-pack-bingo-preview__rules button:focus-visible {
+  outline: 2px solid #9defff;
+  outline-offset: 3px;
+}
+
+.house-pack-bingo-preview {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(130px, .7fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: clamp(16px, 3vw, 30px);
+  width: min(100%, 720px);
+  padding: clamp(12px, 2.4vw, 24px);
+  border: 1px solid rgba(105, 227, 237, .22);
+  background:
+    radial-gradient(ellipse at 14% 48%, rgba(37, 164, 179, .14), transparent 45%),
+    linear-gradient(140deg, rgba(8, 19, 31, .98), rgba(12, 14, 31, .96));
+}
+
+.house-pack-bingo-preview__card {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  aspect-ratio: 1;
+  padding: 6px;
+  border: 1px solid rgba(135, 227, 235, .32);
+  background: rgba(2, 11, 19, .88);
+  box-shadow: 0 0 30px rgba(30, 167, 202, .1);
+}
+
+.house-pack-bingo-preview__card span {
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(162, 215, 228, .09);
+  background: rgba(255, 255, 255, .025);
+  color: rgba(194, 231, 242, .58);
+  font: 600 clamp(5px, .65vw, 8px)/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.house-pack-bingo-preview__card span:nth-child(13n + 1) {
+  color: #9df7e1;
+  background: rgba(41, 196, 158, .12);
+}
+
+.house-pack-bingo-preview__rules {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.house-pack-bingo-preview__rules > span {
+  color: #77e2eb;
+  font: 700 8px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .14em;
+}
+
+.house-pack-bingo-preview__rules > strong {
+  color: #f0f6ff;
+  font: 700 clamp(23px, 4vw, 38px)/.95 'Bebas Neue', Impact, sans-serif;
+  letter-spacing: .03em;
+}
+
+.house-pack-bingo-preview__rules p {
+  max-width: 48ch;
+  margin: 0;
+  color: #a5b4c6;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.casino-modern-room-practice {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 560px) {
+  .house-pack-bingo-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .house-pack-bingo-preview__card {
+    width: min(100%, 240px);
+    justify-self: center;
+  }
+}

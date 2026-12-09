@@ -1,46 +1,106 @@
 # Mainnet game release audit
 
-**Read-only snapshot:** 2026-12-09  
-**Result:** No game passes all release checks. Mainnet wagering, funding,
-withdrawal, pause changes, package publishing, and admin actions were not
-performed. No mainnet wallet transaction was signed or submitted.
+**Current read-only check:** 2026-12-10  
+**Current result:** Casino is deployed and its two Houses are funded and
+unpaused. Slots is pointed at the secure package, but its separate Houses are
+empty and paused. No real-money browser play is ready: the controlled wallet
+preview has not passed. No mainnet transaction was signed or submitted during
+this audit.
 
-This audit distinguishes published ABI facts from local-source claims. A
-published function signature does not reveal its bytecode body or prove that a
-public function is a fail-closed stub. No production frontend bundle or
-production build variables were available to inspect; the configured preview
-workflow is testnet.
+## Current release decision
 
-## Release decision
+Keep browser wagering locked until a controlled wallet preview verifies the
+exact transaction bytes and settlement behavior. The main preview is now
+configured to the current fresh Casino package and the separate secure Slots
+package, rather than the testnet Slots package that was previously in its
+startup command.
 
-Keep every mainnet wagering path locked. The application currently targets the
-right *current* package IDs, but package pins alone do not satisfy the
-independent release gates:
+### Casino package and Houses
 
-- **Casino:** package `0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f`
-  is version 3, but it still uses the original Casino type origin
-  `0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0`.
-  Its Houses also use that original type origin. This is an in-place upgrade,
-  not the fresh type lineage required by the release notes.
-- **Slots:** the app's configured package
-  `0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41` is the
-  separate secure package and its own type origin. It is not the older
-  isolated-v2 package. Both configured Slot Houses are paused and empty.
-- **Chain state:** the Casino SUI House has no vault balance; its JASON House
-  has 29,406.735460 JASON against a 100,000 JASON maximum bet and a 5x House
-  payout ceiling. At those House-wide limits, reserve headroom is short by
-  473,093.264540 JASON. This is a ceiling-based check, not a claim that every
-  game pays the ceiling. No game-specific release exception is accepted
-  without matching deployed semantics and reserve tests.
-- **Retired Casino lineage:** its v12 UpgradeCap still points to the v12
-  package, and its legacy JASON House is unpaused with 14,976.190893 JASON
-  against 30,250 JASON required at its 10,000-JASON maximum bet and 3x cap.
-  The browser rejects that retired package lineage; do not use it as fallback.
-- **Validation:** static safety checks and the scripts TypeScript check pass.
-  Move unit tests and controlled wallet previews were not run because the Sui
-  CLI and dedicated controlled wallet fixtures are unavailable here.
+- Current package: `0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030`,
+  version 1 in the fresh type lineage. The former Casino v3 package is not the
+  package the app should use.
+- Current live `casino` module ABI: 126 functions; the queried functions have
+  private visibility, including the entry transaction paths. Do not interpret
+  that as a wallet-preview pass.
+- Current SUI House
+  `0x335d3b6fd98005bd82f621f1a988c54bd7e83ed68295866cad9beb7b12454be0`:
+  2 SUI vault, 0.05 SUI maximum bet, 1,960 bps maximum payout, unpaused,
+  round 0. Its maximum-bet reserve is 0.98125 SUI.
+- Current JASON House
+  `0x5a83c77db891d65f6457a3a27fe828d86531b4d8463bc8008873da5d5006548a`:
+  10,100 JASON vault, 1,000 JASON maximum bet, 500 bps maximum payout,
+  unpaused, round 0. Its maximum-bet reserve is 5,025 JASON.
+- Both live vaults exceed the reserve required by their current House limits.
+  The UI's package, ABI/result, and House pins now match this release; wallet
+  preview remains the outstanding House-game release gate.
 
-## Mainnet inventory
+### Deployed game results
+
+The audit inspected the current package's on-chain Move disassembly, not only
+local source. The deployed resolver covers game IDs 0–23 and the current
+Sic-Bo result encoding now matches the client verifier:
+
+- Crash uses a random signal from 1–100 and a selected 2×–5× target.
+- Sic Bo records all three dice as a three-digit outcome; triples lose, low is
+  4–10, high is 11–17, and a win returns 1.90× gross.
+- Craps resolves the pass line with a 32-roll bound and a 1.89× gross win.
+- Casino War and Dragon Tiger use two ranks, ace high, tie push, and a
+  1.89× gross non-tie win.
+- **Bingo is still the old one-of-four exact-match game at 3.80× gross.** The
+  requested paid 100-number cards, 20 draws, 10-hit threshold, and 1.60× fixed
+  payout are not in the live contract and cannot be wagered yet.
+- Darts is still a one-of-four zone prediction at 3.80× gross; Three Doors is
+  a one-of-three prediction at 2.85×; Duck Race is a one-of-four prediction
+  at 3.80×; Teddy Picker uses the deployed 35/30/20/10/5 prize schedule.
+- Core Jackpot, Wheel, Dice, Blackjack, Plinko, Coinflip, RPS, Limbo, Mines,
+  Keno, Hi/Lo, Range, Tower, and Baccarat resolvers were also present in the
+  live game dispatch and inspected in the package disassembly.
+
+The local Casino build bytecode did not match the live module bytecode hash.
+This report relies on the deployed disassembly for game-rule checks; it does
+not certify that a future local build is byte-for-byte the published package.
+The live Casino package still contains a `poker` module. The main Casino floor
+does not list Poker, but removing a module from a published package was not
+performed.
+
+### Slots package and Houses
+
+- The app must use the separate secure Slots package
+  `0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41`.
+  The older isolated-v2 package remains unsafe for this purpose because its
+  public safe-reveal entrypoint cannot be downgraded compatibly.
+- In the secure package, the public `reveal_slot_spin` is a fail-closed abort
+  stub, while `reveal_slot_spin_safe` is a private entry function. The live
+  reveal checks player, deadline, matching House, randomness, and reserves.
+- Secure SUI House
+  `0x38645a914e4c48ad8646af9c2c337950de60feea2cd893d2233547ba11972081`
+  and JASON House
+  `0xe15f2d49492178305ab981ede632939e3c8da5170c9fc7d10acedf756c620224`
+  are both empty and paused. The package is correctly targeted, but Slots
+  cannot accept wagers until funding, limits, reserve, and wallet-preview
+  checks are approved and pass.
+
+### Paid Bingo and practice rooms
+
+The Casino floor now puts Battlefield, Dominoes, and Hangman in the same game
+grid and offers local practice rooms for the House games. These rooms do not
+use a wallet or simulate online opponents. Bingo practice implements the
+approved 100-number/20-draw/10-hit rules, but on-chain card purchase and payout
+are still blocked pending a compatible contract release and its tests.
+
+## Historical audit from 2026-12-09 (superseded)
+
+The following snapshot predates the current package, House funding, workflow
+target correction, and read-only bytecode inspection. Its chain balances and
+release status are historical, not current.
+
+### Historical release decision
+
+The 2026-12-09 audit concluded that no game passed its then-known release
+checks. Do not use its package, House-balance, or ABI claims as current state.
+
+### Historical mainnet inventory
 
 ### Casino package lineage and capabilities
 
@@ -120,9 +180,9 @@ Slots README says that reserve-guard source is not yet published. The v1 ABI
 does not reveal the deployed body of its admin functions, so the source check
 cannot be credited as a live-chain guarantee.
 
-## Published ABI, settlement, and browser targets
+### Historical published ABI, settlement, and browser targets
 
-### Casino
+#### Casino
 
 The v2 and v3 package-object ABIs both expose public
 `commit_sui_round`/`commit_jason_round`, `reveal_*_round`,
@@ -152,7 +212,7 @@ accept the original House and protocol Random; the checked-in source declares
 the corresponding entry functions non-public. No controlled wallet preview
 was run to settle this source/ABI and transaction-target discrepancy.
 
-### Poker and shared games
+#### Poker and shared games
 
 - **Poker:** the current `poker` ABI exposes public SUI/JASON table entrypoints.
   The local implementation settles the pot and fee through direct transfers
@@ -165,7 +225,7 @@ was run to settle this source/ABI and transaction-target discrepancy.
   mainnet browser gate still rejects shared games. No controlled wallet
   preview or release-specific test was run.
 
-### Slots
+#### Slots
 
 The secure Slots ABI is typed to the configured `0x1dd…::slots::SlotHouse<T>`
 and `SlotCommitment<T>` / `SlotPayout<T>` objects. It exposes
@@ -178,7 +238,7 @@ The target is structurally correct; the empty paused Houses, reserve evidence,
 deployed admin-body uncertainty, and missing controlled wallet preview still
 block all five games.
 
-## Per-game readiness matrix
+### Historical per-game readiness matrix
 
 No row below is cleared for a separately approved release. Common blockers:
 
@@ -236,7 +296,7 @@ separately blocked under C6 and is not an alternate release target.
 | Duck Race | 23 | Blocked — C1–C5 | v3 ABI includes `resolve_duck_race`; verify lane/result encoding and payout in controlled tests. |
 | Poker | — | Blocked — ABI/settlement review | Public live ABI and direct pot transfers do not match the source's non-public declarations; keep the explicit Poker wallet pause until reconciled and previewed. |
 
-### Slots game readiness
+#### Historical Slots game readiness
 
 Each game uses the same generic typed commit, safe reveal, and separate claim
 flow. The game code is passed as `0`–`4`; the live ABI does not expose the
@@ -250,7 +310,7 @@ game-specific payout body.
 | Chronodrift | 3 | Blocked — S1–S3 | Keep locked; verify its retrigger/bonus path and payout cap against the deployed package on testnet. |
 | Jadefire | 4 | Blocked — S1–S3 | Keep locked; verify its retrigger window, bonus path, and payout cap against the deployed package on testnet. |
 
-### Backlog reconciliation
+#### Historical backlog reconciliation
 
 The Casino README identifies **five**, not seven, backlog games. The two
 additional names requested by the task are not present in the repository's
@@ -273,7 +333,7 @@ Video Poker and Three-Card Poker are explicitly out of scope in the standalone
 Casino release notes; neither is counted as a backlog item or release
 candidate.
 
-## Locks and verification
+### Historical locks and verification
 
 The inspected source/config keeps mainnet wagering locked: browser wagering is
 globally disabled; `JasonCasino` pauses all mainnet wagers; the ten additional

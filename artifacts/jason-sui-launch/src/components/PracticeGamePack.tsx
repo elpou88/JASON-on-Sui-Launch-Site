@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { ArrowLeft, RotateCcw, ShieldAlert, Sparkles } from 'lucide-react';
 import './practice-game-pack.css';
 
@@ -20,20 +20,20 @@ export type PracticeGameId =
   | 'hangman';
 
 const practiceGameInfo: Record<PracticeGameId, { title: string; category: string; description: string; object: string }> = {
-  crash: { title: 'Crash', category: 'HOUSE PACK / 01', description: 'Set a pretend cash-out target and see whether the local demo signal clears it.', object: '📈' },
-  sicbo: { title: 'Sic Bo', category: 'HOUSE PACK / 02', description: 'Call low or high, then roll three local demo dice.', object: '🎲' },
-  craps: { title: 'Craps', category: 'HOUSE PACK / 03', description: 'Learn the pass-line sequence: come-out, point, and seven-out.', object: '🎲' },
-  casinoWar: { title: 'Casino War', category: 'HOUSE PACK / 04', description: 'Choose a side, then compare two locally dealt cards.', object: '🂡' },
-  dragonTiger: { title: 'Dragon Tiger', category: 'HOUSE PACK / 05', description: 'Back Dragon or Tiger and reveal a local rank duel.', object: '🐉' },
-  bingo: { title: 'Bingo', category: 'HOUSE PACK / 06', description: 'Mark one of four cells and draw a local demo cell.', object: '▦' },
-  darts: { title: 'Darts', category: 'HOUSE PACK / 07', description: 'Call a target zone, then reveal where the local dart lands.', object: '🎯' },
-  threeDoors: { title: 'Three Doors', category: 'HOUSE PACK / 08', description: 'Choose a door and reveal the demo prize location.', object: '🚪' },
-  teddyPicker: { title: 'Teddy Picker', category: 'HOUSE PACK / 09', description: 'Pick a capsule and reveal one of the fixed demo prize tiers.', object: '🧸' },
-  duckRace: { title: 'Duck Race', category: 'HOUSE PACK / 10', description: 'Choose a lane and run a solo local race. No shared pool is simulated.', object: '🦆' },
-  'horse-race-pools': { title: 'Horse-Race Pools', category: 'SOURCE-ONLY SHARED GAME', description: 'Local practice race only. Shared wallet pools are shown separately and remain release-gated.', object: '🐎' },
-  'battlefield-pvp': { title: 'Battlefield PvP', category: 'CONTRACT BACKLOG / 04', description: 'A two-player, same-device hot-seat prototype. Online rooms are not connected.', object: '⚔️' },
+  crash: { title: 'Crash', category: 'HOUSE PACK / 01', description: 'Set a pretend cash-out target and see whether the local demo signal clears it.', object: '×' },
+  sicbo: { title: 'Sic Bo', category: 'HOUSE PACK / 02', description: 'Call low or high, then roll three local demo dice.', object: 'DICE' },
+  craps: { title: 'Craps', category: 'HOUSE PACK / 03', description: 'Learn the pass-line sequence: come-out, point, and seven-out.', object: 'DICE' },
+  casinoWar: { title: 'Casino War', category: 'HOUSE PACK / 04', description: 'Choose a side, then compare two locally dealt cards.', object: 'A' },
+  dragonTiger: { title: 'Dragon Tiger', category: 'HOUSE PACK / 05', description: 'Back Dragon or Tiger and reveal a local rank duel.', object: 'DUEL' },
+  bingo: { title: 'Bingo', category: 'HOUSE PACK / 06', description: 'Choose numbers from a 100-number practice card and draw unique calls.', object: '100' },
+  darts: { title: 'Darts', category: 'HOUSE PACK / 07', description: 'Throw at a full practice board and track the local score.', object: '20' },
+  threeDoors: { title: 'Three Doors', category: 'HOUSE PACK / 08', description: 'Choose a door and reveal the demo prize location.', object: 'III' },
+  teddyPicker: { title: 'Teddy Picker', category: 'HOUSE PACK / 09', description: 'Pick a capsule and reveal one of the fixed demo prize tiers.', object: 'PRIZE' },
+  duckRace: { title: 'Duck Race', category: 'HOUSE PACK / 10', description: 'Choose a lane and run a solo local race. No shared pool is simulated.', object: 'RACE' },
+  'horse-race-pools': { title: 'Horse-Race Pools', category: 'SOURCE-ONLY SHARED GAME', description: 'Local practice race only. Shared wallet pools are shown separately and remain release-gated.', object: 'RACE' },
+  'battlefield-pvp': { title: 'Battlefield PvP', category: 'CONTRACT BACKLOG / 04', description: 'A two-player, same-device hot-seat prototype. Online rooms are not connected.', object: 'VS' },
   'tic-tac-toe': { title: 'Tic-Tac-Toe', category: 'SOURCE-ONLY SHARED GAME', description: 'Local practice match only. The two-wallet room is separate and remains release-gated.', object: '✕' },
-  dominoes: { title: 'Dominoes', category: 'CONTRACT BACKLOG / 06', description: 'A two-player draw-and-match round. Pass the device between turns.', object: '🁣' },
+  dominoes: { title: 'Dominoes', category: 'CONTRACT BACKLOG / 06', description: 'A two-player draw-and-match round. Pass the device between turns.', object: '0|0' },
   hangman: { title: 'Hangman', category: 'CONTRACT BACKLOG / 07', description: 'Guess the hidden practice word before you run out of tries.', object: 'A–Z' },
 };
 
@@ -83,9 +83,9 @@ function DemoArt({ gameId }: { gameId: PracticeGameId }) {
         <div className="practice-art__machine">
           <span className="practice-art__machine-top">JASON PRIZE ARCADE</span>
           <div className="practice-art__machine-window">
-            <span className="practice-art__bear">🧸</span>
-            <span className="practice-art__bear">🐻</span>
-            <span className="practice-art__bear">🧸</span>
+            <span className="practice-art__bear" aria-label="Prize teddy"><i /><b /><em /></span>
+            <span className="practice-art__bear" aria-label="Prize teddy"><i /><b /><em /></span>
+            <span className="practice-art__bear" aria-label="Prize teddy"><i /><b /><em /></span>
           </div>
           <div className="practice-art__prizes"><b>MEME PRIZES</b><span>★</span><span>♦</span><span>✦</span></div>
           <div className="practice-art__machine-base"><i /><i /><i /></div>
@@ -93,14 +93,14 @@ function DemoArt({ gameId }: { gameId: PracticeGameId }) {
       ) : gameId === 'horse-race-pools' || gameId === 'duckRace' ? (
         <div className="practice-art__track">
           {['01', '02', '03', '04'].map((lane, index) => (
-            <div className="practice-art__lane" key={lane}><small>{lane}</small><span style={{ '--lane': index } as CSSProperties}>{gameId === 'duckRace' ? '🦆' : '🐎'}</span></div>
+            <div className="practice-art__lane" key={lane}><small>{lane}</small><span style={{ '--lane': index } as CSSProperties}>{gameId === 'duckRace' ? 'D' : 'R'}</span></div>
           ))}
           <b>FINISH</b>
         </div>
       ) : gameId === 'casinoWar' || gameId === 'dragonTiger' ? (
         <div className="practice-art__cards" aria-hidden="true"><i>J</i><i>A</i><i>K</i></div>
       ) : gameId === 'sicbo' || gameId === 'craps' ? (
-        <div className="practice-art__dice" aria-hidden="true"><i>⚄</i><i>⚂</i><i>⚅</i></div>
+        <div className="practice-art__dice" aria-hidden="true"><i>5</i><i>3</i><i>6</i></div>
       ) : gameId === 'battlefield-pvp' ? (
         <div className="practice-art__battle" aria-hidden="true"><i>✦</i><b>VS</b><i>✦</i></div>
       ) : gameId === 'tic-tac-toe' ? (
@@ -127,6 +127,224 @@ function ResultCard({ title, detail, won }: { title: string; detail: string; won
 }
 
 function SourceGamePractice({ gameId }: { gameId: PracticeGameId }) {
+  if (gameId === 'crash') return <CrashPractice />;
+  if (gameId === 'bingo') return <BingoPractice />;
+  if (gameId === 'darts') return <DartsPractice />;
+  if (gameId === 'duckRace') return <DuckRacePractice />;
+  return <SourceGamePracticeLegacy gameId={gameId} />;
+}
+
+function CrashPractice() {
+  const targets = [2, 3, 4, 5];
+  const [target, setTarget] = useState(2);
+  const [multiplier, setMultiplier] = useState(1);
+  const [run, setRun] = useState<{ target: number; crashAt: number; startedAt: number } | null>(null);
+  const [result, setResult] = useState<{ won: boolean; crashAt: number; target: number } | null>(null);
+  const progress = Math.max(0, Math.min(1, Math.log(multiplier) / Math.log(target)));
+
+  useEffect(() => {
+    if (!run) return;
+    const timer = window.setInterval(() => {
+      const elapsedMs = Date.now() - run.startedAt;
+      const current = Math.min(run.crashAt, Math.exp(elapsedMs * 0.00052));
+      setMultiplier(current);
+      if (current >= run.target || current >= run.crashAt) {
+        const won = run.crashAt >= run.target;
+        setMultiplier(won ? run.target : run.crashAt);
+        setResult({ won, crashAt: run.crashAt, target: run.target });
+        setRun(null);
+      }
+    }, 32);
+    return () => window.clearInterval(timer);
+  }, [run]);
+
+  const start = () => {
+    if (run) return;
+    const crashAt = 100 / (randomInt(100) + 1);
+    setResult(null);
+    setMultiplier(1);
+    setRun({ target, crashAt, startedAt: Date.now() });
+  };
+
+  return (
+    <div className="practice-controls practice-crash">
+      <p className="practice-controls__label">LIVE PRACTICE RUN · TARGET CASH-OUT</p>
+      <div className={`practice-crash-chart ${run ? 'is-running' : ''} ${result && !result.won ? 'is-crashed' : ''}`} data-testid="practice-crash-chart" aria-label={run ? 'Crash practice line rising' : result ? `Crash practice result ${result.crashAt.toFixed(2)} times` : 'Crash practice chart ready'}>
+        <span className="practice-crash-chart__axis">MULTIPLIER</span>
+        <div className="practice-crash-chart__grid" aria-hidden="true"><i /><i /><i /><i /></div>
+        <svg viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true">
+          <path className="practice-crash-chart__trace" d={`M 4 64 C 20 63, 25 ${58 - progress * 10}, 38 ${56 - progress * 17} S 61 ${48 - progress * 24}, 70 ${38 - progress * 30} S 88 ${22 - progress * 15}, ${Math.max(10, 94 - progress * 14)} ${Math.max(8, 20 - progress * 10)}`} />
+        </svg>
+        <span className="practice-crash-chart__cursor" style={{ left: `${8 + progress * 82}%`, top: `${82 - progress * 68}%` }} />
+        <strong className="practice-crash-chart__multiplier" aria-live="polite">{run ? `${multiplier.toFixed(2)}×` : result ? `${result.crashAt.toFixed(2)}×` : '1.00×'}</strong>
+        <small className="practice-crash-chart__state">{run ? 'CLIMBING' : result ? result.won ? 'TARGET CLEARED' : 'CRASHED' : 'READY'}</small>
+      </div>
+      <div className="practice-crash-targets" role="group" aria-label="Practice auto cash-out target">
+        {targets.map((value) => <button key={value} type="button" className={target === value ? 'is-selected' : ''} aria-pressed={target === value} disabled={Boolean(run)} onClick={() => { setTarget(value); setMultiplier(1); setResult(null); }}>{value}×</button>)}
+      </div>
+      <button className="practice-primary" type="button" disabled={Boolean(run)} onClick={start}>{run ? 'LIVE PRACTICE RUN' : 'START PRACTICE RUN'}</button>
+      {result && <ResultCard title={result.won ? `Auto-cashed at ${result.target}×` : `Crash at ${result.crashAt.toFixed(2)}×`} detail={`Local practice signal ${result.won ? 'reached your target before crashing' : 'stopped below your target'}. No wager or wallet transaction occurred.`} won={result.won} />}
+      <p className="practice-footnote">The contract game uses a hidden on-chain crash point and a selected 2×–5× target. This chart is only a local animation; it does not predict or reproduce a live result.</p>
+    </div>
+  );
+}
+
+function BingoPractice() {
+  const makeCard = () => {
+    const pool = Array.from({ length: 200 }, (_, index) => index + 1);
+    for (let i = pool.length - 1; i > 0; i -= 1) {
+      const j = randomInt(i + 1);
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, 100);
+  };
+  const [cardCount, setCardCount] = useState(1);
+  const [cards, setCards] = useState<number[][]>([]);
+  const [selectedCard, setSelectedCard] = useState(0);
+  const [drawn, setDrawn] = useState<number[]>([]);
+  const [started, setStarted] = useState(false);
+  const cardMatches = (card: number[]) => card.filter((number) => drawn.includes(number)).length;
+  const winners = cards.reduce<number[]>((result, card, index) => {
+    if (cardMatches(card) >= 10) result.push(index);
+    return result;
+  }, []);
+  const finished = drawn.length >= 20;
+  const begin = () => {
+    if (started) return;
+    setCards(Array.from({ length: cardCount }, makeCard));
+    setSelectedCard(0);
+    setDrawn([]);
+    setStarted(true);
+  };
+  const drawNext = () => {
+    if (!started || finished) return;
+    const remaining = Array.from({ length: 200 }, (_, index) => index + 1).filter((number) => !drawn.includes(number));
+    setDrawn((current) => [...current, remaining[randomInt(remaining.length)]].slice(0, 20));
+  };
+  const reset = () => {
+    setCards([]);
+    setSelectedCard(0);
+    setDrawn([]);
+    setStarted(false);
+  };
+  const selectedNumbers = cards[selectedCard] || [];
+  return (
+    <div className="practice-controls practice-bingo">
+      <p className="practice-controls__label">100 NUMBERS PER CARD · 20 CALLS · 10 MATCHES TO WIN</p>
+      <label className="practice-bingo__count">Practice cards <strong>{cardCount}</strong>
+        <input aria-label="Number of practice Bingo cards, from 1 to 100" type="range" min="1" max="100" value={cardCount} disabled={started} onChange={(event) => setCardCount(Number(event.target.value))} />
+      </label>
+      <div className="practice-bingo__summary">
+        <span>ROUND COST</span><strong>Practice only</strong>
+        <small>{started ? `${cards.length} generated cards · ${drawn.length}/20 unique calls` : 'No wallet, tokens, or real purchase'}</small>
+      </div>
+      {!started
+        ? <div className="practice-bingo__card-preview" aria-label="Each generated card contains 100 distinct numbers from 1 to 200">
+            <span>100</span><strong>RANDOM NUMBERS</strong><small>1–200 · no duplicates</small>
+          </div>
+        : <>
+            <div className="practice-bingo__card-picker" role="group" aria-label="Select a Bingo card">
+              {cards.map((card, index) => (
+                <button key={index} type="button" className={selectedCard === index ? 'is-selected' : ''} aria-pressed={selectedCard === index} onClick={() => setSelectedCard(index)}>
+                  <span>CARD {String(index + 1).padStart(2, '0')}</span><b>{cardMatches(card)}/10</b>{cardMatches(card) >= 10 && <small>WIN</small>}
+                </button>
+              ))}
+            </div>
+            <div className="practice-bingo__card" role="group" aria-label={`Bingo practice card ${selectedCard + 1} with 100 distinct numbers`}>
+              {selectedNumbers.map((number) => {
+                const called = drawn.includes(number);
+                return <span key={number} className={called ? 'is-called' : ''} aria-label={`Number ${number}${called ? ', called' : ''}`}>{number}</span>;
+              })}
+            </div>
+          </>}
+      <div className="practice-action-row">
+        {!started
+          ? <button className="practice-primary" type="button" onClick={begin}>GENERATE {cardCount} RANDOM CARD{cardCount === 1 ? '' : 'S'}</button>
+          : <button className="practice-primary" type="button" disabled={finished} onClick={drawNext}>{finished ? '20 CALLS COMPLETE' : `DRAW UNIQUE NUMBER · ${drawn.length}/20`}</button>}
+        <button className="practice-secondary" type="button" onClick={reset}><RotateCcw size={13} /> RESET ROUND</button>
+      </div>
+      {drawn.length > 0 && <div className="practice-bingo__calls" aria-live="polite"><span>LAST CALL</span><strong>{drawn[drawn.length - 1]}</strong><small>{drawn.join(' · ')}</small></div>}
+      {finished && <ResultCard title={winners.length ? `${winners.length} card${winners.length === 1 ? '' : 's'} reached 10 matches` : 'No card reached 10 matches'} detail={`${winners.length ? winners.map((index) => `card ${index + 1}`).join(', ') : 'No winners'} after 20 unique numbers were called.`} won={winners.length > 0} />}
+      <p className="practice-footnote">Local practice only. Each card has 100 distinct numbers from 1–200; each round draws 20 unique numbers. Ten or more matches flags a winning card.</p>
+    </div>
+  );
+}
+
+function DartsPractice() {
+  const [dart, setDart] = useState<{ x: number; y: number; score: number } | null>(null);
+  const [total, setTotal] = useState(0);
+  const throwAt = (x: number, y: number) => {
+    const radius = Math.sqrt(x * x + y * y);
+    let score = 0;
+    if (radius <= 0.08) score = 50;
+    else if (radius <= 0.16) score = 25;
+    else if (radius <= 0.88) {
+      const sector = Math.floor((Math.atan2(x, -y) + Math.PI * 2 + Math.PI / 20) / (Math.PI / 10)) % 20;
+      const value = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5][sector];
+      score = radius > 0.72 ? value * 3 : radius > 0.64 ? value * 2 : value;
+    }
+    const throwX = Math.max(8, Math.min(92, 50 + x * 42));
+    const throwY = Math.max(8, Math.min(92, 50 + y * 42));
+    setDart({ x: throwX, y: throwY, score });
+    setTotal((value) => value + score);
+  };
+  const throwDart = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    throwAt(((event.clientX - bounds.left) / bounds.width - 0.5) * 2, ((event.clientY - bounds.top) / bounds.height - 0.5) * 2);
+  };
+  const reset = () => { setDart(null); setTotal(0); };
+  return (
+    <div className="practice-controls">
+      <p className="practice-controls__label">AIM · THROW · SCORE</p>
+      <div className="practice-darts__meta" aria-live="polite"><span>ROUND TOTAL</span><strong>{total}</strong><small>{dart ? `Last throw · ${dart.score}` : 'Select any point on the board'}</small></div>
+      <div className="practice-dartboard" role="button" tabIndex={0} aria-label="Dartboard. Click or press Enter to throw a local practice dart." onClick={throwDart} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); throwAt((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2); } }}>
+        <div className="practice-dartboard__ring"><div className="practice-dartboard__ring"><div className="practice-dartboard__ring"><div className="practice-dartboard__bull" /></div></div></div>
+        {dart && <span className="practice-dartboard__dart" style={{ left: `${dart.x}%`, top: `${dart.y}%` }} aria-hidden="true" />}
+      </div>
+      <div className="practice-action-row"><button className="practice-secondary" type="button" onClick={reset}><RotateCcw size={13} /> RESET SCORE</button></div>
+      <p className="practice-footnote">Click or tap the board to throw. Scoring uses local practice zones; no wager or payout is involved.</p>
+    </div>
+  );
+}
+
+function DuckRacePractice() {
+  const ducks = ['MARSH', 'PEBBLE', 'SUNBEAM', 'CLOVE'];
+  const [choice, setChoice] = useState<number | null>(null);
+  const [winner, setWinner] = useState<number | null>(null);
+  const [racing, setRacing] = useState(false);
+  const [raceKey, setRaceKey] = useState(0);
+  useEffect(() => {
+    if (!racing) return;
+    const timer = window.setTimeout(() => setRacing(false), 3900);
+    return () => window.clearTimeout(timer);
+  }, [racing, raceKey]);
+  const start = () => {
+    if (choice === null || racing) return;
+    setWinner(randomInt(ducks.length));
+    setRaceKey((key) => key + 1);
+    setRacing(true);
+  };
+  return (
+    <div className="practice-controls">
+      <p className="practice-controls__label">FOUR LANES · SOLO PRACTICE</p>
+      <div className={`practice-duck-track ${racing ? 'is-racing' : ''}`} key={raceKey} role="group" aria-label="Four-lane local duck race">
+        <span className="practice-duck-track__finish">FINISH</span>
+        {ducks.map((duck, index) => <div className={`practice-duck-lane ${choice === index ? 'is-picked' : ''} ${!racing && winner === index ? 'is-winner' : ''}`} key={duck}>
+          <span className="practice-duck-lane__name">{String(index + 1).padStart(2, '0')} · {duck}</span>
+          <span className="practice-duck-lane__water" />
+          <span className={`practice-duck-lane__duck duck-${index + 1}`} style={{ '--lane': index, '--finish': winner === index ? '89%' : `${48 + index * 9}%` } as CSSProperties} aria-label={`${duck} duck`}><i /><b /></span>
+        </div>)}
+      </div>
+      <div className="practice-choice-grid practice-choice-grid--four">{ducks.map((duck, index) => <button key={duck} className={`practice-choice ${choice === index ? 'is-selected' : ''}`} type="button" aria-pressed={choice === index} disabled={racing} onClick={() => { setChoice(index); setWinner(null); }}>{String(index + 1).padStart(2, '0')} · {duck}</button>)}</div>
+      <button className="practice-primary" type="button" disabled={choice === null || racing} onClick={start}>{racing ? 'RACE IN PROGRESS' : 'START LOCAL RACE'}</button>
+      {!racing && winner !== null && <ResultCard title={`${ducks[winner]} takes the line`} detail={winner === choice ? 'Your selected duck won this local practice race.' : `${ducks[choice ?? 0]} finished behind ${ducks[winner]}.`} won={winner === choice} />}
+      <button className="practice-secondary" type="button" disabled={racing} onClick={() => { setChoice(null); setWinner(null); }}>RESET RACE <RotateCcw size={13} /></button>
+      <p className="practice-footnote">Four local lanes, one locally selected winner. No shared pool or other players are simulated.</p>
+    </div>
+  );
+}
+
+function SourceGamePracticeLegacy({ gameId }: { gameId: PracticeGameId }) {
   const choicesByGame: Partial<Record<PracticeGameId, string[]>> = {
     crash: ['2×', '3×', '4×', '5×'],
     sicbo: ['LOW', 'HIGH'],
@@ -247,6 +465,7 @@ function SourceGamePractice({ gameId }: { gameId: PracticeGameId }) {
         ))}
       </div>
       <button className="practice-primary" type="button" onClick={play}>RUN LOCAL DEMO ROUND</button>
+      <button className="practice-secondary" type="button" onClick={() => { setChoice(0); setResult(null); }}><RotateCcw size={13} /> RESET ROUND</button>
       {result && <ResultCard {...result} />}
       {gameId === 'teddyPicker' && <p className="practice-footnote">Fixed demo tiers: 35% empty · 30% standard · 20% rare · 10% premium · 5% legendary. No token value.</p>}
       {gameId === 'duckRace' && <p className="practice-footnote">Four equal demo lanes. This is not a shared horse-race or duck-race pool.</p>}
@@ -263,7 +482,7 @@ function HorseRacePractice() {
     <div className="practice-controls">
       <p className="practice-controls__label">PAPER POOL · DEMO TICKETS ONLY</p>
       <div className="practice-paper-pool"><span>SIMULATED POOL</span><strong>140 demo tickets</strong><small>Sample entries · not shared with other users</small></div>
-      <div className="practice-choice-grid practice-choice-grid--four">{runners.map((runner, index) => <button key={runner} className={`practice-choice ${choice === index ? 'is-selected' : ''}`} type="button" onClick={() => { setChoice(index); setWinner(null); }} aria-pressed={choice === index}><span>{['①', '②', '③', '④'][index]}</span>{runner}</button>)}</div>
+      <div className="practice-choice-grid practice-choice-grid--four">{runners.map((runner, index) => <button key={runner} className={`practice-choice ${choice === index ? 'is-selected' : ''}`} type="button" onClick={() => { setChoice(index); setWinner(null); }} aria-pressed={choice === index}><span>0{index + 1}</span>{runner}</button>)}</div>
       <button className="practice-primary" type="button" disabled={choice === null} onClick={() => { setWinner(randomInt(4)); setRaceKey((key) => key + 1); }}>START PAPER RACE</button>
       {winner !== null && <ResultCard title={`${runners[winner]} wins`} detail={winner === choice ? 'Your local demo pick crossed the line first.' : `${runners[choice ?? 0]} did not win this demo race.`} won={winner === choice} />}
       <span className="sr-only" key={raceKey}>Race animation {raceKey}</span>
@@ -337,7 +556,7 @@ function BattlefieldPractice() {
   };
   const handoff = () => setGame((current) => ({ ...current, phase: current.phase === 'handoff-b' ? 'place-b' : 'play' }));
   if (game.phase === 'handoff-b' || game.phase === 'handoff-a') {
-    return <div className="practice-controls"><p className="practice-controls__label">HOT-SEAT HANDOFF</p><div className="practice-handoff"><span>📲</span><strong>{handoffText}</strong><small>Keep the previous player’s fleet hidden.</small></div><button className="practice-primary" type="button" onClick={handoff}>{game.phase === 'handoff-b' ? 'PLAYER 2 — PLACE FLEET' : 'PLAYER 1 — START BATTLE'}</button></div>;
+    return <div className="practice-controls"><p className="practice-controls__label">HOT-SEAT HANDOFF</p><div className="practice-handoff"><span aria-hidden="true">PASS</span><strong>{handoffText}</strong><small>Hide the board from the previous player. This is not private device storage.</small></div><button className="practice-primary" type="button" onClick={handoff}>{game.phase === 'handoff-b' ? 'PLAYER 2 — PLACE FLEET' : 'PLAYER 1 — START BATTLE'}</button><button className="practice-secondary" type="button" onClick={() => setGame(freshBattle())}>RESET BATTLE <RotateCcw size={13} /></button></div>;
   }
   return (
     <div className="practice-controls">
@@ -348,8 +567,8 @@ function BattlefieldPractice() {
         const ownShip = placing && game.ships[currentPlayer].includes(index);
         return <button type="button" key={index} className={`${ownShip ? 'is-ship' : ''} ${shot === 'hit' ? 'is-hit' : ''} ${shot === 'miss' ? 'is-miss' : ''}`} onClick={() => placing ? place(index) : fire(index)} disabled={game.phase === 'done' || Boolean(shot)} aria-label={`Grid cell ${index + 1}${ownShip ? ', your ship' : ''}${shot ? `, ${shot}` : ''}`}>{ownShip ? '◆' : shot === 'hit' ? '×' : shot === 'miss' ? '·' : ''}</button>;
       })}</div>
-      <p className="practice-footnote">Place three ships, then take turns firing at the other player’s grid. Same device only—no online lobby or escrow.</p>
-      {game.phase === 'done' && <button className="practice-secondary" type="button" onClick={() => setGame(freshBattle())}>REMATCH <RotateCcw size={13} /></button>}
+      <p className="practice-footnote">Place three ships, then take turns firing at the other player’s grid. A screen handoff only obscures the board from the next player; this same-device state is visible to the device owner and is not private online play.</p>
+      <button className="practice-secondary" type="button" onClick={() => setGame(freshBattle())}>{game.phase === 'done' ? 'REMATCH' : 'RESET BATTLE'} <RotateCcw size={13} /></button>
     </div>
   );
 }
@@ -414,13 +633,13 @@ function DominoesPractice() {
     hands[game.turn] = [...hands[game.turn], game.pile[0]];
     setGame({ ...game, hands, pile: game.pile.slice(1) });
   };
-  if (!game.visible && game.winner === null) return <div className="practice-controls"><p className="practice-controls__label">PASS THE DEVICE</p><div className="practice-handoff"><span>🁣</span><strong>Player {game.turn + 1}, tap when you are ready.</strong><small>The next hand stays hidden until you continue.</small></div><button className="practice-primary" type="button" onClick={() => setGame({ ...game, visible: true })}>SHOW PLAYER {game.turn + 1} HAND</button></div>;
+  if (!game.visible && game.winner === null) return <div className="practice-controls"><p className="practice-controls__label">PASS THE DEVICE</p><div className="practice-handoff"><span aria-hidden="true">TILES</span><strong>Player {game.turn + 1}, tap when you are ready.</strong><small>The hand is hidden from the screen until continue; it is not private from the device owner.</small></div><button className="practice-primary" type="button" onClick={() => setGame({ ...game, visible: true })}>SHOW PLAYER {game.turn + 1} HAND</button><button className="practice-secondary" type="button" onClick={() => setGame(newDominoGame())}>RESET ROUND <RotateCcw size={13} /></button></div>;
   return (
     <div className="practice-controls">
       <p className="practice-controls__label">{game.winner === null ? `PLAYER ${game.turn + 1} · ${playable.length ? 'CHOOSE A TILE' : 'DRAW OR PASS'}` : game.winner === 'draw' ? 'BLOCKED GAME · DRAW' : `PLAYER ${game.winner + 1} WINS`}</p>
       <div className="practice-domino-chain">{game.chain.length ? game.chain.map((tile) => <DominoFace key={tile.id} tile={tile} />) : <span>Start the chain with any tile</span>}</div>
       {game.winner === null && <><div className="practice-domino-hand">{game.hands[game.turn].map((tile) => <button key={tile.id} type="button" className="practice-domino-tile" disabled={!tileMatches(tile, game.chain)} onClick={() => placeTile(tile, dominoPlaySide(tile, game.chain))} aria-label={`Play domino ${tile.left} to ${tile.right}`}><DominoFace tile={tile} /></button>)}</div><button className="practice-primary" type="button" onClick={draw} disabled={playable.length > 0}>{playable.length ? 'PLAY A MATCHING TILE' : game.pile.length ? `DRAW FROM BONEYARD · ${game.pile.length} LEFT` : 'PASS TURN'}</button><p className="practice-footnote">Match either open end. Draw until playable, or pass when the boneyard is empty.</p></>}
-      {game.winner !== null && <button className="practice-secondary" type="button" onClick={() => setGame(newDominoGame())}>NEW ROUND <RotateCcw size={13} /></button>}
+      <button className="practice-secondary" type="button" onClick={() => setGame(newDominoGame())}>{game.winner === null ? 'RESET ROUND' : 'NEW ROUND'} <RotateCcw size={13} /></button>
     </div>
   );
 }
@@ -444,7 +663,7 @@ function HangmanPractice() {
       <div className="practice-hangman-word">{[...word].map((letter, index) => <span key={`${letter}-${index}`}>{guesses.includes(letter) || lost ? letter : ''}</span>)}</div>
       <div className="practice-keyboard">{'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => <button key={letter} type="button" disabled={guesses.includes(letter) || finished} onClick={() => guess(letter)}>{letter}</button>)}</div>
       {finished && <ResultCard title={won ? 'Word found' : 'Out of guesses'} detail={`The word was ${word}. Practice round only.`} won={won} />}
-      {finished && <button className="practice-secondary" type="button" onClick={reset}>NEW WORD <RotateCcw size={13} /></button>}
+      <button className="practice-secondary" type="button" onClick={reset}>{finished ? 'NEW WORD' : 'RESET WORD'} <RotateCcw size={13} /></button>
     </div>
   );
 }

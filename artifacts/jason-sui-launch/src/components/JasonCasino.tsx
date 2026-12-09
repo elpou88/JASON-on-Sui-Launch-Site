@@ -34,15 +34,18 @@ import houseDartsArt from '@/assets/upcoming-games/darts.png';
 import houseThreeDoorsArt from '@/assets/upcoming-games/three-doors.png';
 import houseTeddyPickerArt from '@/assets/upcoming-games/teddy-picker.png';
 import houseDuckRaceArt from '@/assets/upcoming-games/duck-race.png';
+import battlefieldArt from '@/assets/upcoming-games/battlefield.png';
+import dominoesArt from '@/assets/upcoming-games/dominoes.png';
+import hangmanArt from '@/assets/upcoming-games/hangman.png';
 import { getReadClient, getWalletReadClient } from '@/lib/dapp-kit';
 import { displayTokenSymbol } from '@/lib/brand';
 import { LiveCasinoChat } from '@/components/LiveCasinoChat';
 import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
+import PracticeGamePack, { type PracticeGameId } from '@/components/PracticeGamePack';
 import RoyalVipPassport from '@/components/RoyalVipPassport';
 import SharedGamesRoom from '@/components/SharedGamesRoom';
-import CasinoUpcomingGames from '@/components/CasinoUpcomingGames';
 import { BROWSER_WAGERING_ENABLED } from '@/lib/browser-wagering';
 import './jason-casino-games.css';
 import './jason-casino-premium.css';
@@ -258,7 +261,7 @@ const allGameOptions: Array<{ id: GameId; label: string; kicker: string; descrip
   { id: 'craps', label: 'Craps', kicker: '18 / pass line', description: 'Take the pass line through a bounded, fully on-chain dice sequence.', icon: Dices, risk: '1.89× gross', art: 'jason-casino-dice.png' },
   { id: 'casinoWar', label: 'Casino War', kicker: '19 / high card', description: 'Choose your side; the tied-card rule returns the stake.', icon: Spade, risk: '1.89× gross', art: 'jason-casino-blackjack.png' },
   { id: 'dragonTiger', label: 'Dragon Tiger', kicker: '20 / rank duel', description: 'Back Dragon or Tiger and verify both ranks from Move events.', icon: Spade, risk: '1.89× gross', art: 'jason-casino-baccarat.png' },
-  { id: 'bingo', label: 'Bingo', kicker: '21 / four-cell draw', description: 'Mark one of four cells and match the chain draw.', icon: CircleDot, risk: '3.80× gross', art: 'jason-casino-keno.png' },
+  { id: 'bingo', label: 'Bingo', kicker: '21 / 100-number cards', description: 'The planned paid table uses 100-number cards, 20 calls, and a ten-hit win rule. On-chain card purchases need a contract upgrade.', icon: CircleDot, risk: 'Upgrade required', art: 'jason-casino-keno.png' },
   { id: 'darts', label: 'Darts', kicker: '22 / target zones', description: 'Call one of four zones before the on-chain dart lands.', icon: CircleDot, risk: '3.80× gross', art: 'jason-casino-plinko.png' },
   { id: 'threeDoors', label: 'Three Doors', kicker: '23 / prize reveal', description: 'Choose a door. One pays 2.85×; the other two are busts.', icon: ShieldAlert, risk: '2.85× gross', art: 'jason-casino-jackpot.png' },
   { id: 'teddyPicker', label: 'Teddy Picker', kicker: '24 / capsule machine', description: 'Pick a capsule and reveal a fixed token-prize tier with collectible teddy artwork.', icon: Sparkles, risk: '95% gross return schedule', art: 'jason-casino-jackpot.png' },
@@ -279,7 +282,7 @@ const modernRoomInstructions: Partial<Record<GameId, string>> = {
   craps: 'Play the pass line. Come-out 7 or 11 wins; 2, 3, or 12 loses. Other totals set a point that must repeat before a seven.',
   casinoWar: 'Choose PLAYER or HOUSE. The higher protocol-random rank wins; equal ranks push and return the stake.',
   dragonTiger: 'Choose DRAGON (player rank) or TIGER (house rank). Higher rank wins; equal ranks push.',
-  bingo: 'Choose one of four cells. One protocol-random cell is drawn; an exact match returns 3.80× gross.',
+  bingo: 'Planned paid rules: choose up to 100 cards, each with 100 unique numbers from 1–200. The round draws 20 numbers; cards with at least 10 hits win at 1.60× gross. This paid-card contract is not live yet.',
   darts: 'Choose one of four marked target zones. Sui randomness selects the hit zone; an exact match returns 3.80× gross.',
   threeDoors: 'Choose A, B, or C. The contract selects the prize door; a match returns 2.85× gross.',
   teddyPicker: 'Choose a capsule lane. The prize table is fixed on-chain: 35% empty, 30% standard, 20% rare, 10% premium, and 5% legendary.',
@@ -305,7 +308,7 @@ const modernRoomRules: Partial<Record<GameId, string>> = {
   craps: 'RULE / pass line · bounded to 32 point rolls · pass payout 1.89×',
   casinoWar: 'RULE / two 13-rank cards · high rank wins · ties push · payout 1.89×',
   dragonTiger: 'RULE / two 13-rank cards · higher side wins · ties push · payout 1.89×',
-  bingo: 'RULE / one of four cells drawn uniformly · exact match pays 3.80× gross',
+  bingo: 'PLANNED PAID RULE / 100 unique numbers per card · 1–200 pool · 20 calls · 10 hits · 1.60× gross · contract upgrade required',
   darts: 'RULE / one of four marked zones hit uniformly · exact match pays 3.80× gross',
   threeDoors: 'RULE / one prize door of three · exact match pays 2.85× gross',
   teddyPicker: 'RULE / 100 fixed prize slots · 35 empty · 30 standard · 20 rare · 10 premium · 5 legendary',
@@ -539,6 +542,43 @@ const sharedRoomOptions = [
     icon: Users,
   },
 ];
+const hiddenPracticeOptions: Array<{
+  id: PracticeGameId;
+  label: string;
+  kicker: string;
+  description: string;
+  icon: typeof Dices;
+  art: string;
+}> = [
+  {
+    id: 'battlefield-pvp',
+    label: 'Battlefield',
+    kicker: 'LOCAL PRACTICE / HIDDEN-FLEET',
+    description: 'Play a private hot-seat prototype on this device.',
+    icon: ShieldAlert,
+    art: battlefieldArt,
+  },
+  {
+    id: 'dominoes',
+    label: 'Dominoes',
+    kicker: 'LOCAL PRACTICE / PRIVATE-HAND',
+    description: 'Draw, match, and empty a domino hand in local practice.',
+    icon: Dices,
+    art: dominoesArt,
+  },
+  {
+    id: 'hangman',
+    label: 'Hangman',
+    kicker: 'LOCAL PRACTICE / WORD GUESS',
+    description: 'Solve a practice word before the guesses run out.',
+    icon: Gamepad2,
+    art: hangmanArt,
+  },
+];
+const practiceGameLabel = (gameId: PracticeGameId) =>
+  hiddenPracticeOptions.find((game) => game.id === gameId)?.label
+  || allGameOptions.find((game) => game.id === gameId)?.label
+  || 'Practice room';
 const newGameIds: GameId[] = ['coinflip', 'rps', 'limbo', 'mines', 'keno', 'hilo', 'range', 'tower', 'baccarat', ...housePackGameIds];
 const gameOptions = allGameOptions.filter((game) =>
   housePackGameIds.includes(game.id)
@@ -842,7 +882,7 @@ function BlackjackPlayingCard({
             <div className="jason-wager-meta"><span>{activeOption.risk}</span><span>2.5% fee</span><span>{activeHousePaused ? 'Paused' : 'Ready'}</span></div>
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled && <div className="jason-wager-moved"><span className="mono">SHARED TABLE</span><strong>Stake control is on the table.</strong><button type="button" onClick={openJasonLobbyControls}>Jump to table controls <ArrowLeft size={14} className="rotate-180" /></button></div>}
             {!(activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled) && <><label className="jason-stake-field"><span className="mono">AMOUNT / {assetLabel}</span><div><input type="number" min={houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals, assetDecimals) : undefined} max={houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals, assetDecimals) : undefined} step={assetIsJason ? '0.000001' : '0.001'} value={stake} disabled={isSubmitting} onChange={(event) => { setStake(event.target.value); setWagerConfirmed(false); }} aria-label={`Wager amount in ${assetLabel}`} /><b>{assetLabel}</b></div></label><div className="jason-limit-row mono"><span>MIN {houseStatus ? formatTokenAmount(houseStatus.minBet, assetDecimals) : '—'}</span><span>MAX {houseStatus ? formatTokenAmount(houseStatus.maxBet, assetDecimals) : '—'}</span></div><div className="jason-presets">{stakePresets.map((preset) => <button key={preset.value} type="button" disabled={isSubmitting} onClick={() => { setStake(preset.value); setWagerConfirmed(false); }}>{preset.label}</button>)}</div>{tokenStake !== null && <p className="jason-exact-wager mono" data-testid="casino-exact-wager"><span>EXACT INPUT</span><strong>{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong><small>Signing is blocked unless the encoded stake matches this amount.</small></p>}{houseStatus && !activeHousePaused && <label className="jason-confirm"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits} onChange={(event) => setWagerConfirmed(event.target.checked)} /><span>I understand this is a real {assetLabel} wager on {casinoConfig.network || 'the network'} with a 2.5% fee.</span></label>}</>}
-            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="jason-action-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-90" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="jason-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="jason-action-note is-warning">Preview only / wallet rail locked.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="jason-action-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (housePackPaused ? 'Release gates required' : houseGamePayoutCapMismatch ? 'House payout cap too low' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={15} /></button>}
+            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="jason-action-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-90" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="jason-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="jason-action-note is-warning">Preview only / wallet rail locked.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="jason-action-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (bingoCardContractUnavailable ? 'Paid Bingo upgrade required' : housePackPaused ? 'Release gates required' : houseGamePayoutCapMismatch ? 'House payout cap too low' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={15} /></button>}
             <p className={`jason-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
             {houseError && <p className="jason-error"><ShieldAlert size={14} /> {houseError}</p>}{balanceError && account && <p className="jason-error"><ShieldAlert size={14} /> Wallet balance unavailable: {balanceError}</p>}
             {lastSettlement && <div className="jason-settlement" data-testid="status-casino-settlement"><div className="jason-settlement-head"><span className="mono">{blackjackSettlementLabel(lastSettlement)}</span><b>{availableGameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><div className="jason-settlement-grid"><span>OUTCOME <b>{lastSettlement.outcome}{lastSettlement.game === 'wheel' && wheelSegments[lastSettlement.outcome] ? ` / ${wheelSegments[lastSettlement.outcome].label}` : ''}</b></span><span>NET <b className={lastSettlement.payout >= lastSettlement.stake ? 'is-positive' : 'is-negative'}>{payoutClaim ? 'PAYOUT READY TO CLAIM' : formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} {payoutClaim ? '' : lastSettlement.asset === 'jason' ? 'JASON' : 'SUI'}</b></span></div>{payoutClaim && <div className="jason-payout-claim"><span className="mono">SEPARATE CLAIM / WALLET PREVIEW SAFE</span><strong>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {displayTokenSymbol(payoutClaim.asset === 'jason' ? 'JASON' : 'SUI')}</strong><button type="button" className="jason-action-button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={15} /></button><small>The result was verified first. This approval transfers the payout only.</small></div>}<details><summary className="mono">On-chain proof</summary><a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">Open transaction details</a></details></div>}
@@ -2205,6 +2245,7 @@ export default function JasonCasino() {
   const [selectedSharedRoom, setSelectedSharedRoom] = useState<'horse' | 'tic' | null>(() => (
     new URLSearchParams(window.location.search).has('sharedTable') ? 'tic' : null
   ));
+  const [practiceGameId, setPracticeGameId] = useState<PracticeGameId | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('sharedTable')) {
@@ -2320,6 +2361,8 @@ export default function JasonCasino() {
   const availableGameOptions = casinoUiGameOptions;
   const casinoRailPaused = casinoWalletPreviewPlayPaused || casinoFairOddsPlayPaused;
   const housePackPaused = housePackGameIds.includes(activeGame) && !casinoConfig.houseGamesEnabled;
+  const housePackPendingReleaseChecks = houseGamesPendingReleaseChecks(casinoConfig);
+  const bingoCardContractUnavailable = activeGame === 'bingo';
   const selectedHouseGameTarget = isHouseGameId(activeGame)
     ? gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice))
     : null;
@@ -2349,7 +2392,7 @@ export default function JasonCasino() {
       ? 'CONFIRMED'
       : activeHousePaused
         ? 'PAUSED'
-        : casinoRailPaused || housePackPaused || houseGamePayoutCapMismatch
+        : casinoRailPaused || housePackPaused || houseGamePayoutCapMismatch || bingoCardContractUnavailable
           ? 'LOCKED'
           : houseLoading
             ? 'SYNCING'
@@ -2386,6 +2429,7 @@ export default function JasonCasino() {
     || casinoRailPaused
     || housePackPaused
     || houseGamePayoutCapMismatch
+    || bingoCardContractUnavailable
     || plinkoCapMismatch
     || pendingCasinoCommitments.length > 0
     || Boolean(account && (pendingCommitmentLoading || pendingCommitmentError))
@@ -4830,12 +4874,24 @@ export default function JasonCasino() {
         <div className={`modern-game-stage modern-stage-arcade modern-stage-${activeGame} ${isSubmitting ? 'is-in-flight' : ''}`}>
           {renderModernLiveHud()}
           {housePackPaused && <div className="house-pack-warning" role="status">
-            <strong>WAGERING LOCKED / FOUR RELEASE GATES REQUIRED</strong>
-            <span>These rules are implemented in local Move source. Wagers remain locked until package compatibility, ABI, controlled wallet preview, and SUI/JASON House configuration are independently verified.</span>
+            <strong>REAL-MONEY WAGERS LOCKED</strong>
+            <span>{housePackPendingReleaseChecks.length
+              ? `The current mainnet package, live game rules, and House reserves are pinned. Remaining release check: ${housePackPendingReleaseChecks.join(', ')}.`
+              : 'The current mainnet release checks passed. Browser wagering still requires its separate safety switch.'}</span>
           </div>}
           <div className="modern-stage-copy">
             <span className="modern-eyebrow">{activeOption.kicker}</span>
-            <h2>{activeGame === 'coinflip' ? <>Call the<br /><em>flip.</em></> :
+            <h2>{activeGame === 'crash' ? <>Ride the<br /><em>curve.</em></> :
+              activeGame === 'sicbo' ? <>Read the<br /><em>dice.</em></> :
+              activeGame === 'craps' ? <>Play the<br /><em>pass line.</em></> :
+              activeGame === 'casinoWar' ? <>Challenge the<br /><em>house.</em></> :
+              activeGame === 'dragonTiger' ? <>Choose your<br /><em>side.</em></> :
+              activeGame === 'bingo' ? <>Build your<br /><em>cards.</em></> :
+              activeGame === 'darts' ? <>Hit your<br /><em>target.</em></> :
+              activeGame === 'threeDoors' ? <>Choose a<br /><em>door.</em></> :
+              activeGame === 'teddyPicker' ? <>Grab a<br /><em>prize.</em></> :
+              activeGame === 'duckRace' ? <>Pick your<br /><em>duck.</em></> :
+              activeGame === 'coinflip' ? <>Call the<br /><em>flip.</em></> :
               activeGame === 'rps' ? <>Beat the<br /><em>house.</em></> :
               activeGame === 'limbo' ? <>Name your<br /><em>limit.</em></> :
               activeGame === 'mines' ? <>Find a<br /><em>safe tile.</em></> :
@@ -4857,6 +4913,9 @@ export default function JasonCasino() {
                 <span><b>03</b> SIGN</span>
               </div>
             </div>
+            {housePackGameIds.includes(activeGame) && <button type="button" className="house-pack-practice-button" onClick={() => openPracticeGame(activeGame as PracticeGameId)}>
+              Open local practice room <ArrowLeft size={13} className="rotate-180" />
+            </button>}
           </div>
           {reveal && !settlement && <div className={`modern-arcade-reveal modern-arcade-reveal-${resultPush ? 'push' : resultWon ? 'win' : 'loss'} ${reveal.phase === 'revealed' ? 'is-revealed' : 'is-calculating'}`} aria-live="assertive">
             <span>{reveal.phase === 'revealed' ? 'RESULT REVEALED' : 'CHAIN RESULT CONFIRMED'}</span>
@@ -4993,10 +5052,10 @@ export default function JasonCasino() {
           </div>}
 
           {housePackGameIds.includes(activeGame) && <section className={`house-pack-scene house-pack-scene-${activeGame}`} aria-label={`${activeOption.label} game table`}>
-            <div className="house-pack-scene-heading"><span>{activeOption.label.toUpperCase()} / SUI RANDOMNESS</span><b>{outcome === null ? (isSubmitting ? 'RESOLVING' : 'READY') : 'MOVE VERIFIED'}</b></div>
+            <div className="house-pack-scene-heading"><span>{activeOption.label.toUpperCase()} / MAINNET CONTRACT</span><b>{outcome === null ? (isSubmitting ? 'RESOLVING' : 'WAGERS LOCKED') : 'MOVE VERIFIED'}</b></div>
             {activeGame === 'crash' && <div className="house-pack-crash-table">
               <div className="house-pack-crash-screen"><small>CRASH POINT</small><strong>{outcome === null ? '—.——×' : `${(100 / outcome).toFixed(2)}×`}</strong><span>{outcome === null ? `CASH-OUT ${selectedChoice}×` : outcomeLabel}</span></div>
-              <div className="house-pack-runway"><i className={isSubmitting ? 'is-moving' : ''} /><b>{selectedChoice}×</b></div>
+              <div className="house-pack-runway"><i className={reveal?.phase === 'revealed' || settlement ? 'is-moving' : ''} /><b>{selectedChoice}×</b></div>
             </div>}
             {activeGame === 'sicbo' && <div className="house-pack-dice-table">
               <div className="house-pack-dice-cube">SIC</div><div className="house-pack-dice-cube">BO</div><div className="house-pack-dice-cube">3D</div>
@@ -5014,9 +5073,20 @@ export default function JasonCasino() {
               <div className={`house-pack-card ${arcadeChoice === 1 ? 'is-picked' : ''}`}><small>{activeGame === 'casinoWar' ? 'HOUSE' : 'TIGER'}</small><strong>{outcome === null ? '??' : playingCardLabel(outcome % 100)}</strong></div>
               <p>{outcome === null ? 'Ranks stay hidden until the confirmed reveal.' : outcomeLabel}</p>
             </div>}
-            {(activeGame === 'bingo' || activeGame === 'darts') && <div className={`house-pack-grid-table house-pack-grid-${activeGame}`}>
+            {activeGame === 'bingo' && <div className="house-pack-bingo-preview">
+              <div className="house-pack-bingo-preview__card" aria-label="Bingo card format preview; no real card has been purchased">
+                {Array.from({ length: 100 }, (_, index) => <span key={index}>{String(index + 1).padStart(2, '0')}</span>)}
+              </div>
+              <div className="house-pack-bingo-preview__rules">
+                <span>PAID CARD FORMAT / UPGRADE REQUIRED</span>
+                <strong>100 numbers per card</strong>
+                <p>Planned round: 1–200 pool, 20 unique calls, 10 hits to win, 1.60× fixed gross payout. The published package still has the older one-number resolver, so on-chain Bingo is disabled.</p>
+                <button type="button" className="house-pack-practice-button" onClick={() => openPracticeGame('bingo')}>Play local Bingo practice <ArrowLeft size={13} className="rotate-180" /></button>
+              </div>
+            </div>}
+            {activeGame === 'darts' && <div className="house-pack-grid-table house-pack-grid-darts">
               {choices.map((choice, index) => <div key={choice} className={`${arcadeChoice === index ? 'is-picked' : ''} ${outcome === index ? 'is-result' : ''}`}>
-                <span>{activeGame === 'bingo' ? String.fromCharCode(65 + index) : ['◎', '20', '19', '◌'][index]}</span><small>{choice.replace(/^CELL /, '')}</small>
+                <span>{['◎', '20', '19', '◌'][index]}</span><small>{choice}</small>
               </div>)}
             </div>}
             {activeGame === 'threeDoors' && <div className="house-pack-doors">
@@ -5042,8 +5112,8 @@ export default function JasonCasino() {
             </div>}
           </section>}
 
-           <div className="modern-arcade-picker" aria-label={`${activeOption.label} controls`}>
-               {activeGame !== 'coinflip' && activeGame !== 'rps' && activeGame !== 'mines' && activeGame !== 'keno' && activeGame !== 'tower' && activeGame !== 'baccarat' && choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
+            <div className="modern-arcade-picker" aria-label={`${activeOption.label} controls`}>
+                {activeGame !== 'coinflip' && activeGame !== 'rps' && activeGame !== 'mines' && activeGame !== 'keno' && activeGame !== 'tower' && activeGame !== 'baccarat' && activeGame !== 'bingo' && choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
           </div>
            {settlement && <div className={`modern-arcade-result-card ${resultPush ? 'is-push' : resultWon ? 'is-win' : 'is-loss'}`} data-testid={`casino-result-review-${activeGame}`} aria-live="polite">
              <div className="modern-arcade-result-card-head">
@@ -5057,7 +5127,7 @@ export default function JasonCasino() {
                <button type="button" className="modern-arcade-payout-button" onClick={() => setWinCelebrationOpen(true)}>Open payout breakdown <ArrowLeft size={13} className="rotate-180" /></button>
              </div>
            </div>}
-           <div className="modern-stage-footer"><span>{settlement ? `${outcomeLabel} / VERIFIED` : reveal ? (reveal.phase === 'revealed' ? `${outcomeLabel} / REVEALED` : 'WAITING FOR RESULT REVEAL') : isSubmitting ? 'WAITING FOR MOVE' : 'READY TO PLAY'}</span><b>ON-CHAIN OUTCOME · FIXED 2.5% FEE</b></div>
+            <div className="modern-stage-footer"><span>{settlement ? `${outcomeLabel} / VERIFIED` : reveal ? (reveal.phase === 'revealed' ? `${outcomeLabel} / REVEALED` : 'WAITING FOR RESULT REVEAL') : isSubmitting ? 'WAITING FOR MOVE' : housePackGameIds.includes(activeGame) ? 'LOCAL PRACTICE / MAINNET LOCKED' : 'READY TO PLAY'}</span><b>{housePackGameIds.includes(activeGame) ? 'PRACTICE IS LOCAL · NO WALLET ACTION' : 'ON-CHAIN OUTCOME · FIXED 2.5% FEE'}</b></div>
         </div>
       );
     }
@@ -5121,6 +5191,7 @@ export default function JasonCasino() {
     if (isSubmitting || !blackjackCanSwitch) return;
     if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand();
 
+    setPracticeGameId(null);
     setSelectedSharedRoom(null);
     setActiveGame(game.id);
     setArcadeChoice(0);
@@ -5130,7 +5201,7 @@ export default function JasonCasino() {
     setNotice(payoutClaim
       ? 'A payout claim is ready. Claim it before starting another round.'
       : housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled
-        ? 'Preview selected. This source-only game remains locked until all four release gates pass.'
+        ? `Mainnet game selected. Wagers remain locked; remaining release checks: ${houseGamesPendingReleaseChecks(casinoConfig).join(', ') || 'separate browser approval'}.`
         : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`);
 
     window.requestAnimationFrame(() => {
@@ -5143,10 +5214,28 @@ export default function JasonCasino() {
     });
   };
 
+  const openPracticeGame = (gameId: PracticeGameId) => {
+    const blackjackCanSwitch = !blackjackSession || blackjackPhase === 'settled';
+    if (isSubmitting || !blackjackCanSwitch) return;
+    if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand();
+    setSelectedSharedRoom(null);
+    setPracticeGameId(gameId);
+    setNotice('Local practice only. No wallet, tokens, wagers, or on-chain randomness are used.');
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.getElementById('floor')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    });
+  };
+
   const selectSharedRoom = (room: 'horse' | 'tic') => {
     const blackjackCanSwitch = !blackjackSession || blackjackPhase === 'settled';
     if (isSubmitting || !blackjackCanSwitch) return;
     if (blackjackSession || blackjackPhase === 'settled') resetBlackjackHand();
+    setPracticeGameId(null);
     setSelectedSharedRoom(room);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
@@ -5171,7 +5260,7 @@ export default function JasonCasino() {
       </div>}
       <header className="casino-modern-header">
          <a href={import.meta.env.BASE_URL} className="casino-modern-brand" data-testid="link-casino-home"><img className="casino-modern-logo" src={`${import.meta.env.BASE_URL}suibets-royale-logo.png`} alt="SuiBets Royale logo" /><span><b>SuiBets Royale</b><small>CASINO / SUI</small></span></a>
-        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#new-games">In development</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
+        <nav className="casino-modern-nav" aria-label="Casino sections"><a href="#slot-rooms">Slots</a><a href="#games">Games</a><a href="#games">Practice rooms</a><a href="#floor">Live floor</a><a href="#dashboard">My plays</a><a href="#leaderboard">Leaderboard</a><Link href="/fairness">Fairness</Link></nav>
         <div className="casino-modern-wallet">{account && <span><small>{assetLabel} BALANCE</small><b>{walletBalanceLabel}</b></span>}{account ? <button type="button" onClick={() => void changeWallet()} data-testid="button-casino-change-wallet"><WalletCards size={15} /> Change</button> : <button type="button" onClick={openWalletPicker} data-testid="button-casino-connect"><WalletCards size={15} /> Connect wallet</button>}<ConnectModal key={walletModalNonce} ref={(element) => { walletModalRef.current = element; }} open={walletPickerOpen && !account} /></div>
       </header>
        <div className="casino-modern-ticker"><span><i /> {casinoConfig.network || 'OFFLINE'}</span><span>{casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span><span>ROUND {houseStatus?.round.toString() || '—'}</span><span>2.5% FEE</span></div>
@@ -5232,7 +5321,7 @@ export default function JasonCasino() {
            </div>
          </div>
          <div className="casino-modern-game-toolbar">
-            <span><b>{availableGameOptions.length + sharedRoomOptions.length}</b> ROOMS LISTED</span>
+            <span><b>{availableGameOptions.length + sharedRoomOptions.length + hiddenPracticeOptions.length}</b> ROOMS LISTED</span>
            <span className="casino-modern-toolbar-live"><i /> {casinoRailPaused ? 'BROWSER WAGERS PAUSED' : `HOUSE STATUS / ${activeHousePaused ? 'PAUSED' : 'LIVE'}`}</span>
            <span>SWIPE TO EXPLORE</span>
          </div>
@@ -5292,13 +5381,38 @@ export default function JasonCasino() {
               </button>
             );
           })}
+          {hiddenPracticeOptions.map((game, index) => {
+            const Icon = game.icon;
+            const active = practiceGameId === game.id;
+            return (
+              <button
+                type="button"
+                key={game.id}
+                onClick={() => openPracticeGame(game.id)}
+                className={`casino-modern-game-card modern-game-card-${game.id} ${active ? 'is-active' : ''} is-practice-only`}
+                data-testid={`button-casino-game-${game.id}`}
+                aria-pressed={active}
+                aria-label={`${game.label}, local practice only. Open the local practice room.`}
+              >
+                <img src={game.art} alt={`${game.label} game artwork`} loading="lazy" draggable="false" />
+                <span className="modern-card-number">{String(availableGameOptions.length + sharedRoomOptions.length + index + 1).padStart(2, '0')}</span>
+                <span className="modern-card-icon"><Icon size={17} /></span>
+                <span className="modern-card-info">
+                  <small>{game.kicker}</small>
+                  <strong>{game.label}</strong>
+                  <em>LOCAL PRACTICE <ArrowLeft size={13} className="rotate-180" /></em>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
-      <CasinoUpcomingGames />
       <section id="floor" className="casino-modern-floor">
-        <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {selectedSharedRoom ? 'SHARED TABLES' : activeOption.label}</span><h2>{selectedSharedRoom === 'horse' ? 'Horse-Race Pools' : selectedSharedRoom === 'tic' ? 'Tic-Tac-Toe' : activeOption.label}</h2></div><span className={`modern-room-status ${selectedSharedRoom ? 'pending' : wagerState.toLowerCase()}`}><i /> {selectedSharedRoom ? 'SHARED ROOM' : wagerState}</span></div>
-        <div className={`casino-modern-room ${selectedSharedRoom ? 'casino-modern-room-shared' : ''}`}>
-          {selectedSharedRoom ? (
+        <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {practiceGameId ? 'LOCAL PRACTICE' : selectedSharedRoom ? 'SHARED TABLES' : activeOption.label}</span><h2>{practiceGameId ? practiceGameLabel(practiceGameId) : selectedSharedRoom === 'horse' ? 'Horse-Race Pools' : selectedSharedRoom === 'tic' ? 'Tic-Tac-Toe' : activeOption.label}</h2></div><span className={`modern-room-status ${practiceGameId || selectedSharedRoom ? 'pending' : wagerState.toLowerCase()}`}><i /> {practiceGameId ? 'PRACTICE ONLY' : selectedSharedRoom ? 'SHARED ROOM' : wagerState}</span></div>
+        <div className={`casino-modern-room ${practiceGameId ? 'casino-modern-room-practice' : ''} ${selectedSharedRoom ? 'casino-modern-room-shared' : ''}`}>
+          {practiceGameId ? (
+            <PracticeGamePack gameId={practiceGameId} onClose={() => setPracticeGameId(null)} />
+          ) : selectedSharedRoom ? (
             <div className="casino-modern-stage casino-modern-stage-shared">
               <SharedGamesRoom room={selectedSharedRoom} />
             </div>
@@ -5415,7 +5529,7 @@ export default function JasonCasino() {
               {tokenStake !== null && <p className="modern-exact-wager" data-testid="casino-exact-wager"><small>EXACT INPUT</small><strong>{formatTokenAmount(tokenStake, assetDecimals, 6)} {assetLabel}</strong></p>}
               {houseStatus && !activeHousePaused && <label className="modern-confirm"><input type="checkbox" checked={wagerConfirmed} disabled={bettingBlocked || isSubmitting || wagerOutsideLimits || (activeGame === 'blackjack' && !!blackjackSession && blackjackPhase === 'active')} onChange={(event) => setWagerConfirmed(event.target.checked)} /><span>I understand this is a real {assetLabel} wager with a 2.5% fee.</span></label>}
             </>}
-            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (housePackPaused ? 'Release gates required' : houseGamePayoutCapMismatch ? 'House payout cap too low' : plinkoCapMismatch ? 'Plinko cap review required' : casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
+            {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (bingoCardContractUnavailable ? 'Paid Bingo upgrade required' : housePackPaused ? 'Release gates required' : houseGamePayoutCapMismatch ? 'House payout cap too low' : plinkoCapMismatch ? 'Plinko cap review required' : casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
               {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{availableGameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{payoutClaim ? 'PAYOUT READY TO CLAIM' : `${formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${settlementTokenSymbol(lastSettlement)}`}</strong>{payoutClaim && <div className="modern-payout-claim"><span>SEPARATE CLAIM / WALLET PREVIEW SAFE</span><b>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {displayTokenSymbol(payoutClaim.asset === 'jason' ? 'JASON' : 'SUI')}</b><button type="button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={14} /></button></div>}<a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
           </aside>
@@ -5685,7 +5799,7 @@ export default function JasonCasino() {
                    ? <div className="casino-sign-button mt-7 border border-[#67c7ff]/35 bg-[#67c7ff]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em] text-[#67c7ff]">Use Hit / Stand on the table</div>
                     : activeGame === 'poker'
                       ? <div className="casino-sign-button mt-7 border border-[#ff806b]/40 bg-[#ff806b]/[.06] px-4 py-4 text-center text-xs font-bold uppercase tracking-[.12em] text-[#ff806b]">Poker preview / wallet rail locked</div>
-                      : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (housePackPaused ? 'Release gates required' : houseGamePayoutCapMismatch ? 'House payout cap too low' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>}
+                      : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="casino-sign-button lime-button mt-7 flex w-full items-center justify-center gap-2 px-4 py-4 text-xs font-bold uppercase tracking-[.14em]">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (bingoCardContractUnavailable ? 'Paid Bingo upgrade required' : housePackPaused ? 'Release gates required' : houseGamePayoutCapMismatch ? 'House payout cap too low' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel} & sign` : 'Review & sign'} <Zap size={16} /></button>}
                 </>}
                <p className={`casino-notice casino-notice-${wagerState.toLowerCase()} mt-4 min-h-[58px] text-xs leading-relaxed`} role="status">{notice}</p>
                {lastSettlement && <div className="border border-[#ddff3f]/35 bg-[#ddff3f]/[.05] p-3" data-testid="status-casino-settlement">
