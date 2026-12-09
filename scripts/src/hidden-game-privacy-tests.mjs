@@ -8,7 +8,7 @@ const moveSources = [
   readFileSync(new URL('contracts/jason-casino/sources/shared_games.move', projectRoot), 'utf8'),
 ].join('\n');
 const design = readFileSync(new URL('contracts/jason-casino/PRIVACY_GAMES_DESIGN.md', projectRoot), 'utf8');
-const readiness = readFileSync(new URL('artifacts/jason-sui-launch/src/components/ReleaseReadinessBoard.tsx', projectRoot), 'utf8');
+const readiness = readFileSync(new URL('contracts/jason-casino/MAINNET_GAME_RELEASE_AUDIT.md', projectRoot), 'utf8');
 const practice = readFileSync(new URL('artifacts/jason-sui-launch/src/components/PracticeGamePack.tsx', projectRoot), 'utf8');
 
 test('hidden games stay blocked until reviewed circuit and key artifacts exist', () => {
