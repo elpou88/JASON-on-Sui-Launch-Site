@@ -11,9 +11,13 @@
   "upgradeCapId": "0x52705ea9725913b2d9435e0edb08f270c9d6aa7ba3cfde8ba2f085b930fa8784",
   "suiHouseId": "0x335d3b6fd98005bd82f621f1a988c54bd7e83ed68295866cad9beb7b12454be0",
   "suiHouse": {
+    "objectId": "0x335d3b6fd98005bd82f621f1a988c54bd7e83ed68295866cad9beb7b12454be0",
     "type": "0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030::casino::House",
-    "paused": true,
-    "vault": "0",
+    "paused": false,
+    "vaultMist": "2000000000",
+    "minBetMist": "1000000",
+    "maxBetMist": "50000000",
+    "maxPayoutBps": "1960",
     "round": "0"
   },
   "publishDigest": "8MUQSivTGdt1513NQMbfoSWFdFThkHFFdWnUGcFgCY4C",
@@ -26,6 +30,50 @@
     "nonRefundableStorageFee": "99"
   },
   "wageringEnabled": false,
-  "jasonHouseCreated": false,
-  "revenueConfigCreated": false
+  "jasonHouseCreated": true,
+  "revenueConfigCreated": true,
+  "jasonHouseId": "0x5a83c77db891d65f6457a3a27fe828d86531b4d8463bc8008873da5d5006548a",
+  "revenueConfigId": "0x45a238693e0a4a7438185754ab3d8e8c0eb38a3bc8efa41c84042f653a6cb943",
+  "jasonHouse": {
+    "objectId": "0x5a83c77db891d65f6457a3a27fe828d86531b4d8463bc8008873da5d5006548a",
+    "type": "0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030::casino::JasonHouse",
+    "paused": false,
+    "vaultUnits": "10100000000",
+    "minBetUnits": "1000000",
+    "maxBetUnits": "1000000000",
+    "maxPayoutBps": "500",
+    "round": "0"
+  },
+  "revenueConfig": {
+    "objectId": "0x45a238693e0a4a7438185754ab3d8e8c0eb38a3bc8efa41c84042f653a6cb943",
+    "type": "0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030::casino::RevenueConfig",
+    "owner": {
+      "$kind": "Shared",
+      "Shared": {
+        "initialSharedVersion": "5"
+      }
+    },
+    "recipient": "0xd2cebe8666352e1ddb3dc7f271340432c983fc81017b3d6f7873dd66881433a4",
+    "feeBps": "250"
+  },
+  "supportObjectsDigest": "3KWuHAi41fXPgubqg8fvU6ViVPc2GSRdy1okjrHng1s1",
+  "supportObjectsGasBudgetMist": 100000000,
+  "supportObjectsGasUsed": {
+    "computationCost": "100000",
+    "storageCost": "5555600",
+    "storageRebate": "2287371",
+    "nonRefundableStorageFee": "229"
+  },
+  "houseActivationDigest": "2rqyeyq5yLwm3n9roidto2YRqj7WkRDTfiRtNb8c8f1i",
+  "houseActivationGasBudgetMist": 100000000,
+  "houseActivationGasUsed": {
+    "computationCost": "100000",
+    "storageCost": "7858400",
+    "storageRebate": "74882911",
+    "nonRefundableStorageFee": "7489"
+  },
+  "houseFunding": {
+    "suiMist": "2000000000",
+    "jasonUnits": "10100000000"
+  }
 }

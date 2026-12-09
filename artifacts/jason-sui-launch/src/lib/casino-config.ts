@@ -66,8 +66,8 @@ const defaultJasonCoinType = '0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669
 const verifiedMainnetDeployment = {
   packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   houseId: '0x335d3b6fd98005bd82f621f1a988c54bd7e83ed68295866cad9beb7b12454be0',
-  jasonHouseId: '',
-  revenueConfigId: '',
+  jasonHouseId: '0x5a83c77db891d65f6457a3a27fe828d86531b4d8463bc8008873da5d5006548a',
+  revenueConfigId: '0x45a238693e0a4a7438185754ab3d8e8c0eb38a3bc8efa41c84042f653a6cb943',
   originalPackageId: STANDALONE_MAINNET_CASINO_ORIGINAL_PACKAGE_ID,
 };
 
