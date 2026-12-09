@@ -18,6 +18,7 @@ import {
 import { loadCasinoConfig } from '@/lib/casino-config';
 import { loadJasonSlotsConfig } from '@/lib/jason-slots-config';
 import { jasonSportsConfig } from '@/lib/jason-sports-config';
+import { casinoGameName, formatCasinoHistoryOutcome } from '@/lib/house-game-rules';
 import ConsistencySection from '@/pages/ConsistencyPage';
 import './fairness-explorer.css';
 
@@ -83,10 +84,6 @@ function chainEventKey(event: ChainEvent) {
   return `${event.digest}:${event.type}:${canonical(event.json)}`;
 }
 
-const casinoGames = [
-  'Jackpot', 'Roulette', 'Dice', 'Blackjack', 'Plinko', 'Coinflip', 'RPS',
-  'Limbo', 'Mines', 'Keno', 'Hi-Lo', 'Range', 'Tower', 'Baccarat',
-];
 const slotGames = ['Neon Afterburn', 'Tidal Vault', 'Sunforge Reels', 'Chronodrift', 'Jadefire Fortune'];
 
 function normalizeId(value: unknown) {
@@ -148,7 +145,9 @@ function roundCoin(event: ChainEvent, preferredJasonType: string) {
 function gameName(kind: RoundReceipt['kind'], code: unknown) {
   if (kind === 'sports') return 'Sports Bet';
   const index = Number(scalar(code));
-  return (kind === 'slots' ? slotGames : casinoGames)[index] || `Game ${Number.isFinite(index) ? index : '?'}`;
+  return kind === 'slots'
+    ? slotGames[index] || `Game ${Number.isFinite(index) ? index : '?'}`
+    : casinoGameName(code);
 }
 
 function eventReceipt(event: ChainEvent, kind: RoundReceipt['kind'], preferredJasonType: string): RoundReceipt | null {
@@ -579,6 +578,7 @@ function receiptOutcome(round: RoundReceipt) {
     const bonus = scalar(round.eventJson.bonus_kind ?? 0);
     return `REELS [${reels}] · LINES [${lines}] · BONUS ${bonus}`;
   }
+  if (round.kind === 'casino') return formatCasinoHistoryOutcome(round.game, round.outcome);
   return `OUTCOME CODE ${round.outcome}`;
 }
 

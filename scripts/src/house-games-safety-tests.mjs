@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { STANDALONE_MAINNET_CASINO_PACKAGE_ID } from '@workspace/casino-target';
 import {
   decodeSicBoOutcome,
+  casinoGameName,
   expectedHouseGamePayoutBps,
   expectedHouseGameWin,
+  formatCasinoHistoryOutcome,
   formatSicBoOutcome,
   houseGameOutcomeBounds,
   isHouseGameId,
@@ -34,6 +36,7 @@ const upcomingGamesSource = readFileSync(new URL('artifacts/jason-sui-launch/src
 const sharedRoomViewSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SharedGamesRoomView.tsx', root), 'utf8');
 const practiceSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/PracticeGamePack.tsx', root), 'utf8');
 const browserWageringSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/browser-wagering.ts', root), 'utf8');
+const fairnessExplorerSource = readFileSync(new URL('artifacts/jason-sui-launch/src/pages/FairnessExplorer.tsx', root), 'utf8');
 
 const testPackageId = '0x1234';
 const gateKeys = [
@@ -153,6 +156,25 @@ test('Sic Bo preserves each die and every triple loses regardless of its total',
   assert.equal(isValidHouseGameOutcome('sicbo', 777), false);
   assert.equal(formatSicBoOutcome(333), 'DICE 3 · 3 · 3 · TOTAL 9 · TRIPLE · BOTH SIDES LOSE');
   assert.deepEqual(houseGameOutcomeBounds('sicbo'), [111, 666]);
+});
+
+test('fairness history names new casino game codes and explains Sic Bo outcomes', () => {
+  assert.deepEqual(
+    Array.from({ length: 10 }, (_, index) => casinoGameName(index + 14)),
+    ['Crash', 'Sic Bo', 'Craps', 'Casino War', 'Dragon Tiger', 'Bingo', 'Darts', 'Three Doors', 'Teddy Picker', 'Duck Race'],
+  );
+  assert.equal(casinoGameName(13), 'Baccarat');
+  assert.equal(casinoGameName(24), 'Game 24');
+  assert.equal(casinoGameName('unknown'), 'Game ?');
+  assert.equal(
+    formatCasinoHistoryOutcome('Sic Bo', '234'),
+    'DICE 2 · 3 · 4 · TOTAL 9 · LOW',
+  );
+  assert.equal(
+    formatCasinoHistoryOutcome('Sic Bo', '666'),
+    'DICE 6 · 6 · 6 · TOTAL 18 · TRIPLE · BOTH SIDES LOSE',
+  );
+  assert.match(fairnessExplorerSource, /round\.kind === 'casino'\) return formatCasinoHistoryOutcome\(round\.game, round\.outcome\)/);
 });
 
 test('the other seven game results use their exact rank, timeout, lane, and payout rules', () => {

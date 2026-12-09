@@ -29,6 +29,41 @@ export const HOUSE_GAME_LABELS: Record<HouseGameId, string> = {
   duckRace: 'Duck Race',
 };
 
+export const CASINO_GAME_CODE_LABELS: Readonly<Record<number, string>> = {
+  0: 'Jackpot',
+  1: 'Roulette',
+  2: 'Dice',
+  3: 'Blackjack',
+  4: 'Plinko',
+  5: 'Coinflip',
+  6: 'RPS',
+  7: 'Limbo',
+  8: 'Mines',
+  9: 'Keno',
+  10: 'Hi-Lo',
+  11: 'Range',
+  12: 'Tower',
+  13: 'Baccarat',
+  14: HOUSE_GAME_LABELS.crash,
+  15: HOUSE_GAME_LABELS.sicbo,
+  16: HOUSE_GAME_LABELS.craps,
+  17: HOUSE_GAME_LABELS.casinoWar,
+  18: HOUSE_GAME_LABELS.dragonTiger,
+  19: HOUSE_GAME_LABELS.bingo,
+  20: HOUSE_GAME_LABELS.darts,
+  21: HOUSE_GAME_LABELS.threeDoors,
+  22: HOUSE_GAME_LABELS.teddyPicker,
+  23: HOUSE_GAME_LABELS.duckRace,
+};
+
+export function casinoGameName(code: unknown) {
+  const raw = code && typeof code === 'object' && 'bytes' in code
+    ? String((code as { bytes: unknown }).bytes)
+    : String(code ?? '');
+  const index = Number(raw);
+  return CASINO_GAME_CODE_LABELS[index] || `Game ${Number.isFinite(index) ? index : '?'}`;
+}
+
 export function isHouseGameId(game: string): game is HouseGameId {
   return (HOUSE_GAME_IDS as readonly string[]).includes(game);
 }
@@ -151,4 +186,9 @@ export function formatSicBoOutcome(outcome: number) {
       ? 'LOW'
       : 'HIGH';
   return `DICE ${first} · ${second} · ${third} · TOTAL ${decoded.total} · ${side}`;
+}
+
+export function formatCasinoHistoryOutcome(game: string, outcome: unknown) {
+  if (game === HOUSE_GAME_LABELS.sicbo) return formatSicBoOutcome(Number(outcome));
+  return `OUTCOME CODE ${String(outcome ?? '')}`;
 }
