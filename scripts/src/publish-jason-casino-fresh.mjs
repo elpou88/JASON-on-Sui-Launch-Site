@@ -81,16 +81,12 @@ async function readSpendableGasCoin() {
     cursor = page.cursor;
   }
   if (!complete) fail("Gas coin listing exceeded the safety pagination limit.");
-
   const usable = coins
     .filter((coin) => coin.objectId && coin.version && coin.digest)
     .filter((coin) => BigInt(coin.balance ?? "0") >= BigInt(GAS_BUDGET_MIST))
     .sort((a, b) => (BigInt(a.balance) > BigInt(b.balance) ? -1 : 1));
   if (usable.length === 0) {
-    fail(
-      "No single spendable Coin<SUI> covers the configured gas budget. " +
-      "No coin merge, withdrawal, or transaction was attempted.",
-    );
+    fail("No single spendable Coin<SUI> covers the configured gas budget.");
   }
   return { coin: usable[0], usableCount: usable.length };
 }
@@ -149,10 +145,18 @@ function findTypesBySuffix(objectTypes, suffix) {
   return Object.entries(objectTypes ?? {}).filter(([, type]) => String(type).endsWith(suffix));
 }
 
-async function verifySimulation(simulation) {
+async function verifySimulation(simulation, expectedGasCoinId) {
   const tx = simulation.Transaction;
   if (tx?.effects?.status?.success !== true) {
-    fail("Mainnet publish simulation did not succeed; no transaction was submitted.");
+    const message = simulation.FailedTransaction?.status?.error?.message
+      ?? tx?.effects?.status?.error?.message
+      ?? tx?.effects?.status?.error
+      ?? "unknown simulation error";
+    fail(`Mainnet publish simulation did not succeed: ${String(message)}; no transaction was submitted.`);
+  }
+  const gasPayments = tx.transaction?.gasData?.payment ?? [];
+  if (gasPayments.length !== 1 || gasPayments[0].objectId !== expectedGasCoinId) {
+    fail("Simulation selected an unexpected gas coin.");
   }
 
   const objects = tx.objectTypes ?? {};
@@ -342,7 +346,7 @@ async function main() {
       transaction: true,
     },
   });
-  const simulationInfo = await verifySimulation(simulation);
+  const simulationInfo = await verifySimulation(simulation, gasCoin.objectId);
 
   if (!EXECUTE) {
     console.log(JSON.stringify({
