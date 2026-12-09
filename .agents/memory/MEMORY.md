@@ -31,7 +31,7 @@
 - [Sui address-balance withdrawal tooling](sui-address-balance-withdrawal.md) — A pinned CLI may lag current PTB withdrawal syntax; use the SDK to convert same-address balance into spendable gas.
 - [Sui approved transaction bytes](sui-approved-transaction-bytes.md) — Preserve and sign the exact serialized bytes from the approved dry run; rebuilding can change transaction and object IDs.
 - [Casino package-call safety](casino-v11-safety-boundary.md) — In-place upgrades leave older package IDs callable against the same House type origins; UI locks do not replace on-chain verification.
-- [Hidden-game rule approval](hidden-games-rules.md) — The owner approved the candidate Battlefield, Dominoes, and Hangman rule direction; proof setup and unresolved details still block play.
+- [Hidden-game rule approval](hidden-games-rules.md) — Owner-approved Battlefield, Dominoes, and Hangman rules are fixed; proofs, Dominoes dealing, and Hangman dictionary selection still block play.
 - [Bingo card format](casino-bingo-card-format.md) — Bingo cards use 100 unique numbers from 1–200; ten drawn matches win, but pricing and card limits remain undecided.
 - [JASON slots RTP funding gate](jason-slots-rtp-gate.md) — The user confirmed the schedule correction lowered RTP; internal estimates still need independent review before funding or unpausing.
 - [JASON slots mainnet deployment](jason-slots-mainnet.md) — Legacy v1 remains drainable; local fixes need fresh package/houses and a cutover before they protect live funds.
