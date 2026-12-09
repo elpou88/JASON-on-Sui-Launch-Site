@@ -10,6 +10,7 @@ import {
   formatCasinoHistoryOutcome,
   formatSicBoOutcome,
   houseGameOutcomeBounds,
+  houseGameTargetLimits,
   isHouseGameId,
   isHouseGamePayoutCapSufficient,
   isValidHouseGameOutcome,
@@ -31,6 +32,9 @@ const pokerMoveSource = readFileSync(new URL('contracts/jason-casino/sources/pok
 const sharedGamesMoveSource = readFileSync(new URL('contracts/jason-casino/sources/shared_games.move', root), 'utf8');
 const configSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/casino-config.ts', root), 'utf8');
 const reserveReaderSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/casino-house-reserve-reader.ts', root), 'utf8');
+const reserveMatrixSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/HouseGameReserveMatrix.tsx', root), 'utf8');
+const suiHouseAdminSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SuiHouseAdminControl.tsx', root), 'utf8');
+const jasonHouseAdminSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonHouseAdminControl.tsx', root), 'utf8');
 const casinoSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonCasino.tsx', root), 'utf8');
 const upcomingGamesSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/CasinoUpcomingGames.tsx', root), 'utf8');
 const sharedRoomViewSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SharedGamesRoomView.tsx', root), 'utf8');
@@ -92,17 +96,44 @@ test('per-game reserve estimates include maximum payout, fee, and locked liabili
     teddyPicker: 300n,
     duckRace: 380n,
   };
+  const minimumTargetCaps = {
+    crash: 190,
+    sicbo: 190,
+    craps: 189,
+    casinoWar: 189,
+    dragonTiger: 189,
+    bingo: 380,
+    darts: 380,
+    threeDoors: 285,
+    teddyPicker: 300,
+    duckRace: 380,
+  };
   for (const [game, cap] of Object.entries(requiredCaps)) {
     assert.equal(maximumHouseGamePayoutBps(game), cap);
+
+    const [minimumTarget] = houseGameTargetLimits(game);
+    const minimumTargetCap = requiredHouseGamePayoutBps(game, minimumTarget);
+    assert.equal(minimumTargetCap, minimumTargetCaps[game], `${game} minimum target payout cap`);
+    assert.ok(
+      maximumHouseGamePayoutBps(game) >= BigInt(minimumTargetCap),
+      `${game} full-schedule cap covers its minimum target`,
+    );
   }
 
+  const maxBetMist = 100_000_000n;
   const rows = calculateHouseGameReserveRows({
-    maxBetMist: 100_000_000n,
+    maxBetMist,
     housePayoutCapBps: 500n,
     vaultMist: 10_000_000_000n,
     lockedReserveMist: 100_000_000n,
   });
   assert.equal(rows.length, 10);
+  for (const row of rows) {
+    assert.equal(row.maxPayoutMist, maxBetMist * row.requiredPayoutCapBps / 100n);
+    assert.equal(row.feeReserveMist, maxBetMist * 250n / 10_000n);
+    assert.equal(row.requiredReserveMist, row.maxPayoutMist + row.feeReserveMist);
+    assert.equal(row.capSufficient, true);
+  }
   const crash = rows.find((row) => row.game === 'crash');
   assert.ok(crash);
   assert.equal(crash.maxPayoutMist, 475_000_000n);
@@ -123,6 +154,7 @@ test('per-game reserve estimates include maximum payout, fee, and locked liabili
   assert.equal(shortCrash.capSufficient, false);
   assert.equal(shortCrash.reserveCovered, false);
   assert.equal(shortCrash.shortfallMist, 227_500_000n);
+  assert.equal(shortCrash.requiredPayoutCapBps, 475n);
 
   const inconsistent = calculateHouseGameReserveRows({
     maxBetMist: 100_000_000n,
@@ -133,6 +165,30 @@ test('per-game reserve estimates include maximum payout, fee, and locked liabili
   assert.equal(inconsistent[0].lockedReserveExceedsVault, true);
   assert.equal(inconsistent[0].freeVaultMist, 0n);
   assert.equal(inconsistent[0].reserveCovered, false);
+});
+
+test('both House admin screens show read-only per-game reserve headroom and shortfalls', () => {
+  for (const [asset, source] of [
+    ['SUI', suiHouseAdminSource],
+    ['JASON', jasonHouseAdminSource],
+  ]) {
+    const matrixStart = source.indexOf('<HouseGameReserveMatrix');
+    const matrixEnd = source.indexOf('/>', matrixStart);
+    assert.notEqual(matrixStart, -1, `${asset} admin renders the reserve matrix`);
+    assert.notEqual(matrixEnd, -1, `${asset} reserve matrix has a complete JSX element`);
+    const matrixMarkup = source.slice(matrixStart, matrixEnd);
+    assert.ok(matrixMarkup.includes(`asset="${asset}"`));
+    assert.ok(matrixMarkup.includes('maxBetMist={house.maxBet}'));
+    assert.ok(matrixMarkup.includes('housePayoutCapBps={house.maxPayoutBps}'));
+    assert.ok(matrixMarkup.includes('vaultMist={house.vaultMist}'));
+    assert.ok(matrixMarkup.includes('lockedReserveMist={lockedReserveMist}'));
+  }
+  assert.match(reserveMatrixSource, /Required payout cap/);
+  assert.match(reserveMatrixSource, /Max payout liability/);
+  assert.match(reserveMatrixSource, /Locked liabilities/);
+  assert.match(reserveMatrixSource, /Available above liabilities/);
+  assert.match(reserveMatrixSource, /Reserve shortfall/);
+  assert.match(reserveMatrixSource, /does not change House limits, pause state, or wagering availability/);
 });
 
 test('Casino reserve UI reads the live locked-reserve dynamic field and fails on malformed data', () => {
