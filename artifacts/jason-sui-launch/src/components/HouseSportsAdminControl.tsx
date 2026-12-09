@@ -26,6 +26,20 @@ function formatBaseUnits(raw: string, decimals: number) {
   }
 }
 
+function formatLimitInput(raw: string, decimals: number) {
+  try {
+    const value = BigInt(raw);
+    const whole = value / 10n ** BigInt(decimals);
+    const fraction = (value % 10n ** BigInt(decimals))
+      .toString()
+      .padStart(decimals, '0')
+      .replace(/0+$/, '');
+    return fraction ? `${whole.toString()}.${fraction}` : whole.toString();
+  } catch {
+    return '';
+  }
+}
+
 export function HouseSportsAdminControl() {
   const dAppKit = useDAppKit();
   const connection = useWalletConnection();
@@ -37,6 +51,10 @@ export function HouseSportsAdminControl() {
   const [adminCapId, setAdminCapId] = useState<string>('');
   const [statusMessage, setStatusMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [limitInputs, setLimitInputs] = useState({
+    SUI: { maxBet: '', maxLiability: '' },
+    JASON: { maxBet: '', maxLiability: '' },
+  });
 
   // New/update HouseMarketLine form fields
   const [eventId, setEventId] = useState('');
@@ -89,6 +107,20 @@ export function HouseSportsAdminControl() {
   useEffect(() => {
     void refreshBoard();
   }, [refreshBoard]);
+
+  useEffect(() => {
+    if (!board) return;
+    setLimitInputs({
+      SUI: {
+        maxBet: board.banks.SUI ? formatLimitInput(board.banks.SUI.maxBet, 9) : '',
+        maxLiability: board.banks.SUI ? formatLimitInput(board.banks.SUI.maxLiability, 9) : '',
+      },
+      JASON: {
+        maxBet: board.banks.JASON ? formatLimitInput(board.banks.JASON.maxBet, 6) : '',
+        maxLiability: board.banks.JASON ? formatLimitInput(board.banks.JASON.maxLiability, 6) : '',
+      },
+    });
+  }, [board]);
 
   useEffect(() => {
     void checkAdminCap();
@@ -280,6 +312,42 @@ export function HouseSportsAdminControl() {
                   ? `Locked: ${formatBaseUnits(bank.lockedLiability, decimals)} · Max Bet: ${formatBaseUnits(bank.maxBet, decimals)} · Max Liability: ${formatBaseUnits(bank.maxLiability, decimals)} · ${bank.paused ? 'PAUSED' : 'LIVE'}`
                   : `Configure ${asset} HouseBank ID to manage limits.`}
               </p>
+              {bank && (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <label className="text-[10px] text-[#9eadaf]">
+                    Max bet ({asset})
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      aria-label={`${asset} max bet`}
+                      value={limitInputs[asset].maxBet}
+                      disabled
+                      className="mt-1 w-full border border-white/10 bg-black/40 px-2 py-2 text-xs text-white disabled:opacity-70"
+                    />
+                  </label>
+                  <label className="text-[10px] text-[#9eadaf]">
+                    Max liability ({asset})
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      aria-label={`${asset} max liability`}
+                      value={limitInputs[asset].maxLiability}
+                      disabled
+                      className="mt-1 w-full border border-white/10 bg-black/40 px-2 py-2 text-xs text-white disabled:opacity-70"
+                    />
+                  </label>
+                  <p className="col-span-2 text-[10px] leading-relaxed text-[#ffdf5d]">
+                    Limit changes are locked because the published package has no verified AdminCap limit entrypoint.
+                  </p>
+                  <button
+                    type="button"
+                    disabled
+                    className="outline-button col-span-2 cursor-not-allowed px-3 py-2 text-[10px] font-bold uppercase tracking-[.12em] opacity-60"
+                  >
+                    Limit updates unavailable
+                  </button>
+                </div>
+              )}
               {bank && (
                 <button
                   type="button"

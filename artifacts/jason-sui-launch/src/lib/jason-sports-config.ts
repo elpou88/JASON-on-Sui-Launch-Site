@@ -13,6 +13,8 @@ const houseRailExplicitlyEnabled = import.meta.env.VITE_JASON_SPORTS_HOUSE_ENABL
 // The currently pinned mainnet v1 package has no HouseBook/AdminCap ABI.
 // Replace this only after a package passes controlled testnet verification.
 export const JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID: string | null = null;
+// The published v1 package has no AdminCap or HouseBank limit setter.
+export const JASON_SPORTS_HOUSE_LIMITS_VERIFIED_PACKAGE_ID: string | null = null;
 
 function isSuiId(value: string) {
   return /^0x[a-fA-F0-9]{1,64}$/.test(value);
@@ -30,6 +32,9 @@ export const jasonSportsConfig = {
   houseSuiBankId,
   houseJasonBankId,
   houseAdminVerified: JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID === packageId,
+  houseLimitsAdminVerified:
+    JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID === packageId
+    && JASON_SPORTS_HOUSE_LIMITS_VERIFIED_PACKAGE_ID === packageId,
   houseEnabled: houseRailExplicitlyEnabled
     && JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID === packageId
     && network === 'mainnet'

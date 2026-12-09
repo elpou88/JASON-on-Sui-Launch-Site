@@ -63,6 +63,12 @@ const HOUSE_SUI_BANK_ID = (
   || process.env.VITE_JASON_SPORTS_HOUSE_SUI_BANK_ID
   || ""
 ).trim();
+const JASON_COIN_TYPE = (
+  process.env.JASON_SPORTS_JASON_COIN_TYPE
+  || process.env.VITE_JASON_SPORTS_JASON_COIN_TYPE
+  || process.env.VITE_JASON_COIN_TYPE
+  || "0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP"
+).trim();
 const HOUSE_JASON_BANK_ID = (
   process.env.JASON_SPORTS_HOUSE_JASON_BANK_ID
   || process.env.VITE_JASON_SPORTS_HOUSE_JASON_BANK_ID
@@ -666,6 +672,9 @@ export function parseHouseBankObject(bankId, type, value) {
   if (!value || !normalizedType.startsWith(normalizedPrefix) || !normalizedType.endsWith(">")) return null;
   const assetType = type.slice(type.indexOf("<") + 1).replace(/>\s*$/, "").trim();
   const normalizedAssetType = normalizedMoveType(normalizedType.slice(normalizedPrefix.length, -1));
+  const suiType = normalizedMoveType("0x2::sui::SUI");
+  const jasonType = normalizedMoveType(JASON_COIN_TYPE);
+  if (normalizedAssetType !== suiType && normalizedAssetType !== jasonType) return null;
   const vaultBalance = moveU64String(value.vault?.value ?? value.vault);
   const lockedLiability = moveU64String(value.locked_liability);
   const maxBet = moveU64String(value.max_bet);
@@ -686,7 +695,7 @@ export function parseHouseBankObject(bankId, type, value) {
   return {
     bankId: normalizedId(bankId),
     assetType,
-    asset: normalizedAssetType === normalizedMoveType("0x2::sui::SUI") ? "SUI" : "JASON",
+    asset: normalizedAssetType === suiType ? "SUI" : "JASON",
     vaultBalance,
     lockedLiability,
     availableLiquidity,

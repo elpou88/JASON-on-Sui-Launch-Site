@@ -13,6 +13,11 @@ import {
   parseSportsOfferObject,
   validateSettlementSignerAddresses,
 } from "./sports-settlement.mjs";
+import { validateHouseBankLimitInputs } from "./sports-house-limits.mjs";
+import {
+  houseLinesForAccumulatorMode,
+  toggleHouseLineSelection,
+} from "./sports-betslip-state.mjs";
 
 const sportsConfigSource = readFileSync(
   new URL("./artifacts/jason-sui-launch/src/lib/jason-sports-config.ts", import.meta.url),
@@ -20,6 +25,10 @@ const sportsConfigSource = readFileSync(
 );
 const sportsAdminSource = readFileSync(
   new URL("./artifacts/jason-sui-launch/src/components/HouseSportsAdminControl.tsx", import.meta.url),
+  "utf8",
+);
+const sportsContractSource = readFileSync(
+  new URL("./contracts/jason-sports/sources/jason_sports.move", import.meta.url),
   "utf8",
 );
 
@@ -237,6 +246,31 @@ test("parses HouseMarketBook, HouseBank, and HouseBet objects with strict valida
   );
   assert.equal(vaultBoundBank?.availableLiquidity, "1500000000");
 
+  const normalizedJason = parseHouseBankObject(
+    "0xabc6",
+    `${pkg}::sports::HouseBank<0x4DDCA40B10FF92CCAA1B1797B14DC63AD15E0C87CB7B5669AF9BDC49E11E8DAB::SUIPUMP::suipump>`,
+    {
+      vault: "1000",
+      locked_liability: "1000",
+      max_bet: "100",
+      max_liability: "900",
+      paused: false,
+    },
+  );
+  assert.equal(normalizedJason?.asset, "JASON");
+  assert.equal(normalizedJason?.availableLiquidity, "0");
+  assert.equal(parseHouseBankObject(
+    "0xabc7",
+    `${pkg}::sports::HouseBank<0x2::example::UNKNOWN>`,
+    {
+      vault: "1000",
+      locked_liability: "0",
+      max_bet: "100",
+      max_liability: "900",
+      paused: false,
+    },
+  ), null);
+
   const bet = parseHouseBetObject("0xabc3", `${pkg}::sports::HouseBet<0x2::sui::SUI>`, {
     status: "0",
     bank_id: "0xabc2",
@@ -295,9 +329,53 @@ test("settlement status keeps house and accumulator rails fail-closed by default
   assert.equal(status.houseReady, false);
 });
 
+test("validates SUI and JASON HouseBank limits without rounding or u64 overflow", () => {
+  assert.deepEqual(validateHouseBankLimitInputs("1.25", "5.5", 9), {
+    valid: true,
+    maxBet: "1250000000",
+    maxLiability: "5500000000",
+  });
+  assert.deepEqual(validateHouseBankLimitInputs("2", "1.99", 6), {
+    valid: false,
+    reason: "Max liability must be at least the max bet.",
+  });
+  assert.equal(validateHouseBankLimitInputs("0", "1", 6).valid, false);
+  assert.equal(validateHouseBankLimitInputs("1.0000001", "2", 6).valid, false);
+  assert.equal(
+    validateHouseBankLimitInputs("18446744073709.551615", "18446744073709.551615", 6).valid,
+    true,
+  );
+  assert.equal(
+    validateHouseBankLimitInputs("18446744073709.551616", "18446744073709.551616", 6).valid,
+    false,
+  );
+});
+
+test("reduces House selections to one line when leaving accumulator mode", () => {
+  const first = { lineIndex: 1, eventId: "event-1" };
+  const second = { lineIndex: 2, eventId: "event-2" };
+  const selectedAccumulator = toggleHouseLineSelection([], first, true);
+  const twoSelected = toggleHouseLineSelection(selectedAccumulator, second, true);
+
+  assert.deepEqual(twoSelected, [first, second]);
+  assert.deepEqual(houseLinesForAccumulatorMode(twoSelected, false), [first]);
+  assert.deepEqual(houseLinesForAccumulatorMode(twoSelected, true), [first, second]);
+  assert.deepEqual(toggleHouseLineSelection([first], second, false), [second]);
+  assert.deepEqual(
+    toggleHouseLineSelection([first], { lineIndex: 3, eventId: "event-1" }, true),
+    [{ lineIndex: 3, eventId: "event-1" }],
+  );
+});
+
 test("sportsbook House wagers and admin transactions stay locked without a verified AdminCap ABI", () => {
   assert.match(sportsConfigSource, /JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID: string \| null = null/);
   assert.match(sportsConfigSource, /houseRailExplicitlyEnabled\s*&&\s*JASON_SPORTS_HOUSE_ADMIN_VERIFIED_PACKAGE_ID === packageId/);
   assert.match(sportsAdminSource, /if \(!jasonSportsConfig\.houseAdminVerified\)/);
   assert.match(sportsAdminSource, /client\.simulateTransaction/);
+  assert.match(sportsConfigSource, /JASON_SPORTS_HOUSE_LIMITS_VERIFIED_PACKAGE_ID: string \| null = null/);
+  assert.match(sportsAdminSource, /Limit updates unavailable/);
+  assert.match(sportsAdminSource, /disabled/);
+  assert.match(sportsContractSource, /public struct SettlementCap has key/);
+  assert.doesNotMatch(sportsContractSource, /public struct AdminCap/);
+  assert.doesNotMatch(sportsContractSource, /public entry fun set_house_bank_limits/);
 });

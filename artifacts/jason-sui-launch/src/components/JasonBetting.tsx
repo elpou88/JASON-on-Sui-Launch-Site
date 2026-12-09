@@ -43,6 +43,10 @@ import {
   computeHouseCombinedOddsBps,
   encodeAccumulatorLegs,
 } from '../../../../sports-accumulator.mjs';
+import {
+  houseLinesForAccumulatorMode,
+  toggleHouseLineSelection,
+} from '../../../../sports-betslip-state.mjs';
 
 const refreshMs = 90_000;
 const mainnet = 'mainnet';
@@ -1228,11 +1232,19 @@ export default function JasonBetting() {
     }
     setAccumulatorMode(false);
 
-    const firstHouseLine = bettingRail === 'house' ? houseLinesSelected[0] : undefined;
+    const remainingHouseLines = houseLinesForAccumulatorMode(houseLinesSelected, false);
+    setHouseLinesSelected(remainingHouseLines);
+    const firstHouseLine = bettingRail === 'house' ? remainingHouseLines[0] : undefined;
     if (firstHouseLine) {
-      setHouseLinesSelected([firstHouseLine]);
+      setLegs((current) => current.slice(0, 1));
       const fixture = fixtures.find((item) => item.id === firstHouseLine.eventId);
       if (fixture) {
+        setLegs([{
+          fixture,
+          marketType: firstHouseLine.marketType,
+          selection: selectionFromHouseLine(firstHouseLine),
+          odds,
+        }]);
         setSelectedFixture(fixture);
         setMarketType(firstHouseLine.marketType);
         setSelection(selectionFromHouseLine(firstHouseLine));
@@ -1260,7 +1272,7 @@ export default function JasonBetting() {
         : 'No active House price matches the remaining pick. Choose another outcome or switch to P2P.');
       return;
     }
-    setHouseLinesSelected((current) => current.slice(0, 1));
+    setHouseLinesSelected((current) => houseLinesForAccumulatorMode(current, false));
   };
 
   const toggleHouseLine = (line: HouseMarketLine) => {
@@ -1271,16 +1283,7 @@ export default function JasonBetting() {
     }
     setBettingRail('house');
     setSlipExpanded(true);
-    setHouseLinesSelected((current) => {
-      if (current.some((item) => item.lineIndex === line.lineIndex)) {
-        return current.filter((item) => item.lineIndex !== line.lineIndex);
-      }
-      // Enforce unique event_id per slip to match Move's E_DUPLICATE_ACCUMULATOR_EVENT rule
-      const withoutSameEvent = current.filter((item) => item.eventId !== line.eventId);
-      if (!accumulatorMode) return [line];
-      if (withoutSameEvent.length >= 10) return withoutSameEvent;
-      return [...withoutSameEvent, line];
-    });
+    setHouseLinesSelected((current) => toggleHouseLineSelection(current, line, accumulatorMode));
     setNotice('');
   };
 
