@@ -324,12 +324,6 @@ export function validateJasonBingoKeeperCandidate(input: {
   if (normalized === '0x0') {
     return { ok: false as const, normalized: '', reason: 'The Bingo keeper address cannot be the zero address.' };
   }
-  if (input.adminAddress && normalized === normalizeMoveAddress(input.adminAddress)) {
-    return { ok: false as const, normalized: '', reason: 'The Bingo keeper must be separate from the connected AdminCap wallet.' };
-  }
-  if (input.revenueRecipient && normalized === normalizeMoveAddress(input.revenueRecipient)) {
-    return { ok: false as const, normalized: '', reason: 'The Bingo keeper cannot be the protocol revenue recipient.' };
-  }
   const canonical = `0x${trimmed.slice(2).toLowerCase().padStart(64, '0')}`;
   return { ok: true as const, normalized: canonical, reason: '' };
 }

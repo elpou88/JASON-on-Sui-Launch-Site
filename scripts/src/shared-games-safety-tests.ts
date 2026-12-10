@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildCasinoTarget, isSharedGamesPackageVerified } from '@workspace/casino-target';
+import {
+  buildCasinoTarget,
+  isSharedGamesPackageVerified,
+  STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+} from '@workspace/casino-target';
 
 const testPackageId = '0xabc';
 const sourceRoot = new URL('../../', import.meta.url);
@@ -11,7 +15,7 @@ const viewSource = readFileSync(new URL('artifacts/jason-sui-launch/src/componen
 const casinoPageSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonCasino.tsx', sourceRoot), 'utf8');
 const configSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/casino-config.ts', sourceRoot), 'utf8');
 
-test('shared-game transactions require an exact package pin and stay off mainnet', () => {
+test('shared-game transactions require an exact package pin and reject unverified mainnet packages', () => {
   const enabled = isSharedGamesPackageVerified({
     enabled: true,
     network: 'testnet',
@@ -28,19 +32,27 @@ test('shared-game transactions require an exact package pin and stay off mainnet
   });
   assert.equal(mismatch, false);
 
-  const mainnet = isSharedGamesPackageVerified({
+  const unverifiedMainnet = isSharedGamesPackageVerified({
     enabled: true,
     network: 'mainnet',
     packageId: testPackageId,
     verifiedPackageId: testPackageId,
   });
-  assert.equal(mainnet, false);
+  assert.equal(unverifiedMainnet, false);
+
+  const verifiedMainnet = isSharedGamesPackageVerified({
+    enabled: true,
+    network: 'mainnet',
+    packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+    verifiedPackageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+  });
+  assert.equal(verifiedMainnet, true);
 
   assert.equal(isSharedGamesPackageVerified({
     enabled: false,
-    network: 'testnet',
-    packageId: testPackageId,
-    verifiedPackageId: testPackageId,
+    network: 'mainnet',
+    packageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
+    verifiedPackageId: STANDALONE_MAINNET_CASINO_PACKAGE_ID,
   }), false);
   assert.match(configSource, /isSharedGamesPackageVerified\(\{/);
 });
@@ -96,11 +108,11 @@ test('Tic-Tac-Toe invites select the requested table without opening the wagerin
   assert.match(viewSource, /Copy invite link/);
 });
 
-test('mainnet shared rooms skip unsupported event discovery and remain locked', () => {
-  assert.match(browserSource, /network\.toLowerCase\(\) === 'mainnet'/);
+test('unverified shared rooms skip event discovery and remain locked', () => {
+  assert.match(browserSource, /if \(!enabled\) \{/);
   assert.match(browserSource, /setPools\(\[\]\);\s*setTables\(\[\]\);\s*setPayouts\(\[\]\)/);
   assert.match(casinoPageSource, /'WAGERS LOCKED'/);
-  assert.match(viewSource, /wagering is locked on mainnet/i);
+  assert.match(viewSource, /Shared-game wagering requires an exact verified package pin/i);
 });
 
 test('shared-game lists paginate older events and retain selected objects across pages', () => {

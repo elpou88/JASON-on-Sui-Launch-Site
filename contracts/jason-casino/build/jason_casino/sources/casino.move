@@ -948,12 +948,7 @@ entry fun set_jason_bingo_keeper(
     _: &AdminCap,
     ctx: &mut TxContext,
 ) {
-    assert!(
-        recipient != @0x0
-            && recipient != REVENUE_RECIPIENT
-            && recipient != tx_context::sender(ctx),
-        E_BINGO_KEEPER,
-    );
+    assert!(recipient != @0x0, E_BINGO_KEEPER);
     set_jason_bingo_keeper_address(&mut house.id, recipient);
     event::emit(JasonBingoKeeperChangedEvent {
         house_id: object::uid_to_inner(&house.id),

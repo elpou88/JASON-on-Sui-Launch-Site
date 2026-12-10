@@ -49,9 +49,10 @@ export function isSharedGamesPackageVerified(input: {
   verifiedPackageId: string;
 }) {
   return input.enabled
+    && Boolean(input.network)
     && isSuiId(input.verifiedPackageId)
     && input.packageId.toLowerCase() === input.verifiedPackageId.toLowerCase()
-    && input.network !== 'mainnet';
+    && (input.network !== 'mainnet' || isStandaloneMainnetCasinoPackageId(input.packageId));
 }
 
 export function isStandaloneMainnetCasinoPackageId(value: string) {

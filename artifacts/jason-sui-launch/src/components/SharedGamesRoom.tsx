@@ -279,7 +279,7 @@ export default function SharedGamesRoom({ room }: { room: 'horse' | 'tic' }) {
     if (currentNetwork !== casinoConfig.network) {
       return `The wallet is connected to ${currentNetwork}; switch it to ${casinoConfig.network} before signing.`;
     }
-    return 'Shared-game calls are restricted to the verified non-mainnet package.';
+    return 'Shared-game calls are restricted to the verified package.';
   }, [connectedAddress, currentNetwork]);
 
   const refreshRooms = useCallback(async () => {
@@ -292,7 +292,7 @@ export default function SharedGamesRoom({ room }: { room: 'horse' | 'tic' }) {
       setError('A valid configured casino package and network are required to read shared-game state.');
       return;
     }
-    if (network.toLowerCase() === 'mainnet') {
+    if (!enabled) {
       setPools([]);
       setTables([]);
       setPayouts([]);

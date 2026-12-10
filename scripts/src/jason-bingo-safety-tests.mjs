@@ -242,17 +242,17 @@ test('keeper capability must belong to the distinct keeper and exact House', () 
     capability,
     originalPackageId: packageId,
     houseId: house,
-    keeperAddress: keeper,
-    adminAddress: keeper,
+    keeperAddress: `0x${'8'.repeat(64)}`,
+    adminAddress: admin,
     revenueRecipient: revenue,
-  }), /separate from the Casino AdminCap wallet/);
+  }), /does not own the restricted Bingo capability/);
 });
 
 test('paid Bingo UI keeps purchases separate from generic one-number play and hides pending results', () => {
   assert.match(moveSource, /entry fun buy_jason_bingo_cards/);
   assert.match(moveSource, /entry fun settle_jason_bingo_round/);
   assert.match(moveSource, /entry fun claim_jason_bingo_payout/);
-  assert.match(moveSource, /recipient != tx_context::sender\(ctx\)/);
+  assert.match(moveSource, /recipient != @0x0/);
   assert.match(moveSource, /game <= GAME_DUCK_RACE && game != GAME_BINGO, E_GAME_NOT_SUPPORTED/);
   assert.match(moveSource, /card_count > 0 && card_count <= BINGO_MAX_CARDS/);
   assert.match(moveSource, /house_has_reserve_room\(balance::value\(&house\.vault\), locked_reserve\(&house\.id\), reserve\)/);
@@ -287,8 +287,9 @@ test('admin Bingo keeper decoder, validation, and release-readiness checks enfor
   const revenue = `0x${'b'.repeat(64)}`;
   assert.equal(validateJasonBingoKeeperCandidate({ candidate: 'not-an-address', adminAddress: admin, revenueRecipient: revenue }).ok, false);
   assert.equal(validateJasonBingoKeeperCandidate({ candidate: '0x0', adminAddress: admin, revenueRecipient: revenue }).ok, false);
-  assert.equal(validateJasonBingoKeeperCandidate({ candidate: admin, adminAddress: admin, revenueRecipient: revenue }).ok, false);
-  assert.equal(validateJasonBingoKeeperCandidate({ candidate: revenue, adminAddress: admin, revenueRecipient: revenue }).ok, false);
+  const adminKeeper = validateJasonBingoKeeperCandidate({ candidate: admin, adminAddress: admin, revenueRecipient: revenue });
+  assert.equal(adminKeeper.ok, true);
+  assert.equal(adminKeeper.normalized, admin);
   const validKeeper = validateJasonBingoKeeperCandidate({ candidate: '0x7', adminAddress: admin, revenueRecipient: revenue });
   assert.equal(validKeeper.ok, true);
   assert.equal(validKeeper.normalized, `0x${'0'.repeat(63)}7`);

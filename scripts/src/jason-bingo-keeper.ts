@@ -153,12 +153,6 @@ export function assertKeeperCapability(input: {
   if (normalizeAddress(capHouseId) !== normalizeAddress(input.houseId)) {
     throw new Error('The keeper capability belongs to a different House.');
   }
-  if (normalizeAddress(input.keeperAddress) === normalizeAddress(input.adminAddress)) {
-    throw new Error('The Bingo keeper wallet must be separate from the Casino AdminCap wallet.');
-  }
-  if (normalizeAddress(input.keeperAddress) === normalizeAddress(input.revenueRecipient)) {
-    throw new Error('The Bingo keeper wallet cannot be the revenue recipient.');
-  }
 }
 
 function enabledConfig() {

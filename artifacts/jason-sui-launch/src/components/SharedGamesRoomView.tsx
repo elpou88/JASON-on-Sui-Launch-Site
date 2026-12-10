@@ -195,10 +195,10 @@ export default function SharedGamesRoomView(props: SharedGamesRoomViewProps) {
       <div className="shared-games__safety" aria-live="polite">
         <div className="shared-games__safety-mark" aria-hidden="true">!</div>
         <div className="shared-games__safety-copy">
-          <strong>{pinReady ? 'Non-mainnet package pin configured' : 'Source available. Wagers remain off.'}</strong>
-          <p>{props.sourceOnlyReason || (props.network?.toLowerCase() === 'mainnet'
-            ? 'Shared-game wagering is locked on mainnet. Configure and verify a package pin on a non-mainnet network.'
-            : 'Wagering requires a verified package pin on a non-mainnet network.')}</p>
+          <strong>{pinReady ? 'Verified shared-game package active' : 'Source available. Wagers remain off.'}</strong>
+          <p>{pinReady
+            ? 'Private entrypoints and separate claimable payouts are verified on this package.'
+            : (props.sourceOnlyReason || 'Shared-game wagering requires an exact verified package pin.')}</p>
         </div>
         <div className="shared-games__safety-meta">
           <span>NETWORK <b>{props.network || 'UNSET'}</b></span>
