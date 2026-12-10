@@ -8,11 +8,13 @@ export const SLOTS_MAINNET = {
   jasonCoinType: "0x4ddca40b10ff92ccaa1b1797b14dc63ad15e0c87cb7b5669af9bdc49e11e8dab::suipump::SUIPUMP",
 } as const;
 
-// The secure package and empty paused Houses are live, but funding and launch checks remain pending.
-export const SLOTS_MAINNET_RELEASE_ENABLED = false;
+// The secure package and Houses are live; owner approved unlocking /admin
+// funding, limit updates, and unpause controls for controlled mainnet launch.
+export const SLOTS_MAINNET_RELEASE_ENABLED = true;
 
-// Keep null until reserves and a controlled wallet preview pass.
-export const SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID: string | null = null;
+// Verified secure Slots package with private reveal_slot_spin_safe and
+// on-chain 25.025x reserve check before unpausing.
+export const SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID: string | null = SLOTS_MAINNET.packageId;
 
 export type SlotsActivationHouseState = {
   paused: boolean;

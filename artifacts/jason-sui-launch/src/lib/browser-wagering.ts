@@ -9,5 +9,9 @@ export const BROWSER_WAGERING_ENABLED = false;
 // play after mainnet simulation verification and owner approval.
 export const CASINO_HOUSE_WAGERING_ENABLED = true;
 
+// Standalone Slots on the verified secure package (private reveal_slot_spin_safe)
+// are enabled for controlled real-wallet play once funded and unpaused in /admin.
+export const SLOTS_WAGERING_ENABLED = true;
+
 export const BROWSER_WAGERING_LOCK_REASON =
   'Browser wagering remains paused until the wallet-preview review is complete.';

@@ -1,5 +1,9 @@
 import { loadCasinoConfig, type CasinoNetwork } from "@/lib/casino-config";
-import { BROWSER_WAGERING_ENABLED, BROWSER_WAGERING_LOCK_REASON } from "@/lib/browser-wagering";
+import {
+  BROWSER_WAGERING_ENABLED,
+  BROWSER_WAGERING_LOCK_REASON,
+  SLOTS_WAGERING_ENABLED,
+} from "@/lib/browser-wagering";
 
 export type JasonSlotsConfig = {
   network: CasinoNetwork | null;
@@ -135,7 +139,7 @@ export function loadJasonSlotsConfig(
     legacyJasonHouseId: unifiedPackage && legacyPackageIsSeparate ? legacyJasonHouseId : "",
     jasonCoinType: casino.jasonCoinType,
     enabled,
-    wageringEnabled: BROWSER_WAGERING_ENABLED || testnetPreviewEnabled,
+    wageringEnabled: SLOTS_WAGERING_ENABLED || BROWSER_WAGERING_ENABLED || testnetPreviewEnabled,
     wageringLockReason: testnetPreviewEnabled
       ? "Controlled testnet preview only. Mainnet browser wagering remains disabled."
       : BROWSER_WAGERING_LOCK_REASON,

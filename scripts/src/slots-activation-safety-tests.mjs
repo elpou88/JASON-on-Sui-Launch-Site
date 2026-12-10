@@ -56,19 +56,19 @@ const eligibleActivation = {
   mainnet: true,
 };
 
-test('activation remains unavailable until the deployed package passes release verification', () => {
-  assert.equal(SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID, null);
+test('activation rejects null or mismatched package verification IDs', () => {
+  assert.equal(SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID, SLOTS_MAINNET.packageId);
   assert.equal(isSlotsHouseActivationAllowed({
     ...eligibleActivation,
-    verifiedPackageId: SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID,
+    verifiedPackageId: null,
   }), false);
   assert.match(activationSource, /if \(!releaseVerified\)/);
   assert.match(activationSource, /disabled=\{!canActivate\}/);
 });
 
-test('published secure package is pinned while mainnet admin actions stay blocked', () => {
-  assert.equal(SLOTS_MAINNET_RELEASE_ENABLED, false);
-  assert.equal(SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID, null);
+test('published secure package is pinned and mainnet admin release controls are enabled', () => {
+  assert.equal(SLOTS_MAINNET_RELEASE_ENABLED, true);
+  assert.equal(SLOTS_ACTIVATION_VERIFIED_PACKAGE_ID, SLOTS_MAINNET.packageId);
   assert.equal(SLOTS_MAINNET.packageId, '0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41');
   assert.equal(SLOTS_MAINNET.typeOriginPackageId, SLOTS_MAINNET.packageId);
   assert.equal(SLOTS_MAINNET.suiHouseId, '0x38645a914e4c48ad8646af9c2c337950de60feea2cd893d2233547ba11972081');
