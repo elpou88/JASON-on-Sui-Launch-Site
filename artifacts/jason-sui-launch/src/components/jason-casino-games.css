@@ -142,6 +142,79 @@
   transform: translateX(-50%);
 }
 
+.house-pack-crash-chart {
+  position: relative;
+  width: min(100%, 560px);
+  min-height: 154px;
+  overflow: hidden;
+  border: 1px solid rgba(113, 194, 255, .24);
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 78% 76%, rgba(72, 182, 255, .11), transparent 46%),
+    linear-gradient(160deg, rgba(10, 23, 39, .98), rgba(5, 12, 23, .98));
+}
+
+.house-pack-crash-chart__grid {
+  position: absolute;
+  inset: 12% 4% 22%;
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+  background: repeating-linear-gradient(90deg, transparent 0 12%, rgba(142, 197, 228, .07) 12.2% 12.45%);
+}
+
+.house-pack-crash-chart__grid i {
+  border-top: 1px solid rgba(142, 197, 228, .08);
+}
+
+.house-pack-crash-chart svg {
+  position: absolute;
+  inset: 7% 3% 18%;
+  width: 94%;
+  height: 75%;
+}
+
+.house-pack-crash-chart svg path {
+  fill: none;
+  opacity: 0;
+  stroke: #6ff0da;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(111, 240, 218, .48));
+  transition: opacity .15s ease, stroke-dasharray 1.25s cubic-bezier(.2, .8, .1, 1), stroke .18s ease;
+}
+
+.house-pack-crash-chart.is-confirmed svg path {
+  opacity: 1;
+  stroke: #7ff1d4;
+}
+
+.house-pack-crash-chart__cursor {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #d9fff7;
+  border-radius: 50%;
+  background: #42dabc;
+  box-shadow: 0 0 17px rgba(66, 218, 188, .72);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  transition: left 1.25s cubic-bezier(.2, .8, .1, 1), top 1.25s cubic-bezier(.2, .8, .1, 1), opacity .15s ease;
+}
+
+.house-pack-crash-chart.is-confirmed .house-pack-crash-chart__cursor {
+  opacity: 1;
+}
+
+.house-pack-crash-chart > small {
+  position: absolute;
+  right: 11px;
+  bottom: 10px;
+  left: 11px;
+  color: #9bb5ce;
+  font: 700 8px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .11em;
+}
+
 .house-pack-dice-table {
   display: flex;
   flex-wrap: wrap;
@@ -654,5 +727,12 @@
   .house-pack-bingo-preview__card {
     width: min(100%, 240px);
     justify-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .house-pack-crash-chart svg path,
+  .house-pack-crash-chart__cursor {
+    transition: none;
   }
 }

@@ -36,9 +36,11 @@ const reserveMatrixSource = readFileSync(new URL('artifacts/jason-sui-launch/src
 const suiHouseAdminSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SuiHouseAdminControl.tsx', root), 'utf8');
 const jasonHouseAdminSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonHouseAdminControl.tsx', root), 'utf8');
 const casinoSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonCasino.tsx', root), 'utf8');
+const casinoGameCssSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/jason-casino-games.css', root), 'utf8');
 const upcomingGamesSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/CasinoUpcomingGames.tsx', root), 'utf8');
 const sharedRoomViewSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/SharedGamesRoomView.tsx', root), 'utf8');
 const practiceSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/PracticeGamePack.tsx', root), 'utf8');
+const practiceCssSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/practice-game-pack.css', root), 'utf8');
 const browserWageringSource = readFileSync(new URL('artifacts/jason-sui-launch/src/lib/browser-wagering.ts', root), 'utf8');
 const fairnessExplorerSource = readFileSync(new URL('artifacts/jason-sui-launch/src/pages/FairnessExplorer.tsx', root), 'utf8');
 
@@ -308,7 +310,12 @@ test('each release gate must match the fresh package; old mainnet lineage stays 
 
 test('the browser keeps release gates closed and avoids duplicate House-game cards', () => {
   assert.match(casinoSource, /const casinoUiGameOptions = gameOptions\.filter\(\(game\) => game\.id !== 'poker'\)/);
+  assert.doesNotMatch(casinoSource, /import CasinoUpcomingGames/);
   assert.match(casinoSource, /housePackGameIds\.includes\(game\.id\)\s*\|\|\s*casinoConfig\.newGamesEnabled/);
+  assert.match(casinoSource, /hiddenPracticeOptions\.map/);
+  assert.match(casinoSource, /<PracticeGamePack gameId=\{practiceGameId\}/);
+  assert.match(casinoSource, /const housePackReleaseBlockLabel = housePackPendingReleaseChecks\.length/);
+  assert.match(casinoSource, /housePackPaused \? housePackReleaseBlockLabel/);
   assert.match(casinoSource, /houseGameRevenueEventMatches/);
   assert.match(casinoSource, /houseGamePayoutMatches/);
   assert.match(casinoSource, /houseGameArtwork\[game\.id\]/);
@@ -328,6 +335,32 @@ test('the browser keeps release gates closed and avoids duplicate House-game car
   assert.match(sharedRoomViewSource, /Claimable payouts/);
   assert.match(browserWageringSource, /BROWSER_WAGERING_ENABLED\s*=\s*false/);
   assert.match(casinoSource, /const casinoMainnetWageringPaused = casinoConfig\.network === 'mainnet'/);
+});
+
+test('Crash result and graph stay hidden until the signed result is verified', () => {
+  assert.match(casinoSource, /const crashResultReady = activeGame === 'crash'[\s\S]*?outcome !== null[\s\S]*?\(Boolean\(settlement\) \|\| reveal\?\.phase === 'revealed'\)/);
+  assert.match(casinoSource, /RESULT HIDDEN/);
+  assert.match(casinoSource, /NO PREVIEW · SIGNED RESULT REQUIRED/);
+  assert.match(casinoSource, /crashResultReady && outcome !== null\s*\?\s*resultWon \? Number\(selectedChoice\) : 100 \/ outcome/);
+  assert.match(casinoSource, /house-pack-crash-chart \$\{crashResultReady \? 'is-confirmed' : ''\}/);
+  assert.match(casinoSource, /strokeDasharray: `\$\{crashGraphProgress \* 100\} 100`/);
+  assert.match(casinoGameCssSource, /\.house-pack-crash-chart svg path \{\s*fill: none;\s*opacity: 0;/);
+  assert.match(casinoGameCssSource, /\.house-pack-crash-chart\.is-confirmed svg path \{\s*opacity: 1;/);
+});
+
+test('practice Bingo cards, throws, races, and hidden games stay local', () => {
+  assert.match(practiceSource, /if \(gameId === 'bingo'\) return <BingoPractice \/>/);
+  assert.match(practiceSource, /Array\.from\(\{ length: 200 \}/);
+  assert.match(practiceSource, /pool\.slice\(0, 100\)/);
+  assert.match(practiceSource, /min="1" max="100"/);
+  assert.match(practiceSource, /drawn\.length >= 20/);
+  assert.match(practiceSource, /cardMatches\(card\) >= 10/);
+  assert.match(practiceSource, /practice-dartboard[\s\S]*?onClick=\{throwDart\}/);
+  assert.match(practiceSource, /practice-duck-track[\s\S]*?START LOCAL RACE/);
+  assert.match(practiceSource, /LOCAL PRACTICE ONLY/);
+  assert.match(practiceSource, /it is not private online play/);
+  assert.match(practiceCssSource, /@media \(max-width: 760px\)/);
+  assert.match(practiceCssSource, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
 test('local practice follows the discrete Crash and bounded Craps contract rules', () => {
