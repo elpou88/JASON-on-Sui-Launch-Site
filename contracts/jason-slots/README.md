@@ -1,37 +1,43 @@
-# JASON Slot Arcade — standalone Sui Move package
+# JASON Slot Arcade — legacy Sui Move package
 
 This is the source for the standalone slots package. It remains separate from
-the main casino package and uses its existing SUI and JASON houses.
+the main casino package. It is not the current browser target.
 
 The v2 source preserves the published `reveal_slot_spin` name as a public stub
 that aborts, and moves random settlement to `reveal_slot_spin_safe`.
 
-## Production status and legacy-call containment
+## Mainnet status and legacy-call containment
 
-The active mainnet package is v2 at
+This package's v2 at
 `0x0e4a2851a38645532b96790f359e99662a8b184b1680932e20a0bbeaa002e778`,
 published by upgrade transaction
 `2BLE3NcLz6Wk5QqHBzmAdWTQzQTxYDhSLjTpNRWBGbHG`. The original v1 package ID
 `0x44771c8023d37bbe389ca6e706d3790ca02ddfc35d113486e7638bdfcd8e71dd` remains
 callable and its type origin is retained by existing houses. The JASON House at
 `0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716` is
-shared between versions and is currently paused. Pause transaction:
-`AWoEeEbz7F8AVEV5vmpBmPVUcxSjCMUT7AZmXmBpdczK`. The latest read found one
-expired commitment with a `250250000` reserve still locked. Expiring it settles
-the stake as a loss, so do not send that transaction without explicit approval.
-The live vault, commitment, and pause state can change; recheck them before any
-transaction.
+shared between versions. A 2026-12-10 read-only check found it paused at round
+349, with 16,557.495 JASON in its vault and 250.25 JASON locked. Its pause
+transaction was `AWoEeEbz7F8AVEV5vmpBmPVUcxSjCMUT7AZmXmBpdczK`. A prior read found
+one expired commitment; recheck the owner and deadline before any action.
+Expiring it settles the stake as a loss and requires separate explicit approval.
 
 The web service can stay online, but prior package IDs remain callable at the
-protocol level. The frontend must target v2 only; this does not revoke v1 or
-make old entrypoints impossible to call directly.
+protocol level. The frontend must target the secure package; this does not
+revoke either legacy package or make old entrypoints impossible to call directly.
 
-Keep the browser wagering lock enabled. The live v2 ABI has a fail-closed public
-`reveal_slot_spin` stub and a separate safe reveal entrypoint; v1 remains
-callable. Pausing the shared House blocks new commits through both versions, but
-does not revoke old package IDs or settle pending commitments. Do not fund or
-unpause this House until the expired commitment and legacy call paths have been
-reviewed.
+The current app targets the separate secure package
+`0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41`, not this
+legacy package or the isolated v2 package
+`0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb`. The
+isolated v2 package exposes `reveal_slot_spin_safe` as a public entrypoint and
+cannot be made transaction-only by a compatible upgrade. Do not target or
+publish either legacy package for mainnet wagering.
+
+The standalone v2 ABI has a public `reveal_slot_spin` entrypoint and a private
+`reveal_slot_spin_safe` entrypoint. The former is a fail-closed stub. Both v1
+and v2 remain callable, so a paused shared House is not a package revocation.
+Keep the browser wagering lock enabled and do not unpause or settle the legacy
+House without a separate review and approval.
 
 The security regression checks in `contracts/test-vault-drain-protections.mjs`
 verify the local source only; they are not proof that a published package was
@@ -88,7 +94,7 @@ independent sign-off before production funding.
 - Admin operations require `AdminCap`; withdrawals require a paused house and
   preserve the remaining commitments' reserve.
 
-## Build and publish
+## Legacy source maintenance
 
 Use the same Sui CLI release as the main casino package:
 
@@ -97,27 +103,10 @@ cd contracts/jason-slots
 sui --version
 sui move build
 sui move test
-sui client publish --gas-budget 100000000 .
 ```
 
-The package has a local dependency on `contracts/suipump` for the JASON coin
-type. Publishing returns a new `AdminCap`; protect it like a treasury
-administrator capability. Do not copy it into the frontend or server secrets.
-
-Create each house with `create_sui_house` / `create_jason_house`, fund them using
-`deposit<SUI>` / `deposit<SUIPUMP>`, set final limits if needed, then unpause
-only after checking reserves and test transactions. To configure the web app,
-set these public build-time variables to the deployed package ID and the two
-new shared house IDs:
-
-```text
-VITE_JASON_SLOTS_ENABLED=true
-VITE_JASON_SLOTS_PACKAGE_ID=0x...
-VITE_JASON_SLOTS_SUI_HOUSE_ID=0x...
-VITE_JASON_SLOTS_JASON_HOUSE_ID=0x...
-```
-
-The app stays locked when these values are absent or malformed. Never copy the
-existing casino package or House IDs into these new settings. Publish, ABI
-verification, house creation/funding, and a production go-live review are
-separate required steps; source code alone does not enable real wagers.
+These commands only build and test local source; they do not verify the published
+package. Do not add a publish command here. The current secure package and its
+empty, paused Houses are documented in `../jason-slots-secure/README.md` and
+`../jason-slots-secure/Published.mainnet.json`. Any new mainnet publish or House
+change needs exact effects, separate approval, and an independent release review.

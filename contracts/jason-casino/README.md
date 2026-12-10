@@ -1,21 +1,16 @@
 # Jason Casino / Sui Move
 
-This package is the on-chain settlement layer for the Jason Labs casino. The active mainnet deployment is standalone package v3 `0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f`, upgraded from v2 `0xa2abc53794da0a21f45fa328a3d2cb9acc614eb39cfa1277a5f7d097c0279dde` and original package `0x008b740c1cf1ed12ac1beced0ae600a2df151696545e40af16993aaaab9fe3d0`. It includes the SUI and JASON game paths, Blackjack V2, staged commit/reveal entrypoints, payout claims, corrected payout schedules, and Poker. The browser must target v3 and validate the full object type lineage, shared Houses, and RevenueConfig before any wallet action. Sui does not revoke old package IDs when upgrading: previous versions and the separate retired v10-v12 lineage remain callable.
+This package is the on-chain settlement layer for the Jason Labs casino. The current mainnet target is the fresh package `0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030`, with new SUI and JASON Houses and a fresh RevenueConfig. The browser still blocks mainnet wagering because the controlled wallet-preview review has not passed. The former v1-v3 and separate v4-v12 package lineages remain callable against their original House types; see `STANDALONE_MAINNET_RELEASE.md` before any release or legacy-house action.
 
 ## Selective-abort security boundary
 
-The source keeps the published `play_sui_round_claimable`,
+The fresh source keeps the one-transaction `play_sui_round_claimable`,
 `play_jason_round_claimable`, `reveal_sui_round`, and `reveal_jason_round`
-names as public entrypoints that immediately abort. Staged reveals use new
-private transaction targets, `reveal_sui_round_safe` and
-`reveal_jason_round_safe`, so another Move package cannot compose those
-randomness calls into a wrapper that selectively aborts.
-
-The v3 compatible upgrade is live and includes the fail-closed casino entrypoints.
-The previous v2 package ID remains callable and still contains its older public
-methods; compatible in-place upgrades do not revoke prior versions. Keep browser
-wagering locked until the live ABI and wallet-preview checks are complete. Other
-randomized Blackjack and Poker routes still need their own review.
+paths fail-closed. It uses private transaction entrypoints for staged
+commit/reveal and separate claims. The fresh package has a new type origin,
+but older package IDs remain callable and cannot be disabled by a frontend
+package pin. The deployed ABI and game results were checked against the live
+package; controlled SUI and JASON wallet previews remain outstanding.
 
 ## Contract guarantees
 
@@ -25,7 +20,7 @@ randomized Blackjack and Poker routes still need their own review.
 - Bets are bounded by on-chain minimum/maximum limits. Payouts are bounded by both configured limits and an immutable maximum.
 - `AdminCap` gates funding, withdrawals, pause/unpause, limit changes, and creation of the RevenueConfig. Never place it in a browser, server environment variable, or single hot wallet.
 - Treasury withdrawals require the shared House to be paused first, preventing an operator from draining payout liquidity while rounds are active.
-- The v3 source disables the one-transaction `play_*_round_claimable` methods with fail-closed stubs. The old v2 package methods remain callable through their prior package ID.
+- The fresh source disables the one-transaction `play_*_round_claimable` methods with fail-closed stubs. Old package methods remain callable through their prior package IDs.
 - A failed or underfunded payout or fee transfer aborts the whole transaction, so the stake is not silently accepted without settlement.
 - `PlayEvent`, `RevenueEvent`, and `HouseWithdrawalEvent` provide public audit trails for games, fees, and treasury withdrawals.
 - `DepositEvent`, `PauseChangeEvent`, and `LimitChangeEvent` provide public audit trails for funding and operator configuration changes.
@@ -95,15 +90,13 @@ commit/reveal/claim settlement path:
 | 22 | Teddy Picker | Fixed 100-slot prize schedule, maximum `3.00x`; same odds for every lane |
 | 23 | Duck Race | Solo winner prediction across four lanes; `3.80x`; not a shared pool |
 
-Read-only mainnet inspection of standalone v3
-`0x1324a5f01a377218e8ba8f7cc8f3076fcf6cbee7481a98ad53273d10d68aeb5f`
-confirmed that its `casino` module contains these resolver functions,
-`validate_round` accepts codes through `23`, and `resolve_round` dispatches
-to the additional game resolvers. That does not make this local pack release
-ready: the published Sic Bo implementation emits only a total and does not
-exclude every triple, while local source emits the three exact dice and rejects
-all triples. The ten local implementations remain locked until a compatible
-package and every independent release gate pass.
+Read-only inspection of the fresh mainnet package
+`0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030`
+confirmed codes 0–23 and the Sic Bo three-die result encoding. The published
+resolver and client verifier agree: all three dice are independently
+reconstructed, low/high totals are checked, and triples lose. The deployed
+Bingo resolver is still the one-of-four exact-match game shown above; the
+approved paid-card rules are not part of this package.
 
 The current local Sic Bo event stores `first * 100 + second * 10 + third`
 (valid dice digits 1–6). The browser decodes and verifies each die, the total,
@@ -125,9 +118,11 @@ alone cannot unlock the games. The 2.5% fee remains separate from the listed
 gross payout schedules. The global browser-wagering kill switch and the mainnet
 pause remain separate and must stay active until explicitly reviewed.
 
-The current configuration explicitly excludes the existing v3 package from
-the House-game release pin. Do not remove that exclusion or set feature flags
-to unlock play until the package upgrade, ABI check, and wallet preview pass.
+The current mainnet app targets the fresh package and its new Houses. Its
+package, ABI/result, and House pins match that package, but no wallet-preview
+pin has been set. `BROWSER_WAGERING_ENABLED` remains `false`, and the mainnet
+wagering pause remains active. Do not set any additional pins or release flags
+until controlled SUI and JASON wallet previews pass and are reviewed.
 
 ### Local House-game verification
 
@@ -197,92 +192,17 @@ settlement rules, and the full blocker list. The existing Duck Race is a solo
 prediction, not a shared pool. Do not represent any source-only code as live
 or playable until its package, UI, and release gates are complete.
 
-The current mainnet release plan is documented in
-[`STANDALONE_MAINNET_RELEASE.md`](STANDALONE_MAINNET_RELEASE.md). Local source
-and successful tests do not make the live v3 package or its existing Houses
-safe; keep release gates closed until the fresh-lineage cutover is verified.
+The current mainnet release record is documented in
+[`STANDALONE_MAINNET_RELEASE.md`](STANDALONE_MAINNET_RELEASE.md). The fresh
+package is deployed and its Houses are funded and unpaused, but mainnet browser
+wagering is still disabled pending controlled SUI and JASON wallet previews.
+Old package versions and their Houses remain a separate callable legacy path.
 
-## Mainnet release direction
-
-Use this source for one fresh Casino package lineage. Do not in-place upgrade
-the current package: older package IDs remain callable and upgraded House
-objects keep the original type origin. This fresh-lineage cutover supersedes
-the earlier direction to stay within the existing package lineage; do not
-create additional Casino packages beyond this cutover.
-
-Build and test with the toolchain recorded in `Published.toml`. Mainnet publish,
-House creation, reserve funding, legacy House pause or withdrawal, and wager
-enablement each require review of exact effects and separate approval. Keep all
-browser wagering gates closed until the published ABI, House state, reserve,
-and wallet-preview checks pass.
-
-## Build and publish
-
-```sh
-$HOME/.local/bin/sui --version # expected: 1.85.2 for the recorded deployment
-$HOME/.local/bin/sui move build
-$HOME/.local/bin/sui move test
-$HOME/.local/bin/sui client switch --env mainnet
-$HOME/.local/bin/sui client publish --gas-budget 100000000 .
-```
-
-After the initial publish, record the package ID, shared `House` object ID, `AdminCap`, and `UpgradeCap`. Create exactly one shared `RevenueConfig` with the `AdminCap`; the current mainnet deployment already has one:
-
-```sh
-sui client call --package <PACKAGE_ID> --module casino --function create_revenue_config \
-  --args <ADMIN_CAP_ID> --gas-budget 100000000
-```
-
-After the additive upgrade, create the separate JASON House. The transaction result will contain the newly shared `JasonHouse` object:
-
-```sh
-sui client call --package <PACKAGE_ID> --module casino --function create_jason_house \
-  --args <ADMIN_CAP_ID> --gas-budget 100000000
-```
-
-Keep the new House paused while funding it with SUIPUMP. The JASON amount is in base units, so 10,000 JASON is `10000000000`:
-
-```sh
-sui client call --package <PACKAGE_ID> --module casino --function deposit_jason \
-  --args <JASON_HOUSE_ID> <SUIPUMP_COIN_ID> <ADMIN_CAP_ID> --gas-budget 100000000
-sui client call --package <PACKAGE_ID> --module casino --function set_jason_limits \
-  --args <JASON_HOUSE_ID> 1000000 10000000000 500 <ADMIN_CAP_ID> --gas-budget 100000000
-sui client call --package <PACKAGE_ID> --module casino --function set_jason_paused \
-  --args <JASON_HOUSE_ID> false <ADMIN_CAP_ID> --gas-budget 100000000
-```
-
-The v4 RevenueConfig hardcodes the recipient and 2.5% fee in Move bytecode. Do not accept a browser-supplied fee or recipient. Fund either House only after the package and payout policy have been reviewed:
-
-```sh
-sui client call --package <PACKAGE_ID> --module casino --function deposit \
-  --args <HOUSE_ID> <SUI_COIN_ID> <ADMIN_CAP_ID> --gas-budget 100000000
-```
-
-Set the frontend variables for the network you are targeting:
-
-```sh
-VITE_JASON_CASINO_NETWORK=mainnet
-VITE_JASON_CASINO_PACKAGE_ID=<PACKAGE_ID>
-VITE_JASON_CASINO_HOUSE_ID=<HOUSE_ID>
-VITE_JASON_CASINO_JASON_HOUSE_ID=<JASON_HOUSE_ID>
-VITE_JASON_CASINO_REVENUE_CONFIG_ID=<REVENUE_CONFIG_ID>
-# Optional shared V2 table object. Leave empty to create one from the browser.
-VITE_JASON_CASINO_JASON_TABLE_V2_ID=<JASON_BLACKJACK_TABLE_V2_ID>
-# Required when an upgraded object's type uses the original package ID:
-VITE_JASON_CASINO_ORIGINAL_PACKAGE_ID=<ORIGINAL_PACKAGE_ID>
-# Optional comma-separated intermediate published package IDs from upgrades:
-VITE_JASON_CASINO_PACKAGE_LINEAGE=<OLDER_PUBLISHED_PACKAGE_ID>,<ANOTHER_OLDER_PUBLISHED_PACKAGE_ID>
-VITE_JASON_CASINO_NEW_GAMES_ENABLED=true
-# Enable only after the staged package ABI and settlement rehearsal are verified.
-VITE_JASON_CASINO_COMMIT_REVEAL_ENABLED=true
-VITE_JASON_CASINO_PAYOUT_CLAIM_ENABLED=true
-```
-
-Set `VITE_JASON_CASINO_NEW_GAMES_ENABLED=true` only after the active standalone package is published, its claimable or commit/reveal ABI is verified, and its exact package/House configuration is deployed. The current standalone v2 package supports game codes `0`–`13`; codes `14`–`23` remain separately locked until the exact reviewed package ID is configured as described above.
-
-Set both staged-settlement flags to `true` only for a verified deployment exposing the commit, reveal, and matching claim entrypoints. The frontend submits commit first, reveal second, and claim third only when a winning `RoundPayout<T>` is confirmed. If reveal approval is rejected, the commitment remains locked until the permissionless expiry path can be called.
-
-The browser validates all three objects through the same network client before enabling play. It accepts only the current package, the original package, and explicitly configured intermediate published package IDs. A RevenueConfig from another package, an invalid network, or missing configuration disables casino play.
+Local Move tests use Sui CLI 1.85.2, the version recorded for this source
+lineage. The current suite passes 53 tests. Mainnet publish, House creation,
+funding, activation, legacy-house changes, and release-flag changes are
+separate operations; review each exact effect and obtain separate approval
+before any new transaction.
 
 ## Blackjack V2 ABI and release sequence
 

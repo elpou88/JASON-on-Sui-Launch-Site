@@ -28,6 +28,7 @@
 - [Workspace smoke-test resolution](workspace-smoke-test-resolution.md) — Root-level Node evals may not resolve packages linked only inside an artifact workspace.
 - [Casino wallet-preview mitigation](casino-wallet-preview-mitigation.md) — Keep wagers gated until random outcomes cannot be previewed and selectively retried; commit/reveal alone is insufficient.
 - [Sui live object reads](sui-live-object-reads.md) — Public Sui JSON-RPC is deprecated; use GraphQL for live object JSON and gRPC for wallet/read-client flows.
+- [Sui GraphQL ABI pagination](sui-graphql-abi-pagination.md) — Move functions page at 50 entries; query each module and follow endCursor to avoid truncated ABI lists.
 - [Sui address-balance withdrawal tooling](sui-address-balance-withdrawal.md) — A pinned CLI may lag current PTB withdrawal syntax; use the SDK to convert same-address balance into spendable gas.
 - [Sui approved transaction bytes](sui-approved-transaction-bytes.md) — Preserve and sign the exact serialized bytes from the approved dry run; rebuilding can change transaction and object IDs.
 - [Casino package-call safety](casino-v11-safety-boundary.md) — In-place upgrades leave older package IDs callable against the same House type origins; UI locks do not replace on-chain verification.

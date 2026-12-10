@@ -20,9 +20,13 @@ startup command.
 - Current package: `0xfd4db7b6abd1910eccc6c990e2bc178b09c7cef609f8f06a6cd949c1dc131030`,
   version 1 in the fresh type lineage. The former Casino v3 package is not the
   package the app should use.
-- Current live `casino` module ABI: 126 functions; the queried functions have
-  private visibility, including the entry transaction paths. Do not interpret
-  that as a wallet-preview pass.
+- The 2026-12-10 GraphQL recheck returned 126 `casino` functions, including 52
+  entrypoints; all 52 are `PRIVATE`. The live package also contains 20 private
+  `poker`, 21 private `shared_games`, and 7 private `slots` entrypoints.
+- Current package-object digest:
+  `Gj2pr96JQRzCppGwrjSdzX6or8ACVWkDMo8FtJpYimFW`. The live SUI House, JASON
+  House, and RevenueConfig content types all begin with the fresh `0xfd4…`
+  package ID.
 - Current SUI House
   `0x335d3b6fd98005bd82f621f1a988c54bd7e83ed68295866cad9beb7b12454be0`:
   2 SUI vault, 0.05 SUI maximum bet, 1,960 bps maximum payout, unpaused,
@@ -64,22 +68,65 @@ The live Casino package still contains a `poker` module. The main Casino floor
 does not list Poker, but removing a module from a published package was not
 performed.
 
+### Current legacy House recheck
+
+A 2026-12-10 read-only GraphQL recheck confirmed that the older objects remain
+unpaused and are distinct from the new `0xfd4…` types:
+
+| Legacy House | Current read-only state | Maximum-bet reserve |
+|---|---|---|
+| Original v1–v3 SUI `0x2b699747b029164c9391bd2fa03b4db3d8205a8e5faefc7fad1e7c5c9f523fc2` | Type origin `0x008b…`; empty vault; 10 SUI max bet; 1,960 bps cap; unpaused; round 0. | 196.25 SUI required; short by 196.25 SUI. |
+| Original v1–v3 JASON `0x3f095614fc0c903138921da24ced99a7342025a19113be3383f2b9749b9eee86` | Type origin `0x008b…`; 29,406.735460 JASON; 100,000 JASON max bet; 500 bps cap; unpaused; round 261. | 502,500 JASON required; short by 473,093.264540 JASON. |
+| Retired v4–v12 SUI `0xe3d7a8dd7bbf3c838e974a9726f6a3e2efff602a5465249d5fd8a664429c3e2b` | Type origin `0x99d3…`; empty vault; 10 SUI max bet; 1,960 bps cap; unpaused; round 0. | 196.25 SUI required; short by 196.25 SUI. |
+| Retired v4–v12 JASON `0x077fb88be727cca2ea33b881278e062ed2de665a56fc9acf064bb440603d4bd8` | Type origin `0x57a0…`; 14,976.190893 JASON; 10,000 JASON max bet; 300 bps cap; unpaused; round 613. | 30,250 JASON required; short by 15,273.809107 JASON. |
+
+No legacy House was changed. Old package IDs remain callable against their
+original House lineage; the fresh package and browser lock do not neutralize
+those old deployments. Any pause, withdrawal, funding, or migration requires a
+separate review of exact transaction effects and separate approval.
+
+### Current test results
+
+- `sui 1.85.2 move test --path contracts/jason-casino --silence-warnings` —
+  53 passed, 0 failed, including Move-side exhaustive Sic Bo coverage.
+- `pnpm --filter @workspace/scripts run test:sicbo-safety` — 3 passed; its
+  client verifier checks all 216 dice results and all six triples.
+- `pnpm --filter @workspace/scripts run test:casino` — 10 passed; five optional
+  testnet transaction tests were skipped because controlled fixtures were not
+  configured.
+
 ### Slots package and Houses
 
-- The app must use the separate secure Slots package
-  `0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41`.
-  The older isolated-v2 package remains unsafe for this purpose because its
-  public safe-reveal entrypoint cannot be downgraded compatibly.
-- In the secure package, the public `reveal_slot_spin` is a fail-closed abort
-  stub, while `reveal_slot_spin_safe` is a private entry function. The live
-  reveal checks player, deadline, matching House, randomness, and reserves.
-- Secure SUI House
-  `0x38645a914e4c48ad8646af9c2c337950de60feea2cd893d2233547ba11972081`
-  and JASON House
-  `0xe15f2d49492178305ab981ede632939e3c8da5170c9fc7d10acedf756c620224`
-  are both empty and paused. The package is correctly targeted, but Slots
-  cannot accept wagers until funding, limits, reserve, and wallet-preview
-  checks are approved and pass.
+- The app targets the fresh secure Slots package
+  `0x1dd0fa764455d889a97b962020c089fa47344ae3405824091bebc4a113abfd41`,
+  version 1 and its own type origin. The live package-object digest is
+  `B5W7gbAx4XQfDgjjJk7t7dd4uTvyvs3oKkH1wtfD3DLx`. A 2026-12-10 GraphQL ABI
+  recheck found `reveal_slot_spin_safe` is a private entrypoint; the public
+  `reveal_slot_spin` entrypoint is the fail-closed stub. The safe reveal checks
+  the player, deadline, matching House, protocol randomness, and reserve.
+- The secure SUI House
+  `0x38645a914e4c48ad8646af9c2c337950de60feea2cd893d2233547ba11972081` and
+  JASON House
+  `0xe15f2d49492178305ab981ede632939e3c8da5170c9fc7d10acedf756c620224` both
+  have the fresh package type origin. The live objects are empty, paused, at
+  round 0, with zero locked reserve. Their current limits imply 2.5025 SUI and
+  62,562.5 JASON of max-bet reserve, respectively; neither House has funds for
+  wagers. Funding, reserve, and wallet-preview checks remain outstanding.
+- The separate isolated Slots v2 package
+  `0x738b4e99fcbf465da573705967488f67ff4b390527222ef11488cc58f721e7bb` still
+  exposes `reveal_slot_spin_safe` as a public entrypoint. Its SUI and JASON
+  Houses remain empty and paused under the `0x6aab…` type origin. A compatible
+  upgrade cannot remove that public ABI, and the package remains callable.
+- The older standalone Slots v2 package
+  `0x0e4a2851a38645532b96790f359e99662a8b184b1680932e20a0bbeaa002e778` has a
+  private safe-reveal entrypoint, but its legacy JASON House
+  `0x942adc6ec7de99043f3c42ab25458a7042fd50fa3ecaec4f286a6f127fd79716`
+  remains paused with 16,557.495 JASON in its vault and 250.25 JASON locked at
+  round 349. Its 2,500 JASON max bet requires 62,562.5 JASON plus the existing
+  250.25 JASON locked reserve; the vault is short by 46,255.255 JASON. Its
+  original v1 package also remains callable. Recheck the pending commitment
+  before any action; do not settle, fund, or unpause it without separate
+  approval.
 
 ### Paid Bingo and practice rooms
 
