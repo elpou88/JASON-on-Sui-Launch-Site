@@ -47,7 +47,7 @@ import PracticeGamePack, { type PracticeGameId } from '@/components/PracticeGame
 import { JasonPaidBingoRoom } from '@/components/JasonPaidBingoRoom';
 import RoyalVipPassport from '@/components/RoyalVipPassport';
 import SharedGamesRoom from '@/components/SharedGamesRoom';
-import { BROWSER_WAGERING_ENABLED } from '@/lib/browser-wagering';
+import { BROWSER_WAGERING_ENABLED, CASINO_HOUSE_WAGERING_ENABLED } from '@/lib/browser-wagering';
 import './jason-casino-games.css';
 import './jason-casino-premium.css';
 import {
@@ -233,12 +233,10 @@ const arcadeResultHoldDurationMs = 700;
 const sharedBlackjackLobbyPollMs = 4_000;
 const sharedBlackjackLivePollMs = 750;
 const sharedBlackjackTurnSeconds = 60;
-const casinoMainnetWageringPaused = casinoConfig.network === 'mainnet';
-// The browser only enables this rail when both staged settlement and the
-// separate payout claim are explicitly configured. The live package must be
-// checked independently because a package can expose reveal_* without the
-// payout-neutral claim_* entrypoints.
-const casinoWalletPreviewPlayPaused = !BROWSER_WAGERING_ENABLED || casinoMainnetWageringPaused || (casinoConfig.claimablePlayEnabled
+// The browser only enables Casino House wagering when staged commit/reveal
+// and the separate payout claim are explicitly configured. One-transaction
+// claimable play remains hard-disabled on mainnet.
+const casinoWalletPreviewPlayPaused = !CASINO_HOUSE_WAGERING_ENABLED || (casinoConfig.claimablePlayEnabled
   ? !casinoConfig.payoutClaimEnabled
   : !casinoConfig.commitRevealEnabled || !casinoConfig.payoutClaimEnabled);
 const casinoFairOddsPlayPaused = !casinoConfig.fairOddsEnabled;
@@ -4680,7 +4678,7 @@ export default function JasonCasino() {
       return (
         <JasonPaidBingoRoom
           config={casinoConfig}
-          wageringPaused={casinoWalletPreviewPlayPaused}
+          wageringPaused={!BROWSER_WAGERING_ENABLED}
           onPractice={() => openPracticeGame('bingo')}
         />
       );

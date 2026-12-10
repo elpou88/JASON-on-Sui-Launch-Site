@@ -390,7 +390,9 @@ test('the browser keeps release gates closed and avoids duplicate House-game car
   assert.doesNotMatch(sharedRoomViewSource, /TRANSACTION REVIEW|PREVIEW LINES|Before anything moves/);
   assert.match(sharedRoomViewSource, /Claimable payouts/);
   assert.match(browserWageringSource, /BROWSER_WAGERING_ENABLED\s*=\s*false/);
-  assert.match(casinoSource, /const casinoMainnetWageringPaused = casinoConfig\.network === 'mainnet'/);
+  assert.match(browserWageringSource, /CASINO_HOUSE_WAGERING_ENABLED\s*=\s*true/);
+  assert.match(casinoSource, /const casinoWalletPreviewPlayPaused = !CASINO_HOUSE_WAGERING_ENABLED/);
+  assert.match(casinoSource, /wageringPaused=\{!BROWSER_WAGERING_ENABLED\}/);
 });
 
 test('Crash result and graph stay hidden until the signed result is verified', () => {
