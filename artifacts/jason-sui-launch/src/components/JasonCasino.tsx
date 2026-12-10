@@ -4858,6 +4858,15 @@ export default function JasonCasino() {
       const rangeBandWidth = rangeUpper - rangeLower + 1;
       const rangeResult = outcome === null ? 50 : Math.max(0, Math.min(100, outcome));
       const outcomeLabel = outcome === null ? null : arcadeOutcomeLabel(activeGame, outcome, selectedChoice);
+      const crashResultReady = activeGame === 'crash'
+        && outcome !== null
+        && (Boolean(settlement) || reveal?.phase === 'revealed');
+      const crashVisibleMultiplier = crashResultReady && outcome !== null
+        ? resultWon ? Number(selectedChoice) : 100 / outcome
+        : null;
+      const crashGraphProgress = crashVisibleMultiplier === null
+        ? 0
+        : Math.max(0, Math.min(1, Math.log(crashVisibleMultiplier) / Math.log(5)));
       const sicBoResult = activeGame === 'sicbo' && outcome !== null
         ? decodeSicBoOutcome(outcome)
         : null;
@@ -5054,8 +5063,15 @@ export default function JasonCasino() {
           {housePackGameIds.includes(activeGame) && <section className={`house-pack-scene house-pack-scene-${activeGame}`} aria-label={`${activeOption.label} game table`}>
             <div className="house-pack-scene-heading"><span>{activeOption.label.toUpperCase()} / MAINNET CONTRACT</span><b>{outcome === null ? (isSubmitting ? 'RESOLVING' : 'WAGERS LOCKED') : 'MOVE VERIFIED'}</b></div>
             {activeGame === 'crash' && <div className="house-pack-crash-table">
-              <div className="house-pack-crash-screen"><small>CRASH POINT</small><strong>{outcome === null ? '—.——×' : `${(100 / outcome).toFixed(2)}×`}</strong><span>{outcome === null ? `CASH-OUT ${selectedChoice}×` : outcomeLabel}</span></div>
-              <div className="house-pack-runway"><i className={reveal?.phase === 'revealed' || settlement ? 'is-moving' : ''} /><b>{selectedChoice}×</b></div>
+              <div className="house-pack-crash-screen" data-testid="status-crash-confirmed-result"><small>{crashResultReady && resultWon ? 'AUTO CASH-OUT' : 'CRASH POINT'}</small><strong>{crashResultReady && outcome !== null ? `${(resultWon ? Number(selectedChoice) : 100 / outcome).toFixed(2)}×` : '—.——×'}</strong><span>{crashResultReady ? resultWon ? `TARGET ${selectedChoice}× CLEARED` : 'CRASHED BEFORE TARGET' : `TARGET ${selectedChoice}× · RESULT HIDDEN`}</span></div>
+              <div className={`house-pack-crash-chart ${crashResultReady ? 'is-confirmed' : ''}`} data-testid="status-crash-line" role="img" aria-label={crashResultReady ? `Confirmed Crash line reached ${crashVisibleMultiplier?.toFixed(2)} times` : 'Crash line waiting for the confirmed on-chain result'}>
+                <div className="house-pack-crash-chart__grid" aria-hidden="true"><i /><i /><i /><i /></div>
+                <svg viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true">
+                  <path pathLength="100" style={{ strokeDasharray: `${crashGraphProgress * 100} 100` }} d="M 4 64 C 18 63, 24 58, 34 55 S 51 45, 61 38 S 77 22, 94 7" />
+                </svg>
+                <span className="house-pack-crash-chart__cursor" style={{ left: `${8 + crashGraphProgress * 82}%`, top: `${82 - crashGraphProgress * 68}%` }} aria-hidden="true" />
+                <small>{crashResultReady ? resultWon ? `VERIFIED CASH-OUT ${selectedChoice}×` : `VERIFIED CRASH ${outcome === null ? '' : (100 / outcome).toFixed(2)}×` : 'NO PREVIEW · SIGNED RESULT REQUIRED'}</small>
+              </div>
             </div>}
             {activeGame === 'sicbo' && <div className="house-pack-dice-table">
               <div className="house-pack-dice-cube">SIC</div><div className="house-pack-dice-cube">BO</div><div className="house-pack-dice-cube">3D</div>

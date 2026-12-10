@@ -141,6 +141,7 @@ function CrashPractice() {
   const [run, setRun] = useState<{ target: number; crashAt: number; startedAt: number } | null>(null);
   const [result, setResult] = useState<{ won: boolean; crashAt: number; target: number } | null>(null);
   const progress = Math.max(0, Math.min(1, Math.log(multiplier) / Math.log(target)));
+  const displayedResult = result ? result.won ? result.target : result.crashAt : null;
 
   useEffect(() => {
     if (!run) return;
@@ -168,21 +169,21 @@ function CrashPractice() {
 
   return (
     <div className="practice-controls practice-crash">
-      <p className="practice-controls__label">LIVE PRACTICE RUN · TARGET CASH-OUT</p>
-      <div className={`practice-crash-chart ${run ? 'is-running' : ''} ${result && !result.won ? 'is-crashed' : ''}`} data-testid="practice-crash-chart" aria-label={run ? 'Crash practice line rising' : result ? `Crash practice result ${result.crashAt.toFixed(2)} times` : 'Crash practice chart ready'}>
+      <p className="practice-controls__label">LOCAL DEMO · AUTO CASH-OUT</p>
+      <div className={`practice-crash-chart ${run ? 'is-running' : ''} ${result && !result.won ? 'is-crashed' : ''}`} data-testid="practice-crash-chart" aria-label={run ? 'Crash practice line rising' : displayedResult !== null ? `Crash practice result ${displayedResult.toFixed(2)} times` : 'Crash practice chart ready'}>
         <span className="practice-crash-chart__axis">MULTIPLIER</span>
         <div className="practice-crash-chart__grid" aria-hidden="true"><i /><i /><i /><i /></div>
         <svg viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true">
           <path className="practice-crash-chart__trace" d={`M 4 64 C 20 63, 25 ${58 - progress * 10}, 38 ${56 - progress * 17} S 61 ${48 - progress * 24}, 70 ${38 - progress * 30} S 88 ${22 - progress * 15}, ${Math.max(10, 94 - progress * 14)} ${Math.max(8, 20 - progress * 10)}`} />
         </svg>
         <span className="practice-crash-chart__cursor" style={{ left: `${8 + progress * 82}%`, top: `${82 - progress * 68}%` }} />
-        <strong className="practice-crash-chart__multiplier" aria-live="polite">{run ? `${multiplier.toFixed(2)}×` : result ? `${result.crashAt.toFixed(2)}×` : '1.00×'}</strong>
+        <strong className="practice-crash-chart__multiplier" aria-live="polite">{run ? `${multiplier.toFixed(2)}×` : displayedResult !== null ? `${displayedResult.toFixed(2)}×` : '1.00×'}</strong>
         <small className="practice-crash-chart__state">{run ? 'CLIMBING' : result ? result.won ? 'TARGET CLEARED' : 'CRASHED' : 'READY'}</small>
       </div>
       <div className="practice-crash-targets" role="group" aria-label="Practice auto cash-out target">
         {targets.map((value) => <button key={value} type="button" className={target === value ? 'is-selected' : ''} aria-pressed={target === value} disabled={Boolean(run)} onClick={() => { setTarget(value); setMultiplier(1); setResult(null); }}>{value}×</button>)}
       </div>
-      <button className="practice-primary" type="button" disabled={Boolean(run)} onClick={start}>{run ? 'LIVE PRACTICE RUN' : 'START PRACTICE RUN'}</button>
+      <button className="practice-primary" type="button" disabled={Boolean(run)} onClick={start}>{run ? 'DEMO RUN IN PROGRESS' : 'START PRACTICE RUN'}</button>
       {result && <ResultCard title={result.won ? `Auto-cashed at ${result.target}×` : `Crash at ${result.crashAt.toFixed(2)}×`} detail={`Local practice signal ${result.won ? 'reached your target before crashing' : 'stopped below your target'}. No wager or wallet transaction occurred.`} won={result.won} />}
       <p className="practice-footnote">The contract game uses a hidden on-chain crash point and a selected 2×–5× target. This chart is only a local animation; it does not predict or reproduce a live result.</p>
     </div>
