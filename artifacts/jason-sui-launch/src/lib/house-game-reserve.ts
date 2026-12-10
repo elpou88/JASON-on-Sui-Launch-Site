@@ -16,6 +16,13 @@ export type HouseGameReserveRow = {
   shortfallMist: bigint;
 };
 
+export type HouseGameReservePreviewRow = {
+  game: HouseGameId;
+  current: HouseGameReserveRow;
+  proposed: HouseGameReserveRow;
+  reserveChangeMist: bigint;
+};
+
 export function calculateHouseGameReserveRows(input: {
   maxBetMist: bigint;
   housePayoutCapBps: bigint;
@@ -48,6 +55,41 @@ export function calculateHouseGameReserveRows(input: {
       shortfallMist: reserveCovered ? 0n : requiredReserveMist > freeVaultMist
         ? requiredReserveMist - freeVaultMist
         : 0n,
+    };
+  });
+}
+
+export function calculateHouseGameReservePreviewRows(input: {
+  currentMaxBetMist: bigint;
+  proposedMaxBetMist: bigint;
+  housePayoutCapBps: bigint;
+  vaultMist: bigint;
+  lockedReserveMist: bigint;
+}): HouseGameReservePreviewRow[] {
+  const sharedInput = {
+    housePayoutCapBps: input.housePayoutCapBps,
+    vaultMist: input.vaultMist,
+    lockedReserveMist: input.lockedReserveMist,
+  };
+  const currentRows = calculateHouseGameReserveRows({
+    ...sharedInput,
+    maxBetMist: input.currentMaxBetMist,
+  });
+  const proposedRows = calculateHouseGameReserveRows({
+    ...sharedInput,
+    maxBetMist: input.proposedMaxBetMist,
+  });
+
+  return currentRows.map((current, index) => {
+    const proposed = proposedRows[index];
+    if (!proposed || proposed.game !== current.game) {
+      throw new Error(`Reserve preview rows are misaligned for ${current.game}.`);
+    }
+    return {
+      game: current.game,
+      current,
+      proposed,
+      reserveChangeMist: proposed.requiredReserveMist - current.requiredReserveMist,
     };
   });
 }

@@ -1001,6 +1001,7 @@ export function JasonHouseAdminControl() {
         <HouseGameReserveMatrix
           asset="JASON"
           maxBetMist={house.maxBet}
+          proposedMaxBetMist={targetMaxBetValid ? targetMaxBetMist : null}
           housePayoutCapBps={house.maxPayoutBps}
           vaultMist={house.vaultMist}
           lockedReserveMist={lockedReserveMist}

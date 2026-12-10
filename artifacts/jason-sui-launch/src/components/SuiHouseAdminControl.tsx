@@ -512,6 +512,7 @@ export function SuiHouseAdminControl() {
         <HouseGameReserveMatrix
           asset="SUI"
           maxBetMist={house.maxBet}
+          proposedMaxBetMist={targetValid ? targetMaxBet : null}
           housePayoutCapBps={house.maxPayoutBps}
           vaultMist={house.vaultMist}
           lockedReserveMist={lockedReserveMist}

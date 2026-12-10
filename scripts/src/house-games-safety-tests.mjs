@@ -19,6 +19,7 @@ import {
   HOUSE_GAME_IDS,
 } from '../../artifacts/jason-sui-launch/src/lib/house-game-rules.ts';
 import {
+  calculateHouseGameReservePreviewRows,
   calculateHouseGameReserveRows,
 } from '../../artifacts/jason-sui-launch/src/lib/house-game-reserve.ts';
 import {
@@ -169,6 +170,37 @@ test('per-game reserve estimates include maximum payout, fee, and locked liabili
   assert.equal(inconsistent[0].reserveCovered, false);
 });
 
+test('proposed maximum previews compare each game with unchanged live liquidity', () => {
+  const previews = calculateHouseGameReservePreviewRows({
+    currentMaxBetMist: 100_000_000n,
+    proposedMaxBetMist: 200_000_000n,
+    housePayoutCapBps: 500n,
+    vaultMist: 1_000_000_000n,
+    lockedReserveMist: 100_000_000n,
+  });
+  assert.equal(previews.length, HOUSE_GAME_IDS.length);
+
+  for (const preview of previews) {
+    assert.equal(preview.current.game, preview.game);
+    assert.equal(preview.proposed.game, preview.game);
+    assert.equal(preview.proposed.maxPayoutMist, preview.current.maxPayoutMist * 2n);
+    assert.equal(preview.proposed.feeReserveMist, preview.current.feeReserveMist * 2n);
+    assert.equal(
+      preview.reserveChangeMist,
+      preview.proposed.requiredReserveMist - preview.current.requiredReserveMist,
+    );
+    assert.equal(preview.proposed.freeVaultMist, preview.current.freeVaultMist);
+  }
+
+  const crash = previews.find((preview) => preview.game === 'crash');
+  assert.ok(crash);
+  assert.equal(crash.current.requiredReserveMist, 477_500_000n);
+  assert.equal(crash.proposed.requiredReserveMist, 955_000_000n);
+  assert.equal(crash.current.reserveCovered, true);
+  assert.equal(crash.proposed.reserveCovered, false);
+  assert.equal(crash.proposed.shortfallMist, 55_000_000n);
+});
+
 test('both House admin screens show read-only per-game reserve headroom and shortfalls', () => {
   for (const [asset, source] of [
     ['SUI', suiHouseAdminSource],
@@ -181,6 +213,14 @@ test('both House admin screens show read-only per-game reserve headroom and shor
     const matrixMarkup = source.slice(matrixStart, matrixEnd);
     assert.ok(matrixMarkup.includes(`asset="${asset}"`));
     assert.ok(matrixMarkup.includes('maxBetMist={house.maxBet}'));
+    assert.ok(
+      matrixMarkup.includes(
+        asset === 'SUI'
+          ? 'proposedMaxBetMist={targetValid ? targetMaxBet : null}'
+          : 'proposedMaxBetMist={targetMaxBetValid ? targetMaxBetMist : null}',
+      ),
+      `${asset} admin passes only a valid proposed maximum to the read-only preview`,
+    );
     assert.ok(matrixMarkup.includes('housePayoutCapBps={house.maxPayoutBps}'));
     assert.ok(matrixMarkup.includes('vaultMist={house.vaultMist}'));
     assert.ok(matrixMarkup.includes('lockedReserveMist={lockedReserveMist}'));
@@ -190,7 +230,11 @@ test('both House admin screens show read-only per-game reserve headroom and shor
   assert.match(reserveMatrixSource, /Locked liabilities/);
   assert.match(reserveMatrixSource, /Available above liabilities/);
   assert.match(reserveMatrixSource, /Reserve shortfall/);
-  assert.match(reserveMatrixSource, /does not change House limits, pause state, or wagering availability/);
+  assert.match(reserveMatrixSource, /PROPOSED MAX PREVIEW · READ ONLY/);
+  assert.match(reserveMatrixSource, /Current live maximum:/);
+  assert.match(reserveMatrixSource, /Proposed maximum:/);
+  assert.match(reserveMatrixSource, /This preview does not update limits or create a transaction/);
+  assert.match(reserveMatrixSource, /Nothing here changes limits, deposits, pause state, or wagering availability/);
 });
 
 test('Casino reserve UI reads the live locked-reserve dynamic field and fails on malformed data', () => {
