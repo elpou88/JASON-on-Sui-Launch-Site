@@ -1,4 +1,8 @@
 import { HOUSE_GAME_IDS, maximumHouseGamePayoutBps, type HouseGameId } from './house-game-rules';
+import {
+  JASON_BINGO_CARD_PRICE_MIST,
+  JASON_BINGO_MAX_CARDS,
+} from './jason-bingo';
 
 const HOUSE_FEE_BPS = 250n;
 const BASIS_POINTS = 10_000n;
@@ -24,6 +28,7 @@ export type HouseGameReservePreviewRow = {
 };
 
 export function calculateHouseGameReserveRows(input: {
+  asset?: 'SUI' | 'JASON';
   maxBetMist: bigint;
   housePayoutCapBps: bigint;
   vaultMist: bigint;
@@ -34,10 +39,15 @@ export function calculateHouseGameReserveRows(input: {
     ? 0n
     : input.vaultMist - input.lockedReserveMist;
 
-  return HOUSE_GAME_IDS.map((game) => {
+  const asset = input.asset ?? 'JASON';
+  const games = asset === 'SUI' ? HOUSE_GAME_IDS.filter((game) => game !== 'bingo') : HOUSE_GAME_IDS;
+  return games.map((game) => {
     const requiredPayoutCapBps = maximumHouseGamePayoutBps(game);
-    const maxPayoutMist = input.maxBetMist * requiredPayoutCapBps / 100n;
-    const feeReserveMist = input.maxBetMist * HOUSE_FEE_BPS / BASIS_POINTS;
+    const wagerForReserve = game === 'bingo'
+      ? JASON_BINGO_CARD_PRICE_MIST * BigInt(JASON_BINGO_MAX_CARDS)
+      : input.maxBetMist;
+    const maxPayoutMist = wagerForReserve * requiredPayoutCapBps / 100n;
+    const feeReserveMist = wagerForReserve * HOUSE_FEE_BPS / BASIS_POINTS;
     const requiredReserveMist = maxPayoutMist + feeReserveMist;
     const capSufficient = input.housePayoutCapBps >= requiredPayoutCapBps;
     const reserveCovered = !lockedReserveExceedsVault && freeVaultMist >= requiredReserveMist;
@@ -60,6 +70,7 @@ export function calculateHouseGameReserveRows(input: {
 }
 
 export function calculateHouseGameReservePreviewRows(input: {
+  asset?: 'SUI' | 'JASON';
   currentMaxBetMist: bigint;
   proposedMaxBetMist: bigint;
   housePayoutCapBps: bigint;
@@ -67,6 +78,7 @@ export function calculateHouseGameReservePreviewRows(input: {
   lockedReserveMist: bigint;
 }): HouseGameReservePreviewRow[] {
   const sharedInput = {
+    asset: input.asset,
     housePayoutCapBps: input.housePayoutCapBps,
     vaultMist: input.vaultMist,
     lockedReserveMist: input.lockedReserveMist,

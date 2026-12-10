@@ -61,11 +61,19 @@ const BACCARAT_BANKER_PAYOUT_BPS: u64 = 190;
 const RANK_DUEL_PAYOUT_BPS: u64 = 189;
 const CRAPS_PASS_PAYOUT_BPS: u64 = 189;
 const SIC_BO_PAYOUT_BPS: u64 = 190;
-const BINGO_PAYOUT_BPS: u64 = 380;
+const BINGO_PAYOUT_BPS: u64 = 160;
 const DARTS_PAYOUT_BPS: u64 = 380;
 const THREE_DOORS_PAYOUT_BPS: u64 = 285;
 const TEDDY_MAX_PAYOUT_BPS: u64 = 300;
 const DUCK_RACE_PAYOUT_BPS: u64 = 380;
+const BINGO_CARD_PRICE: u64 = 100_000_000;
+const BINGO_MAX_CARDS: u64 = 100;
+const BINGO_POOL_SIZE: u64 = 200;
+const BINGO_NUMBERS_PER_CARD: u64 = 100;
+const BINGO_DRAW_COUNT: u64 = 20;
+const BINGO_WIN_HITS: u64 = 10;
+const BINGO_PENDING: u8 = 0;
+const BINGO_SETTLED: u8 = 1;
 const COINFLIP_PAYOUT_BPS: u64 = 190;
 const DICE_BASE_PAYOUT_BPS: u64 = 9_500;
 const LIMBO_RANGE_BASE_PAYOUT_BPS: u64 = 9_500;
@@ -99,6 +107,9 @@ const E_TABLE_NOT_HOST: u64 = 9;
 const E_TABLE_INVALID_SEAT: u64 = 10;
 const E_TABLE_NOT_READY: u64 = 11;
 const E_INVALID_HOUSE: u64 = 12;
+const E_BINGO_INVALID_ROUND: u64 = 13;
+const E_BINGO_KEEPER: u64 = 14;
+const E_BINGO_ALREADY_CLAIMED: u64 = 15;
 
 const MIN_ALLOWED_BET: u64 = 1_000_000;
 const MAX_ALLOWED_BET: u64 = 100_000_000_000;
@@ -187,6 +198,36 @@ public struct RoundPayout<phantom T> has key {
     player: address,
     amount: u64,
     payout: Balance<T>,
+}
+
+/// A shared, paid JASON Bingo round. The fixed purchase is escrowed first;
+/// only the independent keeper may add cards and protocol-random draws later.
+public struct JasonBingoRound has key {
+    id: UID,
+    house_id: object::ID,
+    player: address,
+    card_count: u64,
+    stake_amount: u64,
+    reserve_amount: u64,
+    stake: Balance<SUIPUMP>,
+    payout: Balance<SUIPUMP>,
+    phase: u8,
+    card_numbers: vector<u8>,
+    draw_numbers: vector<u8>,
+    card_hits: vector<u8>,
+    winning_cards: vector<u8>,
+    payout_amount: u64,
+    fee_amount: u64,
+    house_round: u64,
+    payout_claimed: bool,
+}
+
+/// This owned cap is held by a separate, funded keeper wallet, never by the
+/// AdminCap signer. Its address is also pinned in the House dynamic field.
+public struct JasonBingoKeeperCap has key {
+    id: UID,
+    house_id: object::ID,
+    keeper: address,
 }
 
 /// An owned, multi-transaction Blackjack hand. The wager remains in this
@@ -288,6 +329,43 @@ public struct RevenueEvent has copy, drop {
     stake: u64,
     fee: u64,
     round: u64,
+}
+
+public struct JasonBingoCardsPurchasedEvent has copy, drop {
+    round_id: object::ID,
+    house_id: object::ID,
+    player: address,
+    card_count: u64,
+    card_price: u64,
+    stake: u64,
+    reserve: u64,
+}
+
+public struct JasonBingoKeeperChangedEvent has copy, drop {
+    house_id: object::ID,
+    keeper: address,
+}
+
+public struct JasonBingoReleaseChangedEvent has copy, drop {
+    house_id: object::ID,
+    enabled: bool,
+}
+
+public struct JasonBingoRoundSettledEvent has copy, drop {
+    round_id: object::ID,
+    player: address,
+    card_count: u64,
+    winning_count: u64,
+    stake: u64,
+    payout: u64,
+    fee: u64,
+    round: u64,
+}
+
+public struct JasonBingoPayoutClaimedEvent has copy, drop {
+    round_id: object::ID,
+    player: address,
+    amount: u64,
 }
 
 public struct RoundCommittedEvent has copy, drop {
@@ -555,6 +633,18 @@ public struct LockedReserveKey has copy, drop, store {
     marker: bool,
 }
 
+public struct JasonBingoPendingRoundsKey has copy, drop, store {
+    marker: bool,
+}
+
+public struct JasonBingoKeeperKey has copy, drop, store {
+    marker: bool,
+}
+
+public struct JasonBingoEnabledKey has copy, drop, store {
+    marker: bool,
+}
+
 public struct WagerHouseKey has copy, drop, store {
     marker: bool,
 }
@@ -593,6 +683,70 @@ fun release_locked_reserve(id: &mut UID, amount: u64) {
         };
     } else {
         *dynamic_field::borrow_mut(id, key) = remaining;
+    };
+}
+
+fun add_jason_bingo_pending_round(id: &mut UID, round_id: object::ID) {
+    let key = JasonBingoPendingRoundsKey { marker: true };
+    if (dynamic_field::exists_<JasonBingoPendingRoundsKey>(id, key)) {
+        vector::push_back(dynamic_field::borrow_mut(id, key), round_id);
+    } else {
+        let mut pending = vector::empty<object::ID>();
+        vector::push_back(&mut pending, round_id);
+        dynamic_field::add(id, key, pending);
+    };
+}
+
+fun remove_jason_bingo_pending_round(id: &mut UID, round_id: object::ID) {
+    let key = JasonBingoPendingRoundsKey { marker: true };
+    assert!(dynamic_field::exists_<JasonBingoPendingRoundsKey>(id, key), E_BINGO_INVALID_ROUND);
+    let remaining = {
+        let pending = dynamic_field::borrow_mut(id, key);
+        let mut index = 0;
+        let mut found = false;
+        while (index < vector::length(pending) && !found) {
+            if (*vector::borrow(pending, index) == round_id) {
+                let _removed = vector::swap_remove(pending, index);
+                found = true;
+            } else {
+                index = index + 1;
+            };
+        };
+        assert!(found, E_BINGO_INVALID_ROUND);
+        vector::length(pending)
+    };
+    if (remaining == 0) {
+        let _empty = dynamic_field::remove<JasonBingoPendingRoundsKey, vector<object::ID>>(id, key);
+    };
+}
+
+fun jason_bingo_keeper_address(id: &UID): address {
+    let key = JasonBingoKeeperKey { marker: true };
+    assert!(dynamic_field::exists_<JasonBingoKeeperKey>(id, key), E_BINGO_KEEPER);
+    *dynamic_field::borrow(id, key)
+}
+
+fun jason_bingo_enabled(id: &UID): bool {
+    let key = JasonBingoEnabledKey { marker: true };
+    dynamic_field::exists_<JasonBingoEnabledKey>(id, key)
+        && *dynamic_field::borrow(id, key)
+}
+
+fun set_jason_bingo_enabled_state(id: &mut UID, enabled: bool) {
+    let key = JasonBingoEnabledKey { marker: true };
+    if (dynamic_field::exists_<JasonBingoEnabledKey>(id, key)) {
+        *dynamic_field::borrow_mut(id, key) = enabled;
+    } else {
+        dynamic_field::add(id, key, enabled);
+    };
+}
+
+fun set_jason_bingo_keeper_address(id: &mut UID, keeper: address) {
+    let key = JasonBingoKeeperKey { marker: true };
+    if (dynamic_field::exists_<JasonBingoKeeperKey>(id, key)) {
+        *dynamic_field::borrow_mut(id, key) = keeper;
+    } else {
+        dynamic_field::add(id, key, keeper);
     };
 }
 
@@ -783,6 +937,68 @@ entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
         max_payout_bps: DEFAULT_JASON_MAX_PAYOUT_BPS,
         paused: true,
         round: 0,
+    });
+}
+
+/// Register a distinct Bingo settlement wallet and give it a Bingo-only cap.
+/// This cap cannot change limits, move funds, or administer the House.
+entry fun set_jason_bingo_keeper(
+    house: &mut JasonHouse,
+    recipient: address,
+    _: &AdminCap,
+    ctx: &mut TxContext,
+) {
+    assert!(
+        recipient != @0x0
+            && recipient != REVENUE_RECIPIENT
+            && recipient != tx_context::sender(ctx),
+        E_BINGO_KEEPER,
+    );
+    set_jason_bingo_keeper_address(&mut house.id, recipient);
+    event::emit(JasonBingoKeeperChangedEvent {
+        house_id: object::uid_to_inner(&house.id),
+        keeper: recipient,
+    });
+    transfer::transfer(
+        JasonBingoKeeperCap {
+            id: object::new(ctx),
+            house_id: object::uid_to_inner(&house.id),
+            keeper: recipient,
+        },
+        recipient,
+    );
+}
+
+/// The paid room stays disabled on-chain until an administrator explicitly
+/// enables it after the package, House reserve, keeper, and preview checks.
+entry fun set_jason_bingo_enabled(
+    house: &mut JasonHouse,
+    enabled: bool,
+    _: &AdminCap,
+) {
+    if (enabled) {
+        assert!(jason_bingo_keeper_address(&house.id) != @0x0, E_BINGO_KEEPER);
+        assert!(
+            BINGO_CARD_PRICE >= house.min_bet
+                && BINGO_CARD_PRICE <= house.max_bet
+                && house.max_payout_bps >= BINGO_PAYOUT_BPS,
+            E_INVALID_LIMITS,
+        );
+        let one_card_reserve = BINGO_CARD_PRICE * BINGO_PAYOUT_BPS / 100
+            + BINGO_CARD_PRICE * REVENUE_FEE_BPS / BASIS_POINTS;
+        assert!(
+            house_has_reserve_room(
+                balance::value(&house.vault),
+                locked_reserve(&house.id),
+                one_card_reserve,
+            ),
+            E_INSUFFICIENT_VAULT,
+        );
+    };
+    set_jason_bingo_enabled_state(&mut house.id, enabled);
+    event::emit(JasonBingoReleaseChangedEvent {
+        house_id: object::uid_to_inner(&house.id),
+        enabled,
     });
 }
 
@@ -1774,6 +1990,187 @@ entry fun claim_jason_payout(
     transfer::public_transfer(coin::from_balance(payout, ctx), player);
 }
 
+/// Buy fixed-price cards without including Random in the wallet transaction.
+/// The resulting shared round is irreversible before a keeper can draw.
+entry fun buy_jason_bingo_cards(
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    card_count: u64,
+    stake: Coin<SUIPUMP>,
+    ctx: &mut TxContext,
+) {
+    assert!(!house.paused, E_PAUSED);
+    assert!(jason_bingo_enabled(&house.id), E_BINGO_INVALID_ROUND);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    assert!(
+        card_count > 0 && card_count <= BINGO_MAX_CARDS,
+        E_BINGO_INVALID_ROUND,
+    );
+    assert!(
+        BINGO_CARD_PRICE >= house.min_bet && BINGO_CARD_PRICE <= house.max_bet,
+        E_INVALID_STAKE,
+    );
+    let amount = coin::value(&stake);
+    assert!(amount == card_count * BINGO_CARD_PRICE, E_INVALID_STAKE);
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    let reserve = amount * BINGO_PAYOUT_BPS / 100 + fee;
+    assert!(
+        house_has_reserve_room(balance::value(&house.vault), locked_reserve(&house.id), reserve),
+        E_INSUFFICIENT_VAULT,
+    );
+    add_locked_reserve(&mut house.id, reserve);
+
+    let player = tx_context::sender(ctx);
+    let round = JasonBingoRound {
+        id: object::new(ctx),
+        house_id: object::uid_to_inner(&house.id),
+        player,
+        card_count,
+        stake_amount: amount,
+        reserve_amount: reserve,
+        stake: coin::into_balance(stake),
+        payout: balance::zero<SUIPUMP>(),
+        phase: BINGO_PENDING,
+        card_numbers: vector::empty<u8>(),
+        draw_numbers: vector::empty<u8>(),
+        card_hits: vector::empty<u8>(),
+        winning_cards: vector::empty<u8>(),
+        payout_amount: 0,
+        fee_amount: fee,
+        house_round: 0,
+        payout_claimed: false,
+    };
+    let round_id = object::uid_to_inner(&round.id);
+    add_jason_bingo_pending_round(&mut house.id, round_id);
+    event::emit(JasonBingoCardsPurchasedEvent {
+        round_id,
+        house_id: object::uid_to_inner(&house.id),
+        player,
+        card_count,
+        card_price: BINGO_CARD_PRICE,
+        stake: amount,
+        reserve,
+    });
+    transfer::share_object(round);
+}
+
+/// Settle one committed round with protocol randomness. Only the separately
+/// registered Bingo keeper can call this; a player cannot preview and reroll.
+entry fun settle_jason_bingo_round(
+    round: &mut JasonBingoRound,
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    keeper: &JasonBingoKeeperCap,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    assert!(round.phase == BINGO_PENDING, E_BINGO_INVALID_ROUND);
+    assert!(round.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(
+        keeper.house_id == round.house_id
+            && keeper.keeper == tx_context::sender(ctx)
+            && keeper.keeper == jason_bingo_keeper_address(&house.id)
+            && keeper.keeper != round.player,
+        E_BINGO_KEEPER,
+    );
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+
+    let mut generator = random::new_generator(randomness, ctx);
+    let cards = generate_jason_bingo_cards(&mut generator, round.card_count);
+    let draws = generate_jason_bingo_draw(&mut generator);
+    let (hits, winning_cards, winning_count) = score_jason_bingo_cards(&cards, &draws, round.card_count);
+    let payout_amount = winning_count * BINGO_CARD_PRICE * BINGO_PAYOUT_BPS / 100;
+    let fee = round.stake_amount * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(fee == round.fee_amount, E_BINGO_INVALID_ROUND);
+    assert!(
+        payout_amount + fee <= round.reserve_amount,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    let round_id = object::uid_to_inner(&round.id);
+    assert!(
+        locked_reserve(&house.id) >= round.reserve_amount,
+        E_INSUFFICIENT_VAULT,
+    );
+    release_locked_reserve(&mut house.id, round.reserve_amount);
+    balance::join(&mut house.vault, balance::withdraw_all(&mut round.stake));
+    assert!(
+        balance::value(&house.vault) >= payout_amount + fee,
+        E_INSUFFICIENT_VAULT,
+    );
+    if (fee > 0) {
+        transfer::public_transfer(
+            coin::from_balance(balance::split(&mut house.vault, fee), ctx),
+            revenue.recipient,
+        );
+    };
+    if (payout_amount > 0) {
+        balance::join(&mut round.payout, balance::split(&mut house.vault, payout_amount));
+    };
+    house.round = house.round + 1;
+    round.card_numbers = cards;
+    round.draw_numbers = draws;
+    round.card_hits = hits;
+    round.winning_cards = winning_cards;
+    round.payout_amount = payout_amount;
+    round.fee_amount = fee;
+    round.house_round = house.round;
+    round.phase = BINGO_SETTLED;
+    remove_jason_bingo_pending_round(&mut house.id, round_id);
+
+    event::emit(PlayEvent {
+        player: round.player,
+        game: GAME_BINGO,
+        outcome: winning_count,
+        stake: round.stake_amount,
+        payout: payout_amount,
+        won: winning_count > 0,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player: round.player,
+        recipient: revenue.recipient,
+        game: GAME_BINGO,
+        stake: round.stake_amount,
+        fee,
+        round: house.round,
+    });
+    event::emit(JasonBingoRoundSettledEvent {
+        round_id,
+        player: round.player,
+        card_count: round.card_count,
+        winning_count,
+        stake: round.stake_amount,
+        payout: payout_amount,
+        fee,
+        round: house.round,
+    });
+}
+
+/// Claim only a confirmed result; the random settlement itself never transfers
+/// the payout into the buyer's wallet.
+entry fun claim_jason_bingo_payout(round: &mut JasonBingoRound, ctx: &mut TxContext) {
+    assert!(round.phase == BINGO_SETTLED, E_BINGO_INVALID_ROUND);
+    assert!(round.player == tx_context::sender(ctx), E_INVALID_STAKE);
+    assert!(!round.payout_claimed && round.payout_amount > 0, E_BINGO_ALREADY_CLAIMED);
+    round.payout_claimed = true;
+    transfer::public_transfer(
+        coin::from_balance(balance::withdraw_all(&mut round.payout), ctx),
+        round.player,
+    );
+    event::emit(JasonBingoPayoutClaimedEvent {
+        round_id: object::uid_to_inner(&round.id),
+        player: round.player,
+        amount: round.payout_amount,
+    });
+}
+
 /// Expire a JASON commitment after its reveal window. Expiry is permissionless
 /// and settles the locked stake as a loss.
 entry fun expire_jason_round(
@@ -1854,7 +2251,9 @@ entry fun expire_jason_round(
 }
 
 fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
-    assert!(game <= GAME_DUCK_RACE, E_GAME_NOT_SUPPORTED);
+    // Paid Bingo uses its own committed-card path. Never route it through the
+    // legacy one-number resolver, even if a client calls the generic ABI.
+    assert!(game <= GAME_DUCK_RACE && game != GAME_BINGO, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     } else if (game == GAME_PLINKO) {
@@ -1879,7 +2278,7 @@ fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
         assert!(target <= 1, E_INVALID_TARGET);
     } else if (game == GAME_CRAPS) {
         assert!(target == 0, E_INVALID_TARGET);
-    } else if (game == GAME_BINGO || game == GAME_DARTS) {
+    } else if (game == GAME_DARTS) {
         assert!(target <= 3, E_INVALID_TARGET);
     } else if (game == GAME_THREE_DOORS) {
         assert!(target <= 2, E_INVALID_TARGET);
@@ -3649,7 +4048,7 @@ fun resolve_round(
     target: u8,
     above: bool,
 ): (u64, bool, u64) {
-    assert!(game <= GAME_DUCK_RACE, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_DUCK_RACE && game != GAME_BINGO, E_GAME_NOT_SUPPORTED);
     if (game == GAME_JACKPOT) {
         let first = random::generate_u8_in_range(generator, 0, 9);
         let second = random::generate_u8_in_range(generator, 0, 9);
@@ -3697,8 +4096,6 @@ fun resolve_round(
         resolve_rank_duel(generator, target)
     } else if (game == GAME_DRAGON_TIGER) {
         resolve_rank_duel(generator, target)
-    } else if (game == GAME_BINGO) {
-        resolve_bingo(generator, target)
     } else if (game == GAME_DARTS) {
         resolve_darts(generator, target)
     } else if (game == GAME_THREE_DOORS) {
@@ -3796,12 +4193,102 @@ fun resolve_rank_duel(generator: &mut RandomGenerator, side: u8): (u64, bool, u6
     ((player as u64) * 100 + (house as u64), won, payout)
 }
 
-/// Four-cell Bingo and four-zone Darts are exact-match wagers with a 3.80x
-/// gross return, keeping their theoretical return at 95%.
-fun resolve_bingo(generator: &mut RandomGenerator, cell: u8): (u64, bool, u64) {
-    let draw = random::generate_u8_in_range(generator, 0, 3);
-    let won = draw == cell;
-    (draw as u64, won, if (won) { BINGO_PAYOUT_BPS } else { 0 })
+fun jason_bingo_number_pool(): vector<u8> {
+    let mut pool = vector::empty<u8>();
+    let mut number = 1;
+    while (number <= BINGO_POOL_SIZE) {
+        vector::push_back(&mut pool, number as u8);
+        number = number + 1;
+    };
+    pool
+}
+
+/// Partial Fisher-Yates sampling gives unique numbers without rejection loops.
+fun jason_bingo_sample_unique(
+    generator: &mut RandomGenerator,
+    pool: &mut vector<u8>,
+    sample_count: u64,
+): vector<u8> {
+    assert!(sample_count <= vector::length(pool), E_BINGO_INVALID_ROUND);
+    let mut sample = vector::empty<u8>();
+    let mut index = 0;
+    while (index < sample_count) {
+        let remaining = vector::length(pool) - index - 1;
+        let offset = random::generate_u8_in_range(generator, 0, remaining as u8) as u64;
+        let selected = index + offset;
+        let current_value = *vector::borrow(pool, index);
+        let selected_value = *vector::borrow(pool, selected);
+        *vector::borrow_mut(pool, index) = selected_value;
+        *vector::borrow_mut(pool, selected) = current_value;
+        vector::push_back(&mut sample, selected_value);
+        index = index + 1;
+    };
+    sample
+}
+
+fun generate_jason_bingo_cards(generator: &mut RandomGenerator, card_count: u64): vector<u8> {
+    let mut cards = vector::empty<u8>();
+    let mut index = 0;
+    while (index < card_count) {
+        let mut pool = jason_bingo_number_pool();
+        let card = jason_bingo_sample_unique(generator, &mut pool, BINGO_NUMBERS_PER_CARD);
+        vector::append(&mut cards, card);
+        index = index + 1;
+    };
+    cards
+}
+
+fun generate_jason_bingo_draw(generator: &mut RandomGenerator): vector<u8> {
+    let mut pool = jason_bingo_number_pool();
+    jason_bingo_sample_unique(generator, &mut pool, BINGO_DRAW_COUNT)
+}
+
+fun score_jason_bingo_cards(
+    cards: &vector<u8>,
+    draws: &vector<u8>,
+    card_count: u64,
+): (vector<u8>, vector<u8>, u64) {
+    assert!(
+        vector::length(cards) == card_count * BINGO_NUMBERS_PER_CARD
+            && vector::length(draws) == BINGO_DRAW_COUNT,
+        E_BINGO_INVALID_ROUND,
+    );
+    let mut drawn = vector::empty<bool>();
+    let mut number = 0;
+    while (number <= BINGO_POOL_SIZE) {
+        vector::push_back(&mut drawn, false);
+        number = number + 1;
+    };
+    let mut draw_index = 0;
+    while (draw_index < vector::length(draws)) {
+        let draw = *vector::borrow(draws, draw_index);
+        assert!(draw > 0 && (draw as u64) <= BINGO_POOL_SIZE, E_BINGO_INVALID_ROUND);
+        *vector::borrow_mut(&mut drawn, draw as u64) = true;
+        draw_index = draw_index + 1;
+    };
+
+    let mut hits = vector::empty<u8>();
+    let mut winning_cards = vector::empty<u8>();
+    let mut winning_count = 0;
+    let mut card_index = 0;
+    while (card_index < card_count) {
+        let mut hit_count = 0;
+        let mut number_index = 0;
+        while (number_index < BINGO_NUMBERS_PER_CARD) {
+            let number = *vector::borrow(cards, card_index * BINGO_NUMBERS_PER_CARD + number_index);
+            assert!(number > 0 && (number as u64) <= BINGO_POOL_SIZE, E_BINGO_INVALID_ROUND);
+            if (*vector::borrow(&drawn, number as u64)) {
+                hit_count = hit_count + 1;
+            };
+            number_index = number_index + 1;
+        };
+        let won = hit_count >= BINGO_WIN_HITS;
+        vector::push_back(&mut hits, hit_count as u8);
+        vector::push_back(&mut winning_cards, if (won) { 1 } else { 0 });
+        if (won) winning_count = winning_count + 1;
+        card_index = card_index + 1;
+    };
+    (hits, winning_cards, winning_count)
 }
 
 fun resolve_darts(generator: &mut RandomGenerator, zone: u8): (u64, bool, u64) {
@@ -4272,7 +4759,7 @@ fun test_house_pack_random_dispatch_and_reserve_bounds() {
             };
             target = target + 1;
         };
-        game = game + 1;
+        game = if (game + 1 == GAME_BINGO) { game + 2 } else { game + 1 };
     };
 }
 
@@ -4314,7 +4801,7 @@ fun test_house_pack_minimum_caps_and_reserve_boundaries() {
             validate_round(game, target, false, required);
             target = target + 1;
         };
-        game = game + 1;
+        game = if (game + 1 == GAME_BINGO) { game + 2 } else { game + 1 };
     };
     assert!(house_has_reserve_room(1_000, 600, 400), 106);
     assert!(!house_has_reserve_room(1_000, 600, 401), 107);
@@ -4357,8 +4844,8 @@ fun test_house_pack_rejects_invalid_dragon_tiger_side() {
 }
 
 #[test]
-#[expected_failure(abort_code = E_INVALID_TARGET)]
-fun test_house_pack_rejects_invalid_bingo_cell() {
+#[expected_failure(abort_code = E_GAME_NOT_SUPPORTED)]
+fun test_generic_bingo_path_is_disabled() {
     validate_round(GAME_BINGO, 4, false, 500);
 }
 
@@ -4411,9 +4898,76 @@ fun test_house_pack_rejects_underreserved_dragon_tiger_cap() {
 }
 
 #[test]
-#[expected_failure(abort_code = E_INVALID_LIMITS)]
-fun test_house_pack_rejects_underreserved_bingo_cap() {
+#[expected_failure(abort_code = E_GAME_NOT_SUPPORTED)]
+fun test_generic_bingo_path_is_disabled_even_with_a_low_cap() {
     validate_round(GAME_BINGO, 0, false, BINGO_PAYOUT_BPS - 1);
+}
+
+#[test]
+fun test_jason_bingo_uses_100_numbers_20_draws_and_ten_hit_threshold() {
+    let mut cards = vector::empty<u8>();
+    let mut number = 1u64;
+    while (number <= 200) {
+        vector::push_back(&mut cards, number as u8);
+        number = number + 1;
+    };
+    let mut draws = vector::empty<u8>();
+    let mut index = 1u64;
+    while (index <= 9) {
+        vector::push_back(&mut draws, index as u8);
+        index = index + 1;
+    };
+    index = 101;
+    while (index <= 111) {
+        vector::push_back(&mut draws, index as u8);
+        index = index + 1;
+    };
+    let (hits, winners, winning_count) = score_jason_bingo_cards(&cards, &draws, 2);
+    assert!(vector::length(&hits) == 2 && *vector::borrow(&hits, 0) == 9, 150);
+    assert!(*vector::borrow(&hits, 1) == 11, 151);
+    assert!(*vector::borrow(&winners, 0) == 0 && *vector::borrow(&winners, 1) == 1, 152);
+    assert!(winning_count == 1, 153);
+    assert!(BINGO_PAYOUT_BPS == 160, 154);
+    assert!(BINGO_CARD_PRICE * BINGO_PAYOUT_BPS / 100 == 160_000_000, 155);
+    assert!(BINGO_CARD_PRICE * BINGO_PAYOUT_BPS / 100
+        + BINGO_CARD_PRICE * REVENUE_FEE_BPS / BASIS_POINTS == 162_500_000, 156);
+}
+
+#[test]
+fun test_jason_bingo_random_cards_and_draws_are_unique_and_bounded() {
+    let mut generator = random::new_generator_for_testing();
+    let cards = generate_jason_bingo_cards(&mut generator, 2);
+    let draws = generate_jason_bingo_draw(&mut generator);
+    assert!(vector::length(&cards) == 200 && vector::length(&draws) == 20, 157);
+    let mut card_index = 0;
+    while (card_index < 2) {
+        let mut left = 0;
+        while (left < 100) {
+            let value = *vector::borrow(&cards, card_index * 100 + left);
+            assert!(value > 0 && (value as u64) <= BINGO_POOL_SIZE, 158);
+            let mut right = left + 1;
+            while (right < 100) {
+                assert!(
+                    value != *vector::borrow(&cards, card_index * 100 + right),
+                    159,
+                );
+                right = right + 1;
+            };
+            left = left + 1;
+        };
+        card_index = card_index + 1;
+    };
+    let mut left = 0;
+    while (left < BINGO_DRAW_COUNT) {
+        let value = *vector::borrow(&draws, left);
+        assert!(value > 0 && (value as u64) <= BINGO_POOL_SIZE, 160);
+        let mut right = left + 1;
+        while (right < BINGO_DRAW_COUNT) {
+            assert!(value != *vector::borrow(&draws, right), 161);
+            right = right + 1;
+        };
+        left = left + 1;
+    };
 }
 
 #[test]
@@ -4752,7 +5306,9 @@ fun test_house_pack_sui_and_jason_escrow_reveal_claim() {
         let jason_payout = jason_before + wager - fee - balance::value(&jason_house.vault);
         assert!(sui_payout + fee <= reserve && jason_payout + fee <= reserve, 98);
         assert!(locked_reserve(&sui_house.id) == 0 && locked_reserve(&jason_house.id) == 0, 99);
-        assert!(sui_house.round == (game - GAME_CRASH + 1) as u64, 100);
+        let expected_round = (game - GAME_CRASH + 1) as u64
+            - if (game > GAME_BINGO) { 1 } else { 0 };
+        assert!(sui_house.round == expected_round, 100);
         assert!(jason_house.round == sui_house.round, 101);
         test_scenario::return_shared(sui_house);
         test_scenario::return_shared(jason_house);
@@ -4771,8 +5327,106 @@ fun test_house_pack_sui_and_jason_escrow_reveal_claim() {
             assert!(payout.amount == jason_payout, 103);
             claim_jason_payout(payout, scenario.ctx());
         };
-        game = game + 1;
+        game = if (game + 1 == GAME_BINGO) { game + 2 } else { game + 1 };
     };
+    scenario.end();
+}
+
+#[test]
+fun test_paid_jason_bingo_purchase_is_committed_before_keeper_settlement() {
+    let admin = @0xA11CE;
+    let player = @0xB0B;
+    let keeper_address = @0xCAFE;
+    let mut scenario = test_scenario::begin(@0x0);
+    random::create_for_testing(scenario.ctx());
+    scenario.next_tx(admin);
+    let ctx = scenario.ctx();
+    let starting_vault = 200_000_000;
+    let house_funds = coin::mint_for_testing<SUIPUMP>(starting_vault, ctx);
+    let mut house = JasonHouse {
+        id: object::new(ctx),
+        vault: coin::into_balance(house_funds),
+        min_bet: 1_000_000,
+        max_bet: 1_000_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    };
+    let revenue = RevenueConfig {
+        id: object::new(ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    };
+    let admin_cap = AdminCap { id: object::new(ctx) };
+    set_jason_bingo_keeper(&mut house, keeper_address, &admin_cap, ctx);
+    assert!(!jason_bingo_enabled(&house.id), 175);
+    set_jason_bingo_enabled(&mut house, true, &admin_cap);
+    transfer::share_object(house);
+    transfer::share_object(revenue);
+    transfer::transfer(admin_cap, admin);
+
+    scenario.next_tx(player);
+    let mut house = scenario.take_shared<JasonHouse>();
+    let revenue = scenario.take_shared<RevenueConfig>();
+    let stake = coin::mint_for_testing<SUIPUMP>(BINGO_CARD_PRICE, scenario.ctx());
+    buy_jason_bingo_cards(&mut house, &revenue, 1, stake, scenario.ctx());
+    assert!(balance::value(&house.vault) == starting_vault, 162);
+    assert!(locked_reserve(&house.id) == 162_500_000, 163);
+    let pending_key = JasonBingoPendingRoundsKey { marker: true };
+    let pending_rounds: &vector<ID> = dynamic_field::borrow(&house.id, pending_key);
+    assert!(
+        vector::length(pending_rounds) == 1,
+        164,
+    );
+    test_scenario::return_shared(house);
+    test_scenario::return_shared(revenue);
+
+    scenario.next_tx(keeper_address);
+    let mut house = scenario.take_shared<JasonHouse>();
+    let revenue = scenario.take_shared<RevenueConfig>();
+    let randomness = scenario.take_shared<Random>();
+    let mut bingo_round = scenario.take_shared<JasonBingoRound>();
+    let keeper = scenario.take_from_sender<JasonBingoKeeperCap>();
+    assert!(
+        bingo_round.phase == BINGO_PENDING
+            && vector::is_empty(&bingo_round.card_numbers)
+            && vector::is_empty(&bingo_round.draw_numbers),
+        165,
+    );
+    settle_jason_bingo_round(
+        &mut bingo_round,
+        &mut house,
+        &revenue,
+        &keeper,
+        &randomness,
+        scenario.ctx(),
+    );
+    let fee = BINGO_CARD_PRICE * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(bingo_round.phase == BINGO_SETTLED, 166);
+    assert!(bingo_round.house_round == 1 && house.round == 1, 167);
+    assert!(vector::length(&bingo_round.card_numbers) == BINGO_NUMBERS_PER_CARD, 168);
+    assert!(vector::length(&bingo_round.draw_numbers) == BINGO_DRAW_COUNT, 169);
+    assert!(bingo_round.fee_amount == fee && balance::value(&bingo_round.payout) == bingo_round.payout_amount, 170);
+    assert!(
+        balance::value(&house.vault)
+            == starting_vault + BINGO_CARD_PRICE - fee - bingo_round.payout_amount,
+        171,
+    );
+    assert!(locked_reserve(&house.id) == 0, 172);
+    assert!(!dynamic_field::exists_<JasonBingoPendingRoundsKey>(&house.id, pending_key), 173);
+    test_scenario::return_shared(house);
+    test_scenario::return_shared(revenue);
+    test_scenario::return_shared(randomness);
+    test_scenario::return_shared(bingo_round);
+    transfer::transfer(keeper, keeper_address);
+
+    scenario.next_tx(player);
+    let mut bingo_round = scenario.take_shared<JasonBingoRound>();
+    if (bingo_round.payout_amount > 0) {
+        claim_jason_bingo_payout(&mut bingo_round, scenario.ctx());
+        assert!(bingo_round.payout_claimed, 174);
+    };
+    test_scenario::return_shared(bingo_round);
     scenario.end();
 }
 

@@ -67,12 +67,12 @@ test('the ten source games have explicit target domains and full House payout ca
   ]);
   const ranges = {
     crash: [2, 5], sicbo: [0, 1], craps: [0, 0],
-    casinoWar: [0, 1], dragonTiger: [0, 1], bingo: [0, 3],
+    casinoWar: [0, 1], dragonTiger: [0, 1], bingo: [0, 0],
     darts: [0, 3], threeDoors: [0, 2], teddyPicker: [0, 3], duckRace: [0, 3],
   };
   const schedules = {
     sicbo: 190, craps: 189, casinoWar: 189, dragonTiger: 189,
-    bingo: 380, darts: 380, threeDoors: 285, teddyPicker: 300, duckRace: 380,
+    bingo: 160, darts: 380, threeDoors: 285, teddyPicker: 300, duckRace: 380,
   };
   for (const game of HOUSE_GAME_IDS) {
     const [minimum, maximum] = ranges[game];
@@ -93,7 +93,7 @@ test('per-game reserve estimates include maximum payout, fee, and locked liabili
     craps: 189n,
     casinoWar: 189n,
     dragonTiger: 189n,
-    bingo: 380n,
+    bingo: 160n,
     darts: 380n,
     threeDoors: 285n,
     teddyPicker: 300n,
@@ -105,7 +105,7 @@ test('per-game reserve estimates include maximum payout, fee, and locked liabili
     craps: 189,
     casinoWar: 189,
     dragonTiger: 189,
-    bingo: 380,
+    bingo: 160,
     darts: 380,
     threeDoors: 285,
     teddyPicker: 300,
@@ -132,8 +132,13 @@ test('per-game reserve estimates include maximum payout, fee, and locked liabili
   });
   assert.equal(rows.length, 10);
   for (const row of rows) {
-    assert.equal(row.maxPayoutMist, maxBetMist * row.requiredPayoutCapBps / 100n);
-    assert.equal(row.feeReserveMist, maxBetMist * 250n / 10_000n);
+    if (row.game === 'bingo') {
+      assert.equal(row.maxPayoutMist, 16_000_000_000n);
+      assert.equal(row.feeReserveMist, 250_000_000n);
+    } else {
+      assert.equal(row.maxPayoutMist, maxBetMist * row.requiredPayoutCapBps / 100n);
+      assert.equal(row.feeReserveMist, maxBetMist * 250n / 10_000n);
+    }
     assert.equal(row.requiredReserveMist, row.maxPayoutMist + row.feeReserveMist);
     assert.equal(row.capSufficient, true);
   }
@@ -183,8 +188,15 @@ test('proposed maximum previews compare each game with unchanged live liquidity'
   for (const preview of previews) {
     assert.equal(preview.current.game, preview.game);
     assert.equal(preview.proposed.game, preview.game);
-    assert.equal(preview.proposed.maxPayoutMist, preview.current.maxPayoutMist * 2n);
-    assert.equal(preview.proposed.feeReserveMist, preview.current.feeReserveMist * 2n);
+    const fixedCardRound = preview.game === 'bingo';
+    assert.equal(
+      preview.proposed.maxPayoutMist,
+      fixedCardRound ? preview.current.maxPayoutMist : preview.current.maxPayoutMist * 2n,
+    );
+    assert.equal(
+      preview.proposed.feeReserveMist,
+      fixedCardRound ? preview.current.feeReserveMist : preview.current.feeReserveMist * 2n,
+    );
     assert.equal(
       preview.reserveChangeMist,
       preview.proposed.requiredReserveMist - preview.current.requiredReserveMist,
@@ -291,7 +303,7 @@ test('the other seven game results use their exact rank, timeout, lane, and payo
   assert.equal(expectedHouseGameWin('casinoWar', 0, 113), true, 'Ace beats king');
   assert.equal(expectedHouseGameWin('dragonTiger', 1, 301), true, 'Tiger ace beats dragon three');
   assert.equal(expectedHouseGamePayoutBps('casinoWar', 0, 707), 100, 'ties return the stake');
-  assert.equal(expectedHouseGameWin('bingo', 2, 2), true);
+  assert.equal(expectedHouseGameWin('bingo', 0, 10), true, 'a verified positive winning-card count is a Bingo win');
   assert.equal(expectedHouseGamePayoutBps('darts', 3, 3), 380);
   assert.equal(expectedHouseGameWin('threeDoors', 1, 1), true);
   assert.equal(expectedHouseGamePayoutBps('teddyPicker', 0, 34), 0);

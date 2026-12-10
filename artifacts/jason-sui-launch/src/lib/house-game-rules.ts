@@ -69,6 +69,7 @@ export function isHouseGameId(game: string): game is HouseGameId {
 }
 
 export function houseGameTargetLimits(game: HouseGameId): [number, number] {
+  if (game === 'bingo') return [0, 0];
   if (game === 'crash') return [2, 5];
   if (game === 'sicbo' || game === 'casinoWar' || game === 'dragonTiger') return [0, 1];
   if (game === 'craps') return [0, 0];
@@ -85,7 +86,8 @@ export function requiredHouseGamePayoutBps(game: HouseGameId, target: number): n
   if (game === 'sicbo') return 190;
   if (game === 'craps') return 189;
   if (game === 'casinoWar' || game === 'dragonTiger') return 189;
-  if (game === 'bingo' || game === 'darts' || game === 'duckRace') return 380;
+  if (game === 'bingo') return 160;
+  if (game === 'darts' || game === 'duckRace') return 380;
   if (game === 'threeDoors') return 285;
   return 300;
 }
@@ -104,7 +106,8 @@ export function houseGameOutcomeBounds(game: HouseGameId): [number, number] {
   if (game === 'sicbo') return [111, 666];
   if (game === 'craps') return [202, 1212];
   if (game === 'casinoWar' || game === 'dragonTiger') return [101, 1313];
-  if (game === 'bingo' || game === 'darts' || game === 'duckRace') return [0, 3];
+  if (game === 'bingo') return [0, 100];
+  if (game === 'darts' || game === 'duckRace') return [0, 3];
   if (game === 'threeDoors') return [0, 2];
   return [0, 99];
 }
@@ -151,6 +154,7 @@ export function expectedHouseGameWin(game: HouseGameId, target: number, outcome:
     const houseValue = houseRank === 1 ? 14 : houseRank;
     return playerRank === houseRank || (target === 0 ? playerValue > houseValue : houseValue > playerValue);
   }
+  if (game === 'bingo') return outcome > 0;
   if (game === 'teddyPicker') return outcome >= 35;
   return outcome === target;
 }

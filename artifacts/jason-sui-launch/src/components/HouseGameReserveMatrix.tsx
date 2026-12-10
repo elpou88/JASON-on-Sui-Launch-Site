@@ -26,6 +26,7 @@ export function HouseGameReserveMatrix({
   formatAmount,
 }: HouseGameReserveMatrixProps) {
   const rows = calculateHouseGameReserveRows({
+    asset,
     maxBetMist,
     housePayoutCapBps,
     vaultMist,
@@ -37,6 +38,7 @@ export function HouseGameReserveMatrix({
     && proposedMaxBetMist > 0n
     && proposedMaxBetMist !== maxBetMist
     ? calculateHouseGameReservePreviewRows({
+      asset,
       currentMaxBetMist: maxBetMist,
       proposedMaxBetMist,
       housePayoutCapBps,
@@ -96,7 +98,7 @@ export function HouseGameReserveMatrix({
               Proposed maximum: <strong className="text-[#67c7ff]">{formatAmount(proposedMaxBetMist ?? maxBetMist)}</strong>
             </p>
             <p className="mt-1 text-[9px] leading-relaxed text-[#73878b]">
-              Proposed payout and reserve figures use the current House payout cap, vault, and locked liabilities. This preview does not update limits or create a transaction.
+              Proposed payout and reserve figures use the current House payout cap, vault, and locked liabilities. Bingo is JASON-only and reserves all 100 fixed-price cards. This preview does not update limits or create a transaction.
             </p>
           </>
         ) : proposedMaxBetMist === maxBetMist ? (

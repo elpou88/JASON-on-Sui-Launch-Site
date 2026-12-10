@@ -151,7 +151,7 @@ public struct PokerTableCancelledEvent has copy, drop {
     round: u64,
 }
 
-public entry fun create_sui_poker_table(
+entry fun create_sui_poker_table(
     stake: Coin<SUI>,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -161,7 +161,7 @@ public entry fun create_sui_poker_table(
     create_table<SUI>(stake, amount, ASSET_SUI, clock, ctx);
 }
 
-public entry fun create_jason_poker_table(
+entry fun create_jason_poker_table(
     stake: Coin<SUIPUMP>,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -171,7 +171,7 @@ public entry fun create_jason_poker_table(
     create_table<SUIPUMP>(stake, amount, ASSET_JASON, clock, ctx);
 }
 
-public entry fun join_sui_poker_table(
+entry fun join_sui_poker_table(
     table: &mut PokerTable<SUI>,
     stake: Coin<SUI>,
     ctx: &mut TxContext,
@@ -179,7 +179,7 @@ public entry fun join_sui_poker_table(
     join_table<SUI>(table, stake, ASSET_SUI, ctx);
 }
 
-public entry fun join_jason_poker_table(
+entry fun join_jason_poker_table(
     table: &mut PokerTable<SUIPUMP>,
     stake: Coin<SUIPUMP>,
     ctx: &mut TxContext,
@@ -187,15 +187,15 @@ public entry fun join_jason_poker_table(
     join_table<SUIPUMP>(table, stake, ASSET_JASON, ctx);
 }
 
-public entry fun set_sui_poker_ready(table: &mut PokerTable<SUI>, ready: bool, ctx: &mut TxContext) {
+entry fun set_sui_poker_ready(table: &mut PokerTable<SUI>, ready: bool, ctx: &mut TxContext) {
     set_ready<SUI>(table, ready, ctx);
 }
 
-public entry fun set_jason_poker_ready(table: &mut PokerTable<SUIPUMP>, ready: bool, ctx: &mut TxContext) {
+entry fun set_jason_poker_ready(table: &mut PokerTable<SUIPUMP>, ready: bool, ctx: &mut TxContext) {
     set_ready<SUIPUMP>(table, ready, ctx);
 }
 
-public entry fun start_sui_poker_table(
+entry fun start_sui_poker_table(
     table: &mut PokerTable<SUI>,
     randomness: &Random,
     clock: &Clock,
@@ -204,7 +204,7 @@ public entry fun start_sui_poker_table(
     start_table<SUI>(table, randomness, clock, ctx);
 }
 
-public entry fun start_jason_poker_table(
+entry fun start_jason_poker_table(
     table: &mut PokerTable<SUIPUMP>,
     randomness: &Random,
     clock: &Clock,
@@ -213,7 +213,7 @@ public entry fun start_jason_poker_table(
     start_table<SUIPUMP>(table, randomness, clock, ctx);
 }
 
-public entry fun check_sui_poker(
+entry fun check_sui_poker(
     table: &mut PokerTable<SUI>,
     clock: &Clock,
     expected_action_seq: u64,
@@ -222,7 +222,7 @@ public entry fun check_sui_poker(
     act<SUI>(table, ACTION_CHECK, 0, expected_action_seq, clock, ctx);
 }
 
-public entry fun call_sui_poker(
+entry fun call_sui_poker(
     table: &mut PokerTable<SUI>,
     clock: &Clock,
     expected_action_seq: u64,
@@ -231,7 +231,7 @@ public entry fun call_sui_poker(
     act<SUI>(table, ACTION_CALL, 0, expected_action_seq, clock, ctx);
 }
 
-public entry fun raise_sui_poker(
+entry fun raise_sui_poker(
     table: &mut PokerTable<SUI>,
     clock: &Clock,
     amount: u64,
@@ -241,7 +241,7 @@ public entry fun raise_sui_poker(
     act<SUI>(table, ACTION_RAISE, amount, expected_action_seq, clock, ctx);
 }
 
-public entry fun fold_sui_poker(
+entry fun fold_sui_poker(
     table: &mut PokerTable<SUI>,
     clock: &Clock,
     expected_action_seq: u64,
@@ -250,7 +250,7 @@ public entry fun fold_sui_poker(
     act<SUI>(table, ACTION_FOLD, 0, expected_action_seq, clock, ctx);
 }
 
-public entry fun timeout_sui_poker(
+entry fun timeout_sui_poker(
     table: &mut PokerTable<SUI>,
     clock: &Clock,
     expected_action_seq: u64,
@@ -259,7 +259,7 @@ public entry fun timeout_sui_poker(
     timeout<SUI>(table, clock, expected_action_seq, ctx);
 }
 
-public entry fun check_jason_poker(
+entry fun check_jason_poker(
     table: &mut PokerTable<SUIPUMP>,
     clock: &Clock,
     expected_action_seq: u64,
@@ -268,7 +268,7 @@ public entry fun check_jason_poker(
     act<SUIPUMP>(table, ACTION_CHECK, 0, expected_action_seq, clock, ctx);
 }
 
-public entry fun call_jason_poker(
+entry fun call_jason_poker(
     table: &mut PokerTable<SUIPUMP>,
     clock: &Clock,
     expected_action_seq: u64,
@@ -277,7 +277,7 @@ public entry fun call_jason_poker(
     act<SUIPUMP>(table, ACTION_CALL, 0, expected_action_seq, clock, ctx);
 }
 
-public entry fun raise_jason_poker(
+entry fun raise_jason_poker(
     table: &mut PokerTable<SUIPUMP>,
     clock: &Clock,
     amount: u64,
@@ -287,7 +287,7 @@ public entry fun raise_jason_poker(
     act<SUIPUMP>(table, ACTION_RAISE, amount, expected_action_seq, clock, ctx);
 }
 
-public entry fun fold_jason_poker(
+entry fun fold_jason_poker(
     table: &mut PokerTable<SUIPUMP>,
     clock: &Clock,
     expected_action_seq: u64,
@@ -296,7 +296,7 @@ public entry fun fold_jason_poker(
     act<SUIPUMP>(table, ACTION_FOLD, 0, expected_action_seq, clock, ctx);
 }
 
-public entry fun timeout_jason_poker(
+entry fun timeout_jason_poker(
     table: &mut PokerTable<SUIPUMP>,
     clock: &Clock,
     expected_action_seq: u64,
@@ -305,11 +305,11 @@ public entry fun timeout_jason_poker(
     timeout<SUIPUMP>(table, clock, expected_action_seq, ctx);
 }
 
-public entry fun cancel_sui_poker_table(table: &mut PokerTable<SUI>, ctx: &mut TxContext) {
+entry fun cancel_sui_poker_table(table: &mut PokerTable<SUI>, ctx: &mut TxContext) {
     cancel_table<SUI>(table, ctx);
 }
 
-public entry fun cancel_jason_poker_table(table: &mut PokerTable<SUIPUMP>, ctx: &mut TxContext) {
+entry fun cancel_jason_poker_table(table: &mut PokerTable<SUIPUMP>, ctx: &mut TxContext) {
     cancel_table<SUIPUMP>(table, ctx);
 }
 

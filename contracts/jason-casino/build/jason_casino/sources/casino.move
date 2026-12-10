@@ -3,6 +3,7 @@ module jason_casino::casino;
 use sui::balance::{Self, Balance};
 use sui::clock::{Self, Clock};
 use sui::coin::{Self, Coin};
+use sui::dynamic_field;
 use sui::event;
 use sui::object::{Self, UID};
 use sui::random::{Self, Random, RandomGenerator};
@@ -10,6 +11,8 @@ use sui::sui::SUI;
 use sui::transfer;
 use sui::tx_context::{Self, TxContext};
 use suipump::suipump::SUIPUMP;
+#[test_only]
+use sui::test_scenario;
 
 const GAME_JACKPOT: u8 = 0;
 const GAME_WHEEL: u8 = 1;
@@ -58,11 +61,19 @@ const BACCARAT_BANKER_PAYOUT_BPS: u64 = 190;
 const RANK_DUEL_PAYOUT_BPS: u64 = 189;
 const CRAPS_PASS_PAYOUT_BPS: u64 = 189;
 const SIC_BO_PAYOUT_BPS: u64 = 190;
-const BINGO_PAYOUT_BPS: u64 = 380;
+const BINGO_PAYOUT_BPS: u64 = 160;
 const DARTS_PAYOUT_BPS: u64 = 380;
 const THREE_DOORS_PAYOUT_BPS: u64 = 285;
 const TEDDY_MAX_PAYOUT_BPS: u64 = 300;
 const DUCK_RACE_PAYOUT_BPS: u64 = 380;
+const BINGO_CARD_PRICE: u64 = 100_000_000;
+const BINGO_MAX_CARDS: u64 = 100;
+const BINGO_POOL_SIZE: u64 = 200;
+const BINGO_NUMBERS_PER_CARD: u64 = 100;
+const BINGO_DRAW_COUNT: u64 = 20;
+const BINGO_WIN_HITS: u64 = 10;
+const BINGO_PENDING: u8 = 0;
+const BINGO_SETTLED: u8 = 1;
 const COINFLIP_PAYOUT_BPS: u64 = 190;
 const DICE_BASE_PAYOUT_BPS: u64 = 9_500;
 const LIMBO_RANGE_BASE_PAYOUT_BPS: u64 = 9_500;
@@ -96,6 +107,9 @@ const E_TABLE_NOT_HOST: u64 = 9;
 const E_TABLE_INVALID_SEAT: u64 = 10;
 const E_TABLE_NOT_READY: u64 = 11;
 const E_INVALID_HOUSE: u64 = 12;
+const E_BINGO_INVALID_ROUND: u64 = 13;
+const E_BINGO_KEEPER: u64 = 14;
+const E_BINGO_ALREADY_CLAIMED: u64 = 15;
 
 const MIN_ALLOWED_BET: u64 = 1_000_000;
 const MAX_ALLOWED_BET: u64 = 100_000_000_000;
@@ -128,7 +142,6 @@ const REVENUE_RECIPIENT: address = @0xd2cebe8666352e1ddb3dc7f271340432c983fc8101
 public struct House has key {
     id: UID,
     vault: Balance<SUI>,
-    locked_reserve: u64,
     min_bet: u64,
     max_bet: u64,
     max_payout_bps: u64,
@@ -137,11 +150,10 @@ public struct House has key {
 }
 
 /// A separate shared house owns the JASON vault. Keeping this as a new object
-/// preserves the layout and storage of the existing SUI House on upgrade.
+/// preserves the layout of the published House object on upgrade.
 public struct JasonHouse has key {
     id: UID,
     vault: Balance<SUIPUMP>,
-    locked_reserve: u64,
     min_bet: u64,
     max_bet: u64,
     max_payout_bps: u64,
@@ -168,7 +180,6 @@ public struct RevenueConfig has key {
 /// preview of the losing reveal cannot undo the wager itself.
 public struct RoundCommitment<phantom T> has key {
     id: UID,
-    house_id: object::ID,
     player: address,
     stake: Balance<T>,
     wager: u64,
@@ -176,7 +187,6 @@ public struct RoundCommitment<phantom T> has key {
     target: u8,
     above: bool,
     max_payout_bps: u64,
-    reserve: u64,
     reveal_deadline_ms: u64,
 }
 
@@ -190,12 +200,40 @@ public struct RoundPayout<phantom T> has key {
     payout: Balance<T>,
 }
 
+/// A shared, paid JASON Bingo round. The fixed purchase is escrowed first;
+/// only the independent keeper may add cards and protocol-random draws later.
+public struct JasonBingoRound has key {
+    id: UID,
+    house_id: object::ID,
+    player: address,
+    card_count: u64,
+    stake_amount: u64,
+    reserve_amount: u64,
+    stake: Balance<SUIPUMP>,
+    payout: Balance<SUIPUMP>,
+    phase: u8,
+    card_numbers: vector<u8>,
+    draw_numbers: vector<u8>,
+    card_hits: vector<u8>,
+    winning_cards: vector<u8>,
+    payout_amount: u64,
+    fee_amount: u64,
+    house_round: u64,
+    payout_claimed: bool,
+}
+
+/// This owned cap is held by a separate, funded keeper wallet, never by the
+/// AdminCap signer. Its address is also pinned in the House dynamic field.
+public struct JasonBingoKeeperCap has key {
+    id: UID,
+    house_id: object::ID,
+    keeper: address,
+}
+
 /// An owned, multi-transaction Blackjack hand. The wager remains in this
 /// object until stand, bust, or forfeit; the browser never owns settlement.
 public struct BlackjackSession has key {
     id: UID,
-    house_id: object::ID,
-    reserve: u64,
     player: address,
     stake: Balance<SUI>,
     wager: u64,
@@ -207,8 +245,6 @@ public struct BlackjackSession has key {
 /// JASON uses a separate session type because Sui Move balances are typed.
 public struct JasonBlackjackSession has key {
     id: UID,
-    house_id: object::ID,
-    reserve: u64,
     player: address,
     stake: Balance<SUIPUMP>,
     wager: u64,
@@ -293,6 +329,43 @@ public struct RevenueEvent has copy, drop {
     stake: u64,
     fee: u64,
     round: u64,
+}
+
+public struct JasonBingoCardsPurchasedEvent has copy, drop {
+    round_id: object::ID,
+    house_id: object::ID,
+    player: address,
+    card_count: u64,
+    card_price: u64,
+    stake: u64,
+    reserve: u64,
+}
+
+public struct JasonBingoKeeperChangedEvent has copy, drop {
+    house_id: object::ID,
+    keeper: address,
+}
+
+public struct JasonBingoReleaseChangedEvent has copy, drop {
+    house_id: object::ID,
+    enabled: bool,
+}
+
+public struct JasonBingoRoundSettledEvent has copy, drop {
+    round_id: object::ID,
+    player: address,
+    card_count: u64,
+    winning_count: u64,
+    stake: u64,
+    payout: u64,
+    fee: u64,
+    round: u64,
+}
+
+public struct JasonBingoPayoutClaimedEvent has copy, drop {
+    round_id: object::ID,
+    player: address,
+    amount: u64,
 }
 
 public struct RoundCommittedEvent has copy, drop {
@@ -556,12 +629,193 @@ public struct JasonLimitChangeEvent has copy, drop {
     new_max_payout_bps: u64,
 }
 
+public struct LockedReserveKey has copy, drop, store {
+    marker: bool,
+}
+
+public struct JasonBingoPendingRoundsKey has copy, drop, store {
+    marker: bool,
+}
+
+public struct JasonBingoKeeperKey has copy, drop, store {
+    marker: bool,
+}
+
+public struct JasonBingoEnabledKey has copy, drop, store {
+    marker: bool,
+}
+
+public struct WagerHouseKey has copy, drop, store {
+    marker: bool,
+}
+
+public struct WagerReserveKey has copy, drop, store {
+    marker: bool,
+}
+
+fun locked_reserve(id: &UID): u64 {
+    let key = LockedReserveKey { marker: true };
+    if (dynamic_field::exists_<LockedReserveKey>(id, key)) {
+        *dynamic_field::borrow(id, key)
+    } else {
+        0
+    }
+}
+
+fun add_locked_reserve(id: &mut UID, amount: u64) {
+    let key = LockedReserveKey { marker: true };
+    let current = locked_reserve(id);
+    if (dynamic_field::exists_<LockedReserveKey>(id, key)) {
+        *dynamic_field::borrow_mut(id, key) = current + amount;
+    } else {
+        dynamic_field::add(id, key, current + amount);
+    };
+}
+
+fun release_locked_reserve(id: &mut UID, amount: u64) {
+    let key = LockedReserveKey { marker: true };
+    let current = locked_reserve(id);
+    assert!(amount <= current, E_INSUFFICIENT_VAULT);
+    let remaining = current - amount;
+    if (remaining == 0) {
+        if (dynamic_field::exists_<LockedReserveKey>(id, key)) {
+            let _ = dynamic_field::remove<LockedReserveKey, u64>(id, key);
+        };
+    } else {
+        *dynamic_field::borrow_mut(id, key) = remaining;
+    };
+}
+
+fun add_jason_bingo_pending_round(id: &mut UID, round_id: object::ID) {
+    let key = JasonBingoPendingRoundsKey { marker: true };
+    if (dynamic_field::exists_<JasonBingoPendingRoundsKey>(id, key)) {
+        vector::push_back(dynamic_field::borrow_mut(id, key), round_id);
+    } else {
+        let mut pending = vector::empty<object::ID>();
+        vector::push_back(&mut pending, round_id);
+        dynamic_field::add(id, key, pending);
+    };
+}
+
+fun remove_jason_bingo_pending_round(id: &mut UID, round_id: object::ID) {
+    let key = JasonBingoPendingRoundsKey { marker: true };
+    assert!(dynamic_field::exists_<JasonBingoPendingRoundsKey>(id, key), E_BINGO_INVALID_ROUND);
+    let remaining = {
+        let pending = dynamic_field::borrow_mut(id, key);
+        let mut index = 0;
+        let mut found = false;
+        while (index < vector::length(pending) && !found) {
+            if (*vector::borrow(pending, index) == round_id) {
+                let _removed = vector::swap_remove(pending, index);
+                found = true;
+            } else {
+                index = index + 1;
+            };
+        };
+        assert!(found, E_BINGO_INVALID_ROUND);
+        vector::length(pending)
+    };
+    if (remaining == 0) {
+        let _empty = dynamic_field::remove<JasonBingoPendingRoundsKey, vector<object::ID>>(id, key);
+    };
+}
+
+fun jason_bingo_keeper_address(id: &UID): address {
+    let key = JasonBingoKeeperKey { marker: true };
+    assert!(dynamic_field::exists_<JasonBingoKeeperKey>(id, key), E_BINGO_KEEPER);
+    *dynamic_field::borrow(id, key)
+}
+
+fun jason_bingo_enabled(id: &UID): bool {
+    let key = JasonBingoEnabledKey { marker: true };
+    dynamic_field::exists_<JasonBingoEnabledKey>(id, key)
+        && *dynamic_field::borrow(id, key)
+}
+
+fun set_jason_bingo_enabled_state(id: &mut UID, enabled: bool) {
+    let key = JasonBingoEnabledKey { marker: true };
+    if (dynamic_field::exists_<JasonBingoEnabledKey>(id, key)) {
+        *dynamic_field::borrow_mut(id, key) = enabled;
+    } else {
+        dynamic_field::add(id, key, enabled);
+    };
+}
+
+fun set_jason_bingo_keeper_address(id: &mut UID, keeper: address) {
+    let key = JasonBingoKeeperKey { marker: true };
+    if (dynamic_field::exists_<JasonBingoKeeperKey>(id, key)) {
+        *dynamic_field::borrow_mut(id, key) = keeper;
+    } else {
+        dynamic_field::add(id, key, keeper);
+    };
+}
+
+fun require_activation_reserve(id: &UID, vault: u64, max_bet: u64, max_payout_bps: u64) {
+    let minimum_reserve = max_bet * max_payout_bps / 100
+        + max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(
+        house_has_reserve_room(vault, locked_reserve(id), minimum_reserve),
+        E_INSUFFICIENT_VAULT,
+    );
+}
+
+fun store_wager_metadata(id: &mut UID, house_id: object::ID, reserve: u64) {
+    dynamic_field::add(id, WagerHouseKey { marker: true }, house_id);
+    dynamic_field::add(id, WagerReserveKey { marker: true }, reserve);
+}
+
+fun wager_house_id(id: &UID, fallback: object::ID): object::ID {
+    let key = WagerHouseKey { marker: true };
+    if (dynamic_field::exists_<WagerHouseKey>(id, key)) {
+        *dynamic_field::borrow(id, key)
+    } else {
+        fallback
+    }
+}
+
+fun take_wager_metadata(
+    id: &mut UID,
+    fallback_house_id: object::ID,
+    fallback_reserve: u64,
+): (object::ID, u64, bool) {
+    let house_key = WagerHouseKey { marker: true };
+    let reserve_key = WagerReserveKey { marker: true };
+    let tracked = dynamic_field::exists_<WagerReserveKey>(id, reserve_key);
+    let house_id = if (dynamic_field::exists_<WagerHouseKey>(id, house_key)) {
+        dynamic_field::remove<WagerHouseKey, object::ID>(id, house_key)
+    } else {
+        fallback_house_id
+    };
+    let reserve = if (tracked) {
+        dynamic_field::remove<WagerReserveKey, u64>(id, reserve_key)
+    } else {
+        fallback_reserve
+    };
+    (house_id, reserve, tracked)
+}
+
+fun legacy_round_reserve(
+    wager: u64,
+    game: u8,
+    target: u8,
+    above: bool,
+    max_payout_bps: u64,
+): u64 {
+    let fee = wager * REVENUE_FEE_BPS / BASIS_POINTS;
+    let payout_bps = worst_case_payout_bps(game, target, above, max_payout_bps);
+    wager * payout_bps / 100 + fee
+}
+
+fun blackjack_reserve(wager: u64): u64 {
+    let fee = wager * REVENUE_FEE_BPS / BASIS_POINTS;
+    wager * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee
+}
+
 fun init(ctx: &mut TxContext) {
     let sender = tx_context::sender(ctx);
     let house = House {
         id: object::new(ctx),
         vault: balance::zero<SUI>(),
-        locked_reserve: 0,
         min_bet: MIN_ALLOWED_BET,
         max_bet: 10_000_000_000,
         max_payout_bps: 1_960,
@@ -574,7 +828,7 @@ fun init(ctx: &mut TxContext) {
 
 /// Fund the shared vault. This is deliberately capability-gated so users
 /// cannot accidentally deposit into an unverified house.
-public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
+entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
     let amount = coin::value(&funds);
     balance::join(&mut house.vault, coin::into_balance(funds));
     event::emit(DepositEvent {
@@ -585,12 +839,12 @@ public entry fun deposit(house: &mut House, funds: Coin<SUI>, _: &AdminCap) {
 
 /// Withdraw only an explicit amount. This does not bypass the play limits;
 /// operators should keep enough liquidity in the vault for advertised payouts.
-public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxContext) {
+entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mut TxContext) {
     assert!(house.paused, E_HOUSE_NOT_PAUSED);
     let vault_balance = balance::value(&house.vault);
     let minimum_reserve = house.max_bet * house.max_payout_bps / 100
         + house.max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
-    let reserve = house.locked_reserve + minimum_reserve;
+    let reserve = locked_reserve(&house.id) + minimum_reserve;
     assert!(vault_balance >= reserve && amount <= vault_balance - reserve, E_INSUFFICIENT_VAULT);
     let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
     transfer::public_transfer(funds, REVENUE_RECIPIENT);
@@ -600,7 +854,15 @@ public entry fun withdraw(house: &mut House, amount: u64, _: &AdminCap, ctx: &mu
     });
 }
 
-public entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
+entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
+    if (!paused) {
+        require_activation_reserve(
+            &house.id,
+            balance::value(&house.vault),
+            house.max_bet,
+            house.max_payout_bps,
+        );
+    };
     let old_paused = house.paused;
     house.paused = paused;
     if (old_paused != paused) {
@@ -614,7 +876,7 @@ public entry fun set_paused(house: &mut House, paused: bool, _: &AdminCap) {
 /// Limits are bounded by immutable safety ceilings. The package upgrade
 /// policy should remain compatible/additive and the UpgradeCap should be held
 /// outside the application hot path.
-public entry fun set_limits(
+entry fun set_limits(
     house: &mut House,
     min_bet: u64,
     max_bet: u64,
@@ -629,6 +891,14 @@ public entry fun set_limits(
             && max_payout_bps <= MAX_ALLOWED_PAYOUT_BPS,
         E_INVALID_LIMITS,
     );
+    if (!house.paused) {
+        require_activation_reserve(
+            &house.id,
+            balance::value(&house.vault),
+            max_bet,
+            max_payout_bps,
+        );
+    };
     let old_min_bet = house.min_bet;
     let old_max_bet = house.max_bet;
     let old_max_payout_bps = house.max_payout_bps;
@@ -648,7 +918,7 @@ public entry fun set_limits(
 /// Create the on-chain configuration required by the fee-enabled play path.
 /// The recipient and fee are fixed in package bytecode and cannot be supplied
 /// by a browser or changed through a public function.
-public entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
+entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
     transfer::share_object(RevenueConfig {
         id: object::new(ctx),
         recipient: REVENUE_RECIPIENT,
@@ -658,11 +928,10 @@ public entry fun create_revenue_config(_: &AdminCap, ctx: &mut TxContext) {
 
 /// Create the JASON House after this package is upgraded. It starts paused so
 /// funding, limits, and custody can be reviewed before the first round.
-public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
+entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
     transfer::share_object(JasonHouse {
         id: object::new(ctx),
         vault: balance::zero<SUIPUMP>(),
-        locked_reserve: 0,
         min_bet: JASON_MIN_BET,
         max_bet: JASON_DEFAULT_MAX_BET,
         max_payout_bps: DEFAULT_JASON_MAX_PAYOUT_BPS,
@@ -671,7 +940,69 @@ public entry fun create_jason_house(_: &AdminCap, ctx: &mut TxContext) {
     });
 }
 
-public entry fun deposit_jason(
+/// Register a distinct Bingo settlement wallet and give it a Bingo-only cap.
+/// This cap cannot change limits, move funds, or administer the House.
+entry fun set_jason_bingo_keeper(
+    house: &mut JasonHouse,
+    recipient: address,
+    _: &AdminCap,
+    ctx: &mut TxContext,
+) {
+    assert!(
+        recipient != @0x0
+            && recipient != REVENUE_RECIPIENT
+            && recipient != tx_context::sender(ctx),
+        E_BINGO_KEEPER,
+    );
+    set_jason_bingo_keeper_address(&mut house.id, recipient);
+    event::emit(JasonBingoKeeperChangedEvent {
+        house_id: object::uid_to_inner(&house.id),
+        keeper: recipient,
+    });
+    transfer::transfer(
+        JasonBingoKeeperCap {
+            id: object::new(ctx),
+            house_id: object::uid_to_inner(&house.id),
+            keeper: recipient,
+        },
+        recipient,
+    );
+}
+
+/// The paid room stays disabled on-chain until an administrator explicitly
+/// enables it after the package, House reserve, keeper, and preview checks.
+entry fun set_jason_bingo_enabled(
+    house: &mut JasonHouse,
+    enabled: bool,
+    _: &AdminCap,
+) {
+    if (enabled) {
+        assert!(jason_bingo_keeper_address(&house.id) != @0x0, E_BINGO_KEEPER);
+        assert!(
+            BINGO_CARD_PRICE >= house.min_bet
+                && BINGO_CARD_PRICE <= house.max_bet
+                && house.max_payout_bps >= BINGO_PAYOUT_BPS,
+            E_INVALID_LIMITS,
+        );
+        let one_card_reserve = BINGO_CARD_PRICE * BINGO_PAYOUT_BPS / 100
+            + BINGO_CARD_PRICE * REVENUE_FEE_BPS / BASIS_POINTS;
+        assert!(
+            house_has_reserve_room(
+                balance::value(&house.vault),
+                locked_reserve(&house.id),
+                one_card_reserve,
+            ),
+            E_INSUFFICIENT_VAULT,
+        );
+    };
+    set_jason_bingo_enabled_state(&mut house.id, enabled);
+    event::emit(JasonBingoReleaseChangedEvent {
+        house_id: object::uid_to_inner(&house.id),
+        enabled,
+    });
+}
+
+entry fun deposit_jason(
     house: &mut JasonHouse,
     funds: Coin<SUIPUMP>,
     _: &AdminCap,
@@ -684,7 +1015,7 @@ public entry fun deposit_jason(
     });
 }
 
-public entry fun withdraw_jason(
+entry fun withdraw_jason(
     house: &mut JasonHouse,
     amount: u64,
     _: &AdminCap,
@@ -694,7 +1025,7 @@ public entry fun withdraw_jason(
     let vault_balance = balance::value(&house.vault);
     let minimum_reserve = house.max_bet * house.max_payout_bps / 100
         + house.max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
-    let reserve = house.locked_reserve + minimum_reserve;
+    let reserve = locked_reserve(&house.id) + minimum_reserve;
     assert!(vault_balance >= reserve && amount <= vault_balance - reserve, E_INSUFFICIENT_VAULT);
     let funds = coin::from_balance(balance::split(&mut house.vault, amount), ctx);
     transfer::public_transfer(funds, REVENUE_RECIPIENT);
@@ -704,7 +1035,15 @@ public entry fun withdraw_jason(
     });
 }
 
-public entry fun set_jason_paused(house: &mut JasonHouse, paused: bool, _: &AdminCap) {
+entry fun set_jason_paused(house: &mut JasonHouse, paused: bool, _: &AdminCap) {
+    if (!paused) {
+        require_activation_reserve(
+            &house.id,
+            balance::value(&house.vault),
+            house.max_bet,
+            house.max_payout_bps,
+        );
+    };
     let old_paused = house.paused;
     house.paused = paused;
     if (old_paused != paused) {
@@ -715,7 +1054,7 @@ public entry fun set_jason_paused(house: &mut JasonHouse, paused: bool, _: &Admi
     };
 }
 
-public entry fun set_jason_limits(
+entry fun set_jason_limits(
     house: &mut JasonHouse,
     min_bet: u64,
     max_bet: u64,
@@ -730,6 +1069,14 @@ public entry fun set_jason_limits(
             && max_payout_bps <= MAX_ALLOWED_PAYOUT_BPS,
         E_INVALID_LIMITS,
     );
+    if (!house.paused) {
+        require_activation_reserve(
+            &house.id,
+            balance::value(&house.vault),
+            max_bet,
+            max_payout_bps,
+        );
+    };
     let old_min_bet = house.min_bet;
     let old_max_bet = house.max_bet;
     let old_max_payout_bps = house.max_payout_bps;
@@ -759,10 +1106,14 @@ public(package) fun reserve_sui_slot(house: &mut House, amount: u64, reserve: u6
     assert!(fee > 0, E_INVALID_STAKE);
     assert!(reserve == amount * SLOTS_MAX_PAYOUT_X100 / 100 + fee, E_INVALID_STAKE);
     assert!(
-        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        house_has_reserve_room(
+            balance::value(&house.vault),
+            locked_reserve(&house.id),
+            reserve,
+        ),
         E_INSUFFICIENT_VAULT,
     );
-    house.locked_reserve = house.locked_reserve + reserve;
+    add_locked_reserve(&mut house.id, reserve);
     object::uid_to_inner(&house.id)
 }
 
@@ -780,10 +1131,14 @@ public(package) fun reserve_jason_slot(
     assert!(fee > 0, E_INVALID_STAKE);
     assert!(reserve == amount * SLOTS_MAX_PAYOUT_X100 / 100 + fee, E_INVALID_STAKE);
     assert!(
-        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        house_has_reserve_room(
+            balance::value(&house.vault),
+            locked_reserve(&house.id),
+            reserve,
+        ),
         E_INSUFFICIENT_VAULT,
     );
-    house.locked_reserve = house.locked_reserve + reserve;
+    add_locked_reserve(&mut house.id, reserve);
     object::uid_to_inner(&house.id)
 }
 
@@ -803,8 +1158,8 @@ public(package) fun settle_sui_slot(
     fee: u64,
     ctx: &mut TxContext,
 ): (Balance<SUI>, u64) {
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+    release_locked_reserve(&mut house.id, reserve);
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
@@ -824,8 +1179,8 @@ public(package) fun settle_jason_slot(
     fee: u64,
     ctx: &mut TxContext,
 ): (Balance<SUIPUMP>, u64) {
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+    release_locked_reserve(&mut house.id, reserve);
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
@@ -844,8 +1199,8 @@ public(package) fun expire_sui_slot(
     fee: u64,
     ctx: &mut TxContext,
 ): u64 {
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+    release_locked_reserve(&mut house.id, reserve);
     balance::join(&mut house.vault, stake);
     assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
@@ -861,8 +1216,8 @@ public(package) fun expire_jason_slot(
     fee: u64,
     ctx: &mut TxContext,
 ): u64 {
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+    release_locked_reserve(&mut house.id, reserve);
     balance::join(&mut house.vault, stake);
     assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
@@ -889,7 +1244,7 @@ entry fun play_jason_with_revenue(
 
 /// Open a full Blackjack hand. The session is owned by the player, while the
 /// wager is held in Move until the player stands, busts, or forfeits.
-public entry fun open_blackjack(
+entry fun open_blackjack(
     house: &mut House,
     revenue: &RevenueConfig,
     randomness: &Random,
@@ -907,10 +1262,10 @@ public entry fun open_blackjack(
     assert!(fee > 0, E_INVALID_STAKE);
     let reserve = amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee;
     assert!(
-        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        balance::value(&house.vault) >= locked_reserve(&house.id) + reserve,
         E_INSUFFICIENT_VAULT,
     );
-    house.locked_reserve = house.locked_reserve + reserve;
+    add_locked_reserve(&mut house.id, reserve);
 
     let sender = tx_context::sender(ctx);
     let mut generator = random::new_generator(randomness, ctx);
@@ -921,10 +1276,8 @@ public entry fun open_blackjack(
     vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
     vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
     let player_total = blackjack_hand_total(&player_cards);
-    let session = BlackjackSession {
+    let mut session = BlackjackSession {
         id: object::new(ctx),
-        house_id: object::uid_to_inner(&house.id),
-        reserve,
         player: sender,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -932,6 +1285,7 @@ public entry fun open_blackjack(
         dealer_cards,
         status: BLACKJACK_ACTIVE,
     };
+    store_wager_metadata(&mut session.id, object::uid_to_inner(&house.id), reserve);
     let session_id = object::uid_to_inner(&session.id);
     event::emit(BlackjackOpenedEvent {
         session_id,
@@ -945,7 +1299,7 @@ public entry fun open_blackjack(
 
 /// Draw one card. A bust settles immediately; otherwise the owned session is
 /// returned to the player for another hit or a stand.
-public entry fun hit_blackjack(
+entry fun hit_blackjack(
     session: BlackjackSession,
     house: &mut House,
     revenue: &RevenueConfig,
@@ -954,7 +1308,11 @@ public entry fun hit_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
-    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(
+        wager_house_id(&session.id, object::uid_to_inner(&house.id))
+            == object::uid_to_inner(&house.id),
+        E_INVALID_HOUSE,
+    );
     let mut session = session;
     let mut generator = random::new_generator(randomness, ctx);
     let card = blackjack_draw(&mut generator);
@@ -999,7 +1357,7 @@ public entry fun hit_blackjack(
 
 /// Stand and let the on-chain dealer draw until 17 or higher, then settle the
 /// session atomically with the house payout and protocol fee.
-public entry fun stand_blackjack(
+entry fun stand_blackjack(
     session: BlackjackSession,
     house: &mut House,
     revenue: &RevenueConfig,
@@ -1008,7 +1366,11 @@ public entry fun stand_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
-    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(
+        wager_house_id(&session.id, object::uid_to_inner(&house.id))
+            == object::uid_to_inner(&house.id),
+        E_INVALID_HOUSE,
+    );
     let mut session = session;
     let player_total = blackjack_hand_total(&session.player_cards);
     let mut generator = random::new_generator(randomness, ctx);
@@ -1047,14 +1409,18 @@ public entry fun stand_blackjack(
 
 /// Close an abandoned hand without paying a win. This prevents an owned
 /// session from locking the player's wager forever.
-public entry fun forfeit_blackjack(
+entry fun forfeit_blackjack(
     session: BlackjackSession,
     house: &mut House,
     ctx: &mut TxContext,
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
-    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(
+        wager_house_id(&session.id, object::uid_to_inner(&house.id))
+            == object::uid_to_inner(&house.id),
+        E_INVALID_HOUSE,
+    );
     let mut session = session;
     let player_total = blackjack_hand_total(&session.player_cards);
     let dealer_total = blackjack_hand_total(&session.dealer_cards);
@@ -1070,7 +1436,7 @@ public entry fun forfeit_blackjack(
 
 /// The JASON session entrypoints mirror the SUI flow while keeping the coin
 /// type explicit for Move's resource safety.
-public entry fun open_jason_blackjack(
+entry fun open_jason_blackjack(
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
     randomness: &Random,
@@ -1088,10 +1454,10 @@ public entry fun open_jason_blackjack(
     assert!(fee > 0, E_INVALID_STAKE);
     let reserve = amount * BLACKJACK_NATURAL_PAYOUT_BPS / 100 + fee;
     assert!(
-        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        balance::value(&house.vault) >= locked_reserve(&house.id) + reserve,
         E_INSUFFICIENT_VAULT,
     );
-    house.locked_reserve = house.locked_reserve + reserve;
+    add_locked_reserve(&mut house.id, reserve);
 
     let sender = tx_context::sender(ctx);
     let mut generator = random::new_generator(randomness, ctx);
@@ -1102,10 +1468,8 @@ public entry fun open_jason_blackjack(
     vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
     vector::push_back(&mut dealer_cards, blackjack_draw(&mut generator));
     let player_total = blackjack_hand_total(&player_cards);
-    let session = JasonBlackjackSession {
+    let mut session = JasonBlackjackSession {
         id: object::new(ctx),
-        house_id: object::uid_to_inner(&house.id),
-        reserve,
         player: sender,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -1113,6 +1477,7 @@ public entry fun open_jason_blackjack(
         dealer_cards,
         status: BLACKJACK_ACTIVE,
     };
+    store_wager_metadata(&mut session.id, object::uid_to_inner(&house.id), reserve);
     let session_id = object::uid_to_inner(&session.id);
     event::emit(BlackjackOpenedEvent {
         session_id,
@@ -1124,7 +1489,7 @@ public entry fun open_jason_blackjack(
     transfer::transfer(session, sender);
 }
 
-public entry fun hit_jason_blackjack(
+entry fun hit_jason_blackjack(
     session: JasonBlackjackSession,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -1133,7 +1498,11 @@ public entry fun hit_jason_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
-    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(
+        wager_house_id(&session.id, object::uid_to_inner(&house.id))
+            == object::uid_to_inner(&house.id),
+        E_INVALID_HOUSE,
+    );
     let mut session = session;
     let mut generator = random::new_generator(randomness, ctx);
     let card = blackjack_draw(&mut generator);
@@ -1168,7 +1537,7 @@ public entry fun hit_jason_blackjack(
     };
 }
 
-public entry fun stand_jason_blackjack(
+entry fun stand_jason_blackjack(
     session: JasonBlackjackSession,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -1177,7 +1546,11 @@ public entry fun stand_jason_blackjack(
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
-    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(
+        wager_house_id(&session.id, object::uid_to_inner(&house.id))
+            == object::uid_to_inner(&house.id),
+        E_INVALID_HOUSE,
+    );
     let mut session = session;
     let player_total = blackjack_hand_total(&session.player_cards);
     let mut generator = random::new_generator(randomness, ctx);
@@ -1214,18 +1587,27 @@ public entry fun stand_jason_blackjack(
     );
 }
 
-public entry fun forfeit_jason_blackjack(
+entry fun forfeit_jason_blackjack(
     session: JasonBlackjackSession,
     house: &mut JasonHouse,
     ctx: &mut TxContext,
 ) {
     assert!(session.player == tx_context::sender(ctx), E_INVALID_STAKE);
     assert!(session.status == BLACKJACK_ACTIVE, E_INVALID_STAKE);
-    assert!(session.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(
+        wager_house_id(&session.id, object::uid_to_inner(&house.id))
+            == object::uid_to_inner(&house.id),
+        E_INVALID_HOUSE,
+    );
+    let mut session = session;
+    let fallback_reserve = blackjack_reserve(session.wager);
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut session.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let JasonBlackjackSession {
         id,
-        house_id,
-        reserve,
         player,
         stake,
         wager,
@@ -1234,8 +1616,10 @@ public entry fun forfeit_jason_blackjack(
         status: _,
     } = session;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     let result = BLACKJACK_RESULT_FORFEIT;
     let session_id = object::uid_to_inner(&id);
     balance::join(&mut house.vault, stake);
@@ -1262,7 +1646,7 @@ public entry fun forfeit_jason_blackjack(
 
 /// The pre-upgrade entry point is intentionally disabled. Keeping this
 /// signature prevents callers from using the old no-fee path after upgrade.
-public entry fun play(
+entry fun play(
     _house: &mut House,
     _randomness: &Random,
     _game: u8,
@@ -1292,7 +1676,7 @@ entry fun play_with_revenue(
 
 /// Keep the published one-transaction ABI, but fail closed: the simulated
 /// outcome and payout must never be exposed before a player can choose to sign.
-public entry fun play_sui_round_claimable(
+entry fun play_sui_round_claimable(
     _house: &mut House,
     _revenue: &RevenueConfig,
     _game: u8,
@@ -1306,7 +1690,7 @@ public entry fun play_sui_round_claimable(
 }
 
 /// JASON one-transaction play remains callable only to abort consistently.
-public entry fun play_jason_round_claimable(
+entry fun play_jason_round_claimable(
     _house: &mut JasonHouse,
     _revenue: &RevenueConfig,
     _game: u8,
@@ -1321,7 +1705,7 @@ public entry fun play_jason_round_claimable(
 
 /// Commit a SUI wager without resolving it. The stake is moved into an owned
 /// commitment object and cannot be recovered by rejecting a later reveal.
-public entry fun commit_sui_round(
+entry fun commit_sui_round(
     house: &mut House,
     revenue: &RevenueConfig,
     game: u8,
@@ -1344,15 +1728,14 @@ public entry fun commit_sui_round(
     let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
     let reserve = amount * worst_case / 100 + fee;
     assert!(
-        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        balance::value(&house.vault) >= locked_reserve(&house.id) + reserve,
         E_INSUFFICIENT_VAULT,
     );
-    house.locked_reserve = house.locked_reserve + reserve;
+    add_locked_reserve(&mut house.id, reserve);
 
     let player = tx_context::sender(ctx);
-    let commitment = RoundCommitment<SUI> {
+    let mut commitment = RoundCommitment<SUI> {
         id: object::new(ctx),
-        house_id: object::uid_to_inner(&house.id),
         player,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -1360,9 +1743,9 @@ public entry fun commit_sui_round(
         target,
         above,
         max_payout_bps: house.max_payout_bps,
-        reserve,
         reveal_deadline_ms: clock::timestamp_ms(clock) + ROUND_REVEAL_WINDOW_MS,
     };
+    store_wager_metadata(&mut commitment.id, object::uid_to_inner(&house.id), reserve);
     let commitment_id = object::uid_to_inner(&commitment.id);
     event::emit(RoundCommittedEvent {
         commitment_id,
@@ -1376,7 +1759,7 @@ public entry fun commit_sui_round(
 
 /// Preserve the published reveal name as a fail-closed compatibility stub.
 /// The transaction-only target below is used after a compatible upgrade.
-public entry fun reveal_sui_round(
+entry fun reveal_sui_round(
     _commitment: RoundCommitment<SUI>,
     _house: &mut House,
     _revenue: &RevenueConfig,
@@ -1409,7 +1792,7 @@ entry fun reveal_sui_round_safe(
 /// Claim a previously revealed SUI payout. This is deliberately separate from
 /// reveal so the wallet cannot preview a winning token transfer before reveal
 /// approval is complete.
-public entry fun claim_sui_payout(
+entry fun claim_sui_payout(
     payout: RoundPayout<SUI>,
     ctx: &mut TxContext,
 ) {
@@ -1426,7 +1809,7 @@ public entry fun claim_sui_payout(
 
 /// Expire a SUI commitment after its reveal window. Anyone may call this, so a
 /// player cannot preserve an option to selectively reveal a losing preview.
-public entry fun expire_sui_round(
+entry fun expire_sui_round(
     commitment: RoundCommitment<SUI>,
     house: &mut House,
     revenue: &RevenueConfig,
@@ -1438,9 +1821,21 @@ public entry fun expire_sui_round(
         revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
         E_INVALID_REVENUE_CONFIG,
     );
+    let mut commitment = commitment;
+    let fallback_reserve = legacy_round_reserve(
+        commitment.wager,
+        commitment.game,
+        commitment.target,
+        commitment.above,
+        commitment.max_payout_bps,
+    );
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut commitment.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let RoundCommitment {
         id,
-        house_id,
         player,
         stake,
         wager,
@@ -1448,15 +1843,18 @@ public entry fun expire_sui_round(
         target: _,
         above: _,
         max_payout_bps: _,
-        reserve,
         reveal_deadline_ms: _,
     } = commitment;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     balance::join(&mut house.vault, stake);
-    assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    let vault_value = balance::value(&house.vault);
+    let locked = locked_reserve(&house.id);
+    assert!(vault_value >= locked && fee <= vault_value - locked, E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
     let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
     transfer::public_transfer(revenue_coin, revenue.recipient);
@@ -1490,7 +1888,7 @@ public entry fun expire_sui_round(
 
 /// Commit a JASON wager without resolving it. This mirrors the SUI path while
 /// keeping the coin type explicit.
-public entry fun commit_jason_round(
+entry fun commit_jason_round(
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
     game: u8,
@@ -1513,15 +1911,14 @@ public entry fun commit_jason_round(
     let worst_case = worst_case_payout_bps(game, target, above, house.max_payout_bps);
     let reserve = amount * worst_case / 100 + fee;
     assert!(
-        balance::value(&house.vault) >= house.locked_reserve + reserve,
+        balance::value(&house.vault) >= locked_reserve(&house.id) + reserve,
         E_INSUFFICIENT_VAULT,
     );
-    house.locked_reserve = house.locked_reserve + reserve;
+    add_locked_reserve(&mut house.id, reserve);
 
     let player = tx_context::sender(ctx);
-    let commitment = RoundCommitment<SUIPUMP> {
+    let mut commitment = RoundCommitment<SUIPUMP> {
         id: object::new(ctx),
-        house_id: object::uid_to_inner(&house.id),
         player,
         stake: coin::into_balance(stake),
         wager: amount,
@@ -1529,9 +1926,9 @@ public entry fun commit_jason_round(
         target,
         above,
         max_payout_bps: house.max_payout_bps,
-        reserve,
         reveal_deadline_ms: clock::timestamp_ms(clock) + ROUND_REVEAL_WINDOW_MS,
     };
+    store_wager_metadata(&mut commitment.id, object::uid_to_inner(&house.id), reserve);
     let commitment_id = object::uid_to_inner(&commitment.id);
     event::emit(RoundCommittedEvent {
         commitment_id,
@@ -1545,7 +1942,7 @@ public entry fun commit_jason_round(
 
 /// Preserve the published JASON reveal name as a fail-closed compatibility
 /// stub; wallets use the private transaction target below after an upgrade.
-public entry fun reveal_jason_round(
+entry fun reveal_jason_round(
     _commitment: RoundCommitment<SUIPUMP>,
     _house: &mut JasonHouse,
     _revenue: &RevenueConfig,
@@ -1578,7 +1975,7 @@ entry fun reveal_jason_round_safe(
 /// Claim a previously revealed JASON payout. This is deliberately separate
 /// from reveal so the wallet cannot preview a winning token transfer before
 /// reveal approval is complete.
-public entry fun claim_jason_payout(
+entry fun claim_jason_payout(
     payout: RoundPayout<SUIPUMP>,
     ctx: &mut TxContext,
 ) {
@@ -1593,9 +1990,190 @@ public entry fun claim_jason_payout(
     transfer::public_transfer(coin::from_balance(payout, ctx), player);
 }
 
+/// Buy fixed-price cards without including Random in the wallet transaction.
+/// The resulting shared round is irreversible before a keeper can draw.
+entry fun buy_jason_bingo_cards(
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    card_count: u64,
+    stake: Coin<SUIPUMP>,
+    ctx: &mut TxContext,
+) {
+    assert!(!house.paused, E_PAUSED);
+    assert!(jason_bingo_enabled(&house.id), E_BINGO_INVALID_ROUND);
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+    assert!(
+        card_count > 0 && card_count <= BINGO_MAX_CARDS,
+        E_BINGO_INVALID_ROUND,
+    );
+    assert!(
+        BINGO_CARD_PRICE >= house.min_bet && BINGO_CARD_PRICE <= house.max_bet,
+        E_INVALID_STAKE,
+    );
+    let amount = coin::value(&stake);
+    assert!(amount == card_count * BINGO_CARD_PRICE, E_INVALID_STAKE);
+    let fee = amount * revenue.fee_bps / BASIS_POINTS;
+    let reserve = amount * BINGO_PAYOUT_BPS / 100 + fee;
+    assert!(
+        house_has_reserve_room(balance::value(&house.vault), locked_reserve(&house.id), reserve),
+        E_INSUFFICIENT_VAULT,
+    );
+    add_locked_reserve(&mut house.id, reserve);
+
+    let player = tx_context::sender(ctx);
+    let round = JasonBingoRound {
+        id: object::new(ctx),
+        house_id: object::uid_to_inner(&house.id),
+        player,
+        card_count,
+        stake_amount: amount,
+        reserve_amount: reserve,
+        stake: coin::into_balance(stake),
+        payout: balance::zero<SUIPUMP>(),
+        phase: BINGO_PENDING,
+        card_numbers: vector::empty<u8>(),
+        draw_numbers: vector::empty<u8>(),
+        card_hits: vector::empty<u8>(),
+        winning_cards: vector::empty<u8>(),
+        payout_amount: 0,
+        fee_amount: fee,
+        house_round: 0,
+        payout_claimed: false,
+    };
+    let round_id = object::uid_to_inner(&round.id);
+    add_jason_bingo_pending_round(&mut house.id, round_id);
+    event::emit(JasonBingoCardsPurchasedEvent {
+        round_id,
+        house_id: object::uid_to_inner(&house.id),
+        player,
+        card_count,
+        card_price: BINGO_CARD_PRICE,
+        stake: amount,
+        reserve,
+    });
+    transfer::share_object(round);
+}
+
+/// Settle one committed round with protocol randomness. Only the separately
+/// registered Bingo keeper can call this; a player cannot preview and reroll.
+entry fun settle_jason_bingo_round(
+    round: &mut JasonBingoRound,
+    house: &mut JasonHouse,
+    revenue: &RevenueConfig,
+    keeper: &JasonBingoKeeperCap,
+    randomness: &Random,
+    ctx: &mut TxContext,
+) {
+    assert!(round.phase == BINGO_PENDING, E_BINGO_INVALID_ROUND);
+    assert!(round.house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
+    assert!(
+        keeper.house_id == round.house_id
+            && keeper.keeper == tx_context::sender(ctx)
+            && keeper.keeper == jason_bingo_keeper_address(&house.id)
+            && keeper.keeper != round.player,
+        E_BINGO_KEEPER,
+    );
+    assert!(
+        revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
+        E_INVALID_REVENUE_CONFIG,
+    );
+
+    let mut generator = random::new_generator(randomness, ctx);
+    let cards = generate_jason_bingo_cards(&mut generator, round.card_count);
+    let draws = generate_jason_bingo_draw(&mut generator);
+    let (hits, winning_cards, winning_count) = score_jason_bingo_cards(&cards, &draws, round.card_count);
+    let payout_amount = winning_count * BINGO_CARD_PRICE * BINGO_PAYOUT_BPS / 100;
+    let fee = round.stake_amount * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(fee == round.fee_amount, E_BINGO_INVALID_ROUND);
+    assert!(
+        payout_amount + fee <= round.reserve_amount,
+        E_INSUFFICIENT_VAULT,
+    );
+
+    let round_id = object::uid_to_inner(&round.id);
+    assert!(
+        locked_reserve(&house.id) >= round.reserve_amount,
+        E_INSUFFICIENT_VAULT,
+    );
+    release_locked_reserve(&mut house.id, round.reserve_amount);
+    balance::join(&mut house.vault, balance::withdraw_all(&mut round.stake));
+    assert!(
+        balance::value(&house.vault) >= payout_amount + fee,
+        E_INSUFFICIENT_VAULT,
+    );
+    if (fee > 0) {
+        transfer::public_transfer(
+            coin::from_balance(balance::split(&mut house.vault, fee), ctx),
+            revenue.recipient,
+        );
+    };
+    if (payout_amount > 0) {
+        balance::join(&mut round.payout, balance::split(&mut house.vault, payout_amount));
+    };
+    house.round = house.round + 1;
+    round.card_numbers = cards;
+    round.draw_numbers = draws;
+    round.card_hits = hits;
+    round.winning_cards = winning_cards;
+    round.payout_amount = payout_amount;
+    round.fee_amount = fee;
+    round.house_round = house.round;
+    round.phase = BINGO_SETTLED;
+    remove_jason_bingo_pending_round(&mut house.id, round_id);
+
+    event::emit(PlayEvent {
+        player: round.player,
+        game: GAME_BINGO,
+        outcome: winning_count,
+        stake: round.stake_amount,
+        payout: payout_amount,
+        won: winning_count > 0,
+        round: house.round,
+    });
+    event::emit(RevenueEvent {
+        player: round.player,
+        recipient: revenue.recipient,
+        game: GAME_BINGO,
+        stake: round.stake_amount,
+        fee,
+        round: house.round,
+    });
+    event::emit(JasonBingoRoundSettledEvent {
+        round_id,
+        player: round.player,
+        card_count: round.card_count,
+        winning_count,
+        stake: round.stake_amount,
+        payout: payout_amount,
+        fee,
+        round: house.round,
+    });
+}
+
+/// Claim only a confirmed result; the random settlement itself never transfers
+/// the payout into the buyer's wallet.
+entry fun claim_jason_bingo_payout(round: &mut JasonBingoRound, ctx: &mut TxContext) {
+    assert!(round.phase == BINGO_SETTLED, E_BINGO_INVALID_ROUND);
+    assert!(round.player == tx_context::sender(ctx), E_INVALID_STAKE);
+    assert!(!round.payout_claimed && round.payout_amount > 0, E_BINGO_ALREADY_CLAIMED);
+    round.payout_claimed = true;
+    transfer::public_transfer(
+        coin::from_balance(balance::withdraw_all(&mut round.payout), ctx),
+        round.player,
+    );
+    event::emit(JasonBingoPayoutClaimedEvent {
+        round_id: object::uid_to_inner(&round.id),
+        player: round.player,
+        amount: round.payout_amount,
+    });
+}
+
 /// Expire a JASON commitment after its reveal window. Expiry is permissionless
 /// and settles the locked stake as a loss.
-public entry fun expire_jason_round(
+entry fun expire_jason_round(
     commitment: RoundCommitment<SUIPUMP>,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -1607,9 +2185,21 @@ public entry fun expire_jason_round(
         revenue.recipient == REVENUE_RECIPIENT && revenue.fee_bps == REVENUE_FEE_BPS,
         E_INVALID_REVENUE_CONFIG,
     );
+    let mut commitment = commitment;
+    let fallback_reserve = legacy_round_reserve(
+        commitment.wager,
+        commitment.game,
+        commitment.target,
+        commitment.above,
+        commitment.max_payout_bps,
+    );
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut commitment.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let RoundCommitment {
         id,
-        house_id,
         player,
         stake,
         wager,
@@ -1617,15 +2207,18 @@ public entry fun expire_jason_round(
         target: _,
         above: _,
         max_payout_bps: _,
-        reserve,
         reveal_deadline_ms: _,
     } = commitment;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     balance::join(&mut house.vault, stake);
-    assert!(fee <= balance::value(&house.vault), E_INSUFFICIENT_VAULT);
+    let vault_value = balance::value(&house.vault);
+    let locked = locked_reserve(&house.id);
+    assert!(vault_value >= locked && fee <= vault_value - locked, E_INSUFFICIENT_VAULT);
     house.round = house.round + 1;
     let revenue_coin = coin::from_balance(balance::split(&mut house.vault, fee), ctx);
     transfer::public_transfer(revenue_coin, revenue.recipient);
@@ -1658,7 +2251,9 @@ public entry fun expire_jason_round(
 }
 
 fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
-    assert!(game <= GAME_DUCK_RACE, E_GAME_NOT_SUPPORTED);
+    // Paid Bingo uses its own committed-card path. Never route it through the
+    // legacy one-number resolver, even if a client calls the generic ABI.
+    assert!(game <= GAME_DUCK_RACE && game != GAME_BINGO, E_GAME_NOT_SUPPORTED);
     if (game == GAME_DICE) {
         assert!(target >= 5 && target <= 95, E_INVALID_TARGET);
     } else if (game == GAME_PLINKO) {
@@ -1683,7 +2278,7 @@ fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
         assert!(target <= 1, E_INVALID_TARGET);
     } else if (game == GAME_CRAPS) {
         assert!(target == 0, E_INVALID_TARGET);
-    } else if (game == GAME_BINGO || game == GAME_DARTS) {
+    } else if (game == GAME_DARTS) {
         assert!(target <= 3, E_INVALID_TARGET);
     } else if (game == GAME_THREE_DOORS) {
         assert!(target <= 2, E_INVALID_TARGET);
@@ -1693,6 +2288,48 @@ fun validate_round(game: u8, target: u8, _above: bool, max_payout_bps: u64) {
     } else if (game == GAME_DUCK_RACE) {
         assert!(target <= 3, E_INVALID_TARGET);
     };
+    if (game >= GAME_CRASH) {
+        assert!(
+            house_pack_payout_cap_sufficient(game, target, max_payout_bps),
+            E_INVALID_LIMITS,
+        );
+    };
+}
+
+fun house_pack_required_payout_bps(game: u8, target: u8): u64 {
+    if (game == GAME_CRASH) {
+        (target as u64) * 95
+    } else if (game == GAME_SIC_BO) {
+        SIC_BO_PAYOUT_BPS
+    } else if (game == GAME_CRAPS) {
+        CRAPS_PASS_PAYOUT_BPS
+    } else if (game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) {
+        RANK_DUEL_PAYOUT_BPS
+    } else if (game == GAME_BINGO) {
+        BINGO_PAYOUT_BPS
+    } else if (game == GAME_DARTS) {
+        DARTS_PAYOUT_BPS
+    } else if (game == GAME_THREE_DOORS) {
+        THREE_DOORS_PAYOUT_BPS
+    } else if (game == GAME_TEDDY_PICKER) {
+        TEDDY_MAX_PAYOUT_BPS
+    } else if (game == GAME_DUCK_RACE) {
+        DUCK_RACE_PAYOUT_BPS
+    } else {
+        0
+    }
+}
+
+fun house_pack_payout_cap_sufficient(game: u8, target: u8, max_payout_bps: u64): bool {
+    max_payout_bps >= house_pack_required_payout_bps(game, target)
+}
+
+fun house_has_reserve_room(vault: u64, locked: u64, requested: u64): bool {
+    if (vault < locked) {
+        false
+    } else {
+        requested <= vault - locked
+    }
 }
 
 fun settle_sui_commitment(
@@ -1702,9 +2339,21 @@ fun settle_sui_commitment(
     randomness: &Random,
     ctx: &mut TxContext,
 ) {
+    let mut commitment = commitment;
+    let fallback_reserve = legacy_round_reserve(
+        commitment.wager,
+        commitment.game,
+        commitment.target,
+        commitment.above,
+        commitment.max_payout_bps,
+    );
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut commitment.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let RoundCommitment {
         id,
-        house_id,
         player,
         stake,
         wager,
@@ -1712,7 +2361,6 @@ fun settle_sui_commitment(
         target,
         above,
         max_payout_bps,
-        reserve,
         reveal_deadline_ms: _,
     } = commitment;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
@@ -1725,9 +2373,11 @@ fun settle_sui_commitment(
     };
     let payout = if (won) { wager * payout_bps / 100 } else { 0 };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -1789,9 +2439,21 @@ fun settle_jason_commitment(
     randomness: &Random,
     ctx: &mut TxContext,
 ) {
+    let mut commitment = commitment;
+    let fallback_reserve = legacy_round_reserve(
+        commitment.wager,
+        commitment.game,
+        commitment.target,
+        commitment.above,
+        commitment.max_payout_bps,
+    );
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut commitment.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let RoundCommitment {
         id,
-        house_id,
         player,
         stake,
         wager,
@@ -1799,7 +2461,6 @@ fun settle_jason_commitment(
         target,
         above,
         max_payout_bps,
-        reserve,
         reveal_deadline_ms: _,
     } = commitment;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
@@ -1812,9 +2473,11 @@ fun settle_jason_commitment(
     };
     let payout = if (won) { wager * payout_bps / 100 } else { 0 };
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -1940,7 +2603,7 @@ fun advance_v2_turn(table: &mut JasonBlackjackTableV2, now_ms: u64) {
 /// Create a new versioned shared six-seat JASON Blackjack table. The creator
 /// becomes the host and the lobby has a public expiry so joined wagers cannot
 /// be trapped by an abandoned host.
-public entry fun create_jason_blackjack_table_v2(
+entry fun create_jason_blackjack_table_v2(
     clock: &Clock,
     ctx: &mut TxContext,
 ) {
@@ -1978,7 +2641,7 @@ public entry fun create_jason_blackjack_table_v2(
 
 /// Join the first empty V2 seat with an exact JASON wager. Wagers remain in
 /// the table until the round settles or a lobby cancellation refunds them.
-public entry fun join_jason_blackjack_table_v2(
+entry fun join_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &JasonHouse,
     revenue: &RevenueConfig,
@@ -2045,7 +2708,7 @@ public entry fun join_jason_blackjack_table_v2(
 }
 
 /// Mark a joined seat ready or unready before the host starts the deal.
-public entry fun set_jason_blackjack_table_v2_ready(
+entry fun set_jason_blackjack_table_v2_ready(
     table: &mut JasonBlackjackTableV2,
     ready: bool,
     ctx: &mut TxContext,
@@ -2091,7 +2754,7 @@ public entry fun set_jason_blackjack_table_v2_ready(
 }
 
 /// Transfer lobby host authority to another occupied player.
-public entry fun transfer_jason_blackjack_table_v2_host(
+entry fun transfer_jason_blackjack_table_v2_host(
     table: &mut JasonBlackjackTableV2,
     new_host: address,
     ctx: &mut TxContext,
@@ -2125,7 +2788,7 @@ public entry fun transfer_jason_blackjack_table_v2_host(
 
 /// Start a V2 round after at least one joined player has explicitly marked
 /// themselves ready. The first occupied seat receives the first turn.
-public entry fun start_jason_blackjack_table_v2(
+entry fun start_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &JasonHouse,
     revenue: &RevenueConfig,
@@ -2189,7 +2852,7 @@ public entry fun start_jason_blackjack_table_v2(
 
 /// Cancel an unstarted lobby and refund every joined seat. The object remains
 /// as a cancelled audit record.
-public entry fun cancel_jason_blackjack_table_v2(
+entry fun cancel_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     ctx: &mut TxContext,
 ) {
@@ -2211,7 +2874,7 @@ public entry fun cancel_jason_blackjack_table_v2(
 }
 
 /// Anyone may cancel an abandoned lobby after its on-chain deadline.
-public entry fun cancel_expired_jason_blackjack_table_v2(
+entry fun cancel_expired_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -2254,7 +2917,7 @@ fun refund_v2_lobby(table: &mut JasonBlackjackTableV2, ctx: &mut TxContext) {
 
 /// Reset a completed round back to the lobby. Payouts have already been
 /// transferred, so every player must explicitly join and stake the rematch.
-public entry fun rematch_jason_blackjack_table_v2(
+entry fun rematch_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     clock: &Clock,
     ctx: &mut TxContext,
@@ -2296,7 +2959,7 @@ public entry fun rematch_jason_blackjack_table_v2(
 
 /// Create a shared six-seat JASON Blackjack table. The creator becomes the
 /// host and may start the table after players have joined.
-public entry fun create_jason_blackjack_table(ctx: &mut TxContext) {
+entry fun create_jason_blackjack_table(ctx: &mut TxContext) {
     let host = tx_context::sender(ctx);
     let table = JasonBlackjackTable {
         id: object::new(ctx),
@@ -2314,7 +2977,7 @@ public entry fun create_jason_blackjack_table(ctx: &mut TxContext) {
 
 /// Join a lobby seat with an exact JASON wager. Stakes remain escrowed in the
 /// shared table until that seat settles or the host cancels the lobby.
-public entry fun join_jason_blackjack_table(
+entry fun join_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &JasonHouse,
     revenue: &RevenueConfig,
@@ -2367,7 +3030,7 @@ public entry fun join_jason_blackjack_table(
 /// The host deals one common dealer hand and two cards to every occupied seat.
 /// No player may join after this transition, so the six-seat reserve can be
 /// checked atomically before any actions are accepted.
-public entry fun start_jason_blackjack_table(
+entry fun start_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &JasonHouse,
     revenue: &RevenueConfig,
@@ -2415,7 +3078,7 @@ public entry fun start_jason_blackjack_table(
     });
 }
 
-public entry fun hit_jason_blackjack_table_v2(
+entry fun hit_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2488,7 +3151,7 @@ public entry fun hit_jason_blackjack_table_v2(
     };
 }
 
-public entry fun stand_jason_blackjack_table_v2(
+entry fun stand_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2554,7 +3217,7 @@ public entry fun stand_jason_blackjack_table_v2(
     };
 }
 
-public entry fun forfeit_jason_blackjack_table_v2(
+entry fun forfeit_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2570,7 +3233,7 @@ public entry fun forfeit_jason_blackjack_table_v2(
 }
 
 /// Anyone can call this after the authoritative on-chain deadline.
-public entry fun timeout_jason_blackjack_table_v2(
+entry fun timeout_jason_blackjack_table_v2(
     table: &mut JasonBlackjackTableV2,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2777,7 +3440,7 @@ fun settle_jason_blackjack_table_v2(
     table.turn_deadline_ms = 0;
 }
 
-public entry fun hit_jason_blackjack_table(
+entry fun hit_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2839,7 +3502,7 @@ public entry fun hit_jason_blackjack_table(
     };
 }
 
-public entry fun stand_jason_blackjack_table(
+entry fun stand_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &mut JasonHouse,
     revenue: &RevenueConfig,
@@ -2907,7 +3570,7 @@ public entry fun stand_jason_blackjack_table(
     );
 }
 
-public entry fun forfeit_jason_blackjack_table(
+entry fun forfeit_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     house: &mut JasonHouse,
     seat_index: u8,
@@ -2947,7 +3610,7 @@ public entry fun forfeit_jason_blackjack_table(
 
 /// Cancel an unstarted table and refund every joined seat. The shared object
 /// remains as a cancelled audit record rather than being deleted.
-public entry fun cancel_jason_blackjack_table(
+entry fun cancel_jason_blackjack_table(
     table: &mut JasonBlackjackTable,
     ctx: &mut TxContext,
 ) {
@@ -3058,10 +3721,15 @@ fun settle_blackjack_sui(
     result: u8,
     ctx: &mut TxContext,
 ) {
+    let mut session = session;
+    let fallback_reserve = blackjack_reserve(session.wager);
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut session.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let BlackjackSession {
         id,
-        house_id,
-        reserve,
         player,
         stake,
         wager,
@@ -3074,9 +3742,11 @@ fun settle_blackjack_sui(
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -3135,10 +3805,15 @@ fun forfeit_blackjack_sui(
     dealer_total: u64,
     ctx: &mut TxContext,
 ) {
+    let mut session = session;
+    let fallback_reserve = blackjack_reserve(session.wager);
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut session.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let BlackjackSession {
         id,
-        house_id,
-        reserve,
         player,
         stake,
         wager,
@@ -3148,8 +3823,10 @@ fun forfeit_blackjack_sui(
     } = session;
     assert!(house_id == object::uid_to_inner(&house.id), E_INVALID_HOUSE);
     let session_id = object::uid_to_inner(&id);
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     house.round = house.round + 1;
     object::delete(id);
@@ -3181,10 +3858,15 @@ fun settle_blackjack_jason(
     result: u8,
     ctx: &mut TxContext,
 ) {
+    let mut session = session;
+    let fallback_reserve = blackjack_reserve(session.wager);
+    let (house_id, reserve, reserve_tracked) = take_wager_metadata(
+        &mut session.id,
+        object::uid_to_inner(&house.id),
+        fallback_reserve,
+    );
     let JasonBlackjackSession {
         id,
-        house_id,
-        reserve,
         player,
         stake,
         wager,
@@ -3197,9 +3879,11 @@ fun settle_blackjack_jason(
     let fee = wager * revenue.fee_bps / BASIS_POINTS;
     let payout_bps = blackjack_payout_bps(result);
     let payout = wager * payout_bps / 100;
-    assert!(reserve <= house.locked_reserve, E_INSUFFICIENT_VAULT);
     assert!(payout <= reserve && fee <= reserve - payout, E_INSUFFICIENT_VAULT);
-    house.locked_reserve = house.locked_reserve - reserve;
+    if (reserve_tracked) {
+        assert!(reserve <= locked_reserve(&house.id), E_INSUFFICIENT_VAULT);
+        release_locked_reserve(&mut house.id, reserve);
+    };
     balance::join(&mut house.vault, stake);
     let vault_value = balance::value(&house.vault);
     assert!(payout <= vault_value && fee <= vault_value - payout, E_INSUFFICIENT_VAULT);
@@ -3364,7 +4048,7 @@ fun resolve_round(
     target: u8,
     above: bool,
 ): (u64, bool, u64) {
-    assert!(game <= GAME_DUCK_RACE, E_GAME_NOT_SUPPORTED);
+    assert!(game <= GAME_DUCK_RACE && game != GAME_BINGO, E_GAME_NOT_SUPPORTED);
     if (game == GAME_JACKPOT) {
         let first = random::generate_u8_in_range(generator, 0, 9);
         let second = random::generate_u8_in_range(generator, 0, 9);
@@ -3412,8 +4096,6 @@ fun resolve_round(
         resolve_rank_duel(generator, target)
     } else if (game == GAME_DRAGON_TIGER) {
         resolve_rank_duel(generator, target)
-    } else if (game == GAME_BINGO) {
-        resolve_bingo(generator, target)
     } else if (game == GAME_DARTS) {
         resolve_darts(generator, target)
     } else if (game == GAME_THREE_DOORS) {
@@ -3438,18 +4120,31 @@ fun resolve_crash(generator: &mut RandomGenerator, cashout: u8): (u64, bool, u64
 }
 
 /// Sic Bo uses a single low/high wager on three independently generated dice.
-/// Triple ones and triple sixes are excluded from either side.
+/// All triples lose on both sides, including triples inside the total ranges.
 fun resolve_sic_bo(generator: &mut RandomGenerator, side: u8): (u64, bool, u64) {
     let first = random::generate_u8_in_range(generator, 1, 6);
     let second = random::generate_u8_in_range(generator, 1, 6);
     let third = random::generate_u8_in_range(generator, 1, 6);
+    let won = sic_bo_wins(first, second, third, side);
+    // Preserve the exact dice in the confirmed event so clients can verify
+    // that every triple loses, including triples whose total is low or high.
+    let encoded_dice = encode_sic_bo_outcome(first, second, third);
+    (encoded_dice, won, if (won) { SIC_BO_PAYOUT_BPS } else { 0 })
+}
+
+fun encode_sic_bo_outcome(first: u8, second: u8, third: u8): u64 {
+    (first as u64) * 100 + (second as u64) * 10 + (third as u64)
+}
+
+fun sic_bo_wins(first: u8, second: u8, third: u8, side: u8): bool {
+    if (first == second && second == third) return false;
     let total = first + second + third;
     let won = if (side == 0) {
         total >= 4 && total <= 10
     } else {
         total >= 11 && total <= 17
     };
-    (total as u64, won, if (won) { SIC_BO_PAYOUT_BPS } else { 0 })
+    won
 }
 
 /// Craps pass-line resolution is bounded to avoid unbounded gas use. If the
@@ -3498,12 +4193,102 @@ fun resolve_rank_duel(generator: &mut RandomGenerator, side: u8): (u64, bool, u6
     ((player as u64) * 100 + (house as u64), won, payout)
 }
 
-/// Four-cell Bingo and four-zone Darts are exact-match wagers with a 3.80x
-/// gross return, keeping their theoretical return at 95%.
-fun resolve_bingo(generator: &mut RandomGenerator, cell: u8): (u64, bool, u64) {
-    let draw = random::generate_u8_in_range(generator, 0, 3);
-    let won = draw == cell;
-    (draw as u64, won, if (won) { BINGO_PAYOUT_BPS } else { 0 })
+fun jason_bingo_number_pool(): vector<u8> {
+    let mut pool = vector::empty<u8>();
+    let mut number = 1;
+    while (number <= BINGO_POOL_SIZE) {
+        vector::push_back(&mut pool, number as u8);
+        number = number + 1;
+    };
+    pool
+}
+
+/// Partial Fisher-Yates sampling gives unique numbers without rejection loops.
+fun jason_bingo_sample_unique(
+    generator: &mut RandomGenerator,
+    pool: &mut vector<u8>,
+    sample_count: u64,
+): vector<u8> {
+    assert!(sample_count <= vector::length(pool), E_BINGO_INVALID_ROUND);
+    let mut sample = vector::empty<u8>();
+    let mut index = 0;
+    while (index < sample_count) {
+        let remaining = vector::length(pool) - index - 1;
+        let offset = random::generate_u8_in_range(generator, 0, remaining as u8) as u64;
+        let selected = index + offset;
+        let current_value = *vector::borrow(pool, index);
+        let selected_value = *vector::borrow(pool, selected);
+        *vector::borrow_mut(pool, index) = selected_value;
+        *vector::borrow_mut(pool, selected) = current_value;
+        vector::push_back(&mut sample, selected_value);
+        index = index + 1;
+    };
+    sample
+}
+
+fun generate_jason_bingo_cards(generator: &mut RandomGenerator, card_count: u64): vector<u8> {
+    let mut cards = vector::empty<u8>();
+    let mut index = 0;
+    while (index < card_count) {
+        let mut pool = jason_bingo_number_pool();
+        let card = jason_bingo_sample_unique(generator, &mut pool, BINGO_NUMBERS_PER_CARD);
+        vector::append(&mut cards, card);
+        index = index + 1;
+    };
+    cards
+}
+
+fun generate_jason_bingo_draw(generator: &mut RandomGenerator): vector<u8> {
+    let mut pool = jason_bingo_number_pool();
+    jason_bingo_sample_unique(generator, &mut pool, BINGO_DRAW_COUNT)
+}
+
+fun score_jason_bingo_cards(
+    cards: &vector<u8>,
+    draws: &vector<u8>,
+    card_count: u64,
+): (vector<u8>, vector<u8>, u64) {
+    assert!(
+        vector::length(cards) == card_count * BINGO_NUMBERS_PER_CARD
+            && vector::length(draws) == BINGO_DRAW_COUNT,
+        E_BINGO_INVALID_ROUND,
+    );
+    let mut drawn = vector::empty<bool>();
+    let mut number = 0;
+    while (number <= BINGO_POOL_SIZE) {
+        vector::push_back(&mut drawn, false);
+        number = number + 1;
+    };
+    let mut draw_index = 0;
+    while (draw_index < vector::length(draws)) {
+        let draw = *vector::borrow(draws, draw_index);
+        assert!(draw > 0 && (draw as u64) <= BINGO_POOL_SIZE, E_BINGO_INVALID_ROUND);
+        *vector::borrow_mut(&mut drawn, draw as u64) = true;
+        draw_index = draw_index + 1;
+    };
+
+    let mut hits = vector::empty<u8>();
+    let mut winning_cards = vector::empty<u8>();
+    let mut winning_count = 0;
+    let mut card_index = 0;
+    while (card_index < card_count) {
+        let mut hit_count = 0;
+        let mut number_index = 0;
+        while (number_index < BINGO_NUMBERS_PER_CARD) {
+            let number = *vector::borrow(cards, card_index * BINGO_NUMBERS_PER_CARD + number_index);
+            assert!(number > 0 && (number as u64) <= BINGO_POOL_SIZE, E_BINGO_INVALID_ROUND);
+            if (*vector::borrow(&drawn, number as u64)) {
+                hit_count = hit_count + 1;
+            };
+            number_index = number_index + 1;
+        };
+        let won = hit_count >= BINGO_WIN_HITS;
+        vector::push_back(&mut hits, hit_count as u8);
+        vector::push_back(&mut winning_cards, if (won) { 1 } else { 0 });
+        if (won) winning_count = winning_count + 1;
+        card_index = card_index + 1;
+    };
+    (hits, winning_cards, winning_count)
 }
 
 fun resolve_darts(generator: &mut RandomGenerator, zone: u8): (u64, bool, u64) {
@@ -3858,9 +4643,791 @@ fun test_jason_house_game_pack_payouts() {
     assert!(teddy_picker_payout(85) == 200, 68);
     assert!(teddy_picker_payout(95) == 300, 69);
     assert!((30 * 100 + 20 * 150 + 10 * 200 + 5 * 300) == 9_500, 70);
-    assert!(107 * SIC_BO_PAYOUT_BPS <= 216 * 95, 71);
+    assert!(105 * SIC_BO_PAYOUT_BPS <= 216 * 95, 71);
     assert!(78 * RANK_DUEL_PAYOUT_BPS + 13 * 100 <= 169 * 95, 72);
     assert!(DUCK_RACE_PAYOUT_BPS / 4 == 95, 74);
+}
+
+#[test]
+fun test_sic_bo_exhaustive_totals_and_triples() {
+    let mut low_wins = 0u64;
+    let mut high_wins = 0u64;
+    let mut first = 1u8;
+    while (first <= 6) {
+        let mut second = 1u8;
+        while (second <= 6) {
+            let mut third = 1u8;
+            while (third <= 6) {
+                let low = sic_bo_wins(first, second, third, 0);
+                let high = sic_bo_wins(first, second, third, 1);
+                let encoded = encode_sic_bo_outcome(first, second, third);
+                assert!(encoded / 100 == first as u64, 79);
+                assert!((encoded / 10) % 10 == second as u64, 80);
+                assert!(encoded % 10 == third as u64, 81);
+                assert!(!(low && high), 75);
+                if (first == second && second == third) {
+                    assert!(!low && !high, 76);
+                };
+                if (low) low_wins = low_wins + 1;
+                if (high) high_wins = high_wins + 1;
+                third = third + 1;
+            };
+            second = second + 1;
+        };
+        first = first + 1;
+    };
+    assert!(low_wins == 105 && high_wins == 105, 77);
+    assert!(low_wins * SIC_BO_PAYOUT_BPS <= 216 * 95, 78);
+}
+
+/// Exercise the actual randomness dispatch, not only the advertised constants.
+/// Every valid selection must produce an outcome whose claim fits its reserve.
+#[test]
+fun test_house_pack_random_dispatch_and_reserve_bounds() {
+    let mut generator = random::new_generator_for_testing();
+    let mut game = GAME_CRASH;
+    while (game <= GAME_DUCK_RACE) {
+        let mut target = if (game == GAME_CRASH) { 2u8 } else { 0u8 };
+        let max_target = if (game == GAME_CRASH) { 5 }
+            else if (game == GAME_CRAPS) { 0 }
+            else if (game == GAME_SIC_BO || game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) { 1 }
+            else if (game == GAME_THREE_DOORS) { 2 }
+            else { 3 };
+        while (target <= max_target) {
+            validate_round(game, target, false, 500);
+            let reserve = worst_case_payout_bps(game, target, false, 500);
+            let mut sample = 0u8;
+            while (sample < 32) {
+                let (outcome, won, payout) = resolve_round(&mut generator, game, target, false);
+                assert!(payout <= reserve, 79);
+                assert!(won == (payout > 0), 80);
+                if (game == GAME_CRASH) {
+                    assert!(outcome >= 1 && outcome <= 100, 82);
+                    assert!(won == (outcome <= (100 / target as u64)), 83);
+                    assert!(payout == if (won) { (target as u64) * 95 } else { 0 }, 119);
+                } else if (game == GAME_SIC_BO) {
+                    let first = (outcome / 100) as u8;
+                    let second = ((outcome / 10) % 10) as u8;
+                    let third = (outcome % 10) as u8;
+                    assert!(first >= 1 && first <= 6, 84);
+                    assert!(second >= 1 && second <= 6, 85);
+                    assert!(third >= 1 && third <= 6, 86);
+                    assert!(outcome == encode_sic_bo_outcome(first, second, third), 87);
+                    assert!(won == sic_bo_wins(first, second, third, target), 88);
+                    assert!(payout == if (won) { SIC_BO_PAYOUT_BPS } else { 0 }, 120);
+                } else if (game == GAME_CRAPS) {
+                    let come_out = outcome / 100;
+                    let final_roll = outcome % 100;
+                    assert!(come_out >= 2 && come_out <= 12, 89);
+                    assert!(final_roll >= 2 && final_roll <= 12, 90);
+                    let expected_win = come_out == 7 || come_out == 11
+                        || (come_out != 2 && come_out != 3 && come_out != 12 && final_roll == come_out);
+                    assert!(won == expected_win, 121);
+                    assert!(payout == if (won) { CRAPS_PASS_PAYOUT_BPS } else { 0 }, 122);
+                } else if (game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) {
+                    assert!(outcome / 100 >= 1 && outcome / 100 <= 13, 91);
+                    assert!(outcome % 100 >= 1 && outcome % 100 <= 13, 92);
+                    let player_rank = outcome / 100;
+                    let house_rank = outcome % 100;
+                    let player_value = if (player_rank == 1) { 14 } else { player_rank };
+                    let house_value = if (house_rank == 1) { 14 } else { house_rank };
+                    let selected_side_wins = if (target == 0) {
+                        player_value > house_value
+                    } else {
+                        house_value > player_value
+                    };
+                    let expected_win = player_rank == house_rank || selected_side_wins;
+                    assert!(won == expected_win, 123);
+                    let expected_payout = if (player_rank == house_rank) { 100 }
+                        else if (won) { RANK_DUEL_PAYOUT_BPS }
+                        else { 0 };
+                    assert!(payout == expected_payout, 124);
+                } else if (game == GAME_TEDDY_PICKER) {
+                    assert!(outcome < 100, 94);
+                    assert!(payout == teddy_picker_payout(outcome as u8), 95);
+                } else {
+                    let lanes = if (game == GAME_THREE_DOORS) { 3 } else { 4 };
+                    assert!(outcome < lanes, 96);
+                    assert!(won == (outcome == target as u64), 97);
+                    let scheduled_payout = if (game == GAME_THREE_DOORS) { THREE_DOORS_PAYOUT_BPS }
+                        else if (game == GAME_DUCK_RACE) { DUCK_RACE_PAYOUT_BPS }
+                        else if (game == GAME_BINGO) { BINGO_PAYOUT_BPS }
+                        else { DARTS_PAYOUT_BPS };
+                    assert!(payout == if (won) { scheduled_payout } else { 0 }, 125);
+                };
+                sample = sample + 1;
+            };
+            target = target + 1;
+        };
+        game = if (game + 1 == GAME_BINGO) { game + 2 } else { game + 1 };
+    };
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_crash_cashout() {
+    validate_round(GAME_CRASH, 1, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_door() {
+    validate_round(GAME_THREE_DOORS, 3, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_teddy_cap() {
+    validate_round(GAME_TEDDY_PICKER, 0, false, TEDDY_MAX_PAYOUT_BPS - 1);
+}
+
+#[test]
+fun test_house_pack_minimum_caps_and_reserve_boundaries() {
+    let mut game = GAME_CRASH;
+    while (game <= GAME_DUCK_RACE) {
+        let min_target = if (game == GAME_CRASH) { 2u8 } else { 0u8 };
+        let max_target = if (game == GAME_CRASH) { 5u8 }
+            else if (game == GAME_CRAPS) { 0u8 }
+            else if (game == GAME_SIC_BO || game == GAME_CASINO_WAR || game == GAME_DRAGON_TIGER) { 1u8 }
+            else if (game == GAME_THREE_DOORS) { 2u8 }
+            else { 3u8 };
+        let mut target = min_target;
+        while (target <= max_target) {
+            let required = house_pack_required_payout_bps(game, target);
+            assert!(house_pack_payout_cap_sufficient(game, target, required), 104);
+            if (required > 0) {
+                assert!(!house_pack_payout_cap_sufficient(game, target, required - 1), 105);
+            };
+            validate_round(game, target, false, required);
+            target = target + 1;
+        };
+        game = if (game + 1 == GAME_BINGO) { game + 2 } else { game + 1 };
+    };
+    assert!(house_has_reserve_room(1_000, 600, 400), 106);
+    assert!(!house_has_reserve_room(1_000, 600, 401), 107);
+    assert!(!house_has_reserve_room(500, 501, 0), 108);
+    assert!(house_has_reserve_room(0, 0, 0), 109);
+    let mut ctx = tx_context::dummy();
+    let mut reserve_uid = object::new(&mut ctx);
+    add_locked_reserve(&mut reserve_uid, 100);
+    add_locked_reserve(&mut reserve_uid, 300);
+    assert!(locked_reserve(&reserve_uid) == 400, 116);
+    release_locked_reserve(&mut reserve_uid, 100);
+    assert!(locked_reserve(&reserve_uid) == 300, 117);
+    release_locked_reserve(&mut reserve_uid, 300);
+    assert!(locked_reserve(&reserve_uid) == 0, 118);
+    object::delete(reserve_uid);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_sic_bo_side() {
+    validate_round(GAME_SIC_BO, 2, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_craps_target() {
+    validate_round(GAME_CRAPS, 1, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_casino_war_side() {
+    validate_round(GAME_CASINO_WAR, 2, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_dragon_tiger_side() {
+    validate_round(GAME_DRAGON_TIGER, 2, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_GAME_NOT_SUPPORTED)]
+fun test_generic_bingo_path_is_disabled() {
+    validate_round(GAME_BINGO, 4, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_darts_zone() {
+    validate_round(GAME_DARTS, 4, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_teddy_lane() {
+    validate_round(GAME_TEDDY_PICKER, 4, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_TARGET)]
+fun test_house_pack_rejects_invalid_duck_lane() {
+    validate_round(GAME_DUCK_RACE, 4, false, 500);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_crash_cap() {
+    validate_round(GAME_CRASH, 5, false, 474);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_sic_bo_cap() {
+    validate_round(GAME_SIC_BO, 0, false, SIC_BO_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_craps_cap() {
+    validate_round(GAME_CRAPS, 0, false, CRAPS_PASS_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_rank_duel_cap() {
+    validate_round(GAME_CASINO_WAR, 0, false, RANK_DUEL_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_dragon_tiger_cap() {
+    validate_round(GAME_DRAGON_TIGER, 1, false, RANK_DUEL_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_GAME_NOT_SUPPORTED)]
+fun test_generic_bingo_path_is_disabled_even_with_a_low_cap() {
+    validate_round(GAME_BINGO, 0, false, BINGO_PAYOUT_BPS - 1);
+}
+
+#[test]
+fun test_jason_bingo_uses_100_numbers_20_draws_and_ten_hit_threshold() {
+    let mut cards = vector::empty<u8>();
+    let mut number = 1u64;
+    while (number <= 200) {
+        vector::push_back(&mut cards, number as u8);
+        number = number + 1;
+    };
+    let mut draws = vector::empty<u8>();
+    let mut index = 1u64;
+    while (index <= 9) {
+        vector::push_back(&mut draws, index as u8);
+        index = index + 1;
+    };
+    index = 101;
+    while (index <= 111) {
+        vector::push_back(&mut draws, index as u8);
+        index = index + 1;
+    };
+    let (hits, winners, winning_count) = score_jason_bingo_cards(&cards, &draws, 2);
+    assert!(vector::length(&hits) == 2 && *vector::borrow(&hits, 0) == 9, 150);
+    assert!(*vector::borrow(&hits, 1) == 11, 151);
+    assert!(*vector::borrow(&winners, 0) == 0 && *vector::borrow(&winners, 1) == 1, 152);
+    assert!(winning_count == 1, 153);
+    assert!(BINGO_PAYOUT_BPS == 160, 154);
+    assert!(BINGO_CARD_PRICE * BINGO_PAYOUT_BPS / 100 == 160_000_000, 155);
+    assert!(BINGO_CARD_PRICE * BINGO_PAYOUT_BPS / 100
+        + BINGO_CARD_PRICE * REVENUE_FEE_BPS / BASIS_POINTS == 162_500_000, 156);
+}
+
+#[test]
+fun test_jason_bingo_random_cards_and_draws_are_unique_and_bounded() {
+    let mut generator = random::new_generator_for_testing();
+    let cards = generate_jason_bingo_cards(&mut generator, 2);
+    let draws = generate_jason_bingo_draw(&mut generator);
+    assert!(vector::length(&cards) == 200 && vector::length(&draws) == 20, 157);
+    let mut card_index = 0;
+    while (card_index < 2) {
+        let mut left = 0;
+        while (left < 100) {
+            let value = *vector::borrow(&cards, card_index * 100 + left);
+            assert!(value > 0 && (value as u64) <= BINGO_POOL_SIZE, 158);
+            let mut right = left + 1;
+            while (right < 100) {
+                assert!(
+                    value != *vector::borrow(&cards, card_index * 100 + right),
+                    159,
+                );
+                right = right + 1;
+            };
+            left = left + 1;
+        };
+        card_index = card_index + 1;
+    };
+    let mut left = 0;
+    while (left < BINGO_DRAW_COUNT) {
+        let value = *vector::borrow(&draws, left);
+        assert!(value > 0 && (value as u64) <= BINGO_POOL_SIZE, 160);
+        let mut right = left + 1;
+        while (right < BINGO_DRAW_COUNT) {
+            assert!(value != *vector::borrow(&draws, right), 161);
+            right = right + 1;
+        };
+        left = left + 1;
+    };
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_darts_cap() {
+    validate_round(GAME_DARTS, 0, false, DARTS_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_doors_cap() {
+    validate_round(GAME_THREE_DOORS, 0, false, THREE_DOORS_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INVALID_LIMITS)]
+fun test_house_pack_rejects_underreserved_duck_race_cap() {
+    validate_round(GAME_DUCK_RACE, 0, false, DUCK_RACE_PAYOUT_BPS - 1);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun test_sui_house_cannot_unpause_without_reserve() {
+    let mut ctx = tx_context::dummy();
+    let mut house = House {
+        id: object::new(&mut ctx),
+        vault: balance::zero<SUI>(),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: true,
+        round: 0,
+    };
+    let admin_cap = AdminCap { id: object::new(&mut ctx) };
+    set_paused(&mut house, false, &admin_cap);
+    transfer::share_object(house);
+    transfer::transfer(admin_cap, @0xA11CE);
+}
+
+#[test]
+fun test_sui_house_unpause_counts_locked_reserve() {
+    let mut ctx = tx_context::dummy();
+    let max_bet = 10_000_000u64;
+    let locked = 1_000_000u64;
+    let required = max_bet * 500 / 100 + max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
+    let funds = coin::mint_for_testing<SUI>(required + locked, &mut ctx);
+    let mut house = House {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(funds),
+        min_bet: 1_000_000,
+        max_bet,
+        max_payout_bps: 500,
+        paused: true,
+        round: 0,
+    };
+    add_locked_reserve(&mut house.id, locked);
+    let admin_cap = AdminCap { id: object::new(&mut ctx) };
+    set_paused(&mut house, false, &admin_cap);
+    assert!(!house.paused, 130);
+    transfer::share_object(house);
+    transfer::transfer(admin_cap, @0xA11CE);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun test_jason_house_cannot_unpause_without_reserve() {
+    let mut ctx = tx_context::dummy();
+    let mut house = JasonHouse {
+        id: object::new(&mut ctx),
+        vault: balance::zero<SUIPUMP>(),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: true,
+        round: 0,
+    };
+    let admin_cap = AdminCap { id: object::new(&mut ctx) };
+    set_jason_paused(&mut house, false, &admin_cap);
+    transfer::share_object(house);
+    transfer::transfer(admin_cap, @0xA11CE);
+}
+
+#[test]
+fun test_jason_house_unpause_counts_locked_reserve() {
+    let mut ctx = tx_context::dummy();
+    let max_bet = 10_000_000u64;
+    let locked = 1_000_000u64;
+    let required = max_bet * 500 / 100 + max_bet * REVENUE_FEE_BPS / BASIS_POINTS;
+    let funds = coin::mint_for_testing<SUIPUMP>(required + locked, &mut ctx);
+    let mut house = JasonHouse {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(funds),
+        min_bet: 1_000_000,
+        max_bet,
+        max_payout_bps: 500,
+        paused: true,
+        round: 0,
+    };
+    add_locked_reserve(&mut house.id, locked);
+    let admin_cap = AdminCap { id: object::new(&mut ctx) };
+    set_jason_paused(&mut house, false, &admin_cap);
+    assert!(!house.paused, 131);
+    transfer::share_object(house);
+    transfer::transfer(admin_cap, @0xA11CE);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun test_active_sui_house_cannot_raise_limits_past_free_vault() {
+    let mut ctx = tx_context::dummy();
+    let funds = coin::mint_for_testing<SUI>(10_000_000, &mut ctx);
+    let mut house = House {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(funds),
+        min_bet: 1_000_000,
+        max_bet: 1_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    };
+    let admin_cap = AdminCap { id: object::new(&mut ctx) };
+    set_limits(&mut house, 1_000_000, 10_000_000, 500, &admin_cap);
+    transfer::share_object(house);
+    transfer::transfer(admin_cap, @0xA11CE);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun test_active_jason_house_cannot_raise_limits_past_free_vault() {
+    let mut ctx = tx_context::dummy();
+    let funds = coin::mint_for_testing<SUIPUMP>(10_000_000, &mut ctx);
+    let mut house = JasonHouse {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(funds),
+        min_bet: 1_000_000,
+        max_bet: 1_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    };
+    let admin_cap = AdminCap { id: object::new(&mut ctx) };
+    set_jason_limits(&mut house, 1_000_000, 10_000_000, 500, &admin_cap);
+    transfer::share_object(house);
+    transfer::transfer(admin_cap, @0xA11CE);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun test_house_pack_underfunded_sui_commit_aborts_atomically() {
+    let mut ctx = tx_context::dummy();
+    let house_funds = coin::mint_for_testing<SUI>(1_000_000, &mut ctx);
+    let mut house = House {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(house_funds),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    };
+    let revenue = RevenueConfig {
+        id: object::new(&mut ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    };
+    let clock = clock::create_for_testing(&mut ctx);
+    let stake = coin::mint_for_testing<SUI>(1_000_000, &mut ctx);
+    commit_sui_round(&mut house, &revenue, GAME_CRASH, 5, false, stake, &clock, &mut ctx);
+    transfer::share_object(house);
+    transfer::share_object(revenue);
+    clock::destroy_for_testing(clock);
+}
+
+#[test]
+#[expected_failure(abort_code = E_INSUFFICIENT_VAULT)]
+fun test_house_pack_underfunded_jason_commit_aborts_atomically() {
+    let mut ctx = tx_context::dummy();
+    let house_funds = coin::mint_for_testing<SUIPUMP>(1_000_000, &mut ctx);
+    let mut house = JasonHouse {
+        id: object::new(&mut ctx),
+        vault: coin::into_balance(house_funds),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    };
+    let revenue = RevenueConfig {
+        id: object::new(&mut ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    };
+    let clock = clock::create_for_testing(&mut ctx);
+    let stake = coin::mint_for_testing<SUIPUMP>(1_000_000, &mut ctx);
+    commit_jason_round(&mut house, &revenue, GAME_CRASH, 5, false, stake, &clock, &mut ctx);
+    transfer::share_object(house);
+    transfer::share_object(revenue);
+    clock::destroy_for_testing(clock);
+}
+
+#[test]
+fun test_house_pack_expiry_releases_both_asset_reserves() {
+    let player = @0xA11CE;
+    let mut scenario = test_scenario::begin(@0x0);
+    let ctx = scenario.ctx();
+    let starting_vault = 1_000_000_000;
+    let house_funds = coin::mint_for_testing<SUI>(starting_vault, ctx);
+    let jason_funds = coin::mint_for_testing<SUIPUMP>(starting_vault, ctx);
+    transfer::share_object(House {
+        id: object::new(ctx),
+        vault: coin::into_balance(house_funds),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    });
+    transfer::share_object(JasonHouse {
+        id: object::new(ctx),
+        vault: coin::into_balance(jason_funds),
+        min_bet: 1_000_000,
+        max_bet: 10_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    });
+    transfer::share_object(RevenueConfig {
+        id: object::new(ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    });
+    let clock = clock::create_for_testing(ctx);
+    clock::share_for_testing(clock);
+    let wager = 1_234_567;
+    let fee = wager * REVENUE_FEE_BPS / BASIS_POINTS;
+
+    scenario.next_tx(player);
+    let mut sui_house = scenario.take_shared<House>();
+    let mut jason_house = scenario.take_shared<JasonHouse>();
+    let revenue = scenario.take_shared<RevenueConfig>();
+    let clock = scenario.take_shared<Clock>();
+    let sui_stake = coin::mint_for_testing<SUI>(wager, scenario.ctx());
+    let jason_stake = coin::mint_for_testing<SUIPUMP>(wager, scenario.ctx());
+    commit_sui_round(&mut sui_house, &revenue, GAME_CRASH, 5, false, sui_stake, &clock, scenario.ctx());
+    commit_jason_round(&mut jason_house, &revenue, GAME_DUCK_RACE, 2, false, jason_stake, &clock, scenario.ctx());
+    assert!(locked_reserve(&sui_house.id) > 0, 110);
+    assert!(locked_reserve(&jason_house.id) > 0, 111);
+    test_scenario::return_shared(sui_house);
+    test_scenario::return_shared(jason_house);
+    test_scenario::return_shared(revenue);
+    test_scenario::return_shared(clock);
+
+    scenario.next_tx(player);
+    let mut sui_house = scenario.take_shared<House>();
+    let mut jason_house = scenario.take_shared<JasonHouse>();
+    let revenue = scenario.take_shared<RevenueConfig>();
+    let mut clock = scenario.take_shared<Clock>();
+    clock::increment_for_testing(&mut clock, ROUND_REVEAL_WINDOW_MS + 1);
+    let sui_commitment = scenario.take_from_sender<RoundCommitment<SUI>>();
+    let jason_commitment = scenario.take_from_sender<RoundCommitment<SUIPUMP>>();
+    expire_sui_round(sui_commitment, &mut sui_house, &revenue, &clock, scenario.ctx());
+    expire_jason_round(jason_commitment, &mut jason_house, &revenue, &clock, scenario.ctx());
+    assert!(locked_reserve(&sui_house.id) == 0 && locked_reserve(&jason_house.id) == 0, 112);
+    assert!(sui_house.round == 1 && jason_house.round == 1, 113);
+    assert!(balance::value(&sui_house.vault) == starting_vault + wager - fee, 114);
+    assert!(balance::value(&jason_house.vault) == starting_vault + wager - fee, 115);
+    test_scenario::return_shared(sui_house);
+    test_scenario::return_shared(jason_house);
+    test_scenario::return_shared(revenue);
+    test_scenario::return_shared(clock);
+    scenario.end();
+}
+
+/// Full multi-transaction escrow/reveal/claim coverage for both real coin types.
+/// Coins and randomness here are test-only; this never accesses a live House.
+#[test]
+fun test_house_pack_sui_and_jason_escrow_reveal_claim() {
+    let player = @0xA11CE;
+    let mut scenario = test_scenario::begin(@0x0);
+    let ctx = scenario.ctx();
+    let sui_funds = coin::mint_for_testing<SUI>(1_000_000_000_000, ctx);
+    let jason_funds = coin::mint_for_testing<SUIPUMP>(1_000_000_000_000, ctx);
+    transfer::share_object(House {
+        id: object::new(ctx), vault: coin::into_balance(sui_funds),
+        min_bet: 1_000_000, max_bet: 10_000_000, max_payout_bps: 500,
+        paused: false, round: 0,
+    });
+    transfer::share_object(JasonHouse {
+        id: object::new(ctx), vault: coin::into_balance(jason_funds),
+        min_bet: 1_000_000, max_bet: 10_000_000, max_payout_bps: 500,
+        paused: false, round: 0,
+    });
+    transfer::share_object(RevenueConfig {
+        id: object::new(ctx), recipient: REVENUE_RECIPIENT, fee_bps: REVENUE_FEE_BPS,
+    });
+    random::create_for_testing(ctx);
+    let clock = clock::create_for_testing(ctx);
+    clock::share_for_testing(clock);
+    let wager = 1_234_567;
+    let fee = wager * REVENUE_FEE_BPS / BASIS_POINTS;
+    let mut game = GAME_CRASH;
+    while (game <= GAME_DUCK_RACE) {
+        scenario.next_tx(player);
+        let mut sui_house = scenario.take_shared<House>();
+        let mut jason_house = scenario.take_shared<JasonHouse>();
+        let revenue = scenario.take_shared<RevenueConfig>();
+        let clock = scenario.take_shared<Clock>();
+        let target = if (game == GAME_CRASH) { 3 } else { 0 };
+        let sui_before = balance::value(&sui_house.vault);
+        let jason_before = balance::value(&jason_house.vault);
+        let reserve = wager * worst_case_payout_bps(game, target, false, 500) / 100 + fee;
+        let sui_stake = coin::mint_for_testing<SUI>(wager, scenario.ctx());
+        let jason_stake = coin::mint_for_testing<SUIPUMP>(wager, scenario.ctx());
+        commit_sui_round(&mut sui_house, &revenue, game, target, false, sui_stake, &clock, scenario.ctx());
+        commit_jason_round(&mut jason_house, &revenue, game, target, false, jason_stake, &clock, scenario.ctx());
+        assert!(balance::value(&sui_house.vault) == sui_before, 94);
+        assert!(balance::value(&jason_house.vault) == jason_before, 95);
+        assert!(locked_reserve(&sui_house.id) == reserve, 96);
+        assert!(locked_reserve(&jason_house.id) == reserve, 97);
+        test_scenario::return_shared(sui_house);
+        test_scenario::return_shared(jason_house);
+        test_scenario::return_shared(revenue);
+        test_scenario::return_shared(clock);
+
+        scenario.next_tx(player);
+        let mut sui_house = scenario.take_shared<House>();
+        let mut jason_house = scenario.take_shared<JasonHouse>();
+        let revenue = scenario.take_shared<RevenueConfig>();
+        let clock = scenario.take_shared<Clock>();
+        let randomness = scenario.take_shared<Random>();
+        let sui_commitment = scenario.take_from_sender<RoundCommitment<SUI>>();
+        let jason_commitment = scenario.take_from_sender<RoundCommitment<SUIPUMP>>();
+        reveal_sui_round_safe(sui_commitment, &mut sui_house, &revenue, &randomness, &clock, scenario.ctx());
+        reveal_jason_round_safe(jason_commitment, &mut jason_house, &revenue, &randomness, &clock, scenario.ctx());
+        let sui_payout = sui_before + wager - fee - balance::value(&sui_house.vault);
+        let jason_payout = jason_before + wager - fee - balance::value(&jason_house.vault);
+        assert!(sui_payout + fee <= reserve && jason_payout + fee <= reserve, 98);
+        assert!(locked_reserve(&sui_house.id) == 0 && locked_reserve(&jason_house.id) == 0, 99);
+        let expected_round = (game - GAME_CRASH + 1) as u64
+            - if (game > GAME_BINGO) { 1 } else { 0 };
+        assert!(sui_house.round == expected_round, 100);
+        assert!(jason_house.round == sui_house.round, 101);
+        test_scenario::return_shared(sui_house);
+        test_scenario::return_shared(jason_house);
+        test_scenario::return_shared(revenue);
+        test_scenario::return_shared(clock);
+        test_scenario::return_shared(randomness);
+
+        scenario.next_tx(player);
+        if (sui_payout > 0) {
+            let payout = scenario.take_from_sender<RoundPayout<SUI>>();
+            assert!(payout.amount == sui_payout, 102);
+            claim_sui_payout(payout, scenario.ctx());
+        };
+        if (jason_payout > 0) {
+            let payout = scenario.take_from_sender<RoundPayout<SUIPUMP>>();
+            assert!(payout.amount == jason_payout, 103);
+            claim_jason_payout(payout, scenario.ctx());
+        };
+        game = if (game + 1 == GAME_BINGO) { game + 2 } else { game + 1 };
+    };
+    scenario.end();
+}
+
+#[test]
+fun test_paid_jason_bingo_purchase_is_committed_before_keeper_settlement() {
+    let admin = @0xA11CE;
+    let player = @0xB0B;
+    let keeper_address = @0xCAFE;
+    let mut scenario = test_scenario::begin(@0x0);
+    random::create_for_testing(scenario.ctx());
+    scenario.next_tx(admin);
+    let ctx = scenario.ctx();
+    let starting_vault = 200_000_000;
+    let house_funds = coin::mint_for_testing<SUIPUMP>(starting_vault, ctx);
+    let mut house = JasonHouse {
+        id: object::new(ctx),
+        vault: coin::into_balance(house_funds),
+        min_bet: 1_000_000,
+        max_bet: 1_000_000_000,
+        max_payout_bps: 500,
+        paused: false,
+        round: 0,
+    };
+    let revenue = RevenueConfig {
+        id: object::new(ctx),
+        recipient: REVENUE_RECIPIENT,
+        fee_bps: REVENUE_FEE_BPS,
+    };
+    let admin_cap = AdminCap { id: object::new(ctx) };
+    set_jason_bingo_keeper(&mut house, keeper_address, &admin_cap, ctx);
+    assert!(!jason_bingo_enabled(&house.id), 175);
+    set_jason_bingo_enabled(&mut house, true, &admin_cap);
+    transfer::share_object(house);
+    transfer::share_object(revenue);
+    transfer::transfer(admin_cap, admin);
+
+    scenario.next_tx(player);
+    let mut house = scenario.take_shared<JasonHouse>();
+    let revenue = scenario.take_shared<RevenueConfig>();
+    let stake = coin::mint_for_testing<SUIPUMP>(BINGO_CARD_PRICE, scenario.ctx());
+    buy_jason_bingo_cards(&mut house, &revenue, 1, stake, scenario.ctx());
+    assert!(balance::value(&house.vault) == starting_vault, 162);
+    assert!(locked_reserve(&house.id) == 162_500_000, 163);
+    let pending_key = JasonBingoPendingRoundsKey { marker: true };
+    let pending_rounds: &vector<ID> = dynamic_field::borrow(&house.id, pending_key);
+    assert!(
+        vector::length(pending_rounds) == 1,
+        164,
+    );
+    test_scenario::return_shared(house);
+    test_scenario::return_shared(revenue);
+
+    scenario.next_tx(keeper_address);
+    let mut house = scenario.take_shared<JasonHouse>();
+    let revenue = scenario.take_shared<RevenueConfig>();
+    let randomness = scenario.take_shared<Random>();
+    let mut bingo_round = scenario.take_shared<JasonBingoRound>();
+    let keeper = scenario.take_from_sender<JasonBingoKeeperCap>();
+    assert!(
+        bingo_round.phase == BINGO_PENDING
+            && vector::is_empty(&bingo_round.card_numbers)
+            && vector::is_empty(&bingo_round.draw_numbers),
+        165,
+    );
+    settle_jason_bingo_round(
+        &mut bingo_round,
+        &mut house,
+        &revenue,
+        &keeper,
+        &randomness,
+        scenario.ctx(),
+    );
+    let fee = BINGO_CARD_PRICE * REVENUE_FEE_BPS / BASIS_POINTS;
+    assert!(bingo_round.phase == BINGO_SETTLED, 166);
+    assert!(bingo_round.house_round == 1 && house.round == 1, 167);
+    assert!(vector::length(&bingo_round.card_numbers) == BINGO_NUMBERS_PER_CARD, 168);
+    assert!(vector::length(&bingo_round.draw_numbers) == BINGO_DRAW_COUNT, 169);
+    assert!(bingo_round.fee_amount == fee && balance::value(&bingo_round.payout) == bingo_round.payout_amount, 170);
+    assert!(
+        balance::value(&house.vault)
+            == starting_vault + BINGO_CARD_PRICE - fee - bingo_round.payout_amount,
+        171,
+    );
+    assert!(locked_reserve(&house.id) == 0, 172);
+    assert!(!dynamic_field::exists_<JasonBingoPendingRoundsKey>(&house.id, pending_key), 173);
+    test_scenario::return_shared(house);
+    test_scenario::return_shared(revenue);
+    test_scenario::return_shared(randomness);
+    test_scenario::return_shared(bingo_round);
+    transfer::transfer(keeper, keeper_address);
+
+    scenario.next_tx(player);
+    let mut bingo_round = scenario.take_shared<JasonBingoRound>();
+    if (bingo_round.payout_amount > 0) {
+        claim_jason_bingo_payout(&mut bingo_round, scenario.ctx());
+        assert!(bingo_round.payout_claimed, 174);
+    };
+    test_scenario::return_shared(bingo_round);
+    scenario.end();
 }
 
 fun wheel_payout(slot: u8): u64 {

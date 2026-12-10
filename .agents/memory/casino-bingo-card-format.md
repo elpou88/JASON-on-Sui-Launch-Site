@@ -3,8 +3,8 @@ name: Bingo card format
 description: Owner-approved practice Bingo card size, draw pool, and hit threshold.
 ---
 
-The owner chose 100 unique numbers per card from a 1–200 draw pool, with 10 drawn matches required to win. Players choose how many cards to use. Card price, per-player card limit, round-ending/tie behavior, and on-chain purchase settlement are not decided.
+The owner approved JASON-only paid Bingo cards at 100 JASON per card, with up to 100 cards per player per round. Each card contains 100 unique numbers from 1–200. A round draws 20 unique numbers; a card wins at 10 or more matches and receives a fixed 1.60× gross payout. The existing 2.5% fee remains separate. The purchase must finalize before cards and draw are generated from Sui randomness.
 
-**Why:** Using all numbers from a 1–100 pool would make a ten-hit win automatic; the owner chose a larger pool to keep the game meaningful.
+**Why:** The owner approved these paid-round terms; drawing after the purchase commits prevents a buyer from inspecting a result and rejecting the card purchase.
 
-**How to apply:** Use this format for local practice gameplay. Keep token purchases and real-money settlement disabled until the price, limits, winner rules, and contract/ABI support receive separate review.
+**How to apply:** Enforce the terms in the JASON House contract and client. Check reserve capacity for all purchased cards. Keep mainnet wagering disabled until the package, ABI, House, keeper, and wallet-preview release checks pass.

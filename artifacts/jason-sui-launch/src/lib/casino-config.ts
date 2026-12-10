@@ -40,6 +40,12 @@ export type CasinoConfig = {
   houseGamesAbiVerified: boolean;
   houseGamesWalletPreviewVerified: boolean;
   houseGamesHousesVerified: boolean;
+  paidBingoEnabled: boolean;
+  paidBingoPackageVerified: boolean;
+  paidBingoAbiVerified: boolean;
+  paidBingoHousesVerified: boolean;
+  paidBingoKeeperVerified: boolean;
+  paidBingoWalletPreviewVerified: boolean;
   sharedGamesEnabled: boolean;
   sharedGamesVerifiedPackageId: string;
   commitRevealEnabled: boolean;
@@ -148,6 +154,29 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     && houseGamesWalletPreviewVerified
     && houseGamesHousesVerified
     && (network !== 'mainnet' || isStandaloneMainnetCasinoPackageId(packageId));
+  const configuredPaidBingoEnabled = readId(env, 'VITE_JASON_CASINO_PAID_BINGO_ENABLED').toLowerCase() === 'true';
+  const paidBingoPackagePin = readId(env, 'VITE_JASON_CASINO_PAID_BINGO_PACKAGE_VERIFIED_ID');
+  const paidBingoAbiPin = readId(env, 'VITE_JASON_CASINO_PAID_BINGO_ABI_VERIFIED_ID');
+  const paidBingoHousesPin = readId(env, 'VITE_JASON_CASINO_PAID_BINGO_HOUSES_VERIFIED_ID');
+  const paidBingoKeeperPin = readId(env, 'VITE_JASON_CASINO_PAID_BINGO_KEEPER_VERIFIED_ID');
+  const paidBingoWalletPreviewPin = readId(env, 'VITE_JASON_CASINO_PAID_BINGO_WALLET_PREVIEW_VERIFIED_ID');
+  const paidBingoPackageVerified = isSuiId(paidBingoPackagePin)
+    && packageId.toLowerCase() === paidBingoPackagePin.toLowerCase();
+  const paidBingoAbiVerified = isSuiId(paidBingoAbiPin)
+    && packageId.toLowerCase() === paidBingoAbiPin.toLowerCase();
+  const paidBingoHousesVerified = isSuiId(paidBingoHousesPin)
+    && packageId.toLowerCase() === paidBingoHousesPin.toLowerCase();
+  const paidBingoKeeperVerified = isSuiId(paidBingoKeeperPin)
+    && packageId.toLowerCase() === paidBingoKeeperPin.toLowerCase();
+  const paidBingoWalletPreviewVerified = isSuiId(paidBingoWalletPreviewPin)
+    && packageId.toLowerCase() === paidBingoWalletPreviewPin.toLowerCase();
+  const paidBingoEnabled = configuredPaidBingoEnabled
+    && paidBingoPackageVerified
+    && paidBingoAbiVerified
+    && paidBingoHousesVerified
+    && paidBingoKeeperVerified
+    && paidBingoWalletPreviewVerified
+    && (network !== 'mainnet' || isStandaloneMainnetCasinoPackageId(packageId));
   const configuredSharedGamesEnabled = readId(env, 'VITE_JASON_CASINO_SHARED_GAMES_ENABLED').toLowerCase() === 'true';
   const sharedGamesVerifiedPackageId = readId(env, 'VITE_JASON_CASINO_SHARED_GAMES_VERIFIED_PACKAGE_ID');
   // Horse-Race Pools and Tic-Tac-Toe are source-only until the exact package
@@ -223,6 +252,12 @@ export function loadCasinoConfig(env: Record<string, unknown> = runtimeEnv) {
     houseGamesAbiVerified,
     houseGamesWalletPreviewVerified,
     houseGamesHousesVerified,
+    paidBingoEnabled,
+    paidBingoPackageVerified,
+    paidBingoAbiVerified,
+    paidBingoHousesVerified,
+    paidBingoKeeperVerified,
+    paidBingoWalletPreviewVerified,
     sharedGamesEnabled,
     sharedGamesVerifiedPackageId,
     commitRevealEnabled,
@@ -262,9 +297,42 @@ export function houseGamesPendingReleaseChecks(
   return pending;
 }
 
+export function paidBingoPendingReleaseChecks(
+  config: Pick<
+    CasinoConfig,
+    | 'network'
+    | 'packageId'
+    | 'paidBingoEnabled'
+    | 'paidBingoPackageVerified'
+    | 'paidBingoAbiVerified'
+    | 'paidBingoHousesVerified'
+    | 'paidBingoKeeperVerified'
+    | 'paidBingoWalletPreviewVerified'
+  >,
+) {
+  const pending: string[] = [];
+  if (!config.paidBingoPackageVerified) pending.push('package pin');
+  if (config.network === 'mainnet' && !isStandaloneMainnetCasinoPackageId(config.packageId)) {
+    pending.push('supported mainnet package');
+  }
+  if (!config.paidBingoAbiVerified) pending.push('published ABI and result review');
+  if (!config.paidBingoHousesVerified) pending.push('House lineage and reserve check');
+  if (!config.paidBingoKeeperVerified) pending.push('independent keeper verification');
+  if (!config.paidBingoWalletPreviewVerified) pending.push('wallet-preview review');
+  if (!pending.length && !config.paidBingoEnabled) pending.push('explicit release approval');
+  return pending;
+}
+
 export function expectedStructType(
   config: Pick<CasinoConfig, 'packageId' | 'originalPackageId' | 'packageLineage'>,
-  structName: 'House' | 'JasonHouse' | 'RevenueConfig' | 'JasonBlackjackTable' | 'JasonBlackjackTableV2',
+  structName:
+    | 'House'
+    | 'JasonHouse'
+    | 'RevenueConfig'
+    | 'JasonBlackjackTable'
+    | 'JasonBlackjackTableV2'
+    | 'JasonBingoRound'
+    | 'JasonBingoKeeperCap',
 ) {
   return (type: string) => {
     const [typePackageId, moduleName, name] = type.split('::');

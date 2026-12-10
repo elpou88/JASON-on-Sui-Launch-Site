@@ -10,10 +10,12 @@
     "test:house-games-safety": "tsx ./src/house-games-safety-tests.mjs",
     "test:hidden-game-privacy": "tsx ./src/hidden-game-privacy-tests.mjs",
     "test:sicbo-safety": "tsx ./src/sicbo-safety-tests.ts",
+    "test:bingo": "tsx ./src/jason-bingo-safety-tests.mjs",
     "test:slots-activation-safety": "tsx ./src/slots-activation-safety-tests.mjs",
     "test:shared-games-safety": "tsx ./src/shared-games-safety-tests.ts",
     "test:wallet-discovery": "tsx ./src/sui-wallet-token-discovery.test.mjs",
     "upgrade:isolated-slots": "node ./src/upgrade-jason-slots-isolated.mjs",
+    "run:jason-bingo-keeper": "tsx ./src/jason-bingo-keeper.ts",
     "archive:walrus": "node ./src/archive-casino-to-walrus.mjs",
     "test:walrus": "node --test ./src/walrus-casino-client.test.mjs ./src/walrus-casino-archive.test.mjs ../walrus-casino-archive.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"

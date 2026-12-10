@@ -44,6 +44,7 @@ import { BlackjackArenaDemo } from '@/components/BlackjackArenaDemo';
 import { LiveAvatar } from '@/components/LiveAvatar';
 import { PokerTableOnchain } from '@/components/PokerTableOnchain';
 import PracticeGamePack, { type PracticeGameId } from '@/components/PracticeGamePack';
+import { JasonPaidBingoRoom } from '@/components/JasonPaidBingoRoom';
 import RoyalVipPassport from '@/components/RoyalVipPassport';
 import SharedGamesRoom from '@/components/SharedGamesRoom';
 import { BROWSER_WAGERING_ENABLED } from '@/lib/browser-wagering';
@@ -52,6 +53,7 @@ import './jason-casino-premium.css';
 import {
   expectedStructType,
   buildCasinoTarget,
+  paidBingoPendingReleaseChecks,
   houseGamesPendingReleaseChecks,
   loadCasinoConfig,
   parseHouseObject,
@@ -512,7 +514,7 @@ function gameTarget(game: GameId, diceLine: number, plinkoRisk: PlinkoRisk, arca
   return arcadeChoice;
 }
 
-const housePackGameIds: GameId[] = [...HOUSE_GAME_IDS];
+const housePackGameIds: GameId[] = HOUSE_GAME_IDS.filter((game) => game !== 'bingo');
 const houseGameArtwork: Partial<Record<GameId, string>> = {
   sicbo: houseSicboArt,
   craps: houseCrapsArt,
@@ -2362,10 +2364,12 @@ export default function JasonCasino() {
   const casinoRailPaused = casinoWalletPreviewPlayPaused || casinoFairOddsPlayPaused;
   const housePackPaused = housePackGameIds.includes(activeGame) && !casinoConfig.houseGamesEnabled;
   const housePackPendingReleaseChecks = houseGamesPendingReleaseChecks(casinoConfig);
+  const paidBingoReleaseChecks = paidBingoPendingReleaseChecks(casinoConfig);
+  const paidBingoLocked = !casinoConfig.paidBingoEnabled || paidBingoReleaseChecks.length > 0;
   const housePackReleaseBlockLabel = housePackPendingReleaseChecks.length
     ? `${housePackPendingReleaseChecks[0]} required`
     : 'Release gates required';
-  const bingoCardContractUnavailable = activeGame === 'bingo';
+  const bingoCardContractUnavailable = activeGame === 'bingo' && !casinoConfig.paidBingoEnabled;
   const selectedHouseGameTarget = isHouseGameId(activeGame)
     ? gameTarget(activeGame, diceLine, plinkoRisk, arcadeChoiceValue(activeGame, arcadeChoice))
     : null;
@@ -2433,6 +2437,7 @@ export default function JasonCasino() {
     || housePackPaused
     || houseGamePayoutCapMismatch
     || bingoCardContractUnavailable
+    || activeGame === 'bingo'
     || plinkoCapMismatch
     || pendingCasinoCommitments.length > 0
     || Boolean(account && (pendingCommitmentLoading || pendingCommitmentError))
@@ -3875,6 +3880,10 @@ export default function JasonCasino() {
   }, [account?.address, isSubmitting, jasonTable]);
 
   const submitRound = async () => {
+    if (activeGame === 'bingo') {
+      setNotice('Paid Bingo uses fixed JASON card purchases and independent keeper settlement; the generic one-number wager path is disabled.');
+      return;
+    }
     if (pendingCasinoCommitments.length > 0 || pendingCommitmentLoading || pendingCommitmentError) {
       setNotice('Finish or check this wallet’s pending casino commitment before starting another wager.');
       return;
@@ -4667,6 +4676,15 @@ export default function JasonCasino() {
   };
 
   const renderModernGameStage = () => {
+    if (activeGame === 'bingo') {
+      return (
+        <JasonPaidBingoRoom
+          config={casinoConfig}
+          wageringPaused={casinoWalletPreviewPlayPaused}
+          onPractice={() => openPracticeGame('bingo')}
+        />
+      );
+    }
     const roundInPlay = isSubmitting
       || slotSpinning
       || wheelSpinning
@@ -4898,7 +4916,6 @@ export default function JasonCasino() {
               activeGame === 'craps' ? <>Play the<br /><em>pass line.</em></> :
               activeGame === 'casinoWar' ? <>Challenge the<br /><em>house.</em></> :
               activeGame === 'dragonTiger' ? <>Choose your<br /><em>side.</em></> :
-              activeGame === 'bingo' ? <>Build your<br /><em>cards.</em></> :
               activeGame === 'darts' ? <>Hit your<br /><em>target.</em></> :
               activeGame === 'threeDoors' ? <>Choose a<br /><em>door.</em></> :
               activeGame === 'teddyPicker' ? <>Grab a<br /><em>prize.</em></> :
@@ -5092,17 +5109,6 @@ export default function JasonCasino() {
               <div className={`house-pack-card ${arcadeChoice === 1 ? 'is-picked' : ''}`}><small>{activeGame === 'casinoWar' ? 'HOUSE' : 'TIGER'}</small><strong>{outcome === null ? '??' : playingCardLabel(outcome % 100)}</strong></div>
               <p>{outcome === null ? 'Ranks stay hidden until the confirmed reveal.' : outcomeLabel}</p>
             </div>}
-            {activeGame === 'bingo' && <div className="house-pack-bingo-preview">
-              <div className="house-pack-bingo-preview__card" aria-label="Bingo card format preview; no real card has been purchased">
-                {Array.from({ length: 100 }, (_, index) => <span key={index}>{String(index + 1).padStart(2, '0')}</span>)}
-              </div>
-              <div className="house-pack-bingo-preview__rules">
-                <span>PAID CARD FORMAT / UPGRADE REQUIRED</span>
-                <strong>100 numbers per card</strong>
-                <p>Planned round: 1–200 pool, 20 unique calls, 10 hits to win, 1.60× fixed gross payout. The published package still has the older one-number resolver, so on-chain Bingo is disabled.</p>
-                <button type="button" className="house-pack-practice-button" onClick={() => openPracticeGame('bingo')}>Play local Bingo practice <ArrowLeft size={13} className="rotate-180" /></button>
-              </div>
-            </div>}
             {activeGame === 'darts' && <div className="house-pack-grid-table house-pack-grid-darts">
               {choices.map((choice, index) => <div key={choice} className={`${arcadeChoice === index ? 'is-picked' : ''} ${outcome === index ? 'is-result' : ''}`}>
                 <span>{['◎', '20', '19', '◌'][index]}</span><small>{choice}</small>
@@ -5132,7 +5138,7 @@ export default function JasonCasino() {
           </section>}
 
             <div className="modern-arcade-picker" aria-label={`${activeOption.label} controls`}>
-                {activeGame !== 'coinflip' && activeGame !== 'rps' && activeGame !== 'mines' && activeGame !== 'keno' && activeGame !== 'tower' && activeGame !== 'baccarat' && activeGame !== 'bingo' && choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
+                {activeGame !== 'coinflip' && activeGame !== 'rps' && activeGame !== 'mines' && activeGame !== 'keno' && activeGame !== 'tower' && activeGame !== 'baccarat' && choices.map((choice, index) => <button key={choice} type="button" className={arcadeChoice === index ? 'is-active' : ''} aria-pressed={arcadeChoice === index} onClick={() => { setArcadeChoice(index); setLastSettlement(null); setArcadeReveal(null); setWagerConfirmed(false); }} disabled={isSubmitting}>{choice}</button>)}
           </div>
            {settlement && <div className={`modern-arcade-result-card ${resultPush ? 'is-push' : resultWon ? 'is-win' : 'is-loss'}`} data-testid={`casino-result-review-${activeGame}`} aria-live="polite">
              <div className="modern-arcade-result-card-head">
@@ -5219,6 +5225,8 @@ export default function JasonCasino() {
     setWagerConfirmed(false);
     setNotice(payoutClaim
       ? 'A payout claim is ready. Claim it before starting another round.'
+      : game.id === 'bingo' && paidBingoLocked
+        ? `Paid JASON Bingo stays locked until its package, ABI, House, keeper, and wallet-preview checks pass: ${paidBingoReleaseChecks.join(', ') || 'explicit release approval'}.`
       : housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled
         ? `Mainnet game selected. Wagers remain locked; remaining release checks: ${houseGamesPendingReleaseChecks(casinoConfig).join(', ') || 'separate browser approval'}.`
         : `Table selected. Review the live limit and confirm your real ${assetLabel} wager.`);
@@ -5348,8 +5356,12 @@ export default function JasonCasino() {
           {availableGameOptions.map((game, index) => {
             const Icon = game.icon;
             const active = !selectedSharedRoom && activeGame === game.id;
-            const packLocked = housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled;
-            const pendingReleaseChecks = packLocked ? houseGamesPendingReleaseChecks(casinoConfig) : [];
+            const packLocked = game.id === 'bingo'
+              ? paidBingoLocked
+              : housePackGameIds.includes(game.id) && !casinoConfig.houseGamesEnabled;
+            const pendingReleaseChecks = game.id === 'bingo'
+              ? paidBingoReleaseChecks
+              : packLocked ? houseGamesPendingReleaseChecks(casinoConfig) : [];
             const cardStatus = packLocked ? 'LOCKED' : casinoRailPaused ? 'WAGERS PAUSED' : 'OPEN';
             return (
               <button
@@ -5428,7 +5440,7 @@ export default function JasonCasino() {
       </section>
       <section id="floor" className="casino-modern-floor">
         <div className="casino-modern-floor-head"><div><span className="modern-eyebrow">LIVE ROOM / {practiceGameId ? 'LOCAL PRACTICE' : selectedSharedRoom ? 'SHARED TABLES' : activeOption.label}</span><h2>{practiceGameId ? practiceGameLabel(practiceGameId) : selectedSharedRoom === 'horse' ? 'Horse-Race Pools' : selectedSharedRoom === 'tic' ? 'Tic-Tac-Toe' : activeOption.label}</h2></div><span className={`modern-room-status ${practiceGameId || selectedSharedRoom ? 'pending' : wagerState.toLowerCase()}`}><i /> {practiceGameId ? 'PRACTICE ONLY' : selectedSharedRoom ? 'SHARED ROOM' : wagerState}</span></div>
-        <div className={`casino-modern-room ${practiceGameId ? 'casino-modern-room-practice' : ''} ${selectedSharedRoom ? 'casino-modern-room-shared' : ''}`}>
+        <div className={`casino-modern-room ${practiceGameId ? 'casino-modern-room-practice' : ''} ${selectedSharedRoom ? 'casino-modern-room-shared' : ''} ${activeGame === 'bingo' ? 'casino-modern-room-bingo' : ''}`}>
           {practiceGameId ? (
             <PracticeGamePack gameId={practiceGameId} onClose={() => setPracticeGameId(null)} />
           ) : selectedSharedRoom ? (
@@ -5437,7 +5449,7 @@ export default function JasonCasino() {
             </div>
           ) : <>
           <div className="casino-modern-stage">{renderModernGameStage()}</div>
-          <aside className="casino-modern-wager">
+          {activeGame !== 'bingo' && <aside className="casino-modern-wager">
             <div className="modern-wager-head"><span className="modern-eyebrow">WAGER CONTROL</span><h3>Set your stake.</h3><div><span>{assetLabel}</span><span>{activeOption.risk}</span></div></div>
            {activeGame !== 'poker' && !(activeGame === 'blackjack' && (blackjackSession || (assetIsJason && jasonTableV2Enabled))) && (
              <div
@@ -5551,7 +5563,7 @@ export default function JasonCasino() {
             {activeGame === 'blackjack' && assetIsJason && jasonTableV2Enabled ? <button type="button" className="modern-sign-button" onClick={openJasonLobbyControls}>Create or join table <ArrowLeft size={15} className="rotate-180" /></button> : activeGame === 'blackjack' && blackjackSession ? <div className="modern-action-note">Use Hit / Stand on the table.</div> : activeGame === 'poker' ? <div className="modern-action-note">Use the shared table controls to fund a seat and sign each verified turn.</div> : <button type="button" disabled={isSubmitting || bettingBlocked || wagerOutsideLimits} onClick={() => void submitRound()} className="modern-sign-button">{isSubmitting ? 'Waiting for wallet' : bettingBlocked ? (bingoCardContractUnavailable ? 'Paid Bingo upgrade required' : housePackPaused ? housePackReleaseBlockLabel : houseGamePayoutCapMismatch ? 'House payout cap too low' : plinkoCapMismatch ? 'Plinko cap review required' : casinoRailPaused ? 'Settlement paused safely' : activeHousePaused ? 'House paused' : wagerReserveExceeded ? 'House reserve exceeded' : houseUnderfunded ? 'House underfunded' : 'Play unavailable') : tokenStake !== null ? `Review ${formatTokenAmount(tokenStake, assetDecimals, 6)} ${assetLabel}` : 'Review & sign'} <Zap size={16} /></button>}
             <p className={`modern-notice ${wagerState.toLowerCase()}`} role="status">{notice}</p>
               {lastSettlement && <div className="modern-settlement" data-testid="status-casino-settlement"><div><span>{blackjackSettlementLabel(lastSettlement)}</span><b>{availableGameOptions.find((game) => game.id === lastSettlement.game)?.label}</b></div><strong>{payoutClaim ? 'PAYOUT READY TO CLAIM' : `${formatSignedTokenAmount(lastSettlement.payout - lastSettlement.stake, lastSettlement.asset === 'jason' ? 6 : 9, 6)} ${settlementTokenSymbol(lastSettlement)}`}</strong>{payoutClaim && <div className="modern-payout-claim"><span>SEPARATE CLAIM / WALLET PREVIEW SAFE</span><b>{formatTokenAmount(payoutClaim.amount, payoutClaim.asset === 'jason' ? 6 : 9, 6)} {displayTokenSymbol(payoutClaim.asset === 'jason' ? 'JASON' : 'SUI')}</b><button type="button" disabled={isSubmitting} onClick={() => void claimPayout()}>{isSubmitting ? 'Waiting for wallet' : 'Claim payout'} <Check size={14} /></button></div>}<a href={`https://suivision.xyz/txblock/${lastSettlement.digest}`} target="_blank" rel="noreferrer">View on-chain proof <ArrowLeft size={13} className="rotate-180" /></a></div>}
-          </aside>
+          </aside>}
           </>}
         </div>
       </section>
