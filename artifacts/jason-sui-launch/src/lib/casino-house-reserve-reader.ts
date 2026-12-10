@@ -5,6 +5,7 @@ import {
 import type { CasinoNetwork } from '@/lib/casino-config';
 import {
   decodeJasonBingoHouseEnabled,
+  decodeJasonBingoKeeperAddress,
   decodeJasonBingoPendingRoundIds,
   type JasonBingoDynamicField,
 } from '@/lib/jason-bingo';
@@ -101,6 +102,7 @@ export async function readCasinoHouseReservationState(
     lockedReserveMist: decodeCasinoHouseLockedReserve(fields, originalPackageId),
     pendingBingoRoundIds: decodeJasonBingoPendingRoundIds(fields, originalPackageId),
     paidBingoEnabled: decodeJasonBingoHouseEnabled(fields, originalPackageId),
+    bingoKeeperAddress: decodeJasonBingoKeeperAddress(fields, originalPackageId),
   };
 }
 

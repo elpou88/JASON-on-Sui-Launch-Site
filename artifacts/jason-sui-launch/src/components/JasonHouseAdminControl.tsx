@@ -21,7 +21,12 @@ import {
   normalizeSuiAddress,
   readFungibleBalance,
 } from '@/lib/sui-coin-discovery';
-import { readCasinoHouseLockedReserve } from '@/lib/casino-house-reserve-reader';
+import { readCasinoHouseReservationState } from '@/lib/casino-house-reserve-reader';
+import {
+  canEnableJasonBingoOnHouse,
+  jasonBingoReservePerCardMist,
+  validateJasonBingoKeeperCandidate,
+} from '@/lib/jason-bingo';
 import { HouseGameReserveMatrix } from '@/components/HouseGameReserveMatrix';
 
 const JASON_DECIMALS = 6;
@@ -44,6 +49,10 @@ type HouseSnapshot = {
   house: ValidatedHouse;
   reserveMist: bigint;
   lockedReserveMist: bigint;
+  paidBingoEnabled: boolean;
+  bingoKeeperAddress: string | null;
+  pendingBingoRoundCount: number;
+  revenueRecipient: string;
   adminCapIds: string[];
   adminCapError: string;
   walletJasonBalanceMist: bigint | null;
@@ -104,6 +113,11 @@ export function JasonHouseAdminControl() {
   const [submitting, setSubmitting] = useState(false);
   const [house, setHouse] = useState<ValidatedHouse | null>(null);
   const [lockedReserveMist, setLockedReserveMist] = useState<bigint | null>(null);
+  const [paidBingoEnabled, setPaidBingoEnabled] = useState<boolean | null>(null);
+  const [bingoKeeperAddress, setBingoKeeperAddress] = useState<string | null>(null);
+  const [pendingBingoRoundCount, setPendingBingoRoundCount] = useState<number | null>(null);
+  const [revenueRecipient, setRevenueRecipient] = useState('');
+  const [bingoKeeperInput, setBingoKeeperInput] = useState('');
   const [adminCapIds, setAdminCapIds] = useState<string[]>([]);
   const [adminCapScan, setAdminCapScan] = useState<'idle' | 'checking' | 'checked' | 'failed'>('idle');
   const [adminCapError, setAdminCapError] = useState('');
@@ -186,11 +200,15 @@ export function JasonHouseAdminControl() {
     if (configurationError) throw new Error(configurationError);
 
     const client = dAppKit.getClient('mainnet');
-    const [packageResponse, houseResponse, revenueResponse, currentLockedReserveMist] = await Promise.all([
+    const [packageResponse, houseResponse, revenueResponse, reservationState] = await Promise.all([
       client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.packageId }),
       client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId, include: { json: true } }),
       client.getObject({ objectId: JASON_HOUSE_OPERATOR_CONFIG.revenueConfigId, include: { json: true } }),
-      readCasinoHouseLockedReserve(JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId),
+      readCasinoHouseReservationState(
+        JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId,
+        'mainnet',
+        JASON_HOUSE_OPERATOR_CONFIG.originalPackageId,
+      ),
     ]);
     if (packageResponse.object.type !== 'package') {
       throw new Error('The configured casino package is not a published Move package.');
@@ -201,7 +219,7 @@ export function JasonHouseAdminControl() {
     if (!expectedStructType(JASON_HOUSE_OPERATOR_CONFIG, 'RevenueConfig')(revenueResponse.object.type)) {
       throw new Error(`The configured RevenueConfig has an unexpected type: ${revenueResponse.object.type}.`);
     }
-    parseRevenueConfig(revenueResponse.object.json);
+    const parsedRevenue = parseRevenueConfig(revenueResponse.object.json);
     const currentHouse = parseHouseObject(houseResponse.object.json);
     const reserveMist = requiredLiquidityMist(currentHouse.maxBet, currentHouse.maxPayoutBps);
     let foundAdminCaps: string[] = [];
@@ -231,13 +249,17 @@ export function JasonHouseAdminControl() {
     return {
       house: currentHouse,
       reserveMist,
-      lockedReserveMist: currentLockedReserveMist,
+      lockedReserveMist: reservationState.lockedReserveMist,
+      paidBingoEnabled: reservationState.paidBingoEnabled,
+      bingoKeeperAddress: reservationState.bingoKeeperAddress,
+      pendingBingoRoundCount: reservationState.pendingBingoRoundIds.length,
+      revenueRecipient: parsedRevenue.recipient,
       adminCapIds: foundAdminCaps,
       adminCapError: foundAdminCapError,
       walletJasonBalanceMist,
       walletBalanceError,
     };
-  }, [account?.address, configurationError, discoverAdminCaps, dAppKit]);
+  }, [account?.address, configurationError, discoverAdminCaps, dAppKit, releaseConfig.jasonCoinType]);
 
   const refreshStatus = useCallback(async () => {
     setLoading(true);
@@ -249,6 +271,11 @@ export function JasonHouseAdminControl() {
       const snapshot = await inspectHouse();
       setHouse(snapshot.house);
       setLockedReserveMist(snapshot.lockedReserveMist);
+      setPaidBingoEnabled(snapshot.paidBingoEnabled);
+      setBingoKeeperAddress(snapshot.bingoKeeperAddress);
+      setPendingBingoRoundCount(snapshot.pendingBingoRoundCount);
+      setRevenueRecipient(snapshot.revenueRecipient);
+      setBingoKeeperInput((current) => current || snapshot.bingoKeeperAddress || '');
       setMaximumBetInput(formatJasonAmount(snapshot.house.maxBet));
       setAdminCapIds(snapshot.adminCapIds);
       setAdminCapError(snapshot.adminCapError);
@@ -261,6 +288,10 @@ export function JasonHouseAdminControl() {
     } catch (refreshError) {
       setHouse(null);
       setLockedReserveMist(null);
+      setPaidBingoEnabled(null);
+      setBingoKeeperAddress(null);
+      setPendingBingoRoundCount(null);
+      setRevenueRecipient('');
       setMaximumBetInput('');
       setAdminCapIds([]);
       setSelectedAdminCapId('');
@@ -794,6 +825,320 @@ export function JasonHouseAdminControl() {
     }
   };
 
+  const updateBingoKeeper = async () => {
+    if (busyRef.current) return;
+    if (!account?.address) {
+      openWalletPicker();
+      setError('Connect the wallet that owns the casino AdminCap before continuing.');
+      return;
+    }
+    if (currentNetwork !== 'mainnet') {
+      dAppKit.switchNetwork('mainnet');
+      setNotice('Switch the connected wallet to mainnet, then refresh status. No transaction was created.');
+      return;
+    }
+    const candidateCheck = validateJasonBingoKeeperCandidate({
+      candidate: bingoKeeperInput,
+      adminAddress: account.address,
+      revenueRecipient,
+    });
+    if (!candidateCheck.ok) {
+      setError(candidateCheck.reason);
+      return;
+    }
+
+    busyRef.current = true;
+    setSubmitting(true);
+    setError('');
+    setNotice('');
+    setTransactionDigest('');
+    try {
+      const initial = await inspectHouse();
+      const latestCheck = validateJasonBingoKeeperCandidate({
+        candidate: bingoKeeperInput,
+        adminAddress: account.address,
+        revenueRecipient: initial.revenueRecipient,
+      });
+      if (!latestCheck.ok) throw new Error(latestCheck.reason);
+
+      const adminCapId = selectedAdminCapId || initial.adminCapIds[0];
+      if (!adminCapId || !initial.adminCapIds.includes(adminCapId)) {
+        throw new Error(initial.adminCapError || 'No casino AdminCap for the verified mainnet package was found in this wallet.');
+      }
+      if (initial.bingoKeeperAddress && normalizeSuiAddress(initial.bingoKeeperAddress) === latestCheck.normalized) {
+        setBingoKeeperAddress(initial.bingoKeeperAddress);
+        setNotice('That Bingo keeper address is already registered on the JASON House.');
+        return;
+      }
+
+      const client = dAppKit.getClient('mainnet');
+      const transaction = new Transaction();
+      transaction.setSender(account.address);
+      transaction.setGasBudget(ADMIN_GAS_BUDGET);
+      transaction.moveCall({
+        target: buildCasinoTarget(
+          { network: 'mainnet', packageId: JASON_HOUSE_OPERATOR_CONFIG.packageId },
+          'casino',
+          'set_jason_bingo_keeper',
+        ),
+        arguments: [
+          transaction.object(JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId),
+          transaction.pure.address(latestCheck.normalized),
+          transaction.object(adminCapId),
+        ],
+      });
+
+      const resolvedBytes = await transaction.build({ client });
+      const simulation = await client.simulateTransaction({
+        transaction: resolvedBytes,
+        include: { effects: true },
+      });
+      if ('FailedTransaction' in simulation) {
+        throw new Error(
+          `${simulation.FailedTransaction?.status.error?.message || 'The Bingo keeper update failed mainnet simulation.'} `
+          + 'No wallet approval was requested. Confirm that the live package includes the paid Bingo upgrade.',
+        );
+      }
+      if (!('Transaction' in simulation) || !simulation.Transaction) {
+        throw new Error('Mainnet simulation returned no transaction result. No wallet approval was requested.');
+      }
+      const simulationEffects = simulation.Transaction.effects as unknown as {
+        status?: { success?: boolean; error?: string };
+      };
+      if (!simulationEffects.status?.success) {
+        throw new Error(
+          `${simulationEffects.status?.error || 'The Bingo keeper update did not pass mainnet simulation.'} `
+          + 'No wallet approval was requested. Confirm that the live package includes the paid Bingo upgrade.',
+        );
+      }
+
+      const approved = window.confirm(
+        `Register a dedicated Bingo keeper on Sui mainnet?\n\n`
+        + `House: ${JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId}\n`
+        + `Current keeper: ${initial.bingoKeeperAddress || 'None registered'}\n`
+        + `New keeper: ${latestCheck.normalized}\n`
+        + `Paid Bingo state: ${initial.paidBingoEnabled ? 'ENABLED' : 'DISABLED'} (unchanged)\n\n`
+        + `This transfers a Bingo-only JasonBingoKeeperCap to the new wallet. The transaction passed simulation and will open in your AdminCap wallet for approval.`,
+      );
+      if (!approved) return;
+
+      const latest = await inspectHouse();
+      if (!latest.adminCapIds.includes(adminCapId)) {
+        throw new Error(latest.adminCapError || 'The selected AdminCap is no longer owned by the connected wallet. No transaction was created.');
+      }
+
+      setNotice('Simulation passed. Waiting for the AdminCap wallet to approve the Bingo keeper update.');
+      const transactionJson = await Transaction.from(resolvedBytes).toJSON();
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: transactionJson });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'The Bingo keeper update was rejected or failed.');
+      }
+      const digest = result.Transaction.digest;
+      setTransactionDigest(digest);
+
+      const confirmation = await client.waitForTransaction({ digest, include: { events: true } });
+      if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+        throw new Error(`Transaction ${digest} did not return a final on-chain result. Check it before retrying.`);
+      }
+      const keeperEvent = confirmation.Transaction.events?.find((event) => (
+        event.eventType.endsWith('::JasonBingoKeeperChangedEvent')
+      ));
+      const keeperEventData = keeperEvent?.json as Record<string, unknown> | undefined;
+      if (
+        !keeperEvent
+        || typeof keeperEventData?.keeper !== 'string'
+        || normalizeSuiAddress(keeperEventData.keeper) !== latestCheck.normalized
+      ) {
+        throw new Error(`Transaction ${digest} finalized without the expected Bingo keeper event. Verify mainnet state before retrying.`);
+      }
+
+      let verifiedKeeper: string | null = null;
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const updated = await readCasinoHouseReservationState(
+          JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId,
+          'mainnet',
+          JASON_HOUSE_OPERATOR_CONFIG.originalPackageId,
+        );
+        if (updated.bingoKeeperAddress && normalizeSuiAddress(updated.bingoKeeperAddress) === latestCheck.normalized) {
+          verifiedKeeper = updated.bingoKeeperAddress;
+          setLockedReserveMist(updated.lockedReserveMist);
+          setPaidBingoEnabled(updated.paidBingoEnabled);
+          setPendingBingoRoundCount(updated.pendingBingoRoundIds.length);
+          break;
+        }
+        await wait(900);
+      }
+
+      if (verifiedKeeper) {
+        setBingoKeeperAddress(verifiedKeeper);
+        setBingoKeeperInput(verifiedKeeper);
+        setNotice(`Confirmed: Bingo keeper registered at ${shortenId(verifiedKeeper)}.`);
+      } else {
+        setNotice(`Bingo keeper change confirmed in ${digest}. Refresh status shortly while the shared-house read catches up.`);
+      }
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'The Bingo keeper update failed.');
+    } finally {
+      busyRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const togglePaidBingo = async (nextEnabled: boolean) => {
+    if (busyRef.current) return;
+    if (!account?.address) {
+      openWalletPicker();
+      setError('Connect the wallet that owns the casino AdminCap before continuing.');
+      return;
+    }
+    if (currentNetwork !== 'mainnet') {
+      dAppKit.switchNetwork('mainnet');
+      setNotice('Switch the connected wallet to mainnet, then refresh status. No transaction was created.');
+      return;
+    }
+
+    busyRef.current = true;
+    setSubmitting(true);
+    setError('');
+    setNotice('');
+    setTransactionDigest('');
+    try {
+      const initial = await inspectHouse();
+      const adminCapId = selectedAdminCapId || initial.adminCapIds[0];
+      if (!adminCapId || !initial.adminCapIds.includes(adminCapId)) {
+        throw new Error(initial.adminCapError || 'No casino AdminCap for the verified mainnet package was found in this wallet.');
+      }
+      if (initial.paidBingoEnabled === nextEnabled) {
+        setPaidBingoEnabled(initial.paidBingoEnabled);
+        setNotice(`Paid Bingo is already ${nextEnabled ? 'enabled' : 'disabled'} on the JASON House.`);
+        return;
+      }
+      if (nextEnabled) {
+        const readiness = canEnableJasonBingoOnHouse({
+          keeperAddress: initial.bingoKeeperAddress,
+          house: initial.house,
+          lockedReserveMist: initial.lockedReserveMist,
+        });
+        if (!readiness.ok) throw new Error(readiness.reason);
+      }
+
+      const client = dAppKit.getClient('mainnet');
+      const transaction = new Transaction();
+      transaction.setSender(account.address);
+      transaction.setGasBudget(ADMIN_GAS_BUDGET);
+      transaction.moveCall({
+        target: buildCasinoTarget(
+          { network: 'mainnet', packageId: JASON_HOUSE_OPERATOR_CONFIG.packageId },
+          'casino',
+          'set_jason_bingo_enabled',
+        ),
+        arguments: [
+          transaction.object(JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId),
+          transaction.pure.bool(nextEnabled),
+          transaction.object(adminCapId),
+        ],
+      });
+
+      const resolvedBytes = await transaction.build({ client });
+      const simulation = await client.simulateTransaction({
+        transaction: resolvedBytes,
+        include: { effects: true },
+      });
+      if ('FailedTransaction' in simulation) {
+        throw new Error(
+          `${simulation.FailedTransaction?.status.error?.message || 'The paid Bingo toggle failed mainnet simulation.'} `
+          + 'No wallet approval was requested. Confirm that the live package includes the paid Bingo upgrade.',
+        );
+      }
+      if (!('Transaction' in simulation) || !simulation.Transaction) {
+        throw new Error('Mainnet simulation returned no transaction result. No wallet approval was requested.');
+      }
+      const simulationEffects = simulation.Transaction.effects as unknown as {
+        status?: { success?: boolean; error?: string };
+      };
+      if (!simulationEffects.status?.success) {
+        throw new Error(
+          `${simulationEffects.status?.error || 'The paid Bingo toggle did not pass mainnet simulation.'} `
+          + 'No wallet approval was requested. Confirm that the live package includes the paid Bingo upgrade.',
+        );
+      }
+
+      const freeVaultMist = initial.house.vaultMist >= initial.lockedReserveMist
+        ? initial.house.vaultMist - initial.lockedReserveMist
+        : 0n;
+      const approved = window.confirm(
+        `${nextEnabled ? 'Enable' : 'Disable'} paid JASON Bingo on Sui mainnet?\n\n`
+        + `House: ${JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId}\n`
+        + `Registered keeper: ${initial.bingoKeeperAddress || 'None registered'}\n`
+        + `Pending Bingo rounds: ${initial.pendingBingoRoundCount}\n`
+        + `Free vault: ${formatJason(freeVaultMist)}\n`
+        + `One-card reserve required: ${formatJason(jasonBingoReservePerCardMist())}\n\n`
+        + `The transaction passed simulation and will open in your AdminCap wallet for final review and signature.`,
+      );
+      if (!approved) return;
+
+      const latest = await inspectHouse();
+      if (!latest.adminCapIds.includes(adminCapId)) {
+        throw new Error(latest.adminCapError || 'The selected AdminCap is no longer owned by the connected wallet. No transaction was created.');
+      }
+      if (latest.paidBingoEnabled === nextEnabled) {
+        setPaidBingoEnabled(latest.paidBingoEnabled);
+        setNotice(`Paid Bingo is already ${nextEnabled ? 'enabled' : 'disabled'} on the JASON House.`);
+        return;
+      }
+
+      setNotice(`Simulation passed. Waiting for the AdminCap wallet to ${nextEnabled ? 'enable' : 'disable'} paid Bingo.`);
+      const transactionJson = await Transaction.from(resolvedBytes).toJSON();
+      const result = await dAppKit.signAndExecuteTransaction({ transaction: transactionJson });
+      if ('FailedTransaction' in result) {
+        throw new Error(result.FailedTransaction?.status.error?.message || 'The paid Bingo toggle was rejected or failed.');
+      }
+      const digest = result.Transaction.digest;
+      setTransactionDigest(digest);
+
+      const confirmation = await client.waitForTransaction({ digest, include: { events: true } });
+      if (!('Transaction' in confirmation) || !confirmation.Transaction) {
+        throw new Error(`Transaction ${digest} did not return a final on-chain result. Check it before retrying.`);
+      }
+      const toggleEvent = confirmation.Transaction.events?.find((event) => (
+        event.eventType.endsWith('::JasonBingoReleaseChangedEvent')
+      ));
+      const toggleData = toggleEvent?.json as Record<string, unknown> | undefined;
+      if (!toggleEvent || toggleData?.enabled !== nextEnabled) {
+        throw new Error(`Transaction ${digest} finalized without the expected Bingo release event. Verify mainnet state before retrying.`);
+      }
+
+      let verified = false;
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const updated = await readCasinoHouseReservationState(
+          JASON_HOUSE_OPERATOR_CONFIG.jasonHouseId,
+          'mainnet',
+          JASON_HOUSE_OPERATOR_CONFIG.originalPackageId,
+        );
+        if (updated.paidBingoEnabled === nextEnabled) {
+          verified = true;
+          setPaidBingoEnabled(updated.paidBingoEnabled);
+          setLockedReserveMist(updated.lockedReserveMist);
+          setBingoKeeperAddress(updated.bingoKeeperAddress);
+          setPendingBingoRoundCount(updated.pendingBingoRoundIds.length);
+          break;
+        }
+        await wait(900);
+      }
+
+      if (verified) {
+        setNotice(`Confirmed: paid JASON Bingo is now ${nextEnabled ? 'enabled' : 'disabled'} on the JASON House.`);
+      } else {
+        setNotice(`Paid Bingo toggle confirmed in ${digest}. Refresh status shortly while the shared-house read catches up.`);
+      }
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'The paid Bingo toggle failed.');
+    } finally {
+      busyRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
   const reserveCovered = Boolean(
     house
     && lockedReserveMist !== null
@@ -859,6 +1204,41 @@ export function JasonHouseAdminControl() {
     !configurationError
     && house?.paused
     && reserveCovered
+    && account?.address
+    && currentNetwork === 'mainnet'
+    && selectedCapIsOwned
+    && !loading
+    && !submitting,
+  );
+  const bingoKeeperValidation = validateJasonBingoKeeperCandidate({
+    candidate: bingoKeeperInput,
+    adminAddress: account?.address || '',
+    revenueRecipient,
+  });
+  const bingoKeeperUnchanged = Boolean(
+    bingoKeeperValidation.ok
+    && bingoKeeperAddress
+    && normalizeSuiAddress(bingoKeeperAddress) === bingoKeeperValidation.normalized,
+  );
+  const canSetBingoKeeper = Boolean(
+    bingoKeeperValidation.ok
+    && !bingoKeeperUnchanged
+    && account?.address
+    && currentNetwork === 'mainnet'
+    && selectedCapIsOwned
+    && !loading
+    && !submitting,
+  );
+  const bingoEnableReadiness = house && lockedReserveMist !== null
+    ? canEnableJasonBingoOnHouse({
+      keeperAddress: bingoKeeperAddress,
+      house,
+      lockedReserveMist,
+    })
+    : { ok: false as const, reason: 'Reading the live JASON House reserve and keeper state…' };
+  const canTogglePaidBingo = Boolean(
+    paidBingoEnabled !== null
+    && (paidBingoEnabled || bingoEnableReadiness.ok)
     && account?.address
     && currentNetwork === 'mainnet'
     && selectedCapIsOwned
@@ -1118,6 +1498,109 @@ export function JasonHouseAdminControl() {
           <ShieldCheck size={13} />
           {submitting ? 'Awaiting wallet / confirming' : 'Deposit JASON'}
         </button>
+      </div>
+
+      <div className="mt-5 border border-white/10 bg-[#050817]/60 p-4" data-testid="admin-jason-house-bingo">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="mono text-[8px] text-[#ddff3f]">PAID BINGO KEEPER &amp; RELEASE SWITCH</p>
+            <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#9eadaf]">
+              Register a dedicated Bingo keeper wallet separate from the AdminCap and revenue wallets, then control the on-chain paid Bingo release flag on this JASON House.
+            </p>
+          </div>
+          <span
+            className={`mono border px-2.5 py-1 text-[8px] ${
+              paidBingoEnabled
+                ? 'border-[#ddff3f]/40 bg-[#ddff3f]/10 text-[#ddff3f]'
+                : 'border-white/15 bg-white/[.03] text-[#9eadaf]'
+            }`}
+            data-testid="status-admin-paid-bingo-flag"
+          >
+            {paidBingoEnabled === null ? 'CHECKING…' : paidBingoEnabled ? 'ON-CHAIN: ENABLED' : 'ON-CHAIN: DISABLED'}
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="border border-white/10 bg-[#0b1230]/60 p-3">
+            <p className="mono text-[8px] text-[#73878b]">REGISTERED KEEPER</p>
+            <p className="mt-1.5 break-all text-xs text-[#f5efd9]" data-testid="status-admin-bingo-keeper">
+              {bingoKeeperAddress ? shortenId(bingoKeeperAddress) : loading ? 'Reading…' : 'Not registered'}
+            </p>
+          </div>
+          <div className="border border-white/10 bg-[#0b1230]/60 p-3">
+            <p className="mono text-[8px] text-[#73878b]">PENDING BINGO ROUNDS</p>
+            <p className="mt-1.5 text-xs text-[#f5efd9]" data-testid="status-admin-bingo-pending-count">
+              {pendingBingoRoundCount === null ? 'Reading…' : pendingBingoRoundCount}
+            </p>
+          </div>
+          <div className="border border-white/10 bg-[#0b1230]/60 p-3">
+            <p className="mono text-[8px] text-[#73878b]">ONE-CARD RESERVE CHECK</p>
+            <p className={`mt-1.5 text-xs ${bingoEnableReadiness.ok ? 'text-[#ddff3f]' : 'text-[#ffb6a8]'}`}>
+              {bingoEnableReadiness.ok
+                ? `Covered (${formatJason(jasonBingoReservePerCardMist())})`
+                : 'Needs keeper / reserve'}
+            </p>
+          </div>
+        </div>
+
+        <label className="mt-4 block max-w-xl text-[10px] uppercase tracking-[.08em] text-[#9eadaf]">
+          Dedicated Bingo keeper address
+          <input
+            type="text"
+            value={bingoKeeperInput}
+            onChange={(event) => setBingoKeeperInput(event.currentTarget.value)}
+            disabled={loading || submitting}
+            placeholder="0x… (distinct from AdminCap and revenue recipient)"
+            aria-label="Dedicated Bingo keeper wallet address"
+            data-testid="input-admin-bingo-keeper"
+            className="mt-2 w-full border border-white/15 bg-[#0b1230] px-3 py-2 font-mono text-xs text-[#f5efd9] outline-none focus:border-[#ddff3f] disabled:opacity-50"
+          />
+        </label>
+        {bingoKeeperInput.trim() && !bingoKeeperValidation.ok && (
+          <p className="mt-2 text-[10px] text-[#ffb6a8]" role="alert" data-testid="status-admin-bingo-keeper-error">
+            {bingoKeeperValidation.reason}
+          </p>
+        )}
+        {bingoKeeperUnchanged && (
+          <p className="mt-2 text-[10px] text-[#9eadaf]">
+            This address is already the active Bingo keeper on the JASON House.
+          </p>
+        )}
+        {!paidBingoEnabled && !bingoEnableReadiness.ok && (
+          <p className="mt-2 text-[10px] text-[#ffb6a8]" data-testid="status-admin-bingo-enable-blocked">
+            {bingoEnableReadiness.reason}
+          </p>
+        )}
+        <p className="mt-2 text-[10px] leading-relaxed text-[#73878b]">
+          Both actions simulate against mainnet before opening your wallet. If the live package does not yet include the paid Bingo upgrade, simulation will reject the call safely.
+        </p>
+
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => void updateBingoKeeper()}
+            disabled={!canSetBingoKeeper}
+            className="outline-button inline-flex items-center gap-2 px-4 py-2.5 text-[9px] font-bold uppercase tracking-[.12em] disabled:cursor-not-allowed disabled:opacity-40"
+            data-testid="button-admin-set-bingo-keeper"
+          >
+            <ShieldCheck size={13} />
+            {submitting ? 'Awaiting wallet / confirming' : bingoKeeperAddress ? 'Rotate Bingo keeper' : 'Register Bingo keeper'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void togglePaidBingo(!paidBingoEnabled)}
+            disabled={!canTogglePaidBingo}
+            className="lime-button inline-flex items-center gap-2 px-4 py-2.5 text-[9px] font-bold uppercase tracking-[.12em] disabled:cursor-not-allowed disabled:opacity-40"
+            data-testid="button-admin-toggle-paid-bingo"
+          >
+            <ShieldCheck size={13} />
+            {submitting
+              ? 'Awaiting wallet / confirming'
+              : paidBingoEnabled
+                ? 'Disable paid Bingo on-chain'
+                : 'Enable paid Bingo on-chain'}
+          </button>
+        </div>
       </div>
 
       {configurationError && <p className="mt-4 border-l-2 border-[#ff6955] bg-[#ff6955]/[.06] p-3 text-xs leading-relaxed text-[#ffb6a8]" role="alert" data-testid="status-admin-jason-config">{configurationError}</p>}

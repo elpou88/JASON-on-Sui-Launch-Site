@@ -293,3 +293,70 @@ export function decodeJasonBingoHouseEnabled(fields: JasonBingoDynamicField[], o
   }
   return field.value.bcs[0] === 1;
 }
+
+export function decodeJasonBingoKeeperAddress(fields: JasonBingoDynamicField[], originalPackageId: string) {
+  const expectedKeyType = `${normalizeMoveAddress(originalPackageId)}::casino::JasonBingoKeeperKey`;
+  const matches = fields.filter((field) => normalizeMoveType(field.name.type) === expectedKeyType);
+  if (matches.length > 1) throw new Error('The JASON House has duplicate Bingo keeper fields.');
+  const field = matches[0];
+  if (!field) return null;
+  if (field.name.bcs.length !== 1 || field.name.bcs[0] !== 1) {
+    throw new Error('The Bingo keeper key does not match the expected BCS value.');
+  }
+  if (field.value?.type !== 'address'
+    || !(field.value.bcs instanceof Uint8Array)
+    || field.value.bcs.length !== 32) {
+    throw new Error('The Bingo keeper field is missing a valid 32-byte Sui address.');
+  }
+  return `0x${Array.from(field.value.bcs, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+
+export function validateJasonBingoKeeperCandidate(input: {
+  candidate: string;
+  adminAddress: string;
+  revenueRecipient: string;
+}) {
+  const trimmed = input.candidate.trim();
+  if (!/^0x[0-9a-f]{1,64}$/i.test(trimmed)) {
+    return { ok: false as const, normalized: '', reason: 'Enter a valid Sui wallet address (0x…).' };
+  }
+  const normalized = normalizeMoveAddress(trimmed);
+  if (normalized === '0x0') {
+    return { ok: false as const, normalized: '', reason: 'The Bingo keeper address cannot be the zero address.' };
+  }
+  if (input.adminAddress && normalized === normalizeMoveAddress(input.adminAddress)) {
+    return { ok: false as const, normalized: '', reason: 'The Bingo keeper must be separate from the connected AdminCap wallet.' };
+  }
+  if (input.revenueRecipient && normalized === normalizeMoveAddress(input.revenueRecipient)) {
+    return { ok: false as const, normalized: '', reason: 'The Bingo keeper cannot be the protocol revenue recipient.' };
+  }
+  const canonical = `0x${trimmed.slice(2).toLowerCase().padStart(64, '0')}`;
+  return { ok: true as const, normalized: canonical, reason: '' };
+}
+
+export function canEnableJasonBingoOnHouse(input: {
+  keeperAddress: string | null;
+  house: {
+    vaultMist: bigint;
+    minBet: bigint;
+    maxBet: bigint;
+    maxPayoutBps: bigint;
+  };
+  lockedReserveMist: bigint;
+}) {
+  if (!input.keeperAddress || normalizeMoveAddress(input.keeperAddress) === '0x0') {
+    return { ok: false as const, reason: 'Register a dedicated Bingo keeper wallet before enabling paid Bingo.' };
+  }
+  if (JASON_BINGO_CARD_PRICE_MIST < input.house.minBet || JASON_BINGO_CARD_PRICE_MIST > input.house.maxBet) {
+    return { ok: false as const, reason: 'The 100 JASON card price must fall within the House minimum and maximum bet limits.' };
+  }
+  if (input.house.maxPayoutBps < BigInt(JASON_BINGO_PAYOUT_BPS)) {
+    return { ok: false as const, reason: 'The House payout cap must be at least 1.60× before enabling paid Bingo.' };
+  }
+  const oneCardReserve = jasonBingoReservePerCardMist();
+  if (input.house.vaultMist < input.lockedReserveMist
+    || input.house.vaultMist - input.lockedReserveMist < oneCardReserve) {
+    return { ok: false as const, reason: 'The free House vault must cover at least 162.5 JASON (one-card reserve) before enabling paid Bingo.' };
+  }
+  return { ok: true as const, reason: '' };
+}

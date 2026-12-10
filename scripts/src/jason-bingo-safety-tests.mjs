@@ -5,7 +5,9 @@ import {
   STANDALONE_MAINNET_CASINO_PACKAGE_ID,
 } from '@workspace/casino-target';
 import {
+  canEnableJasonBingoOnHouse,
   decodeJasonBingoHouseEnabled,
+  decodeJasonBingoKeeperAddress,
   decodeJasonBingoPendingRoundIds,
   jasonBingoAffordableCards,
   jasonBingoPayoutPerWinningCardMist,
@@ -18,6 +20,7 @@ import {
   JASON_BINGO_WIN_HITS,
   assertVerifiedJasonBingoRound,
   parseJasonBingoRound,
+  validateJasonBingoKeeperCandidate,
 } from '../../artifacts/jason-sui-launch/src/lib/jason-bingo.ts';
 import {
   loadCasinoConfig,
@@ -32,6 +35,7 @@ const root = new URL('../../', import.meta.url);
 const moveSource = readFileSync(new URL('contracts/jason-casino/sources/jason_casino.move', root), 'utf8');
 const roomSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonPaidBingoRoom.tsx', root), 'utf8');
 const casinoSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonCasino.tsx', root), 'utf8');
+const jasonAdminSource = readFileSync(new URL('artifacts/jason-sui-launch/src/components/JasonHouseAdminControl.tsx', root), 'utf8');
 
 function createReleaseConfig(overrides = {}) {
   const env = {
@@ -258,4 +262,52 @@ test('paid Bingo UI keeps purchases separate from generic one-number play and hi
   assert.match(roomSource, /finalized\.Transaction\.events/);
   assert.match(casinoSource, /Paid Bingo uses fixed JASON card purchases and independent keeper settlement/);
   assert.match(casinoSource, /<JasonPaidBingoRoom/);
+});
+
+test('admin Bingo keeper decoder, validation, and release-readiness checks enforce contract rules', () => {
+  const packageId = STANDALONE_MAINNET_CASINO_PACKAGE_ID;
+  const keeperHex = '7'.repeat(64);
+  const keeperBytes = Uint8Array.from(keeperHex.match(/.{2}/g).map((byte) => Number.parseInt(byte, 16)));
+  const keeperField = {
+    name: {
+      type: `${packageId}::casino::JasonBingoKeeperKey`,
+      bcs: new Uint8Array([1]),
+    },
+    value: { type: 'address', bcs: keeperBytes },
+  };
+  assert.equal(decodeJasonBingoKeeperAddress([], packageId), null);
+  assert.equal(decodeJasonBingoKeeperAddress([keeperField], packageId), `0x${keeperHex}`);
+  assert.throws(() => decodeJasonBingoKeeperAddress([keeperField, keeperField], packageId), /duplicate Bingo keeper/);
+  assert.throws(() => decodeJasonBingoKeeperAddress([{
+    ...keeperField,
+    value: { type: 'address', bcs: new Uint8Array([1, 2, 3]) },
+  }], packageId), /32-byte Sui address/);
+
+  const admin = `0x${'a'.repeat(64)}`;
+  const revenue = `0x${'b'.repeat(64)}`;
+  assert.equal(validateJasonBingoKeeperCandidate({ candidate: 'not-an-address', adminAddress: admin, revenueRecipient: revenue }).ok, false);
+  assert.equal(validateJasonBingoKeeperCandidate({ candidate: '0x0', adminAddress: admin, revenueRecipient: revenue }).ok, false);
+  assert.equal(validateJasonBingoKeeperCandidate({ candidate: admin, adminAddress: admin, revenueRecipient: revenue }).ok, false);
+  assert.equal(validateJasonBingoKeeperCandidate({ candidate: revenue, adminAddress: admin, revenueRecipient: revenue }).ok, false);
+  const validKeeper = validateJasonBingoKeeperCandidate({ candidate: '0x7', adminAddress: admin, revenueRecipient: revenue });
+  assert.equal(validKeeper.ok, true);
+  assert.equal(validKeeper.normalized, `0x${'0'.repeat(63)}7`);
+
+  const baseHouse = {
+    vaultMist: 1_000_000_000n,
+    minBet: 1_000_000n,
+    maxBet: 1_000_000_000n,
+    maxPayoutBps: 500n,
+  };
+  assert.equal(canEnableJasonBingoOnHouse({ keeperAddress: null, house: baseHouse, lockedReserveMist: 0n }).ok, false);
+  assert.equal(canEnableJasonBingoOnHouse({ keeperAddress: `0x${keeperHex}`, house: { ...baseHouse, vaultMist: 160_000_000n }, lockedReserveMist: 0n }).ok, false);
+  assert.equal(canEnableJasonBingoOnHouse({ keeperAddress: `0x${keeperHex}`, house: { ...baseHouse, maxBet: 50_000_000n }, lockedReserveMist: 0n }).ok, false);
+  assert.equal(canEnableJasonBingoOnHouse({ keeperAddress: `0x${keeperHex}`, house: { ...baseHouse, maxPayoutBps: 150n }, lockedReserveMist: 0n }).ok, false);
+  assert.equal(canEnableJasonBingoOnHouse({ keeperAddress: `0x${keeperHex}`, house: baseHouse, lockedReserveMist: 0n }).ok, true);
+
+  assert.match(jasonAdminSource, /readCasinoHouseReservationState/);
+  assert.match(jasonAdminSource, /'set_jason_bingo_keeper'/);
+  assert.match(jasonAdminSource, /'set_jason_bingo_enabled'/);
+  assert.match(jasonAdminSource, /JasonBingoKeeperChangedEvent/);
+  assert.match(jasonAdminSource, /JasonBingoReleaseChangedEvent/);
 });
