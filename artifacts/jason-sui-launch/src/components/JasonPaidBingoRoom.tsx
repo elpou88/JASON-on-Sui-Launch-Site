@@ -45,13 +45,21 @@ type JasonBingoHouseState = {
   paidBingoEnabled: boolean;
 };
 
-type FinalizedTransaction = {
-  effects?: { status?: { status?: string } };
-  events?: Array<{
-    eventType?: string;
-    json?: Record<string, unknown>;
-    parsedJson?: Record<string, unknown>;
-  }>;
+type SuiEventRecord = {
+  eventType?: string;
+  json?: Record<string, unknown> | null;
+  parsedJson?: Record<string, unknown> | null;
+};
+
+type FinalizedTransactionResult = {
+  Transaction?: {
+    digest?: string;
+    status?: { success?: boolean; error?: unknown };
+    events?: SuiEventRecord[];
+  };
+  FailedTransaction?: {
+    status?: { error?: unknown };
+  };
 };
 
 function localStorageKey(network: string, packageId: string, address: string) {
@@ -94,8 +102,8 @@ function eventObjectId(value: unknown) {
   return null;
 }
 
-function purchaseRoundId(response: FinalizedTransaction) {
-  const event = response.events?.find((candidate) => candidate.eventType?.endsWith('::JasonBingoCardsPurchasedEvent'));
+function purchaseRoundId(events: SuiEventRecord[] | undefined) {
+  const event = events?.find((candidate) => candidate.eventType?.endsWith('::JasonBingoCardsPurchasedEvent'));
   return event ? eventObjectId(event.json?.round_id ?? event.parsedJson?.round_id) : null;
 }
 
@@ -297,11 +305,14 @@ export function JasonPaidBingoRoom({ config, wageringPaused, onPractice }: Jason
     const finalized = await client.waitForTransaction({
       digest,
       include: { effects: true, events: true },
-    }) as FinalizedTransaction;
-    if (finalized.effects?.status?.status !== 'success') {
+    }) as FinalizedTransactionResult;
+    if ('FailedTransaction' in finalized && finalized.FailedTransaction) {
       throw new Error('The transaction did not finalize successfully. Refresh the round before retrying.');
     }
-    return { digest, finalized };
+    if (!('Transaction' in finalized) || !finalized.Transaction?.status?.success) {
+      throw new Error('The transaction did not finalize successfully. Refresh the round before retrying.');
+    }
+    return { digest, events: finalized.Transaction.events };
   }, [address, dAppKit, network]);
 
   const buyCards = async () => {
@@ -323,8 +334,8 @@ export function JasonPaidBingoRoom({ config, wageringPaused, onPractice }: Jason
           transaction.coin({ balance: requestedCost, type: config.jasonCoinType }),
         ],
       });
-      const { digest, finalized } = await signTransaction(transaction);
-      const createdRoundId = purchaseRoundId(finalized);
+      const { digest, events } = await signTransaction(transaction);
+      const createdRoundId = purchaseRoundId(events);
       if (createdRoundId) {
         setRoundId(createdRoundId);
         window.localStorage.setItem(localStorageKey(network, config.packageId, address), createdRoundId);
@@ -435,13 +446,13 @@ export function JasonPaidBingoRoom({ config, wageringPaused, onPractice }: Jason
             <div><small>YOUR WALLET</small><strong>{walletJasonMist === null ? '—' : walletAffordableCards}</strong><span>cards</span></div>
             <div><small>RESERVE REQUIRED</small><strong>{formatJason(requestedReserve, 1)}</strong><span>JASON</span></div>
           </div>
-          {!validCount && cardCountInput && (
+          {!validCount && cardCountInput && (cardCount < 1 || cardCount > JASON_BINGO_MAX_CARDS || cardCount > reserveAffordableCards || walletJasonMist !== null) && (
             <p className="paid-bingo-inline-error" role="alert">
               {cardCount > JASON_BINGO_MAX_CARDS
                 ? `A round is limited to ${JASON_BINGO_MAX_CARDS} cards.`
                 : cardCount > reserveAffordableCards
                   ? 'That order exceeds the House reserve available for Bingo.'
-                  : cardCount > walletAffordableCards
+                  : walletJasonMist !== null && cardCount > walletAffordableCards
                     ? 'Your JASON balance does not cover that order.'
                     : 'Enter a whole number of cards from 1 to 100.'}
             </p>

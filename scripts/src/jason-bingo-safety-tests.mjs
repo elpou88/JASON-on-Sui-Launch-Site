@@ -17,6 +17,7 @@ import {
   JASON_BINGO_POOL_SIZE,
   JASON_BINGO_WIN_HITS,
   assertVerifiedJasonBingoRound,
+  parseJasonBingoRound,
 } from '../../artifacts/jason-sui-launch/src/lib/jason-bingo.ts';
 import {
   loadCasinoConfig,
@@ -111,6 +112,75 @@ test('settled Bingo cards must match every drawn number and fixed payout', () =>
   );
 });
 
+test('parseJasonBingoRound decodes Sui gRPC base64 vector<u8> fields for pending and settled rounds', () => {
+  const roundId = `0x${'9'.repeat(64)}`;
+  const houseId = `0x${'1'.repeat(64)}`;
+  const player = `0x${'2'.repeat(64)}`;
+
+  const pending = parseJasonBingoRound(roundId, {
+    house_id: houseId,
+    player,
+    card_count: '1',
+    stake_amount: JASON_BINGO_CARD_PRICE_MIST.toString(),
+    reserve_amount: jasonBingoRequiredReserveMist(1).toString(),
+    phase: 0,
+    card_numbers: '',
+    draw_numbers: '',
+    card_hits: '',
+    winning_cards: '',
+    payout_amount: '0',
+    fee_amount: '2500000',
+    house_round: '0',
+    payout_claimed: false,
+  });
+  assert.equal(pending.phase, 0);
+  assert.deepEqual(pending.cards, []);
+  assert.deepEqual(pending.draws, []);
+
+  const cardBytes = Uint8Array.from({ length: JASON_BINGO_NUMBERS_PER_CARD }, (_, index) => index + 1);
+  const drawBytes = Uint8Array.from({ length: JASON_BINGO_DRAW_COUNT }, (_, index) => index + 1);
+  const settled = parseJasonBingoRound(roundId, {
+    fields: {
+      house_id: houseId,
+      player,
+      card_count: '1',
+      stake_amount: JASON_BINGO_CARD_PRICE_MIST.toString(),
+      reserve_amount: jasonBingoRequiredReserveMist(1).toString(),
+      phase: 1,
+      card_numbers: Buffer.from(cardBytes).toString('base64'),
+      draw_numbers: Buffer.from(drawBytes).toString('base64'),
+      card_hits: Buffer.from(Uint8Array.from([JASON_BINGO_DRAW_COUNT])).toString('base64'),
+      winning_cards: Buffer.from(Uint8Array.from([1])).toString('base64'),
+      payout_amount: jasonBingoPayoutPerWinningCardMist().toString(),
+      fee_amount: '2500000',
+      house_round: '1',
+      payout_claimed: false,
+    },
+  });
+  assert.equal(settled.phase, 1);
+  assert.equal(settled.cards.length, JASON_BINGO_NUMBERS_PER_CARD);
+  assert.equal(settled.draws.length, JASON_BINGO_DRAW_COUNT);
+  assert.deepEqual(settled.hits, [JASON_BINGO_DRAW_COUNT]);
+  assert.deepEqual(settled.winningCards, [1]);
+
+  assert.throws(() => parseJasonBingoRound(roundId, {
+    house_id: houseId,
+    player,
+    card_count: '1',
+    stake_amount: JASON_BINGO_CARD_PRICE_MIST.toString(),
+    reserve_amount: jasonBingoRequiredReserveMist(1).toString(),
+    phase: 0,
+    card_numbers: 'not!valid!base64',
+    draw_numbers: '',
+    card_hits: '',
+    winning_cards: '',
+    payout_amount: '0',
+    fee_amount: '2500000',
+    house_round: '0',
+    payout_claimed: false,
+  }), /missing or malformed/);
+});
+
 test('paid Bingo release pins fail closed and require an exact matching package', () => {
   const ready = createReleaseConfig();
   assert.equal(ready.paidBingoEnabled, true);
@@ -184,6 +254,8 @@ test('paid Bingo UI keeps purchases separate from generic one-number play and hi
   assert.match(moveSource, /house_has_reserve_room\(balance::value\(&house\.vault\), locked_reserve\(&house\.id\), reserve\)/);
   assert.match(roomSource, /No card numbers or draws are included in this wallet approval/);
   assert.match(roomSource, /generate and publish your random card numbers and 20 calls with Sui randomness after purchase confirmation/);
+  assert.match(roomSource, /finalized\.Transaction\?\.status\?\.success/);
+  assert.match(roomSource, /finalized\.Transaction\.events/);
   assert.match(casinoSource, /Paid Bingo uses fixed JASON card purchases and independent keeper settlement/);
   assert.match(casinoSource, /<JasonPaidBingoRoom/);
 });

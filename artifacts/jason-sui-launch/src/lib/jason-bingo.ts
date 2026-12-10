@@ -87,8 +87,27 @@ function readUint(value: unknown, label: string) {
   }
 }
 
+function decodeBase64Bytes(value: string, label: string) {
+  if (value === '') return [];
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 !== 0) {
+    throw new Error(`Bingo round ${label} is missing or malformed.`);
+  }
+  try {
+    const decoded = atob(value);
+    return Array.from(decoded, (character) => character.charCodeAt(0));
+  } catch {
+    throw new Error(`Bingo round ${label} is missing or malformed.`);
+  }
+}
+
 function readVector(value: unknown, label: string) {
   const scalar = moveScalar(value);
+  if (typeof scalar === 'string') {
+    return decodeBase64Bytes(scalar, label);
+  }
+  if (scalar instanceof Uint8Array) {
+    return Array.from(scalar);
+  }
   const record = objectRecord(scalar);
   const entries = Array.isArray(scalar)
     ? scalar
